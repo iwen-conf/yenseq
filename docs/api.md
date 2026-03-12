@@ -62,12 +62,12 @@
 
 ### 3.1 Purchase Inbound
 
-- `POST /v1/purchase-inbounds`（创建草稿）
+- `POST /v1/purchase-inbounds`（MVP：直接创建并落账，返回 `COMPLETED` 单据）
 - `GET /v1/purchase-inbounds?status=&supplier_id=&from=&to=`
 - `GET /v1/purchase-inbounds/:id`
-- `PATCH /v1/purchase-inbounds/:id`（仅 DRAFT 可改）
-- `POST /v1/purchase-inbounds/:id/confirm`（确认并落账，生成流水）
-- `POST /v1/purchase-inbounds/:id/cancel`
+- `PATCH /v1/purchase-inbounds/:id`（规划：仅 DRAFT 可改）
+- `POST /v1/purchase-inbounds/:id/confirm`（规划：确认并落账，生成流水）
+- `POST /v1/purchase-inbounds/:id/cancel`（规划）
 
 ### 3.2 Sales Outbound
 

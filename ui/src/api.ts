@@ -72,3 +72,10 @@ export async function cancelConversation(conversationId: string) {
   return res.data.data as Record<string, never>
 }
 
+export async function getInventory(keyword?: string) {
+  const res = await api.get('/inventory', { params: { keyword: keyword || '' } })
+  return res.data.data as {
+    warehouse_id: string
+    items: { warehouse_id: string; product_id: string; product_name: string; on_hand_qty: number }[]
+  }
+}

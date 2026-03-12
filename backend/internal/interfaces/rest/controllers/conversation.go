@@ -58,6 +58,18 @@ func (c *Controllers) CommitConversation(ctx *gin.Context) {
 			responses.NotFound(ctx, "CONVERSATION_NOT_FOUND", "会话不存在")
 		case "CONVERSATION_FORBIDDEN":
 			responses.Forbidden(ctx, "CONVERSATION_FORBIDDEN", "无权限访问该会话")
+		case "CONVERSATION_ENDED":
+			responses.BadRequest(ctx, "CONVERSATION_ENDED", "会话已结束，请新建会话")
+		case "UNSUPPORTED_INTENT":
+			responses.BadRequest(ctx, "UNSUPPORTED_INTENT", "当前会话意图不支持提交")
+		case "SUPPLIER_REQUIRED":
+			responses.BadRequest(ctx, "SUPPLIER_REQUIRED", "缺少供应商")
+		case "LINES_REQUIRED":
+			responses.BadRequest(ctx, "LINES_REQUIRED", "缺少商品行")
+		case "PRODUCT_REQUIRED", "INVALID_QTY", "INVALID_UNIT_PRICE":
+			responses.BadRequest(ctx, err.Error(), "参数不合法")
+		case "PURCHASE_INBOUND_DISABLED":
+			responses.InternalServerError(ctx, "PURCHASE_INBOUND_DISABLED", "服务未启用采购入库")
 		default:
 			responses.InternalServerError(ctx, "INTERNAL_SERVER_ERROR", "服务器内部错误")
 		}

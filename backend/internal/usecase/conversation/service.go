@@ -8,6 +8,7 @@ import (
 	"sync"
 	"time"
 
+	"cloudpsi-backend/internal/usecase/purchaseinbound"
 	"github.com/google/uuid"
 )
 
@@ -21,12 +22,13 @@ type session struct {
 }
 
 type Service struct {
-	mu       sync.Mutex
-	sessions map[string]*session
+	mu              sync.Mutex
+	sessions        map[string]*session
+	purchaseInbound purchaseinbound.Contract
 }
 
-func NewService() Contract {
-	return &Service{sessions: map[string]*session{}}
+func NewService(purchaseInbound purchaseinbound.Contract) Contract {
+	return &Service{sessions: map[string]*session{}, purchaseInbound: purchaseInbound}
 }
 
 func (s *Service) CreateConversation(ctx context.Context, userID string) (*Conversation, error) {
@@ -105,13 +107,14 @@ func (s *Service) SendMessage(ctx context.Context, userID, conversationID, text 
 }
 
 func (s *Service) Commit(ctx context.Context, userID, conversationID string) (*CommitResult, error) {
-	_ = ctx
 	if userID == "" {
 		return nil, errors.New("MISSING_USER")
 	}
 	if conversationID == "" {
 		return nil, errors.New("MISSING_CONVERSATION_ID")
 	}
+
+	var draft Draft
 	s.mu.Lock()
 	ss := s.sessions[conversationID]
 	if ss == nil {
@@ -122,12 +125,68 @@ func (s *Service) Commit(ctx context.Context, userID, conversationID string) (*C
 		s.mu.Unlock()
 		return nil, errors.New("CONVERSATION_FORBIDDEN")
 	}
-	ss.Status = "committed"
-	ss.UpdatedAt = time.Now().UTC()
+	if ss.Status != "active" {
+		s.mu.Unlock()
+		return nil, errors.New("CONVERSATION_ENDED")
+	}
+	draft = ss.Draft
 	s.mu.Unlock()
 
-	docNo := "PI-" + time.Now().UTC().Format("20060102") + "-" + strings.ToUpper(uuid.NewString()[:4])
-	return &CommitResult{DocNo: docNo}, nil
+	if draft.Intent != "purchase_inbound.create" {
+		return nil, errors.New("UNSUPPORTED_INTENT")
+	}
+	supplierName, _ := draft.Slots["supplier_name"].(string)
+	if strings.TrimSpace(supplierName) == "" {
+		return nil, errors.New("SUPPLIER_REQUIRED")
+	}
+	if len(draft.Lines) == 0 {
+		return nil, errors.New("LINES_REQUIRED")
+	}
+
+	lines := make([]purchaseinbound.LineParam, 0, len(draft.Lines))
+	for _, ln := range draft.Lines {
+		productName, _ := ln["product_name"].(string)
+		qty, _ := ln["qty"].(int64)
+		if qty == 0 {
+			// backward compatibility: if parsed as float64
+			if f, ok := ln["qty"].(float64); ok {
+				qty = int64(f)
+			}
+		}
+		unitPriceCents, _ := ln["unit_price_cents"].(int64)
+		if unitPriceCents == 0 {
+			if f, ok := ln["unit_price_cents"].(float64); ok {
+				unitPriceCents = int64(f)
+			}
+		}
+		lines = append(lines, purchaseinbound.LineParam{
+			ProductName:    strings.TrimSpace(productName),
+			Qty:            qty,
+			UnitPriceCents: unitPriceCents,
+		})
+	}
+
+	if s.purchaseInbound == nil {
+		return nil, errors.New("PURCHASE_INBOUND_DISABLED")
+	}
+	res, err := s.purchaseInbound.CreateCompleted(ctx, purchaseinbound.CreateCompletedParams{
+		CreatedBy:    userID,
+		SupplierName: supplierName,
+		Lines:        lines,
+	})
+	if err != nil {
+		return nil, err
+	}
+
+	s.mu.Lock()
+	ss = s.sessions[conversationID]
+	if ss != nil {
+		ss.Status = "committed"
+		ss.UpdatedAt = time.Now().UTC()
+	}
+	s.mu.Unlock()
+
+	return &CommitResult{DocNo: res.No}, nil
 }
 
 func (s *Service) Cancel(ctx context.Context, userID, conversationID string) error {
@@ -212,8 +271,8 @@ func parseLine(text string) (map[string]any, bool) {
 	if productName == "" {
 		return nil, false
 	}
-	qty, err := strconv.ParseFloat(parts[1], 64)
-	if err != nil || qty <= 0 {
+	qty, ok := parseInt64(parts[1])
+	if !ok || qty <= 0 {
 		return nil, false
 	}
 	var unitPriceCents int64
@@ -251,4 +310,22 @@ func parseMoneyToCents(s string) (int64, bool) {
 		return 0, false
 	}
 	return int64(f * 100), true
+}
+
+func parseInt64(s string) (int64, bool) {
+	s = strings.TrimSpace(s)
+	if s == "" {
+		return 0, false
+	}
+	var n int64
+	for i, r := range s {
+		if r < '0' || r > '9' {
+			if i == 0 && r == '+' {
+				continue
+			}
+			return 0, false
+		}
+		n = n*10 + int64(r-'0')
+	}
+	return n, true
 }

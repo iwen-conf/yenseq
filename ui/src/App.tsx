@@ -3,6 +3,7 @@ import {
   clearTokens,
   commitConversation,
   createConversation,
+  getInventory,
   login,
   register,
   sendMessage,
@@ -22,6 +23,11 @@ export default function App() {
   const [conversationId, setConversationId] = createSignal('')
   const [chat, setChat] = createSignal<ChatItem[]>([])
   const [draft, setDraft] = createSignal<any>(null)
+
+  const [inventory, setInventory] = createSignal<
+    { product_id: string; product_name: string; on_hand_qty: number }[]
+  >([])
+  const [inventoryError, setInventoryError] = createSignal('')
 
   const [input, setInput] = createSignal('入库')
   const [busy, setBusy] = createSignal(false)
@@ -62,6 +68,7 @@ export default function App() {
     setConversationId('')
     setChat([])
     setDraft(null)
+    setInventory([])
   }
 
   async function onNewConversation() {
@@ -71,6 +78,19 @@ export default function App() {
       setConversationId(data.conversation_id)
       setChat([])
       setDraft(null)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function onRefreshInventory() {
+    setBusy(true)
+    setInventoryError('')
+    try {
+      const data = await getInventory()
+      setInventory(data.items)
+    } catch (e: any) {
+      setInventoryError(e?.response?.data?.error?.message || e?.message || 'inventory failed')
     } finally {
       setBusy(false)
     }
@@ -97,6 +117,7 @@ export default function App() {
     try {
       const data = await commitConversation(conversationId())
       setChat((c) => [...c, { role: 'assistant', text: `已生成单据：${data.result.doc_no}` }])
+      await onRefreshInventory()
     } finally {
       setBusy(false)
     }
@@ -252,8 +273,52 @@ export default function App() {
             {draft() ? JSON.stringify(draft(), null, 2) : '（暂无）'}
           </pre>
         </section>
+
+        <section class="lg:col-span-3 border border-white/10 rounded-xl bg-white/5 p-3">
+          <div class="flex items-center gap-2 mb-2">
+            <div class="font-medium">库存（on-hand）</div>
+            <button
+              class="ml-auto text-xs rounded-md px-2 py-1 bg-white/10 hover:bg-white/15"
+              disabled={!tokenReady() || busy()}
+              onClick={onRefreshInventory}
+            >
+              刷新
+            </button>
+          </div>
+          <Show when={inventoryError()}>
+            <div class="text-xs text-red-300 bg-red-500/10 border border-red-400/20 rounded-md px-2 py-1 mb-2">
+              {inventoryError()}
+            </div>
+          </Show>
+          <div class="overflow-auto rounded-lg bg-black/30 border border-white/10">
+            <table class="w-full text-sm">
+              <thead class="text-xs text-white/60">
+                <tr>
+                  <th class="text-left p-2">商品</th>
+                  <th class="text-right p-2">库存</th>
+                </tr>
+              </thead>
+              <tbody>
+                <For each={inventory()}>
+                  {(it) => (
+                    <tr class="border-t border-white/10">
+                      <td class="p-2">{it.product_name}</td>
+                      <td class="p-2 text-right tabular-nums">{it.on_hand_qty}</td>
+                    </tr>
+                  )}
+                </For>
+                <Show when={inventory().length === 0}>
+                  <tr class="border-t border-white/10">
+                    <td class="p-2 text-xs text-white/60" colSpan={2}>
+                      （暂无库存记录）
+                    </td>
+                  </tr>
+                </Show>
+              </tbody>
+            </table>
+          </div>
+        </section>
       </main>
     </div>
   )
 }
-

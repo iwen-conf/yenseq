@@ -19,6 +19,7 @@ import (
 	appRouter "cloudpsi-backend/internal/interfaces/rest/router"
 	authUC "cloudpsi-backend/internal/usecase/auth"
 	convUC "cloudpsi-backend/internal/usecase/conversation"
+	piUC "cloudpsi-backend/internal/usecase/purchaseinbound"
 	"github.com/gin-gonic/gin"
 	jwt "github.com/iwen-conf/utils-pkg/jwt"
 	"github.com/pelletier/go-toml/v2"
@@ -145,6 +146,7 @@ type Application struct {
 	Token  *jwt.TokenManager
 
 	Users repositories.UserRepository
+	Repos Repos
 
 	Engine *gin.Engine
 	Server *http.Server
@@ -186,12 +188,22 @@ func ProvideTokenManager(cfg *AppConfig) *jwt.TokenManager {
 }
 
 type Repos struct {
-	Users repositories.UserRepository
+	Users            repositories.UserRepository
+	Warehouses       repositories.WarehouseRepository
+	Products         repositories.ProductRepository
+	Suppliers        repositories.SupplierRepository
+	PurchaseInbounds repositories.PurchaseInboundRepository
+	StockMovements   repositories.StockMovementRepository
 }
 
 func ProvideRepositories(db *gorm.DB) Repos {
 	return Repos{
-		Users: repo.NewUserRepository(db),
+		Users:            repo.NewUserRepository(db),
+		Warehouses:       repo.NewWarehouseRepository(db),
+		Products:         repo.NewProductRepository(db),
+		Suppliers:        repo.NewSupplierRepository(db),
+		PurchaseInbounds: repo.NewPurchaseInboundRepository(db),
+		StockMovements:   repo.NewStockMovementRepository(db),
 	}
 }
 
@@ -208,9 +220,24 @@ func BuildApplication() (*Application, error) {
 	if srv, ok := authSvc.(*authUC.Service); ok {
 		srv.WithTokenManager(tm)
 	}
-	convSvc := convUC.NewService()
+	piSvc := piUC.NewService(db)
+	convSvc := convUC.NewService(piSvc)
 
-	ctrl := controllers.NewControllers(authSvc, convSvc, tm, db, controllers.Repos{Users: repos.Users})
+	ctrl := controllers.NewControllers(
+		authSvc,
+		convSvc,
+		piSvc,
+		tm,
+		db,
+		controllers.Repos{
+			Users:            repos.Users,
+			Warehouses:       repos.Warehouses,
+			Products:         repos.Products,
+			Suppliers:        repos.Suppliers,
+			PurchaseInbounds: repos.PurchaseInbounds,
+			StockMovements:   repos.StockMovements,
+		},
+	)
 
 	engine := gin.New()
 	engine.RedirectTrailingSlash = false
@@ -230,6 +257,7 @@ func BuildApplication() (*Application, error) {
 		DB:     db,
 		Token:  tm,
 		Users:  repos.Users,
+		Repos:  repos,
 		Engine: r,
 		Server: srv,
 	}, nil

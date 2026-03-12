@@ -13,5 +13,11 @@ func InitSchema(db *gorm.DB) error {
 	}
 	return db.AutoMigrate(
 		&entities.User{},
+		&entities.Warehouse{},
+		&entities.Product{},
+		&entities.Supplier{},
+		&entities.PurchaseInbound{},
+		&entities.PurchaseInboundLine{},
+		&entities.StockMovement{},
 	)
 }

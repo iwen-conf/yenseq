@@ -38,6 +38,8 @@ func (rm *Manager) SetupRoutes() *gin.Engine {
 	authed := api.Group("")
 	authed.Use(middlewares.RequireAuth())
 	routes.RegisterConversationRoutes(authed.Group("/conversations"), rm.controllers)
+	routes.RegisterPurchaseInboundRoutes(authed.Group("/purchase-inbounds"), rm.controllers)
+	routes.RegisterInventoryRoutes(authed, rm.controllers)
 
 	rm.engine.GET("/health", func(c *gin.Context) { c.JSON(http.StatusOK, gin.H{"status": "ok"}) })
 	rm.engine.GET("/ping", func(c *gin.Context) { c.JSON(http.StatusOK, gin.H{"message": "pong"}) })
