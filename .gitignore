@@ -1,0 +1,29 @@
+.DS_Store
+
+# Build artifacts
+dist/
+*.lpk
+
+# Go
+*.test
+*.out
+
+# SQLite / runtime data
+*.db
+*.db-shm
+*.db-wal
+
+# Node
+node_modules/
+npm-debug.log*
+pnpm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# IDE
+.vscode/
+.idea/
+
+# Env
+.env
+

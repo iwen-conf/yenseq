@@ -1,0 +1,84 @@
+package controllers
+
+import (
+	"cloudpsi-backend/internal/interfaces/rest/dto/responses"
+	"github.com/gin-gonic/gin"
+)
+
+func (c *Controllers) CreateConversation(ctx *gin.Context) {
+	userID := ctx.GetString("user_id")
+	conv, err := c.convService.CreateConversation(ctx, userID)
+	if err != nil {
+		switch err.Error() {
+		case "MISSING_USER":
+			responses.Unauthorized(ctx, "MISSING_USER", "缺少用户身份")
+		default:
+			responses.InternalServerError(ctx, "INTERNAL_SERVER_ERROR", "服务器内部错误")
+		}
+		return
+	}
+	responses.SuccessCreated(ctx, gin.H{"conversation_id": conv.ID})
+}
+
+func (c *Controllers) SendMessage(ctx *gin.Context) {
+	type body struct {
+		Text string `json:"text"`
+	}
+	var b body
+	if err := ctx.ShouldBindJSON(&b); err != nil {
+		responses.BadRequest(ctx, "INVALID_REQUEST_BODY", "请求体格式错误")
+		return
+	}
+	userID := ctx.GetString("user_id")
+	convID := ctx.Param("id")
+	reply, draft, err := c.convService.SendMessage(ctx, userID, convID, b.Text)
+	if err != nil {
+		switch err.Error() {
+		case "MISSING_CONVERSATION_ID":
+			responses.BadRequest(ctx, "MISSING_CONVERSATION_ID", "缺少会话ID")
+		case "CONVERSATION_NOT_FOUND":
+			responses.NotFound(ctx, "CONVERSATION_NOT_FOUND", "会话不存在")
+		case "CONVERSATION_FORBIDDEN":
+			responses.Forbidden(ctx, "CONVERSATION_FORBIDDEN", "无权限访问该会话")
+		default:
+			responses.InternalServerError(ctx, "INTERNAL_SERVER_ERROR", "服务器内部错误")
+		}
+		return
+	}
+	responses.Success(ctx, gin.H{"reply": reply, "draft": draft})
+}
+
+func (c *Controllers) CommitConversation(ctx *gin.Context) {
+	userID := ctx.GetString("user_id")
+	convID := ctx.Param("id")
+	res, err := c.convService.Commit(ctx, userID, convID)
+	if err != nil {
+		switch err.Error() {
+		case "CONVERSATION_NOT_FOUND":
+			responses.NotFound(ctx, "CONVERSATION_NOT_FOUND", "会话不存在")
+		case "CONVERSATION_FORBIDDEN":
+			responses.Forbidden(ctx, "CONVERSATION_FORBIDDEN", "无权限访问该会话")
+		default:
+			responses.InternalServerError(ctx, "INTERNAL_SERVER_ERROR", "服务器内部错误")
+		}
+		return
+	}
+	responses.Success(ctx, gin.H{"result": res})
+}
+
+func (c *Controllers) CancelConversation(ctx *gin.Context) {
+	userID := ctx.GetString("user_id")
+	convID := ctx.Param("id")
+	if err := c.convService.Cancel(ctx, userID, convID); err != nil {
+		switch err.Error() {
+		case "CONVERSATION_NOT_FOUND":
+			responses.NotFound(ctx, "CONVERSATION_NOT_FOUND", "会话不存在")
+		case "CONVERSATION_FORBIDDEN":
+			responses.Forbidden(ctx, "CONVERSATION_FORBIDDEN", "无权限访问该会话")
+		default:
+			responses.InternalServerError(ctx, "INTERNAL_SERVER_ERROR", "服务器内部错误")
+		}
+		return
+	}
+	responses.Success(ctx, gin.H{})
+}
