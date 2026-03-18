@@ -1,76 +1,37 @@
 import axios from 'axios'
 
 const API_BASE = import.meta.env.VITE_API_BASE_URL || '/api/v1'
-const USER_STORAGE_KEY = 'cloudpsi_user'
 
-export type UserProfile = {
+const ACCESS_TOKEN_KEY = 'cloudpsi_access_token'
+const REFRESH_TOKEN_KEY = 'cloudpsi_refresh_token'
+
+export type User = {
   id: string
+  status: string
   email: string
   nickname: string
   role: string
-  status?: string
-  created_at?: string
+  created_at: string
 }
 
-export type MemberUser = UserProfile
-
-export type AuthResult = {
-  access_token: string
-  refresh_token: string
-  user: UserProfile
-}
-
-export type ChatReply = {
+export type Reply = {
   type: string
   text: string
   options?: { id: string; label: string }[]
 }
 
-export type ConversationMessageResult = {
-  reply: ChatReply
-  draft: Record<string, unknown> | null
+export type Draft = {
+  intent: string
+  slots: Record<string, unknown>
+  lines: Record<string, unknown>[]
+  meta?: Record<string, unknown>
 }
 
 export type ConversationCommitResult = {
-  result: { doc_no: string }
-}
-
-export type DocumentKind = 'purchase' | 'sales' | 'count' | 'adjust'
-
-export type DocumentStatus = 'DRAFT' | 'PENDING_REVIEW' | 'COMPLETED' | 'CANCELED' | string
-
-export type DocumentLine = {
-  id: string
-  product_id: string
-  product_name: string
-  qty?: number
-  count_qty?: number
-  qty_delta?: number
-  snapshot_qty?: number
-  difference_qty?: number
-  unit_price_cents?: number
-}
-
-export type BusinessDocument = {
-  id: string
-  no: string
-  status: DocumentStatus
-  created_by?: string
-  created_at?: string
-  occurred_at?: string
-  remark?: string
-  supplier_name?: string
-  customer_name?: string
-  warehouse_name?: string
-  reason?: string
-  submitted_by?: string
-  submitted_at?: string
-  approved_by?: string
-  approved_at?: string
-  canceled_by?: string
-  canceled_at?: string
-  completed_at?: string
-  lines?: DocumentLine[]
+  doc_type: string
+  doc_id: string
+  doc_no: string
+  status: string
 }
 
 export type InventoryItem = {
@@ -95,6 +56,131 @@ export type StockMovement = {
   created_at: string
 }
 
+export type PurchaseInboundLine = {
+  id: string
+  purchase_inbound_id: string
+  product_id: string
+  product_name: string
+  qty: number
+  unit_price_cents: number
+  created_at: string
+}
+
+export type PurchaseInbound = {
+  id: string
+  no: string
+  status: string
+  supplier_id: string
+  supplier_name: string
+  warehouse_id: string
+  warehouse_name: string
+  occurred_at: string
+  remark: string
+  created_by: string
+  created_at: string
+  submitted_by: string
+  submitted_at: string
+  approved_by: string
+  approved_at: string
+  canceled_by: string
+  canceled_at: string
+  completed_at: string
+  lines?: PurchaseInboundLine[]
+}
+
+export type SalesOutboundLine = {
+  id: string
+  sales_outbound_id: string
+  product_id: string
+  product_name: string
+  qty: number
+  unit_price_cents: number
+  created_at: string
+}
+
+export type SalesOutbound = {
+  id: string
+  no: string
+  status: string
+  customer_id: string
+  customer_name: string
+  warehouse_id: string
+  warehouse_name: string
+  occurred_at: string
+  remark: string
+  created_by: string
+  created_at: string
+  submitted_by: string
+  submitted_at: string
+  approved_by: string
+  approved_at: string
+  canceled_by: string
+  canceled_at: string
+  completed_at: string
+  lines?: SalesOutboundLine[]
+}
+
+export type StockCountLine = {
+  id: string
+  stock_count_id: string
+  product_id: string
+  product_name: string
+  count_qty: number
+  snapshot_qty: number
+  difference_qty: number
+  created_at: string
+}
+
+export type StockCount = {
+  id: string
+  no: string
+  status: string
+  warehouse_id: string
+  warehouse_name: string
+  occurred_at: string
+  remark: string
+  created_by: string
+  created_at: string
+  submitted_by: string
+  submitted_at: string
+  approved_by: string
+  approved_at: string
+  canceled_by: string
+  canceled_at: string
+  completed_at: string
+  lines?: StockCountLine[]
+}
+
+export type StockAdjustLine = {
+  id: string
+  stock_adjust_id: string
+  product_id: string
+  product_name: string
+  qty_delta: number
+  created_at: string
+}
+
+export type StockAdjust = {
+  id: string
+  no: string
+  status: string
+  warehouse_id: string
+  warehouse_name: string
+  reason: string
+  occurred_at: string
+  remark: string
+  created_by: string
+  created_at: string
+  submitted_by: string
+  submitted_at: string
+  approved_by: string
+  approved_at: string
+  canceled_by: string
+  canceled_at: string
+  completed_at: string
+  lines?: StockAdjustLine[]
+}
+
 export type AuditLog = {
   id: string
   action: string
@@ -106,417 +192,377 @@ export type AuditLog = {
   created_at: string
 }
 
-export type SettlementEntry = {
+export type SettlementLedger = {
   id: string
-  direction: 'RECEIVABLE' | 'PAYABLE'
+  direction: string
+  counterparty_type: string
+  counterparty_id: string
   counterparty_name: string
-  document_id: string
-  document_no: string
-  total_cents: number
-  settled_cents: number
-  balance_cents: number
-  occurred_at: string
+  source_doc_type: string
+  source_doc_id: string
+  source_doc_no: string
+  currency: string
+  amount_due_cents: number
+  amount_settled_cents: number
+  amount_outstanding_cents: number
   status: string
+  occurred_at: string
+  last_settled_at: string
+  created_by: string
+  created_at: string
+  updated_at: string
 }
 
-export type PaymentRecord = {
+export type SettlementTransaction = {
   id: string
-  direction: 'IN' | 'OUT'
-  counterparty_name: string
+  ledger_id: string
+  direction: string
+  idempotency_key?: string | null
   amount_cents: number
   occurred_at: string
-  status: string
-  ledger_id?: string
-  document_no?: string
-  remark?: string
+  remark: string
+  created_by: string
+  created_at: string
 }
 
-export type SettlementSummary = {
-  receivable_cents: number
-  payable_cents: number
-  received_cents: number
-  paid_cents: number
-  net_cash_cents: number
+export type CounterpartySummary = {
+  counterparty_id: string
+  counterparty_name: string
+  open_ledger_count: number
+  amount_due_cents: number
+  amount_settled_cents: number
+  amount_outstanding_cents: number
 }
 
-export type SettlementSnapshot = {
-  source: 'api' | 'derived'
-  summary: SettlementSummary
-  receivables: SettlementEntry[]
-  payables: SettlementEntry[]
-  payments: PaymentRecord[]
-}
-
-const documentPathMap: Record<DocumentKind, string> = {
-  purchase: '/purchase-inbounds',
-  sales: '/sales-outbounds',
-  count: '/stock-counts',
-  adjust: '/stock-adjusts',
-}
-
-export function getAccessToken() {
-  return localStorage.getItem('cloudpsi_access_token') || ''
-}
-
-export function getRefreshToken() {
-  return localStorage.getItem('cloudpsi_refresh_token') || ''
-}
-
-export function setTokens(access: string, refresh: string) {
-  localStorage.setItem('cloudpsi_access_token', access)
-  localStorage.setItem('cloudpsi_refresh_token', refresh)
-}
-
-export function clearTokens() {
-  localStorage.removeItem('cloudpsi_access_token')
-  localStorage.removeItem('cloudpsi_refresh_token')
-}
-
-export function getStoredUser() {
-  const raw = localStorage.getItem(USER_STORAGE_KEY)
-  if (!raw) return null
-  try {
-    return JSON.parse(raw) as UserProfile
-  } catch {
-    localStorage.removeItem(USER_STORAGE_KEY)
-    return null
+type Envelope<T> = {
+  success: boolean
+  code: string
+  message?: string
+  data: T
+  error?: {
+    code: string
+    message: string
   }
 }
 
-export function setStoredUser(user: UserProfile) {
-  localStorage.setItem(USER_STORAGE_KEY, JSON.stringify(user))
-}
-
-export function clearStoredUser() {
-  localStorage.removeItem(USER_STORAGE_KEY)
+type AuthResponse = {
+  access_token: string
+  refresh_token: string
+  access_token_expires: number
+  refresh_token_expires: number
+  user: User
 }
 
 export const api = axios.create({
   baseURL: API_BASE,
-  timeout: 10000,
+  timeout: 15000,
 })
 
 api.interceptors.request.use((config) => {
   const token = getAccessToken()
-  if (token) config.headers.Authorization = `Bearer ${token}`
+  if (token) {
+    config.headers.Authorization = `Bearer ${token}`
+  }
   return config
 })
 
-api.interceptors.response.use(
-  (response) => response,
-  (error: unknown) => Promise.reject(new Error(extractErrorMessage(error))),
-)
-
-function unwrapData<T>(value: unknown): T {
-  const payload = value as { data?: T } | T
-  if (
-    payload &&
-    typeof payload === 'object' &&
-    'data' in payload &&
-    (payload as { data?: T }).data !== undefined
-  ) {
-    return (payload as { data: T }).data
-  }
-  return payload as T
+function unwrap<T>(data: Envelope<T>) {
+  return data.data
 }
 
-function extractErrorMessage(error: unknown) {
-  if (error instanceof Error && !axios.isAxiosError(error)) {
-    return error.message
+export function getErrorMessage(error: unknown, fallback = '请求失败') {
+  const axiosError = error as {
+    response?: { data?: { error?: { message?: string }; message?: string } }
+    message?: string
   }
-  if (axios.isAxiosError(error)) {
-    const payload = error.response?.data as
-      | { error?: { message?: string }; message?: string }
-      | undefined
-    return payload?.error?.message || payload?.message || error.message || '请求失败'
-  }
-  return '请求失败'
+  return (
+    axiosError?.response?.data?.error?.message ||
+    axiosError?.response?.data?.message ||
+    axiosError?.message ||
+    fallback
+  )
 }
 
-function isFallbackEligible(status: number | undefined) {
-  return status === 403 || status === 404 || status === 405 || status === 501
+export function getAccessToken() {
+  return localStorage.getItem(ACCESS_TOKEN_KEY) || ''
 }
 
-async function tryGetFirst<T>(paths: string[]): Promise<T | null> {
-  for (const path of paths) {
-    try {
-      const res = await api.get(path)
-      return unwrapData<T>(res.data)
-    } catch (error: unknown) {
-      if (axios.isAxiosError(error) && isFallbackEligible(error.response?.status)) {
-        continue
-      }
-      throw error
-    }
-  }
-  return null
+export function getRefreshToken() {
+  return localStorage.getItem(REFRESH_TOKEN_KEY) || ''
 }
 
-function sumDocumentAmount(lines: DocumentLine[] | undefined) {
-  if (!lines || lines.length === 0) return 0
-  return lines.reduce((acc, line) => {
-    const qty = Number(line.qty ?? 0)
-    const unit = Number(line.unit_price_cents ?? 0)
-    return acc + qty * unit
-  }, 0)
+export function setTokens(access: string, refresh: string) {
+  localStorage.setItem(ACCESS_TOKEN_KEY, access)
+  localStorage.setItem(REFRESH_TOKEN_KEY, refresh)
+}
+
+export function clearTokens() {
+  localStorage.removeItem(ACCESS_TOKEN_KEY)
+  localStorage.removeItem(REFRESH_TOKEN_KEY)
 }
 
 export async function register(email: string, password: string, nickname: string) {
-  const res = await api.post('/auth/register', { email, password, nickname })
-  return unwrapData<AuthResult>(res.data)
+  const res = await api.post<Envelope<AuthResponse>>('/auth/register', { email, password, nickname })
+  return unwrap(res.data)
 }
 
 export async function login(email: string, password: string) {
-  const res = await api.post('/auth/login', { email, password })
-  return unwrapData<AuthResult>(res.data)
+  const res = await api.post<Envelope<AuthResponse>>('/auth/login', { email, password })
+  return unwrap(res.data)
 }
 
-export async function getCurrentUser() {
-  const res = await api.get('/me')
-  return unwrapData<UserProfile>(res.data)
+export async function getMe() {
+  const res = await api.get<Envelope<User>>('/me')
+  return unwrap(res.data)
+}
+
+export async function listUsers(keyword = '') {
+  const res = await api.get<Envelope<{ items: User[] }>>('/users', { params: { keyword } })
+  return unwrap(res.data).items
+}
+
+export async function updateUserRole(id: string, role: string) {
+  const res = await api.patch<Envelope<User>>(`/users/${id}/role`, { role })
+  return unwrap(res.data)
 }
 
 export async function createConversation() {
-  const res = await api.post('/conversations', {})
-  return unwrapData<{ conversation_id: string }>(res.data)
+  const res = await api.post<Envelope<{ conversation_id: string }>>('/conversations', {})
+  return unwrap(res.data)
 }
 
 export async function sendMessage(conversationId: string, text: string) {
-  const res = await api.post(`/conversations/${conversationId}/messages`, { text })
-  return unwrapData<ConversationMessageResult>(res.data)
+  const res = await api.post<Envelope<{ reply: Reply; draft: Draft }>>(`/conversations/${conversationId}/messages`, { text })
+  return unwrap(res.data)
 }
 
 export async function commitConversation(conversationId: string) {
-  const res = await api.post(`/conversations/${conversationId}/actions/commit`, {})
-  return unwrapData<ConversationCommitResult>(res.data)
+  const res = await api.post<Envelope<{ result: ConversationCommitResult }>>(`/conversations/${conversationId}/actions/commit`, {})
+  return unwrap(res.data).result
 }
 
 export async function cancelConversation(conversationId: string) {
-  const res = await api.post(`/conversations/${conversationId}/actions/cancel`, {})
-  return unwrapData<Record<string, never>>(res.data)
+  const res = await api.post<Envelope<Record<string, never>>>(`/conversations/${conversationId}/actions/cancel`, {})
+  return unwrap(res.data)
 }
 
-export async function getInventory(keyword?: string) {
-  const res = await api.get('/inventory', { params: { keyword: keyword || '' } })
-  return unwrapData<{ warehouse_id: string; items: InventoryItem[] }>(res.data)
-}
-
-export async function listDocuments(kind: DocumentKind, status = '') {
-  const path = documentPathMap[kind]
-  const res = await api.get(path, { params: { status } })
-  return unwrapData<{ items: BusinessDocument[] }>(res.data)
-}
-
-export async function getDocument(kind: DocumentKind, id: string) {
-  const path = documentPathMap[kind]
-  const res = await api.get(`${path}/${id}`)
-  return unwrapData<BusinessDocument>(res.data)
-}
-
-export async function runDocumentAction(kind: DocumentKind, id: string, action: 'submit' | 'approve' | 'cancel') {
-  const path = documentPathMap[kind]
-  const res = await api.post(`${path}/${id}/${action}`, {})
-  return unwrapData<BusinessDocument>(res.data)
-}
-
-export async function getStockMovements(limit = 200, productID = '') {
-  const res = await api.get('/stock-movements', { params: { limit, product_id: productID } })
-  return unwrapData<{ items: StockMovement[] }>(res.data)
-}
-
-export async function listAuditLogs(params: { docType?: string; docID?: string; actorID?: string; limit?: number }) {
-  const res = await api.get('/audit-logs', {
-    params: {
-      doc_type: params.docType || '',
-      doc_id: params.docID || '',
-      actor_id: params.actorID || '',
-      limit: params.limit || 100,
-    },
+export async function getInventory(keyword = '') {
+  const res = await api.get<Envelope<{ warehouse_id: string; items: InventoryItem[] }>>('/inventory', {
+    params: { keyword: keyword || undefined },
   })
-  return unwrapData<{ items: AuditLog[] }>(res.data)
+  return unwrap(res.data)
 }
 
-export async function listMembers(keyword = '', limit = 100) {
-  const res = await api.get('/users', { params: { keyword, limit } })
-  return unwrapData<{ items: MemberUser[] }>(res.data)
-}
-
-export async function updateMemberRole(id: string, role: string) {
-  const res = await api.patch(`/users/${id}/role`, { role })
-  return unwrapData<MemberUser>(res.data)
-}
-
-function asItemArray<T>(value: unknown): T[] {
-  if (Array.isArray(value)) return value as T[]
-  if (value && typeof value === 'object' && Array.isArray((value as { items?: T[] }).items)) {
-    return (value as { items: T[] }).items
-  }
-  return []
-}
-
-function asSettlementEntries(
-  value: unknown,
-  direction: 'RECEIVABLE' | 'PAYABLE',
-): SettlementEntry[] {
-  return asItemArray<Record<string, unknown>>(value).map((item, idx) => {
-    const row = (item || {}) as Record<string, unknown>
-    const total = Number(row.total_cents ?? row.amount_due_cents ?? row.amount_cents ?? 0)
-    const settled = Number(row.settled_cents ?? row.amount_settled_cents ?? row.paid_cents ?? 0)
-    return {
-      id: String(row.id ?? `${direction.toLowerCase()}-${idx}`),
-      direction,
-      counterparty_name: String(row.counterparty_name ?? row.name ?? '-'),
-      document_id: String(row.document_id ?? row.doc_id ?? row.source_doc_id ?? ''),
-      document_no: String(row.document_no ?? row.doc_no ?? row.source_doc_no ?? '-'),
-      total_cents: total,
-      settled_cents: settled,
-      balance_cents: Number(row.balance_cents ?? row.amount_outstanding_cents ?? total - settled),
-      occurred_at: String(row.occurred_at ?? row.created_at ?? ''),
-      status: String(row.status ?? 'OPEN'),
-    }
+export async function getStockMovements(limit = 100, productId = '') {
+  const res = await api.get<Envelope<{ items: StockMovement[] }>>('/stock-movements', {
+    params: { limit, product_id: productId || undefined },
   })
+  return unwrap(res.data).items
 }
 
-function asPayments(value: unknown, ledgers: SettlementEntry[]): PaymentRecord[] {
-  const ledgerIndex = new Map(ledgers.map((entry) => [entry.id, entry]))
-  return asItemArray<Record<string, unknown>>(value).map((item, idx) => {
-    const row = (item || {}) as Record<string, unknown>
-    const rawDirection = String(row.direction ?? row.type ?? 'IN').toUpperCase()
-    const direction: 'IN' | 'OUT' =
-      rawDirection === 'PAYMENT' || rawDirection === 'OUT' ? 'OUT' : 'IN'
-    const ledgerID = row.ledger_id ? String(row.ledger_id) : undefined
-    const ledger = ledgerID ? ledgerIndex.get(ledgerID) : undefined
-    return {
-      id: String(row.id ?? `payment-${idx}`),
-      direction,
-      counterparty_name: String(row.counterparty_name ?? ledger?.counterparty_name ?? row.name ?? '-'),
-      amount_cents: Number(row.amount_cents ?? 0),
-      occurred_at: String(row.occurred_at ?? row.created_at ?? ''),
-      status: String(row.status ?? 'POSTED'),
-      ledger_id: ledgerID,
-      document_no: row.document_no ? String(row.document_no) : ledger?.document_no,
-      remark: row.remark ? String(row.remark) : undefined,
-    }
+export async function listPurchaseInbounds(status = '') {
+  const res = await api.get<Envelope<{ items: PurchaseInbound[] }>>('/purchase-inbounds', {
+    params: { status: status || undefined },
   })
+  return unwrap(res.data).items
 }
 
-async function buildDerivedSettlementSnapshot(): Promise<SettlementSnapshot> {
-  const [sales, purchase] = await Promise.all([
-    listDocuments('sales').then((r) => r.items).catch(() => [] as BusinessDocument[]),
-    listDocuments('purchase').then((r) => r.items).catch(() => [] as BusinessDocument[]),
-  ])
-
-  const receivables: SettlementEntry[] = sales
-    .filter((doc) => doc.status === 'COMPLETED')
-    .map((doc) => {
-      const total = sumDocumentAmount(doc.lines)
-      return {
-        id: `recv-${doc.id}`,
-        direction: 'RECEIVABLE',
-        counterparty_name: doc.customer_name || '-',
-        document_id: doc.id,
-        document_no: doc.no,
-        total_cents: total,
-        settled_cents: 0,
-        balance_cents: total,
-        occurred_at: doc.occurred_at || doc.created_at || '',
-        status: 'OPEN',
-      }
-    })
-
-  const payables: SettlementEntry[] = purchase
-    .filter((doc) => doc.status === 'COMPLETED')
-    .map((doc) => {
-      const total = sumDocumentAmount(doc.lines)
-      return {
-        id: `pay-${doc.id}`,
-        direction: 'PAYABLE',
-        counterparty_name: doc.supplier_name || '-',
-        document_id: doc.id,
-        document_no: doc.no,
-        total_cents: total,
-        settled_cents: 0,
-        balance_cents: total,
-        occurred_at: doc.occurred_at || doc.created_at || '',
-        status: 'OPEN',
-      }
-    })
-
-  const receivableTotal = receivables.reduce((acc, item) => acc + item.balance_cents, 0)
-  const payableTotal = payables.reduce((acc, item) => acc + item.balance_cents, 0)
-
-  return {
-    source: 'derived',
-    summary: {
-      receivable_cents: receivableTotal,
-      payable_cents: payableTotal,
-      received_cents: 0,
-      paid_cents: 0,
-      net_cash_cents: 0,
-    },
-    receivables,
-    payables,
-    payments: [],
-  }
+export async function getPurchaseInbound(id: string) {
+  const res = await api.get<Envelope<PurchaseInbound>>(`/purchase-inbounds/${id}`)
+  return unwrap(res.data)
 }
 
-export async function getSettlementSnapshot(): Promise<SettlementSnapshot> {
-  const [receivableRaw, payableRaw, paymentRaw] = await Promise.all([
-    tryGetFirst<unknown>(['/settlements/receivables']),
-    tryGetFirst<unknown>(['/settlements/payables']),
-    tryGetFirst<unknown>(['/settlements/transactions']),
-  ])
-
-  const receivables = asSettlementEntries(receivableRaw, 'RECEIVABLE')
-  const payables = asSettlementEntries(payableRaw, 'PAYABLE')
-  const payments = asPayments(paymentRaw, [...receivables, ...payables])
-
-  if (receivableRaw !== null || payableRaw !== null || paymentRaw !== null) {
-    const received = payments
-      .filter((item) => item.direction === 'IN')
-      .reduce((sum, item) => sum + item.amount_cents, 0)
-    const paid = payments
-      .filter((item) => item.direction === 'OUT')
-      .reduce((sum, item) => sum + item.amount_cents, 0)
-    return {
-      source: 'api',
-      summary: {
-        receivable_cents: receivables.reduce((sum, item) => sum + item.balance_cents, 0),
-        payable_cents: payables.reduce((sum, item) => sum + item.balance_cents, 0),
-        received_cents: received,
-        paid_cents: paid,
-        net_cash_cents: received - paid,
-      },
-      receivables,
-      payables,
-      payments,
-    }
-  }
-
-  return buildDerivedSettlementSnapshot()
+export async function createPurchaseInbound(payload: {
+  supplier_name: string
+  remark?: string
+  occurred_at?: string
+  lines: Array<{ product_name: string; qty: number; unit_price_cents: number }>
+}) {
+  const res = await api.post<Envelope<PurchaseInbound>>('/purchase-inbounds', payload)
+  return unwrap(res.data)
 }
 
-function buildIdempotencyKey(prefix: string) {
-  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
-    return `${prefix}-${crypto.randomUUID()}`
-  }
-  return `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`
+export async function submitPurchaseInbound(id: string) {
+  const res = await api.post<Envelope<PurchaseInbound>>(`/purchase-inbounds/${id}/submit`, {})
+  return unwrap(res.data)
 }
 
-export async function registerReceipt(ledgerID: string, payload: { amount_cents: number; occurred_at?: string; remark?: string }) {
-  const res = await api.post(
-    `/settlements/receivables/${ledgerID}/receipts`,
-    payload,
-    { headers: { 'Idempotency-Key': buildIdempotencyKey(`receipt-${ledgerID}`) } },
+export async function approvePurchaseInbound(id: string) {
+  const res = await api.post<Envelope<PurchaseInbound>>(`/purchase-inbounds/${id}/approve`, {})
+  return unwrap(res.data)
+}
+
+export async function cancelPurchaseInbound(id: string) {
+  const res = await api.post<Envelope<PurchaseInbound>>(`/purchase-inbounds/${id}/cancel`, {})
+  return unwrap(res.data)
+}
+
+export async function listSalesOutbounds(status = '') {
+  const res = await api.get<Envelope<{ items: SalesOutbound[] }>>('/sales-outbounds', {
+    params: { status: status || undefined },
+  })
+  return unwrap(res.data).items
+}
+
+export async function getSalesOutbound(id: string) {
+  const res = await api.get<Envelope<SalesOutbound>>(`/sales-outbounds/${id}`)
+  return unwrap(res.data)
+}
+
+export async function createSalesOutbound(payload: {
+  customer_name: string
+  remark?: string
+  occurred_at?: string
+  lines: Array<{ product_name: string; qty: number; unit_price_cents: number }>
+}) {
+  const res = await api.post<Envelope<SalesOutbound>>('/sales-outbounds', payload)
+  return unwrap(res.data)
+}
+
+export async function submitSalesOutbound(id: string) {
+  const res = await api.post<Envelope<SalesOutbound>>(`/sales-outbounds/${id}/submit`, {})
+  return unwrap(res.data)
+}
+
+export async function approveSalesOutbound(id: string) {
+  const res = await api.post<Envelope<SalesOutbound>>(`/sales-outbounds/${id}/approve`, {})
+  return unwrap(res.data)
+}
+
+export async function cancelSalesOutbound(id: string) {
+  const res = await api.post<Envelope<SalesOutbound>>(`/sales-outbounds/${id}/cancel`, {})
+  return unwrap(res.data)
+}
+
+export async function listStockCounts(status = '') {
+  const res = await api.get<Envelope<{ items: StockCount[] }>>('/stock-counts', {
+    params: { status: status || undefined },
+  })
+  return unwrap(res.data).items
+}
+
+export async function getStockCount(id: string) {
+  const res = await api.get<Envelope<StockCount>>(`/stock-counts/${id}`)
+  return unwrap(res.data)
+}
+
+export async function createStockCount(payload: {
+  remark?: string
+  occurred_at?: string
+  lines: Array<{ product_name: string; count_qty: number }>
+}) {
+  const res = await api.post<Envelope<StockCount>>('/stock-counts', payload)
+  return unwrap(res.data)
+}
+
+export async function submitStockCount(id: string) {
+  const res = await api.post<Envelope<StockCount>>(`/stock-counts/${id}/submit`, {})
+  return unwrap(res.data)
+}
+
+export async function approveStockCount(id: string) {
+  const res = await api.post<Envelope<StockCount>>(`/stock-counts/${id}/approve`, {})
+  return unwrap(res.data)
+}
+
+export async function cancelStockCount(id: string) {
+  const res = await api.post<Envelope<StockCount>>(`/stock-counts/${id}/cancel`, {})
+  return unwrap(res.data)
+}
+
+export async function listStockAdjusts(status = '') {
+  const res = await api.get<Envelope<{ items: StockAdjust[] }>>('/stock-adjusts', {
+    params: { status: status || undefined },
+  })
+  return unwrap(res.data).items
+}
+
+export async function getStockAdjust(id: string) {
+  const res = await api.get<Envelope<StockAdjust>>(`/stock-adjusts/${id}`)
+  return unwrap(res.data)
+}
+
+export async function createStockAdjust(payload: {
+  reason: string
+  remark?: string
+  occurred_at?: string
+  lines: Array<{ product_name: string; qty_delta: number }>
+}) {
+  const res = await api.post<Envelope<StockAdjust>>('/stock-adjusts', payload)
+  return unwrap(res.data)
+}
+
+export async function submitStockAdjust(id: string) {
+  const res = await api.post<Envelope<StockAdjust>>(`/stock-adjusts/${id}/submit`, {})
+  return unwrap(res.data)
+}
+
+export async function approveStockAdjust(id: string) {
+  const res = await api.post<Envelope<StockAdjust>>(`/stock-adjusts/${id}/approve`, {})
+  return unwrap(res.data)
+}
+
+export async function cancelStockAdjust(id: string) {
+  const res = await api.post<Envelope<StockAdjust>>(`/stock-adjusts/${id}/cancel`, {})
+  return unwrap(res.data)
+}
+
+export async function listAuditLogs(docType = '') {
+  const res = await api.get<Envelope<{ items: AuditLog[] }>>('/audit-logs', {
+    params: { doc_type: docType || undefined },
+  })
+  return unwrap(res.data).items
+}
+
+export async function listReceivables(status = '') {
+  const res = await api.get<Envelope<{ items: SettlementLedger[] }>>('/settlements/receivables', {
+    params: { status: status || undefined },
+  })
+  return unwrap(res.data).items
+}
+
+export async function listPayables(status = '') {
+  const res = await api.get<Envelope<{ items: SettlementLedger[] }>>('/settlements/payables', {
+    params: { status: status || undefined },
+  })
+  return unwrap(res.data).items
+}
+
+export async function listSettlementTransactions(ledgerId: string) {
+  const res = await api.get<Envelope<{ items: SettlementTransaction[] }>>('/settlements/transactions', {
+    params: { ledger_id: ledgerId },
+  })
+  return unwrap(res.data).items
+}
+
+export async function registerReceipt(ledgerId: string, amountCents: number, remark: string) {
+  const res = await api.post<Envelope<{ ledger: SettlementLedger; transaction: SettlementTransaction }>>(
+    `/settlements/receivables/${ledgerId}/receipts`,
+    { amount_cents: amountCents, remark },
+    { headers: { 'Idempotency-Key': crypto.randomUUID() } },
   )
-  return unwrapData<{ ledger: SettlementEntry; transaction: PaymentRecord }>(res.data)
+  return unwrap(res.data)
 }
 
-export async function registerPayment(ledgerID: string, payload: { amount_cents: number; occurred_at?: string; remark?: string }) {
-  const res = await api.post(
-    `/settlements/payables/${ledgerID}/payments`,
-    payload,
-    { headers: { 'Idempotency-Key': buildIdempotencyKey(`payment-${ledgerID}`) } },
+export async function registerPayment(ledgerId: string, amountCents: number, remark: string) {
+  const res = await api.post<Envelope<{ ledger: SettlementLedger; transaction: SettlementTransaction }>>(
+    `/settlements/payables/${ledgerId}/payments`,
+    { amount_cents: amountCents, remark },
+    { headers: { 'Idempotency-Key': crypto.randomUUID() } },
   )
-  return unwrapData<{ ledger: SettlementEntry; transaction: PaymentRecord }>(res.data)
+  return unwrap(res.data)
+}
+
+export async function listCustomerReconciliation(keyword = '') {
+  const res = await api.get<Envelope<{ items: CounterpartySummary[] }>>('/settlements/reconciliations/customers', {
+    params: { keyword: keyword || undefined },
+  })
+  return unwrap(res.data).items
+}
+
+export async function listSupplierReconciliation(keyword = '') {
+  const res = await api.get<Envelope<{ items: CounterpartySummary[] }>>('/settlements/reconciliations/suppliers', {
+    params: { keyword: keyword || undefined },
+  })
+  return unwrap(res.data).items
 }

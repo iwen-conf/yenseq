@@ -233,7 +233,7 @@ func BuildApplication() (*Application, error) {
 	auditSvc := auditUC.NewService(db)
 	settlementSvc := setUC.NewService(db)
 	userAdminSvc := useradminUC.NewService(repos.Users)
-	convSvc := convUC.NewService(piSvc)
+	convSvc := convUC.NewService(piSvc, soSvc, scSvc, saSvc)
 
 	ctrl := controllers.NewControllers(
 		authSvc,

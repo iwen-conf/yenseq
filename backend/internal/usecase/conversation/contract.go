@@ -32,5 +32,8 @@ type Draft struct {
 }
 
 type CommitResult struct {
-	DocNo string `json:"doc_no"`
+	DocType string `json:"doc_type"`
+	DocID   string `json:"doc_id"`
+	DocNo   string `json:"doc_no"`
+	Status  string `json:"status"`
 }
