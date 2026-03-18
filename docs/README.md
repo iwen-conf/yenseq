@@ -11,6 +11,7 @@
 5. `api.md`：接口约定（决定“前后端怎么对接”）
 6. `permissions.md`：权限模型（决定“谁能做什么”）
 7. `roadmap.md`：里程碑拆分（决定“先做哪条链路”）
+8. `release-prep/v0.4-lite.md`：提审摘要与演示路径（决定“reviewer 先看什么”）
 
 ## 文档约定
 

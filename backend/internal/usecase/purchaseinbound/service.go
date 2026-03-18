@@ -3,20 +3,16 @@ package purchaseinbound
 import (
 	"context"
 	"errors"
-	"fmt"
 	"strings"
 	"time"
 
 	"cloudpsi-backend/internal/domain/entities"
+	"cloudpsi-backend/internal/usecase/shared"
 	"github.com/google/uuid"
 	"gorm.io/gorm"
 )
 
-const (
-	defaultWarehouseName = "默认仓库"
-
-	docStatusCompleted = "COMPLETED"
-)
+const docType = "PurchaseInbound"
 
 type Service struct {
 	db *gorm.DB
@@ -26,7 +22,7 @@ func NewService(db *gorm.DB) Contract {
 	return &Service{db: db}
 }
 
-func (s *Service) CreateCompleted(ctx context.Context, p CreateCompletedParams) (*Result, error) {
+func (s *Service) CreateDraft(ctx context.Context, p CreateDraftParams) (*entities.PurchaseInbound, error) {
 	if s.db == nil {
 		return nil, errors.New("nil db")
 	}
@@ -53,165 +49,250 @@ func (s *Service) CreateCompleted(ctx context.Context, p CreateCompletedParams) 
 		occurredAt = p.OccurredAt.UTC()
 	}
 
-	var out *Result
+	var doc *entities.PurchaseInbound
 	err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
-		warehouse, err := ensureDefaultWarehouse(tx)
+		warehouse, err := shared.EnsureDefaultWarehouse(tx)
 		if err != nil {
 			return err
 		}
-		supplier, err := getOrCreateSupplier(tx, strings.TrimSpace(p.SupplierName))
+		supplier, err := shared.GetOrCreateSupplier(tx, p.SupplierName)
 		if err != nil {
 			return err
 		}
 
-		docID := uuid.NewString()
-		docNo := generateDocNo("PI", occurredAt)
 		now := time.Now().UTC()
-
-		doc := &entities.PurchaseInbound{
-			ID:          docID,
-			No:          docNo,
-			Status:      docStatusCompleted,
-			SupplierID:  supplier.ID,
-			WarehouseID: warehouse.ID,
-			OccurredAt:  occurredAt,
-			Remark:      strings.TrimSpace(p.Remark),
-			CreatedBy:   p.CreatedBy,
-			CreatedAt:   now,
-			CompletedAt: now,
+		docID := uuid.NewString()
+		doc = &entities.PurchaseInbound{
+			ID:            docID,
+			No:            shared.GenerateDocNo("PI", occurredAt),
+			Status:        shared.DocStatusDraft,
+			SupplierID:    supplier.ID,
+			SupplierName:  supplier.Name,
+			WarehouseID:   warehouse.ID,
+			WarehouseName: warehouse.Name,
+			OccurredAt:    occurredAt,
+			Remark:        strings.TrimSpace(p.Remark),
+			CreatedBy:     p.CreatedBy,
+			CreatedAt:     now,
 		}
 		if err := tx.Create(doc).Error; err != nil {
 			return err
 		}
 
 		lines := make([]entities.PurchaseInboundLine, 0, len(p.Lines))
-		movements := make([]entities.StockMovement, 0, len(p.Lines))
-		resultLines := make([]ResultLine, 0, len(p.Lines))
-
 		for _, ln := range p.Lines {
-			productName := strings.TrimSpace(ln.ProductName)
-			product, err := getOrCreateProduct(tx, productName)
+			product, err := shared.GetOrCreateProduct(tx, ln.ProductName)
 			if err != nil {
 				return err
 			}
-
-			line := entities.PurchaseInboundLine{
+			lines = append(lines, entities.PurchaseInboundLine{
 				ID:                uuid.NewString(),
-				PurchaseInboundID: docID,
+				PurchaseInboundID: doc.ID,
 				ProductID:         product.ID,
+				ProductName:       product.Name,
 				Qty:               ln.Qty,
 				UnitPriceCents:    ln.UnitPriceCents,
 				CreatedAt:         now,
-			}
-			lines = append(lines, line)
-
-			movements = append(movements, entities.StockMovement{
-				ID:            uuid.NewString(),
-				MovementType:  "INBOUND_PURCHASE",
-				WarehouseID:   warehouse.ID,
-				ProductID:     product.ID,
-				QtyDelta:      ln.Qty,
-				UnitCostCents: ln.UnitPriceCents,
-				DocType:       "PurchaseInbound",
-				DocID:         docID,
-				DocNo:         docNo,
-				OccurredAt:    occurredAt,
-				CreatedBy:     p.CreatedBy,
-				CreatedAt:     now,
-			})
-
-			resultLines = append(resultLines, ResultLine{
-				ProductID:      product.ID,
-				ProductName:    product.Name,
-				Qty:            ln.Qty,
-				UnitPriceCents: ln.UnitPriceCents,
 			})
 		}
-
 		if err := tx.Create(&lines).Error; err != nil {
 			return err
 		}
-		if err := tx.Create(&movements).Error; err != nil {
-			return err
-		}
+		doc.Lines = lines
 
-		out = &Result{
-			PurchaseInboundID: docID,
-			No:                docNo,
-			Status:            doc.Status,
-			WarehouseID:       warehouse.ID,
-			SupplierID:        supplier.ID,
-			OccurredAt:        occurredAt,
-			Lines:             resultLines,
-		}
-		return nil
+		return shared.WriteAuditLog(tx, "purchase_inbound.created", docType, doc.ID, doc.No, p.CreatedBy, map[string]any{
+			"status":        doc.Status,
+			"supplier_name": doc.SupplierName,
+			"line_count":    len(lines),
+		})
 	})
 	if err != nil {
 		return nil, err
 	}
-	return out, nil
+	return doc, nil
 }
 
-func ensureDefaultWarehouse(tx *gorm.DB) (*entities.Warehouse, error) {
-	var wh entities.Warehouse
-	err := tx.First(&wh, "name = ?", defaultWarehouseName).Error
-	if err == nil {
-		return &wh, nil
-	}
-	if !errors.Is(err, gorm.ErrRecordNotFound) {
-		return nil, err
-	}
-
-	now := time.Now().UTC()
-	wh = entities.Warehouse{
-		ID:        "wh_default",
-		Status:    "active",
-		Name:      defaultWarehouseName,
-		CreatedAt: now,
-	}
-	if err := tx.Create(&wh).Error; err != nil {
-		return nil, err
-	}
-	return &wh, nil
+func (s *Service) Submit(ctx context.Context, documentID, actorID string) (*entities.PurchaseInbound, error) {
+	return s.transition(ctx, documentID, actorID, shared.DocStatusDraft, shared.DocStatusPendingReview, "purchase_inbound.submitted", func(doc *entities.PurchaseInbound) {
+		doc.SubmittedBy = actorID
+		doc.SubmittedAt = time.Now().UTC()
+	})
 }
 
-func getOrCreateSupplier(tx *gorm.DB, name string) (*entities.Supplier, error) {
-	var s entities.Supplier
-	err := tx.First(&s, "name = ?", name).Error
-	if err == nil {
-		return &s, nil
+func (s *Service) Approve(ctx context.Context, documentID, actorID string) (*entities.PurchaseInbound, error) {
+	if s.db == nil {
+		return nil, errors.New("nil db")
 	}
-	if !errors.Is(err, gorm.ErrRecordNotFound) {
+	var doc entities.PurchaseInbound
+	err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		if err := tx.Preload("Lines").First(&doc, "id = ?", documentID).Error; err != nil {
+			if errors.Is(err, gorm.ErrRecordNotFound) {
+				return errors.New("NOT_FOUND")
+			}
+			return err
+		}
+		if doc.Status != shared.DocStatusPendingReview {
+			return errors.New("INVALID_STATUS")
+		}
+
+		now := time.Now().UTC()
+		movements := make([]entities.StockMovement, 0, len(doc.Lines))
+		var amountDueCents int64
+		for _, ln := range doc.Lines {
+			amountDueCents += ln.Qty * ln.UnitPriceCents
+			movements = append(movements, entities.StockMovement{
+				ID:            uuid.NewString(),
+				MovementType:  shared.MovementInboundPurchase,
+				WarehouseID:   doc.WarehouseID,
+				ProductID:     ln.ProductID,
+				QtyDelta:      ln.Qty,
+				UnitCostCents: ln.UnitPriceCents,
+				DocType:       docType,
+				DocID:         doc.ID,
+				DocNo:         doc.No,
+				OccurredAt:    doc.OccurredAt,
+				CreatedBy:     actorID,
+				CreatedAt:     now,
+			})
+		}
+		if len(movements) > 0 {
+			if err := tx.Create(&movements).Error; err != nil {
+				return err
+			}
+		}
+		if err := shared.CreateLedgerIfAbsent(tx, shared.CreateLedgerParams{
+			Direction:        shared.SettlementDirectionPayable,
+			CounterpartyType: shared.SettlementCounterpartySupplier,
+			CounterpartyID:   doc.SupplierID,
+			CounterpartyName: doc.SupplierName,
+			SourceDocType:    docType,
+			SourceDocID:      doc.ID,
+			SourceDocNo:      doc.No,
+			AmountDueCents:   amountDueCents,
+			OccurredAt:       doc.OccurredAt,
+			CreatedBy:        actorID,
+		}); err != nil {
+			return err
+		}
+
+		doc.Status = shared.DocStatusCompleted
+		doc.ApprovedBy = actorID
+		doc.ApprovedAt = now
+		doc.CompletedAt = now
+		if err := tx.Save(&doc).Error; err != nil {
+			return err
+		}
+
+		return shared.WriteAuditLog(tx, "purchase_inbound.approved", docType, doc.ID, doc.No, actorID, map[string]any{
+			"status":     doc.Status,
+			"line_count": len(doc.Lines),
+		})
+	})
+	if err != nil {
 		return nil, err
 	}
-	now := time.Now().UTC()
-	s = entities.Supplier{ID: uuid.NewString(), Status: "active", Name: name, CreatedAt: now}
-	if err := tx.Create(&s).Error; err != nil {
-		return nil, err
-	}
-	return &s, nil
+	return &doc, nil
 }
 
-func getOrCreateProduct(tx *gorm.DB, name string) (*entities.Product, error) {
-	var p entities.Product
-	err := tx.First(&p, "name = ?", name).Error
-	if err == nil {
-		return &p, nil
+func (s *Service) Cancel(ctx context.Context, documentID, actorID string) (*entities.PurchaseInbound, error) {
+	if s.db == nil {
+		return nil, errors.New("nil db")
 	}
-	if !errors.Is(err, gorm.ErrRecordNotFound) {
+	var doc entities.PurchaseInbound
+	err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		if err := tx.Preload("Lines").First(&doc, "id = ?", documentID).Error; err != nil {
+			if errors.Is(err, gorm.ErrRecordNotFound) {
+				return errors.New("NOT_FOUND")
+			}
+			return err
+		}
+		if doc.Status == shared.DocStatusCompleted || doc.Status == shared.DocStatusCanceled {
+			return errors.New("INVALID_STATUS")
+		}
+		doc.Status = shared.DocStatusCanceled
+		doc.CanceledBy = actorID
+		doc.CanceledAt = time.Now().UTC()
+		if err := tx.Save(&doc).Error; err != nil {
+			return err
+		}
+		return shared.WriteAuditLog(tx, "purchase_inbound.canceled", docType, doc.ID, doc.No, actorID, map[string]any{
+			"status": doc.Status,
+		})
+	})
+	if err != nil {
 		return nil, err
 	}
-	now := time.Now().UTC()
-	p = entities.Product{ID: uuid.NewString(), Status: "active", Name: name, CreatedAt: now}
-	if err := tx.Create(&p).Error; err != nil {
-		return nil, err
-	}
-	return &p, nil
+	return &doc, nil
 }
 
-func generateDocNo(prefix string, t time.Time) string {
-	// Example: PI-20260312-A1B2
-	id := strings.ToUpper(strings.ReplaceAll(uuid.NewString(), "-", ""))
-	suffix := id[:4]
-	return fmt.Sprintf("%s-%s-%s", prefix, t.UTC().Format("20060102"), suffix)
+func (s *Service) Get(ctx context.Context, id string) (*entities.PurchaseInbound, error) {
+	if s.db == nil {
+		return nil, errors.New("nil db")
+	}
+	var doc entities.PurchaseInbound
+	if err := s.db.WithContext(ctx).Preload("Lines").First(&doc, "id = ?", id).Error; err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			return nil, nil
+		}
+		return nil, err
+	}
+	return &doc, nil
+}
+
+func (s *Service) List(ctx context.Context, status string, limit int) ([]entities.PurchaseInbound, error) {
+	if s.db == nil {
+		return nil, errors.New("nil db")
+	}
+	if limit <= 0 {
+		limit = 100
+	}
+	q := s.db.WithContext(ctx).Order("created_at desc").Limit(limit)
+	if status = strings.TrimSpace(status); status != "" {
+		q = q.Where("status = ?", status)
+	}
+	var docs []entities.PurchaseInbound
+	if err := q.Find(&docs).Error; err != nil {
+		return nil, err
+	}
+	return docs, nil
+}
+
+func (s *Service) transition(
+	ctx context.Context,
+	documentID string,
+	actorID string,
+	fromStatus string,
+	toStatus string,
+	action string,
+	mutate func(doc *entities.PurchaseInbound),
+) (*entities.PurchaseInbound, error) {
+	if s.db == nil {
+		return nil, errors.New("nil db")
+	}
+	var doc entities.PurchaseInbound
+	err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		if err := tx.Preload("Lines").First(&doc, "id = ?", documentID).Error; err != nil {
+			if errors.Is(err, gorm.ErrRecordNotFound) {
+				return errors.New("NOT_FOUND")
+			}
+			return err
+		}
+		if doc.Status != fromStatus {
+			return errors.New("INVALID_STATUS")
+		}
+		doc.Status = toStatus
+		if mutate != nil {
+			mutate(&doc)
+		}
+		if err := tx.Save(&doc).Error; err != nil {
+			return err
+		}
+		return shared.WriteAuditLog(tx, action, docType, doc.ID, doc.No, actorID, map[string]any{
+			"status": doc.Status,
+		})
+	})
+	if err != nil {
+		return nil, err
+	}
+	return &doc, nil
 }

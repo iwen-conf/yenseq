@@ -1,25 +1,24 @@
 lzc-sdk-version: 0.1
 name: cloudpsi
 package: cloud.lazycat.app.cloudpsi
-version: 0.0.1
-description:
+version: 0.4.0
+description: 基础进销存管理系统，支持交互式录单、单据审核、库存流水与应收应付台账
 license: https://choosealicense.com/licenses/mit/
-homepage:
+homepage: https://gitea.ezer.heiyu.space/iwen-conf/cloudpsi
 author: iwen-conf
 locales:
   zh:
     name: "懒猫进销存"
-    description: "交互式问答录单的进销库存管理系统"
+    description: "支持录单、审核、库存流水和应收应付台账的基础进销存"
   zh_CN:
     name: "懒猫进销存"
-    description: "交互式问答录单的进销库存管理系统"
+    description: "支持录单、审核、库存流水和应收应付台账的基础进销存"
   en:
     name: "CloudPSI"
-    description: "Interactive Q&A inventory management"
+    description: "Inventory workspace with guided input, stock ledger, and basic receivable/payable tracking"
 application:
   subdomain: cloudpsi
   routes:
     - /=file:///lzcapp/pkg/content/web
     - /api/=exec://8115,/lzcapp/pkg/content/backend --db /lzcapp/var/backend.db
 unsupported_platforms: ["ios","tvos","android"]
-

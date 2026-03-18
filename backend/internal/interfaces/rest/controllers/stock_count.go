@@ -1,0 +1,94 @@
+package controllers
+
+import (
+	"cloudpsi-backend/internal/interfaces/rest/dto/responses"
+	scUC "cloudpsi-backend/internal/usecase/stockcount"
+	"github.com/gin-gonic/gin"
+	"time"
+)
+
+func (c *Controllers) CreateStockCount(ctx *gin.Context) {
+	type line struct {
+		ProductName string `json:"product_name"`
+		CountQty    int64  `json:"count_qty"`
+	}
+	type body struct {
+		Remark     string     `json:"remark"`
+		OccurredAt *time.Time `json:"occurred_at"`
+		Lines      []line     `json:"lines"`
+	}
+	var b body
+	if err := ctx.ShouldBindJSON(&b); err != nil {
+		responses.BadRequest(ctx, "INVALID_REQUEST_BODY", "请求体格式错误")
+		return
+	}
+	lines := make([]scUC.LineParam, 0, len(b.Lines))
+	for _, ln := range b.Lines {
+		lines = append(lines, scUC.LineParam{ProductName: ln.ProductName, CountQty: ln.CountQty})
+	}
+	doc, err := c.scService.CreateDraft(ctx, scUC.CreateDraftParams{
+		CreatedBy:  ctx.GetString("user_id"),
+		Remark:     b.Remark,
+		OccurredAt: b.OccurredAt,
+		Lines:      lines,
+	})
+	if err != nil {
+		switch err.Error() {
+		case "LINES_REQUIRED", "PRODUCT_REQUIRED", "INVALID_QTY":
+			responses.BadRequest(ctx, err.Error(), "参数不合法")
+		default:
+			responses.InternalServerError(ctx, "INTERNAL_SERVER_ERROR", "服务器内部错误")
+		}
+		return
+	}
+	responses.SuccessCreated(ctx, doc)
+}
+
+func (c *Controllers) ListStockCounts(ctx *gin.Context) {
+	items, err := c.scService.List(ctx, ctx.Query("status"), 100)
+	if err != nil {
+		responses.InternalServerError(ctx, "INTERNAL_SERVER_ERROR", "服务器内部错误")
+		return
+	}
+	responses.Success(ctx, gin.H{"items": items})
+}
+
+func (c *Controllers) GetStockCount(ctx *gin.Context) {
+	doc, err := c.scService.Get(ctx, ctx.Param("id"))
+	if err != nil {
+		responses.InternalServerError(ctx, "INTERNAL_SERVER_ERROR", "服务器内部错误")
+		return
+	}
+	if doc == nil {
+		responses.NotFound(ctx, "NOT_FOUND", "单据不存在")
+		return
+	}
+	responses.Success(ctx, doc)
+}
+
+func (c *Controllers) SubmitStockCount(ctx *gin.Context) {
+	doc, err := c.scService.Submit(ctx, ctx.Param("id"), ctx.GetString("user_id"))
+	if err != nil {
+		handleDocumentActionError(ctx, err)
+		return
+	}
+	responses.Success(ctx, doc)
+}
+
+func (c *Controllers) ApproveStockCount(ctx *gin.Context) {
+	doc, err := c.scService.Approve(ctx, ctx.Param("id"), ctx.GetString("user_id"))
+	if err != nil {
+		handleDocumentActionError(ctx, err)
+		return
+	}
+	responses.Success(ctx, doc)
+}
+
+func (c *Controllers) CancelStockCount(ctx *gin.Context) {
+	doc, err := c.scService.Cancel(ctx, ctx.Param("id"), ctx.GetString("user_id"))
+	if err != nil {
+		handleDocumentActionError(ctx, err)
+		return
+	}
+	responses.Success(ctx, doc)
+}

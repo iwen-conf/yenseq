@@ -1,10 +1,11 @@
 package controllers
 
 import (
+	"time"
+
 	"cloudpsi-backend/internal/interfaces/rest/dto/responses"
 	piUC "cloudpsi-backend/internal/usecase/purchaseinbound"
 	"github.com/gin-gonic/gin"
-	"time"
 )
 
 func (c *Controllers) CreatePurchaseInbound(ctx *gin.Context) {
@@ -25,11 +26,6 @@ func (c *Controllers) CreatePurchaseInbound(ctx *gin.Context) {
 		responses.BadRequest(ctx, "INVALID_REQUEST_BODY", "请求体格式错误")
 		return
 	}
-	if c.piService == nil {
-		responses.InternalServerError(ctx, "PURCHASE_INBOUND_DISABLED", "服务未启用采购入库")
-		return
-	}
-
 	lines := make([]piUC.LineParam, 0, len(b.Lines))
 	for _, ln := range b.Lines {
 		lines = append(lines, piUC.LineParam{
@@ -38,10 +34,8 @@ func (c *Controllers) CreatePurchaseInbound(ctx *gin.Context) {
 			UnitPriceCents: ln.UnitPriceCents,
 		})
 	}
-
-	userID := ctx.GetString("user_id")
-	res, err := c.piService.CreateCompleted(ctx, piUC.CreateCompletedParams{
-		CreatedBy:    userID,
+	doc, err := c.piService.CreateDraft(ctx, piUC.CreateDraftParams{
+		CreatedBy:    ctx.GetString("user_id"),
 		SupplierName: b.SupplierName,
 		Remark:       b.Remark,
 		OccurredAt:   b.OccurredAt,
@@ -56,15 +50,11 @@ func (c *Controllers) CreatePurchaseInbound(ctx *gin.Context) {
 		}
 		return
 	}
-	responses.SuccessCreated(ctx, res)
+	responses.SuccessCreated(ctx, doc)
 }
 
 func (c *Controllers) ListPurchaseInbounds(ctx *gin.Context) {
-	if c.repos.PurchaseInbounds == nil {
-		responses.InternalServerError(ctx, "REPO_DISABLED", "服务未启用")
-		return
-	}
-	items, err := c.repos.PurchaseInbounds.ListRecent(ctx, 50)
+	items, err := c.piService.List(ctx, ctx.Query("status"), 100)
 	if err != nil {
 		responses.InternalServerError(ctx, "INTERNAL_SERVER_ERROR", "服务器内部错误")
 		return
@@ -73,18 +63,40 @@ func (c *Controllers) ListPurchaseInbounds(ctx *gin.Context) {
 }
 
 func (c *Controllers) GetPurchaseInbound(ctx *gin.Context) {
-	if c.repos.PurchaseInbounds == nil {
-		responses.InternalServerError(ctx, "REPO_DISABLED", "服务未启用")
-		return
-	}
-	id := ctx.Param("id")
-	doc, err := c.repos.PurchaseInbounds.GetByID(ctx, id)
+	doc, err := c.piService.Get(ctx, ctx.Param("id"))
 	if err != nil {
 		responses.InternalServerError(ctx, "INTERNAL_SERVER_ERROR", "服务器内部错误")
 		return
 	}
 	if doc == nil {
 		responses.NotFound(ctx, "NOT_FOUND", "单据不存在")
+		return
+	}
+	responses.Success(ctx, doc)
+}
+
+func (c *Controllers) SubmitPurchaseInbound(ctx *gin.Context) {
+	doc, err := c.piService.Submit(ctx, ctx.Param("id"), ctx.GetString("user_id"))
+	if err != nil {
+		handleDocumentActionError(ctx, err)
+		return
+	}
+	responses.Success(ctx, doc)
+}
+
+func (c *Controllers) ApprovePurchaseInbound(ctx *gin.Context) {
+	doc, err := c.piService.Approve(ctx, ctx.Param("id"), ctx.GetString("user_id"))
+	if err != nil {
+		handleDocumentActionError(ctx, err)
+		return
+	}
+	responses.Success(ctx, doc)
+}
+
+func (c *Controllers) CancelPurchaseInbound(ctx *gin.Context) {
+	doc, err := c.piService.Cancel(ctx, ctx.Param("id"), ctx.GetString("user_id"))
+	if err != nil {
+		handleDocumentActionError(ctx, err)
 		return
 	}
 	responses.Success(ctx, doc)

@@ -1,0 +1,86 @@
+package useradmin
+
+import (
+	"context"
+	"testing"
+
+	"cloudpsi-backend/internal/domain/entities"
+)
+
+type fakeUserRepo struct {
+	users map[string]*entities.User
+}
+
+func newFakeUserRepo(users ...*entities.User) *fakeUserRepo {
+	items := make(map[string]*entities.User, len(users))
+	for _, user := range users {
+		items[user.ID] = user
+	}
+	return &fakeUserRepo{users: items}
+}
+
+func (r *fakeUserRepo) Create(context.Context, *entities.User) error { return nil }
+func (r *fakeUserRepo) Count(context.Context) (int64, error)         { return int64(len(r.users)), nil }
+func (r *fakeUserRepo) List(_ context.Context, _ int, _ string) ([]entities.User, error) {
+	items := make([]entities.User, 0, len(r.users))
+	for _, user := range r.users {
+		items = append(items, *user)
+	}
+	return items, nil
+}
+func (r *fakeUserRepo) GetByID(_ context.Context, id string) (*entities.User, error) {
+	return r.users[id], nil
+}
+func (r *fakeUserRepo) GetByEmail(context.Context, string) (*entities.User, error) { return nil, nil }
+func (r *fakeUserRepo) UpdateRole(_ context.Context, id string, role string) error {
+	if user := r.users[id]; user != nil {
+		user.Role = role
+	}
+	return nil
+}
+func (r *fakeUserRepo) UpdatePassword(context.Context, string, string) error { return nil }
+
+func TestUpdateUserRoleRejectsSelfChange(t *testing.T) {
+	t.Parallel()
+
+	repo := newFakeUserRepo(&entities.User{ID: "u1", Role: "owner"})
+	service := NewService(repo)
+
+	_, err := service.UpdateUserRole(context.Background(), "u1", "owner", "u1", "admin")
+	if err == nil || err.Error() != "SELF_ROLE_CHANGE_FORBIDDEN" {
+		t.Fatalf("expected SELF_ROLE_CHANGE_FORBIDDEN, got %v", err)
+	}
+}
+
+func TestUpdateUserRoleRejectsLastOwnerDemotion(t *testing.T) {
+	t.Parallel()
+
+	repo := newFakeUserRepo(
+		&entities.User{ID: "u1", Role: "owner"},
+		&entities.User{ID: "u2", Role: "admin"},
+	)
+	service := NewService(repo)
+
+	_, err := service.UpdateUserRole(context.Background(), "u2", "admin", "u1", "admin")
+	if err == nil || err.Error() != "LAST_OWNER" {
+		t.Fatalf("expected LAST_OWNER, got %v", err)
+	}
+}
+
+func TestUpdateUserRoleAllowsOwnerAssignmentByOwner(t *testing.T) {
+	t.Parallel()
+
+	repo := newFakeUserRepo(
+		&entities.User{ID: "u1", Role: "owner"},
+		&entities.User{ID: "u2", Role: "admin"},
+	)
+	service := NewService(repo)
+
+	user, err := service.UpdateUserRole(context.Background(), "u1", "owner", "u2", "owner")
+	if err != nil {
+		t.Fatalf("update role: %v", err)
+	}
+	if user.Role != "owner" {
+		t.Fatalf("expected owner, got %q", user.Role)
+	}
+}

@@ -17,9 +17,15 @@ import (
 	repo "cloudpsi-backend/internal/infrastructure/persistence/sqlite/repository"
 	"cloudpsi-backend/internal/interfaces/rest/controllers"
 	appRouter "cloudpsi-backend/internal/interfaces/rest/router"
+	auditUC "cloudpsi-backend/internal/usecase/auditlog"
 	authUC "cloudpsi-backend/internal/usecase/auth"
 	convUC "cloudpsi-backend/internal/usecase/conversation"
 	piUC "cloudpsi-backend/internal/usecase/purchaseinbound"
+	soUC "cloudpsi-backend/internal/usecase/salesoutbound"
+	setUC "cloudpsi-backend/internal/usecase/settlement"
+	saUC "cloudpsi-backend/internal/usecase/stockadjust"
+	scUC "cloudpsi-backend/internal/usecase/stockcount"
+	useradminUC "cloudpsi-backend/internal/usecase/useradmin"
 	"github.com/gin-gonic/gin"
 	jwt "github.com/iwen-conf/utils-pkg/jwt"
 	"github.com/pelletier/go-toml/v2"
@@ -221,12 +227,24 @@ func BuildApplication() (*Application, error) {
 		srv.WithTokenManager(tm)
 	}
 	piSvc := piUC.NewService(db)
+	soSvc := soUC.NewService(db)
+	scSvc := scUC.NewService(db)
+	saSvc := saUC.NewService(db)
+	auditSvc := auditUC.NewService(db)
+	settlementSvc := setUC.NewService(db)
+	userAdminSvc := useradminUC.NewService(repos.Users)
 	convSvc := convUC.NewService(piSvc)
 
 	ctrl := controllers.NewControllers(
 		authSvc,
 		convSvc,
 		piSvc,
+		soSvc,
+		scSvc,
+		saSvc,
+		auditSvc,
+		settlementSvc,
+		userAdminSvc,
 		tm,
 		db,
 		controllers.Repos{
@@ -243,7 +261,7 @@ func BuildApplication() (*Application, error) {
 	engine.RedirectTrailingSlash = false
 	engine.Use(gin.Recovery(), gin.Logger())
 
-	rm := appRouter.NewManager(ctrl, tm, engine)
+	rm := appRouter.NewManager(ctrl, tm, repos.Users, engine)
 	r := rm.SetupRoutes()
 
 	srv := &http.Server{

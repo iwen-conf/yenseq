@@ -1,0 +1,101 @@
+package controllers
+
+import (
+	"cloudpsi-backend/internal/interfaces/rest/dto/responses"
+	soUC "cloudpsi-backend/internal/usecase/salesoutbound"
+	"github.com/gin-gonic/gin"
+	"time"
+)
+
+func (c *Controllers) CreateSalesOutbound(ctx *gin.Context) {
+	type line struct {
+		ProductName    string `json:"product_name"`
+		Qty            int64  `json:"qty"`
+		UnitPriceCents int64  `json:"unit_price_cents"`
+	}
+	type body struct {
+		CustomerName string     `json:"customer_name"`
+		Remark       string     `json:"remark"`
+		OccurredAt   *time.Time `json:"occurred_at"`
+		Lines        []line     `json:"lines"`
+	}
+	var b body
+	if err := ctx.ShouldBindJSON(&b); err != nil {
+		responses.BadRequest(ctx, "INVALID_REQUEST_BODY", "请求体格式错误")
+		return
+	}
+	lines := make([]soUC.LineParam, 0, len(b.Lines))
+	for _, ln := range b.Lines {
+		lines = append(lines, soUC.LineParam{
+			ProductName:    ln.ProductName,
+			Qty:            ln.Qty,
+			UnitPriceCents: ln.UnitPriceCents,
+		})
+	}
+	doc, err := c.soService.CreateDraft(ctx, soUC.CreateDraftParams{
+		CreatedBy:    ctx.GetString("user_id"),
+		CustomerName: b.CustomerName,
+		Remark:       b.Remark,
+		OccurredAt:   b.OccurredAt,
+		Lines:        lines,
+	})
+	if err != nil {
+		switch err.Error() {
+		case "CUSTOMER_REQUIRED", "LINES_REQUIRED", "PRODUCT_REQUIRED", "INVALID_QTY", "INVALID_UNIT_PRICE":
+			responses.BadRequest(ctx, err.Error(), "参数不合法")
+		default:
+			responses.InternalServerError(ctx, "INTERNAL_SERVER_ERROR", "服务器内部错误")
+		}
+		return
+	}
+	responses.SuccessCreated(ctx, doc)
+}
+
+func (c *Controllers) ListSalesOutbounds(ctx *gin.Context) {
+	items, err := c.soService.List(ctx, ctx.Query("status"), 100)
+	if err != nil {
+		responses.InternalServerError(ctx, "INTERNAL_SERVER_ERROR", "服务器内部错误")
+		return
+	}
+	responses.Success(ctx, gin.H{"items": items})
+}
+
+func (c *Controllers) GetSalesOutbound(ctx *gin.Context) {
+	doc, err := c.soService.Get(ctx, ctx.Param("id"))
+	if err != nil {
+		responses.InternalServerError(ctx, "INTERNAL_SERVER_ERROR", "服务器内部错误")
+		return
+	}
+	if doc == nil {
+		responses.NotFound(ctx, "NOT_FOUND", "单据不存在")
+		return
+	}
+	responses.Success(ctx, doc)
+}
+
+func (c *Controllers) SubmitSalesOutbound(ctx *gin.Context) {
+	doc, err := c.soService.Submit(ctx, ctx.Param("id"), ctx.GetString("user_id"))
+	if err != nil {
+		handleDocumentActionError(ctx, err)
+		return
+	}
+	responses.Success(ctx, doc)
+}
+
+func (c *Controllers) ApproveSalesOutbound(ctx *gin.Context) {
+	doc, err := c.soService.Approve(ctx, ctx.Param("id"), ctx.GetString("user_id"))
+	if err != nil {
+		handleDocumentActionError(ctx, err)
+		return
+	}
+	responses.Success(ctx, doc)
+}
+
+func (c *Controllers) CancelSalesOutbound(ctx *gin.Context) {
+	doc, err := c.soService.Cancel(ctx, ctx.Param("id"), ctx.GetString("user_id"))
+	if err != nil {
+		handleDocumentActionError(ctx, err)
+		return
+	}
+	responses.Success(ctx, doc)
+}

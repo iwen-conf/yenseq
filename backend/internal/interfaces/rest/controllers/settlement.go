@@ -1,0 +1,158 @@
+package controllers
+
+import (
+	"context"
+	"strconv"
+	"strings"
+	"time"
+
+	"cloudpsi-backend/internal/interfaces/rest/dto/responses"
+	setUC "cloudpsi-backend/internal/usecase/settlement"
+	"cloudpsi-backend/internal/usecase/shared"
+	"github.com/gin-gonic/gin"
+)
+
+func (c *Controllers) ListReceivables(ctx *gin.Context) {
+	items, err := c.settlementService.ListLedgers(ctx, setUC.ListLedgersParams{
+		Direction:        shared.SettlementDirectionReceivable,
+		Status:           strings.TrimSpace(ctx.Query("status")),
+		CounterpartyName: strings.TrimSpace(ctx.Query("counterparty_name")),
+		Limit:            parsePositiveInt(ctx.Query("limit"), 100, 500),
+	})
+	if err != nil {
+		responses.InternalServerError(ctx, "INTERNAL_SERVER_ERROR", "服务器内部错误")
+		return
+	}
+	responses.Success(ctx, gin.H{"items": items})
+}
+
+func (c *Controllers) ListPayables(ctx *gin.Context) {
+	items, err := c.settlementService.ListLedgers(ctx, setUC.ListLedgersParams{
+		Direction:        shared.SettlementDirectionPayable,
+		Status:           strings.TrimSpace(ctx.Query("status")),
+		CounterpartyName: strings.TrimSpace(ctx.Query("counterparty_name")),
+		Limit:            parsePositiveInt(ctx.Query("limit"), 100, 500),
+	})
+	if err != nil {
+		responses.InternalServerError(ctx, "INTERNAL_SERVER_ERROR", "服务器内部错误")
+		return
+	}
+	responses.Success(ctx, gin.H{"items": items})
+}
+
+func (c *Controllers) GetSettlementLedger(ctx *gin.Context) {
+	item, err := c.settlementService.GetLedger(ctx, ctx.Param("id"))
+	if err != nil {
+		responses.InternalServerError(ctx, "INTERNAL_SERVER_ERROR", "服务器内部错误")
+		return
+	}
+	if item == nil {
+		responses.NotFound(ctx, "NOT_FOUND", "台账不存在")
+		return
+	}
+	responses.Success(ctx, item)
+}
+
+func (c *Controllers) ListSettlementTransactions(ctx *gin.Context) {
+	items, err := c.settlementService.ListTransactions(ctx, setUC.ListTransactionsParams{
+		LedgerID: strings.TrimSpace(ctx.Query("ledger_id")),
+		Limit:    parsePositiveInt(ctx.Query("limit"), 100, 500),
+	})
+	if err != nil {
+		responses.InternalServerError(ctx, "INTERNAL_SERVER_ERROR", "服务器内部错误")
+		return
+	}
+	responses.Success(ctx, gin.H{"items": items})
+}
+
+func (c *Controllers) RegisterReceipt(ctx *gin.Context) {
+	registerSettlementTx(ctx, c.settlementService.RegisterReceipt, ctx.GetString("user_id"), ctx.Param("id"))
+}
+
+func (c *Controllers) RegisterPayment(ctx *gin.Context) {
+	registerSettlementTx(ctx, c.settlementService.RegisterPayment, ctx.GetString("user_id"), ctx.Param("id"))
+}
+
+func (c *Controllers) ListCustomerReconciliation(ctx *gin.Context) {
+	items, err := c.settlementService.ListCounterpartySummary(ctx, setUC.ListSummaryParams{
+		CounterpartyType: shared.SettlementCounterpartyCustomer,
+		Keyword:          strings.TrimSpace(ctx.Query("keyword")),
+		Limit:            parsePositiveInt(ctx.Query("limit"), 100, 500),
+	})
+	if err != nil {
+		responses.InternalServerError(ctx, "INTERNAL_SERVER_ERROR", "服务器内部错误")
+		return
+	}
+	responses.Success(ctx, gin.H{"items": items})
+}
+
+func (c *Controllers) ListSupplierReconciliation(ctx *gin.Context) {
+	items, err := c.settlementService.ListCounterpartySummary(ctx, setUC.ListSummaryParams{
+		CounterpartyType: shared.SettlementCounterpartySupplier,
+		Keyword:          strings.TrimSpace(ctx.Query("keyword")),
+		Limit:            parsePositiveInt(ctx.Query("limit"), 100, 500),
+	})
+	if err != nil {
+		responses.InternalServerError(ctx, "INTERNAL_SERVER_ERROR", "服务器内部错误")
+		return
+	}
+	responses.Success(ctx, gin.H{"items": items})
+}
+
+func registerSettlementTx(ctx *gin.Context, fn func(context.Context, setUC.RegisterTxParams) (*setUC.RegisterTxResult, error), userID, ledgerID string) {
+	type body struct {
+		AmountCents int64      `json:"amount_cents"`
+		OccurredAt  *time.Time `json:"occurred_at"`
+		Remark      string     `json:"remark"`
+	}
+	var b body
+	if err := ctx.ShouldBindJSON(&b); err != nil {
+		responses.BadRequest(ctx, "INVALID_REQUEST_BODY", "请求体格式错误")
+		return
+	}
+	result, err := fn(ctx, setUC.RegisterTxParams{
+		LedgerID:       ledgerID,
+		AmountCents:    b.AmountCents,
+		OccurredAt:     b.OccurredAt,
+		Remark:         b.Remark,
+		CreatedBy:      userID,
+		IdempotencyKey: strings.TrimSpace(ctx.GetHeader("Idempotency-Key")),
+	})
+	if err != nil {
+		switch err.Error() {
+		case "IDEMPOTENCY_KEY_REQUIRED":
+			responses.BadRequest(ctx, "IDEMPOTENCY_KEY_REQUIRED", "收付款请求必须携带 Idempotency-Key")
+		case "INVALID_AMOUNT":
+			responses.BadRequest(ctx, "INVALID_AMOUNT", "金额必须大于 0")
+		case "NOT_FOUND":
+			responses.NotFound(ctx, "NOT_FOUND", "台账不存在")
+		case "IDEMPOTENCY_KEY_REUSED":
+			responses.Conflict(ctx, "IDEMPOTENCY_KEY_REUSED", "相同 Idempotency-Key 对应的请求参数不一致")
+		case "INVALID_DIRECTION":
+			responses.Conflict(ctx, "INVALID_DIRECTION", "台账方向不匹配当前操作")
+		case "INVALID_LEDGER_DIRECTION":
+			responses.Conflict(ctx, "INVALID_LEDGER_DIRECTION", "台账方向配置错误")
+		case "ALREADY_SETTLED":
+			responses.Conflict(ctx, "ALREADY_SETTLED", "台账已结清")
+		case "OVER_SETTLEMENT":
+			responses.Conflict(ctx, "OVER_SETTLEMENT", "本次登记金额超过未结清金额")
+		default:
+			responses.InternalServerError(ctx, "INTERNAL_SERVER_ERROR", "服务器内部错误")
+		}
+		return
+	}
+	responses.Success(ctx, result)
+}
+
+func parsePositiveInt(raw string, defaultValue, maxValue int) int {
+	limit := defaultValue
+	if v := strings.TrimSpace(raw); v != "" {
+		if n, err := strconv.Atoi(v); err == nil && n > 0 {
+			limit = n
+		}
+	}
+	if maxValue > 0 && limit > maxValue {
+		limit = maxValue
+	}
+	return limit
+}

@@ -1,0 +1,69 @@
+package controllers
+
+import (
+	"strings"
+
+	"cloudpsi-backend/internal/interfaces/rest/dto/responses"
+	"github.com/gin-gonic/gin"
+)
+
+func (c *Controllers) GetCurrentUser(ctx *gin.Context) {
+	userID := strings.TrimSpace(ctx.GetString("user_id"))
+	if userID == "" {
+		responses.Unauthorized(ctx, "MISSING_TOKEN", "未提供访问令牌")
+		return
+	}
+	user, err := c.repos.Users.GetByID(ctx, userID)
+	if err != nil {
+		responses.InternalServerError(ctx, "INTERNAL_SERVER_ERROR", "服务器内部错误")
+		return
+	}
+	if user == nil {
+		responses.NotFound(ctx, "NOT_FOUND", "用户不存在")
+		return
+	}
+	responses.Success(ctx, user)
+}
+
+func (c *Controllers) ListUsers(ctx *gin.Context) {
+	items, err := c.userAdminService.ListUsers(ctx, parsePositiveInt(ctx.Query("limit"), 100, 500), strings.TrimSpace(ctx.Query("keyword")))
+	if err != nil {
+		responses.InternalServerError(ctx, "INTERNAL_SERVER_ERROR", "服务器内部错误")
+		return
+	}
+	responses.Success(ctx, gin.H{"items": items})
+}
+
+func (c *Controllers) UpdateUserRole(ctx *gin.Context) {
+	type body struct {
+		Role string `json:"role"`
+	}
+	var b body
+	if err := ctx.ShouldBindJSON(&b); err != nil {
+		responses.BadRequest(ctx, "INVALID_REQUEST_BODY", "请求体格式错误")
+		return
+	}
+	user, err := c.userAdminService.UpdateUserRole(
+		ctx,
+		ctx.GetString("user_id"),
+		ctx.GetString("user_role"),
+		ctx.Param("id"),
+		b.Role,
+	)
+	if err != nil {
+		switch err.Error() {
+		case "TARGET_REQUIRED", "ROLE_REQUIRED", "INVALID_ROLE":
+			responses.BadRequest(ctx, err.Error(), "角色参数不合法")
+		case "NOT_FOUND":
+			responses.NotFound(ctx, "NOT_FOUND", "用户不存在")
+		case "SELF_ROLE_CHANGE_FORBIDDEN", "OWNER_ASSIGNMENT_FORBIDDEN":
+			responses.Forbidden(ctx, err.Error(), "当前账号没有执行该角色变更的权限")
+		case "LAST_OWNER":
+			responses.Conflict(ctx, "LAST_OWNER", "系统至少需要保留一个 owner 账号")
+		default:
+			responses.InternalServerError(ctx, "INTERNAL_SERVER_ERROR", "服务器内部错误")
+		}
+		return
+	}
+	responses.Success(ctx, user)
+}

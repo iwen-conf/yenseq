@@ -169,11 +169,18 @@ func (s *Service) Commit(ctx context.Context, userID, conversationID string) (*C
 	if s.purchaseInbound == nil {
 		return nil, errors.New("PURCHASE_INBOUND_DISABLED")
 	}
-	res, err := s.purchaseInbound.CreateCompleted(ctx, purchaseinbound.CreateCompletedParams{
+	doc, err := s.purchaseInbound.CreateDraft(ctx, purchaseinbound.CreateDraftParams{
 		CreatedBy:    userID,
 		SupplierName: supplierName,
 		Lines:        lines,
 	})
+	if err != nil {
+		return nil, err
+	}
+	if _, err := s.purchaseInbound.Submit(ctx, doc.ID, userID); err != nil {
+		return nil, err
+	}
+	doc, err = s.purchaseInbound.Approve(ctx, doc.ID, userID)
 	if err != nil {
 		return nil, err
 	}
@@ -186,7 +193,7 @@ func (s *Service) Commit(ctx context.Context, userID, conversationID string) (*C
 	}
 	s.mu.Unlock()
 
-	return &CommitResult{DocNo: res.No}, nil
+	return &CommitResult{DocNo: doc.No}, nil
 }
 
 func (s *Service) Cancel(ctx context.Context, userID, conversationID string) error {

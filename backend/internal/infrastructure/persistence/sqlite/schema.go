@@ -16,8 +16,18 @@ func InitSchema(db *gorm.DB) error {
 		&entities.Warehouse{},
 		&entities.Product{},
 		&entities.Supplier{},
+		&entities.Customer{},
 		&entities.PurchaseInbound{},
 		&entities.PurchaseInboundLine{},
+		&entities.SalesOutbound{},
+		&entities.SalesOutboundLine{},
+		&entities.StockCount{},
+		&entities.StockCountLine{},
+		&entities.StockAdjust{},
+		&entities.StockAdjustLine{},
 		&entities.StockMovement{},
+		&entities.AuditLog{},
+		&entities.SettlementLedger{},
+		&entities.SettlementTransaction{},
 	)
 }

@@ -32,8 +32,23 @@
 - `POST /v1/auth/register`
 - `POST /v1/auth/login`
 - `POST /v1/auth/refresh`
+- `GET /v1/me`
 
 （可参考 `cloudmaze` 的 auth 设计，后续实现时对齐）
+
+## 1.1 Users / Roles
+
+- `GET /v1/users?keyword=&limit=`：列出成员
+- `PATCH /v1/users/:id/role`：更新成员角色
+
+当前角色枚举：
+
+- `owner`
+- `admin`
+- `buyer`
+- `seller`
+- `warehouse_clerk`
+- `auditor`
 
 ## 2. Master Data（主数据）
 
@@ -62,28 +77,32 @@
 
 ### 3.1 Purchase Inbound
 
-- `POST /v1/purchase-inbounds`（MVP：直接创建并落账，返回 `COMPLETED` 单据）
+- `POST /v1/purchase-inbounds`（创建草稿）
 - `GET /v1/purchase-inbounds?status=&supplier_id=&from=&to=`
 - `GET /v1/purchase-inbounds/:id`
-- `PATCH /v1/purchase-inbounds/:id`（规划：仅 DRAFT 可改）
-- `POST /v1/purchase-inbounds/:id/confirm`（规划：确认并落账，生成流水）
-- `POST /v1/purchase-inbounds/:id/cancel`（规划）
+- `POST /v1/purchase-inbounds/:id/submit`
+- `POST /v1/purchase-inbounds/:id/approve`（生成库存流水与应付台账）
+- `POST /v1/purchase-inbounds/:id/cancel`
 
 ### 3.2 Sales Outbound
 
 - `POST /v1/sales-outbounds`
 - `GET /v1/sales-outbounds?...`
 - `GET /v1/sales-outbounds/:id`
-- `PATCH /v1/sales-outbounds/:id`（仅 DRAFT）
-- `POST /v1/sales-outbounds/:id/confirm`
+- `POST /v1/sales-outbounds/:id/submit`
+- `POST /v1/sales-outbounds/:id/approve`（校验库存并生成应收台账）
 - `POST /v1/sales-outbounds/:id/cancel`
 
 ### 3.3 Stock Count / Adjust
 
 - `POST /v1/stock-counts`
-- `POST /v1/stock-counts/:id/confirm`
+- `POST /v1/stock-counts/:id/submit`
+- `POST /v1/stock-counts/:id/approve`
+- `POST /v1/stock-counts/:id/cancel`
 - `POST /v1/stock-adjusts`
-- `POST /v1/stock-adjusts/:id/confirm`
+- `POST /v1/stock-adjusts/:id/submit`
+- `POST /v1/stock-adjusts/:id/approve`
+- `POST /v1/stock-adjusts/:id/cancel`
 
 ## 4. Inventory（库存）
 
@@ -91,6 +110,33 @@
   - 返回当前 on-hand 数量
 - `GET /v1/stock-movements?warehouse_id=&sku_id=&from=&to=&doc_no=`
   - 返回库存流水（审计、对账）
+
+## 4.1 Settlement（结算）
+
+- `GET /v1/settlements/receivables?status=&counterparty_name=`
+- `GET /v1/settlements/payables?status=&counterparty_name=`
+- `GET /v1/settlements/ledgers/:id`
+- `GET /v1/settlements/transactions?ledger_id=&limit=`
+- `POST /v1/settlements/receivables/:id/receipts`
+- `POST /v1/settlements/payables/:id/payments`
+- `GET /v1/settlements/reconciliations/customers?keyword=&limit=`
+- `GET /v1/settlements/reconciliations/suppliers?keyword=&limit=`
+
+说明：
+
+- 采购单审核通过后，自动形成一笔 `PAYABLE` 台账
+- 销售单审核通过后，自动形成一笔 `RECEIVABLE` 台账
+- 收款 / 付款登记会回写台账已结金额、未结金额和状态
+- 收款 / 付款请求必须携带 `Idempotency-Key` 请求头
+
+RBAC（当前最小实现）：
+
+- `approve` / `cancel`、收款 / 付款：`owner` / `admin`
+- 结算查询、审计日志：`owner` / `admin` / `auditor`
+- 采购草稿 / 提交：`owner` / `admin` / `buyer` / `warehouse_clerk`
+- 销售草稿 / 提交：`owner` / `admin` / `seller`
+- 盘点 / 调整草稿 / 提交：`owner` / `admin` / `warehouse_clerk`
+- 成员列表 / 改角色：`owner` / `admin`
 
 ## 5. Conversation（交互式问答）
 
@@ -107,7 +153,7 @@ MVP 草案：
 - `POST /v1/conversations/:id/messages`
   - 提交用户消息，返回系统回复 + 当前草稿结构化状态
 - `POST /v1/conversations/:id/actions/commit`
-  - 用户确认提交，触发落账（需要 `Idempotency-Key`）
+  - 用户确认提交，当前默认执行“创建采购入库草稿 -> 提交 -> 审核”这一条最小闭环
 - `POST /v1/conversations/:id/actions/cancel`
 
 返回示例（草案）：

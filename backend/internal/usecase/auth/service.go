@@ -19,6 +19,11 @@ type Service struct {
 	tm    *jwt.TokenManager
 }
 
+const (
+	roleOwner          = "owner"
+	roleWarehouseClerk = "warehouse_clerk"
+)
+
 func NewService(users repositories.UserRepository) Contract {
 	return &Service{users: users}
 }
@@ -51,13 +56,21 @@ func (s *Service) Register(ctx context.Context, p RegisterParams) (*AuthResult, 
 	if err != nil {
 		return nil, err
 	}
+	totalUsers, err := s.users.Count(ctx)
+	if err != nil {
+		return nil, err
+	}
+	role := roleWarehouseClerk
+	if totalUsers == 0 {
+		role = roleOwner
+	}
 	now := time.Now().UTC()
 	u := &entities.User{
 		ID:           uuid.NewString(),
 		Status:       "active",
 		Email:        email,
 		Nickname:     nick,
-		Role:         "admin",
+		Role:         role,
 		PasswordHash: hash,
 		CreatedAt:    now,
 	}

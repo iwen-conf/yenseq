@@ -1,0 +1,166 @@
+package shared
+
+import (
+	"encoding/json"
+	"errors"
+	"fmt"
+	"strings"
+	"time"
+
+	"cloudpsi-backend/internal/domain/entities"
+	"github.com/google/uuid"
+	"gorm.io/gorm"
+)
+
+const (
+	DefaultWarehouseName = "默认仓库"
+
+	DocStatusDraft         = "DRAFT"
+	DocStatusPendingReview = "PENDING_REVIEW"
+	DocStatusCompleted     = "COMPLETED"
+	DocStatusCanceled      = "CANCELED"
+
+	MovementInboundPurchase = "INBOUND_PURCHASE"
+	MovementOutboundSale    = "OUTBOUND_SALE"
+	MovementAdjustUp        = "ADJUST_UP"
+	MovementAdjustDown      = "ADJUST_DOWN"
+	MovementCountCorrection = "COUNT_CORRECTION"
+)
+
+func GenerateDocNo(prefix string, t time.Time) string {
+	id := strings.ToUpper(strings.ReplaceAll(uuid.NewString(), "-", ""))
+	return fmt.Sprintf("%s-%s-%s", prefix, t.UTC().Format("20060102"), id[:4])
+}
+
+func EnsureDefaultWarehouse(tx *gorm.DB) (*entities.Warehouse, error) {
+	var wh entities.Warehouse
+	err := tx.First(&wh, "name = ?", DefaultWarehouseName).Error
+	if err == nil {
+		return &wh, nil
+	}
+	if !errors.Is(err, gorm.ErrRecordNotFound) {
+		return nil, err
+	}
+
+	now := time.Now().UTC()
+	wh = entities.Warehouse{
+		ID:        "wh_default",
+		Status:    "active",
+		Name:      DefaultWarehouseName,
+		CreatedAt: now,
+	}
+	if err := tx.Create(&wh).Error; err != nil {
+		return nil, err
+	}
+	return &wh, nil
+}
+
+func GetOrCreateSupplier(tx *gorm.DB, name string) (*entities.Supplier, error) {
+	name = strings.TrimSpace(name)
+	if name == "" {
+		return nil, errors.New("SUPPLIER_REQUIRED")
+	}
+	var item entities.Supplier
+	err := tx.First(&item, "name = ?", name).Error
+	if err == nil {
+		return &item, nil
+	}
+	if !errors.Is(err, gorm.ErrRecordNotFound) {
+		return nil, err
+	}
+
+	item = entities.Supplier{
+		ID:        uuid.NewString(),
+		Status:    "active",
+		Name:      name,
+		CreatedAt: time.Now().UTC(),
+	}
+	if err := tx.Create(&item).Error; err != nil {
+		return nil, err
+	}
+	return &item, nil
+}
+
+func GetOrCreateCustomer(tx *gorm.DB, name string) (*entities.Customer, error) {
+	name = strings.TrimSpace(name)
+	if name == "" {
+		return nil, errors.New("CUSTOMER_REQUIRED")
+	}
+	var item entities.Customer
+	err := tx.First(&item, "name = ?", name).Error
+	if err == nil {
+		return &item, nil
+	}
+	if !errors.Is(err, gorm.ErrRecordNotFound) {
+		return nil, err
+	}
+
+	item = entities.Customer{
+		ID:        uuid.NewString(),
+		Status:    "active",
+		Name:      name,
+		CreatedAt: time.Now().UTC(),
+	}
+	if err := tx.Create(&item).Error; err != nil {
+		return nil, err
+	}
+	return &item, nil
+}
+
+func GetOrCreateProduct(tx *gorm.DB, name string) (*entities.Product, error) {
+	name = strings.TrimSpace(name)
+	if name == "" {
+		return nil, errors.New("PRODUCT_REQUIRED")
+	}
+	var item entities.Product
+	err := tx.First(&item, "name = ?", name).Error
+	if err == nil {
+		return &item, nil
+	}
+	if !errors.Is(err, gorm.ErrRecordNotFound) {
+		return nil, err
+	}
+
+	item = entities.Product{
+		ID:        uuid.NewString(),
+		Status:    "active",
+		Name:      name,
+		CreatedAt: time.Now().UTC(),
+	}
+	if err := tx.Create(&item).Error; err != nil {
+		return nil, err
+	}
+	return &item, nil
+}
+
+func CurrentOnHand(tx *gorm.DB, warehouseID, productID string) (int64, error) {
+	type row struct {
+		Qty int64
+	}
+	var result row
+	if err := tx.Model(&entities.StockMovement{}).
+		Select("coalesce(sum(qty_delta), 0) as qty").
+		Where("warehouse_id = ? AND product_id = ?", warehouseID, productID).
+		Scan(&result).Error; err != nil {
+		return 0, err
+	}
+	return result.Qty, nil
+}
+
+func WriteAuditLog(tx *gorm.DB, action, docType, docID, docNo, actorID string, detail any) error {
+	raw, err := json.Marshal(detail)
+	if err != nil {
+		return err
+	}
+	log := &entities.AuditLog{
+		ID:         uuid.NewString(),
+		Action:     action,
+		DocType:    docType,
+		DocID:      docID,
+		DocNo:      docNo,
+		ActorID:    actorID,
+		DetailJSON: string(raw),
+		CreatedAt:  time.Now().UTC(),
+	}
+	return tx.Create(log).Error
+}

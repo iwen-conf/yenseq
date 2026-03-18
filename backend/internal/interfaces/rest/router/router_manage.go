@@ -3,6 +3,7 @@ package router
 import (
 	"net/http"
 
+	"cloudpsi-backend/internal/domain/repositories"
 	"cloudpsi-backend/internal/interfaces/rest/controllers"
 	"cloudpsi-backend/internal/interfaces/rest/middlewares"
 	"cloudpsi-backend/internal/interfaces/rest/router/routes"
@@ -13,10 +14,11 @@ import (
 type Manager struct {
 	controllers  *controllers.Controllers
 	tokenManager *jwt.TokenManager
+	userRepo     repositories.UserRepository
 	engine       *gin.Engine
 }
 
-func NewManager(ctrl *controllers.Controllers, tm *jwt.TokenManager, engine *gin.Engine) *Manager {
+func NewManager(ctrl *controllers.Controllers, tm *jwt.TokenManager, userRepo repositories.UserRepository, engine *gin.Engine) *Manager {
 	var r *gin.Engine
 	if engine != nil {
 		r = engine
@@ -25,7 +27,7 @@ func NewManager(ctrl *controllers.Controllers, tm *jwt.TokenManager, engine *gin
 		r.RedirectTrailingSlash = false
 		r.Use(gin.Recovery(), gin.Logger())
 	}
-	return &Manager{controllers: ctrl, tokenManager: tm, engine: r}
+	return &Manager{controllers: ctrl, tokenManager: tm, userRepo: userRepo, engine: r}
 }
 
 func (rm *Manager) SetupRoutes() *gin.Engine {
@@ -36,10 +38,16 @@ func (rm *Manager) SetupRoutes() *gin.Engine {
 	routes.RegisterAuthRoutes(api.Group("/auth"), rm.controllers)
 
 	authed := api.Group("")
-	authed.Use(middlewares.RequireAuth())
+	authed.Use(middlewares.RequireAuth(), middlewares.LoadCurrentUser(rm.userRepo))
 	routes.RegisterConversationRoutes(authed.Group("/conversations"), rm.controllers)
 	routes.RegisterPurchaseInboundRoutes(authed.Group("/purchase-inbounds"), rm.controllers)
+	routes.RegisterSalesOutboundRoutes(authed.Group("/sales-outbounds"), rm.controllers)
+	routes.RegisterStockCountRoutes(authed.Group("/stock-counts"), rm.controllers)
+	routes.RegisterStockAdjustRoutes(authed.Group("/stock-adjusts"), rm.controllers)
 	routes.RegisterInventoryRoutes(authed, rm.controllers)
+	routes.RegisterAuditLogRoutes(authed, rm.controllers)
+	routes.RegisterSettlementRoutes(authed.Group("/settlements"), rm.controllers)
+	routes.RegisterUserAdminRoutes(authed, rm.controllers)
 
 	rm.engine.GET("/health", func(c *gin.Context) { c.JSON(http.StatusOK, gin.H{"status": "ok"}) })
 	rm.engine.GET("/ping", func(c *gin.Context) { c.JSON(http.StatusOK, gin.H{"message": "pong"}) })

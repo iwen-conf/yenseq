@@ -3,6 +3,7 @@ package repository
 import (
 	"context"
 	"errors"
+	"strings"
 
 	"cloudpsi-backend/internal/domain/entities"
 	"cloudpsi-backend/internal/domain/repositories"
@@ -22,6 +23,30 @@ func (r *UserRepository) Create(ctx context.Context, u *entities.User) error {
 		return errors.New("nil user")
 	}
 	return r.db.WithContext(ctx).Create(u).Error
+}
+
+func (r *UserRepository) Count(ctx context.Context) (int64, error) {
+	var total int64
+	if err := r.db.WithContext(ctx).Model(&entities.User{}).Count(&total).Error; err != nil {
+		return 0, err
+	}
+	return total, nil
+}
+
+func (r *UserRepository) List(ctx context.Context, limit int, keyword string) ([]entities.User, error) {
+	if limit <= 0 {
+		limit = 100
+	}
+	q := r.db.WithContext(ctx).Order("created_at asc").Limit(limit)
+	if v := strings.TrimSpace(keyword); v != "" {
+		like := "%" + v + "%"
+		q = q.Where("email like ? OR nickname like ? OR role like ?", like, like, like)
+	}
+	var users []entities.User
+	if err := q.Find(&users).Error; err != nil {
+		return nil, err
+	}
+	return users, nil
 }
 
 func (r *UserRepository) GetByID(ctx context.Context, id string) (*entities.User, error) {
@@ -52,6 +77,17 @@ func (r *UserRepository) GetByEmail(ctx context.Context, email string) (*entitie
 		return nil, err
 	}
 	return &u, nil
+}
+
+func (r *UserRepository) UpdateRole(ctx context.Context, id string, role string) error {
+	if id == "" {
+		return errors.New("missing id")
+	}
+	return r.db.WithContext(ctx).
+		Model(&entities.User{}).
+		Where("id = ?", id).
+		Update("role", role).
+		Error
 }
 
 func (r *UserRepository) UpdatePassword(ctx context.Context, id string, passwordHash string) error {
