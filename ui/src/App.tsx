@@ -30,6 +30,9 @@ import {
   createSalesOutbound,
   createStockAdjust,
   createStockCount,
+  consumeOIDCCallback,
+  getAuthOptions,
+  getErrorCode,
   getErrorMessage,
   getInventory,
   getMe,
@@ -53,7 +56,9 @@ import {
   register,
   registerPayment,
   registerReceipt,
+  refreshAccessToken,
   sendMessage,
+  startOIDCLogin,
   setTokens,
   submitPurchaseInbound,
   submitSalesOutbound,
@@ -182,6 +187,25 @@ function emptyAdjustLine(): AdjustLineDraft {
   return { product_name: '', qty_delta: '' }
 }
 
+function currentPathname() {
+  if (typeof window === 'undefined') {
+    return '/'
+  }
+  return window.location.pathname || '/'
+}
+
+function normalizeClientPath(raw: string) {
+  if (typeof window === 'undefined') {
+    return '/'
+  }
+  try {
+    const url = new URL(raw || '/', window.location.origin)
+    return `${url.pathname}${url.search}${url.hash}`
+  } catch {
+    return raw.startsWith('/') ? raw : '/'
+  }
+}
+
 export default function App() {
   const [email, setEmail] = createSignal('demo@example.com')
   const [password, setPassword] = createSignal('password123')
@@ -189,6 +213,11 @@ export default function App() {
   const [authMode, setAuthMode] = createSignal<'login' | 'register'>('login')
   const [authError, setAuthError] = createSignal('')
   const [authBusy, setAuthBusy] = createSignal(false)
+  const [oidcEnabled, setOIDCEnabled] = createSignal(false)
+  const [oidcBusy, setOIDCBusy] = createSignal(false)
+  const [oidcCallbackBusy, setOIDCCallbackBusy] = createSignal(false)
+  const [oidcCallbackError, setOIDCCallbackError] = createSignal('')
+  const [locationPath, setLocationPath] = createSignal(currentPathname())
   const [currentUser, setCurrentUser] = createSignal<User | null>(null)
 
   const [activeTab, setActiveTab] = createSignal<TabKey>('dashboard')
@@ -244,6 +273,7 @@ export default function App() {
   const [adjustLines, setAdjustLines] = createSignal<AdjustLineDraft[]>([emptyAdjustLine()])
 
   const tokenReady = createMemo(() => Boolean(currentUser()))
+  const isOIDCCallback = createMemo(() => locationPath() === '/auth/oidc/callback')
   const currentRole = createMemo(() => currentUser()?.role || '')
   const canReview = createMemo(() => ['owner', 'admin'].includes(currentRole()))
   const canViewSettlement = createMemo(() => ['owner', 'admin', 'auditor'].includes(currentRole()))
@@ -278,14 +308,67 @@ export default function App() {
     try {
       const user = await getMe()
       setCurrentUser(user)
-    } catch {
+    } catch (error) {
+      const status = (error as { response?: { status?: number } })?.response?.status
+      if (status === 401 && localStorage.getItem('cloudpsi_refresh_token')) {
+        try {
+          await refreshAccessToken()
+          const user = await getMe()
+          setCurrentUser(user)
+          return
+        } catch {
+          // fall through to clear stale session
+        }
+      }
       clearTokens()
       setCurrentUser(null)
+      setAuthMode('login')
     }
   }
 
+  async function loadAuthOptions() {
+    try {
+      const options = await getAuthOptions()
+      setOIDCEnabled(Boolean(options.oidc_enabled))
+    } catch {
+      setOIDCEnabled(false)
+    }
+  }
+
+  async function handleOIDCCallback() {
+    setOIDCCallbackBusy(true)
+    setOIDCCallbackError('')
+    setAuthError('')
+
+    try {
+      const next = normalizeClientPath(consumeOIDCCallback(window.location.hash))
+      const user = await getMe()
+      setCurrentUser(user)
+      setActiveTab('dashboard')
+      window.history.replaceState({}, '', next)
+      setLocationPath(currentPathname())
+      await loadForTab('dashboard')
+    } catch (error) {
+      clearTokens()
+      setCurrentUser(null)
+      setAuthMode('login')
+      setOIDCCallbackError(getErrorMessage(error, '这次统一登录没有完成，请回到登录页再试一次'))
+    } finally {
+      setOIDCCallbackBusy(false)
+    }
+  }
+
+  async function initializeAuth() {
+    await loadAuthOptions()
+    if (isOIDCCallback()) {
+      await handleOIDCCallback()
+      return
+    }
+    await restoreSession()
+  }
+
   onMount(() => {
-    void restoreSession()
+    void initializeAuth()
   })
 
   createEffect(() => {
@@ -358,6 +441,11 @@ export default function App() {
       setActiveTab('dashboard')
       await loadForTab('dashboard')
     } catch (error) {
+      if (authMode() === 'register' && getErrorCode(error) === 'EMAIL_EXISTS') {
+        setAuthMode('login')
+        setAuthError('这个邮箱已经注册过，已切换到登录，请直接输入密码登录')
+        return
+      }
       setAuthError(
         getErrorMessage(
           error,
@@ -369,13 +457,40 @@ export default function App() {
     }
   }
 
+  function handleOIDCLogin() {
+    if (oidcBusy() || !oidcEnabled()) return
+    setOIDCBusy(true)
+    setAuthError('')
+    try {
+      startOIDCLogin('/')
+    } catch (error) {
+      setOIDCBusy(false)
+      setAuthError(getErrorMessage(error, '暂时无法发起统一登录'))
+    }
+  }
+
+  function returnToLogin() {
+    window.history.replaceState({}, '', '/')
+    setLocationPath(currentPathname())
+    setOIDCCallbackError('')
+    setAuthError('')
+    setAuthMode('login')
+  }
+
   function handleLogout() {
+    const nextEmail = currentUser()?.email || email()
     clearTokens()
     setCurrentUser(null)
     setConversationId('')
     setChat([])
     setDraft(null)
     setPageError('')
+    setAuthError('')
+    setAuthMode('login')
+    setActiveTab('dashboard')
+    setEmail(nextEmail)
+    setPassword('')
+    setNickname('演示账号')
   }
 
   async function ensureConversation() {
@@ -731,43 +846,85 @@ export default function App() {
         <Show
           when={tokenReady()}
           fallback={
-            <section class="grid gap-4 lg:grid-cols-[360px_minmax(0,1fr)]">
-              <div class="rounded-2xl border border-white/10 bg-white/5 p-5">
-                <div class="mb-4 text-lg font-semibold">{authMode() === 'login' ? '登录账号' : '创建账号'}</div>
-                <div class="space-y-3">
-                  <label class="block text-sm text-white/70">
-                    邮箱
-                    <input class="mt-1 w-full rounded-xl border border-white/10 bg-black/20 px-3 py-2 outline-none" value={email()} onInput={(e) => setEmail(e.currentTarget.value)} />
-                  </label>
-                  <label class="block text-sm text-white/70">
-                    密码
-                    <input class="mt-1 w-full rounded-xl border border-white/10 bg-black/20 px-3 py-2 outline-none" type="password" value={password()} onInput={(e) => setPassword(e.currentTarget.value)} />
-                  </label>
-                  <Show when={authMode() === 'register'}>
+            <Show
+              when={!isOIDCCallback()}
+              fallback={
+                <section class="mx-auto grid w-full max-w-[760px] gap-4">
+                  <div class="rounded-2xl border border-white/10 bg-white/5 p-6">
+                    <div class="text-sm uppercase tracking-[0.22em] text-cyan-200/80">OIDC Callback</div>
+                    <h1 class="mt-4 text-3xl font-semibold leading-tight">
+                      {oidcCallbackBusy() ? '正在接收懒猫统一登录凭证' : '统一登录没有完成'}
+                    </h1>
+                    <p class="mt-4 text-base leading-7 text-white/70">
+                      {oidcCallbackBusy()
+                        ? 'CloudPSI 正在把微服账号换成本地会话，并恢复当前库存工作台。'
+                        : oidcCallbackError() || '请回到登录页重新发起统一登录。'}
+                    </p>
+                    <div class="mt-6 flex flex-wrap gap-3">
+                      <Show when={!oidcCallbackBusy()}>
+                        <button class="rounded-xl bg-emerald-500 px-4 py-2 font-medium text-slate-950" onClick={returnToLogin}>
+                          返回登录页
+                        </button>
+                        <button class="rounded-xl border border-white/10 bg-white/5 px-4 py-2 text-sm hover:bg-white/10" onClick={() => void handleOIDCCallback()}>
+                          重新解析回调
+                        </button>
+                      </Show>
+                    </div>
+                  </div>
+                </section>
+              }
+            >
+              <section class="grid gap-4 lg:grid-cols-[360px_minmax(0,1fr)]">
+                <div class="rounded-2xl border border-white/10 bg-white/5 p-5">
+                  <div class="mb-4 text-lg font-semibold">{authMode() === 'login' ? '登录账号' : '创建账号'}</div>
+                  <div class="space-y-3">
+                    <Show when={oidcEnabled()}>
+                      <button class="w-full rounded-xl bg-sky-400 px-4 py-3 font-medium text-slate-950 disabled:opacity-60" disabled={oidcBusy()} onClick={handleOIDCLogin}>
+                        {oidcBusy() ? '正在跳转统一登录...' : '使用懒猫账号登录'}
+                      </button>
+                      <div class="rounded-xl border border-sky-400/20 bg-sky-500/10 px-3 py-2 text-sm leading-6 text-sky-100">
+                        统一登录会直接关联当前微服身份。本地账号登录和注册仍然可用。
+                      </div>
+                      <div class="flex items-center gap-3 py-1 text-xs uppercase tracking-[0.22em] text-white/35">
+                        <span class="h-px flex-1 bg-white/10" />
+                        <span>本地账号</span>
+                        <span class="h-px flex-1 bg-white/10" />
+                      </div>
+                    </Show>
                     <label class="block text-sm text-white/70">
-                      昵称
-                      <input class="mt-1 w-full rounded-xl border border-white/10 bg-black/20 px-3 py-2 outline-none" value={nickname()} onInput={(e) => setNickname(e.currentTarget.value)} />
+                      邮箱
+                      <input class="mt-1 w-full rounded-xl border border-white/10 bg-black/20 px-3 py-2 outline-none" value={email()} onInput={(e) => setEmail(e.currentTarget.value)} />
                     </label>
-                  </Show>
-                  <button class="w-full rounded-xl bg-emerald-500 px-4 py-2 font-medium text-slate-950 disabled:opacity-60" disabled={authBusy()} onClick={handleAuth}>
-                    {authMode() === 'login' ? '登录' : '注册并进入'}
-                  </button>
-                  <button class="w-full rounded-xl border border-white/10 bg-white/5 px-4 py-2 text-sm hover:bg-white/10" onClick={() => setAuthMode(authMode() === 'login' ? 'register' : 'login')}>
-                    {authMode() === 'login' ? '没有账号？去注册' : '已有账号？去登录'}
-                  </button>
-                  <Show when={authError()}>
-                    <div class="rounded-xl border border-rose-400/20 bg-rose-500/10 px-3 py-2 text-sm text-rose-200">{authError()}</div>
-                  </Show>
+                    <label class="block text-sm text-white/70">
+                      密码
+                      <input class="mt-1 w-full rounded-xl border border-white/10 bg-black/20 px-3 py-2 outline-none" type="password" value={password()} onInput={(e) => setPassword(e.currentTarget.value)} />
+                    </label>
+                    <Show when={authMode() === 'register'}>
+                      <label class="block text-sm text-white/70">
+                        昵称
+                        <input class="mt-1 w-full rounded-xl border border-white/10 bg-black/20 px-3 py-2 outline-none" value={nickname()} onInput={(e) => setNickname(e.currentTarget.value)} />
+                      </label>
+                    </Show>
+                    <button class="w-full rounded-xl bg-emerald-500 px-4 py-2 font-medium text-slate-950 disabled:opacity-60" disabled={authBusy()} onClick={handleAuth}>
+                      {authMode() === 'login' ? '登录' : '注册并进入'}
+                    </button>
+                    <button class="w-full rounded-xl border border-white/10 bg-white/5 px-4 py-2 text-sm hover:bg-white/10" onClick={() => setAuthMode(authMode() === 'login' ? 'register' : 'login')}>
+                      {authMode() === 'login' ? '没有账号？去注册' : '已有账号？去登录'}
+                    </button>
+                    <Show when={authError()}>
+                      <div class="rounded-xl border border-rose-400/20 bg-rose-500/10 px-3 py-2 text-sm text-rose-200">{authError()}</div>
+                    </Show>
+                  </div>
                 </div>
-              </div>
-              <div class="rounded-2xl border border-white/10 bg-gradient-to-br from-cyan-500/15 via-transparent to-emerald-500/10 p-6">
-                <div class="text-sm uppercase tracking-[0.22em] text-cyan-200/80">Business Console</div>
-                <h1 class="mt-4 max-w-3xl text-4xl font-semibold leading-tight">把采购、销售、盘点、调整和结算都放进同一套库存台账。</h1>
-                <p class="mt-4 max-w-3xl text-base leading-7 text-white/70">
-                  这版先把真实业务闭环接出来：采购入库、销售出库、盘点调整、库存流水、应收应付、成员权限和操作记录都会在同一个页面里联动。
-                </p>
-              </div>
-            </section>
+                <div class="rounded-2xl border border-white/10 bg-gradient-to-br from-cyan-500/15 via-transparent to-emerald-500/10 p-6">
+                  <div class="text-sm uppercase tracking-[0.22em] text-cyan-200/80">Business Console</div>
+                  <h1 class="mt-4 max-w-3xl text-4xl font-semibold leading-tight">把采购、销售、盘点、调整和结算都放进同一套库存台账。</h1>
+                  <p class="mt-4 max-w-3xl text-base leading-7 text-white/70">
+                    这版先把真实业务闭环接出来：采购入库、销售出库、盘点调整、库存流水、应收应付、成员权限和操作记录都会在同一个页面里联动。
+                  </p>
+                </div>
+              </section>
+            </Show>
           }
         >
           <Show when={pageError()}>

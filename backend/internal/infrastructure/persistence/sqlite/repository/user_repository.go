@@ -79,6 +79,43 @@ func (r *UserRepository) GetByEmail(ctx context.Context, email string) (*entitie
 	return &u, nil
 }
 
+func (r *UserRepository) GetByOIDCSubject(ctx context.Context, subject string) (*entities.User, error) {
+	if subject == "" {
+		return nil, nil
+	}
+	var u entities.User
+	err := r.db.WithContext(ctx).First(&u, "oidc_subject = ?", subject).Error
+	if err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			return nil, nil
+		}
+		return nil, err
+	}
+	return &u, nil
+}
+
+func (r *UserRepository) Update(ctx context.Context, u *entities.User) error {
+	if u == nil {
+		return errors.New("nil user")
+	}
+	if strings.TrimSpace(u.ID) == "" {
+		return errors.New("missing id")
+	}
+	return r.db.WithContext(ctx).
+		Model(&entities.User{}).
+		Where("id = ?", u.ID).
+		Updates(map[string]any{
+			"status":        u.Status,
+			"email":         u.Email,
+			"nickname":      u.Nickname,
+			"role":          u.Role,
+			"auth_provider": u.AuthProvider,
+			"oidc_subject":  u.OIDCSubject,
+			"password_hash": u.PasswordHash,
+		}).
+		Error
+}
+
 func (r *UserRepository) UpdateRole(ctx context.Context, id string, role string) error {
 	if id == "" {
 		return errors.New("missing id")

@@ -208,10 +208,7 @@ func (s *Service) commitDraft(ctx context.Context, userID string, draft Draft) (
 		if err != nil {
 			return nil, err
 		}
-		if _, err := s.purchaseInbound.Submit(ctx, doc.ID, userID); err != nil {
-			return nil, err
-		}
-		doc, err = s.purchaseInbound.Approve(ctx, doc.ID, userID)
+		doc, err = s.purchaseInbound.Submit(ctx, doc.ID, userID)
 		if err != nil {
 			return nil, err
 		}
@@ -238,10 +235,7 @@ func (s *Service) commitDraft(ctx context.Context, userID string, draft Draft) (
 		if err != nil {
 			return nil, err
 		}
-		if _, err := s.salesOutbound.Submit(ctx, doc.ID, userID); err != nil {
-			return nil, err
-		}
-		doc, err = s.salesOutbound.Approve(ctx, doc.ID, userID)
+		doc, err = s.salesOutbound.Submit(ctx, doc.ID, userID)
 		if err != nil {
 			return nil, err
 		}
@@ -267,10 +261,7 @@ func (s *Service) commitDraft(ctx context.Context, userID string, draft Draft) (
 		if err != nil {
 			return nil, err
 		}
-		if _, err := s.stockCount.Submit(ctx, doc.ID, userID); err != nil {
-			return nil, err
-		}
-		doc, err = s.stockCount.Approve(ctx, doc.ID, userID)
+		doc, err = s.stockCount.Submit(ctx, doc.ID, userID)
 		if err != nil {
 			return nil, err
 		}
@@ -301,10 +292,7 @@ func (s *Service) commitDraft(ctx context.Context, userID string, draft Draft) (
 		if err != nil {
 			return nil, err
 		}
-		if _, err := s.stockAdjust.Submit(ctx, doc.ID, userID); err != nil {
-			return nil, err
-		}
-		doc, err = s.stockAdjust.Approve(ctx, doc.ID, userID)
+		doc, err = s.stockAdjust.Submit(ctx, doc.ID, userID)
 		if err != nil {
 			return nil, err
 		}

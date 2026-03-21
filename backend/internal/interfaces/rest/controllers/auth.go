@@ -6,6 +6,7 @@ import (
 	"cloudpsi-backend/internal/interfaces/rest/dto/responses"
 	authUC "cloudpsi-backend/internal/usecase/auth"
 	"github.com/gin-gonic/gin"
+	jwt "github.com/iwen-conf/utils-pkg/jwt"
 )
 
 func (c *Controllers) Register(ctx *gin.Context) {
@@ -18,13 +19,13 @@ func (c *Controllers) Register(ctx *gin.Context) {
 	if err != nil {
 		switch err.Error() {
 		case "INVALID_REQUEST_BODY":
-			responses.BadRequest(ctx, "INVALID_REQUEST_BODY", "请求体格式错误")
+			responses.BadRequest(ctx, "INVALID_REQUEST_BODY", "提交内容不完整，请检查后重试")
 		case "INVALID_EMAIL":
-			responses.BadRequest(ctx, "INVALID_EMAIL", "邮箱格式不正确")
+			responses.BadRequest(ctx, "INVALID_EMAIL", "请输入有效的邮箱地址")
 		case "INVALID_PASSWORD":
-			responses.BadRequest(ctx, "INVALID_PASSWORD", "密码格式不正确，至少8位")
+			responses.BadRequest(ctx, "INVALID_PASSWORD", "密码至少需要 8 位字符")
 		case "EMAIL_EXISTS":
-			responses.Conflict(ctx, "EMAIL_EXISTS", "该邮箱已被注册")
+			responses.Conflict(ctx, "EMAIL_EXISTS", "这个邮箱已经注册过，可以直接登录")
 		default:
 			responses.InternalServerError(ctx, "INTERNAL_SERVER_ERROR", "服务器内部错误")
 		}
@@ -49,9 +50,9 @@ func (c *Controllers) Login(ctx *gin.Context) {
 	if err != nil {
 		switch err.Error() {
 		case "INVALID_REQUEST_BODY":
-			responses.BadRequest(ctx, "INVALID_REQUEST_BODY", "请求体格式错误")
+			responses.BadRequest(ctx, "INVALID_REQUEST_BODY", "提交内容不完整，请检查后重试")
 		case "INVALID_CREDENTIALS":
-			responses.Unauthorized(ctx, "INVALID_CREDENTIALS", "邮箱或密码错误")
+			responses.Unauthorized(ctx, "INVALID_CREDENTIALS", "邮箱或密码不对，请重新输入")
 		default:
 			responses.InternalServerError(ctx, "INTERNAL_SERVER_ERROR", "服务器内部错误")
 		}
@@ -72,21 +73,25 @@ func (c *Controllers) Refresh(ctx *gin.Context) {
 	}
 	var b body
 	if err := ctx.ShouldBindJSON(&b); err != nil || b.RefreshToken == "" {
-		responses.BadRequest(ctx, "INVALID_REQUEST_BODY", "请求体格式错误")
+		responses.BadRequest(ctx, "INVALID_REQUEST_BODY", "提交内容不完整，请检查后重试")
 		return
 	}
 	if c.tokenManager == nil {
-		responses.InternalServerError(ctx, "TOKEN_DISABLED", "服务未启用Token管理")
+		responses.InternalServerError(ctx, "TOKEN_DISABLED", "当前环境暂时不支持续登，请重新登录")
 		return
 	}
 	claims, err := c.tokenManager.ValidateToken(b.RefreshToken)
 	if err != nil || claims == nil || claims.Subject == "" {
-		responses.Unauthorized(ctx, "INVALID_TOKEN", "Refresh Token 无效")
+		responses.Unauthorized(ctx, "INVALID_TOKEN", "登录信息已失效，请重新登录")
+		return
+	}
+	if claims.TokenType != jwt.RefreshToken {
+		responses.Unauthorized(ctx, "INVALID_TOKEN", "登录信息已失效，请重新登录")
 		return
 	}
 	access, err := c.tokenManager.GenerateToken(claims.Subject, nil)
 	if err != nil {
-		responses.InternalServerError(ctx, "TOKEN_GENERATION_ERROR", "生成Access Token失败")
+		responses.InternalServerError(ctx, "TOKEN_GENERATION_ERROR", "刷新登录状态失败，请重新登录")
 		return
 	}
 	var exp int64

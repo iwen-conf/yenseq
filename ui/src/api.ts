@@ -253,10 +253,16 @@ type AuthResponse = {
   user: User
 }
 
+type AuthOptions = {
+  oidc_enabled: boolean
+}
+
 export const api = axios.create({
   baseURL: API_BASE,
   timeout: 15000,
 })
+
+let refreshPromise: Promise<string> | null = null
 
 api.interceptors.request.use((config) => {
   const token = getAccessToken()
@@ -265,6 +271,41 @@ api.interceptors.request.use((config) => {
   }
   return config
 })
+
+api.interceptors.response.use(
+  (response) => response,
+  async (error) => {
+    const status = error?.response?.status
+    const originalRequest = error?.config as (typeof error.config & { _retry?: boolean }) | undefined
+    const url = String(originalRequest?.url || '')
+    const skipRefresh =
+      url.includes('/auth/login') ||
+      url.includes('/auth/register') ||
+      url.includes('/auth/refresh') ||
+      url.includes('/auth/oidc')
+
+    if (status !== 401 || !originalRequest || originalRequest._retry || skipRefresh || !getRefreshToken()) {
+      return Promise.reject(error)
+    }
+
+    originalRequest._retry = true
+
+    try {
+      if (!refreshPromise) {
+        refreshPromise = refreshAccessToken()
+      }
+      const accessToken = await refreshPromise
+      originalRequest.headers = originalRequest.headers || {}
+      originalRequest.headers.Authorization = `Bearer ${accessToken}`
+      return api(originalRequest)
+    } catch (refreshError) {
+      clearTokens()
+      return Promise.reject(refreshError)
+    } finally {
+      refreshPromise = null
+    }
+  },
+)
 
 function unwrap<T>(data: Envelope<T>) {
   return data.data
@@ -275,12 +316,24 @@ export function getErrorMessage(error: unknown, fallback = '请求失败') {
     response?: { data?: { error?: { message?: string }; message?: string } }
     message?: string
   }
-  return (
+  const message =
     axiosError?.response?.data?.error?.message ||
     axiosError?.response?.data?.message ||
     axiosError?.message ||
     fallback
-  )
+
+  if (/idempotency-key/i.test(message)) {
+    return '请求缺少必要信息，请刷新后再试'
+  }
+
+  return message
+}
+
+export function getErrorCode(error: unknown) {
+  const axiosError = error as {
+    response?: { data?: { error?: { code?: string }; code?: string } }
+  }
+  return axiosError?.response?.data?.error?.code || axiosError?.response?.data?.code || ''
 }
 
 export function getAccessToken() {
@@ -301,6 +354,64 @@ export function clearTokens() {
   localStorage.removeItem(REFRESH_TOKEN_KEY)
 }
 
+export function buildApiURL(path: string, query?: Record<string, string | number | boolean | null | undefined>) {
+  const origin = typeof window !== 'undefined' ? window.location.origin : 'http://localhost'
+  const normalizedBase = API_BASE.replace(/\/$/, '')
+  const base = normalizedBase.startsWith('http')
+    ? normalizedBase
+    : `${origin}${normalizedBase.startsWith('/') ? '' : '/'}${normalizedBase}`
+  const url = new URL(path.replace(/^\//, ''), `${base}/`)
+
+  if (query) {
+    Object.entries(query).forEach(([key, value]) => {
+      if (value === undefined || value === null || value === '') {
+        return
+      }
+      url.searchParams.set(key, String(value))
+    })
+  }
+
+  return url.toString()
+}
+
+export function startOIDCLogin(redirect = '/') {
+  window.location.href = buildApiURL('/auth/oidc/start', { redirect })
+}
+
+export function consumeOIDCCallback(hashValue: string) {
+  const hash = hashValue.startsWith('#') ? hashValue.slice(1) : hashValue
+  const params = new URLSearchParams(hash)
+  const errorMessage = params.get('errorMessage') || params.get('error_message') || ''
+  if (errorMessage) {
+    throw new Error(errorMessage)
+  }
+
+  const accessToken = params.get('accessToken') || params.get('access_token') || ''
+  const refreshToken = params.get('refreshToken') || params.get('refresh_token') || ''
+  const expiresIn = Number(params.get('expiresIn') || params.get('expires_in') || '0')
+
+  if (!accessToken || !refreshToken || expiresIn <= 0) {
+    throw new Error('这次统一登录没有完成，请回到登录页再试一次')
+  }
+
+  setTokens(accessToken, refreshToken)
+  return params.get('next') || '/'
+}
+
+export async function refreshAccessToken() {
+  const refreshToken = getRefreshToken()
+  if (!refreshToken) {
+    throw new Error('缺少刷新令牌，请重新登录')
+  }
+
+  const res = await api.post<Envelope<{ access_token: string; refresh_token?: string }>>('/auth/refresh', {
+    refresh_token: refreshToken,
+  })
+  const data = unwrap(res.data)
+  setTokens(data.access_token, data.refresh_token || refreshToken)
+  return data.access_token
+}
+
 export async function register(email: string, password: string, nickname: string) {
   const res = await api.post<Envelope<AuthResponse>>('/auth/register', { email, password, nickname })
   return unwrap(res.data)
@@ -308,6 +419,11 @@ export async function register(email: string, password: string, nickname: string
 
 export async function login(email: string, password: string) {
   const res = await api.post<Envelope<AuthResponse>>('/auth/login', { email, password })
+  return unwrap(res.data)
+}
+
+export async function getAuthOptions() {
+  const res = await api.get<Envelope<AuthOptions>>('/auth/options')
   return unwrap(res.data)
 }
 

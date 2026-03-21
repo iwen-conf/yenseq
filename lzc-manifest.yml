@@ -18,6 +18,12 @@ locales:
     description: "Inventory workspace with guided input, stock ledger, and basic receivable/payable tracking"
 application:
   subdomain: cloudpsi
+  oidc_redirect_path: /api/v1/auth/oidc/callback
+  environment:
+    - 'JWT_SECRET={{ stable_secret "cloudpsi-jwt-secret" }}'
+    - OIDC_ISSUER_URL=${LAZYCAT_AUTH_OIDC_ISSUER_URI}
+    - OIDC_CLIENT_ID=${LAZYCAT_AUTH_OIDC_CLIENT_ID}
+    - OIDC_CLIENT_SECRET=${LAZYCAT_AUTH_OIDC_CLIENT_SECRET}
   routes:
     - /=file:///lzcapp/pkg/content/web
     - /api/=exec://8115,/lzcapp/pkg/content/backend --db /lzcapp/var/backend.db

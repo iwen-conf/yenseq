@@ -34,7 +34,16 @@ func (rm *Manager) SetupRoutes() *gin.Engine {
 	rm.engine.Use(middlewares.CORS())
 	rm.engine.Use(middlewares.GetTrustInfo(rm.tokenManager))
 
-	api := rm.engine.Group("/v1")
+	rm.registerAPI("/v1")
+	rm.registerAPI("/api/v1")
+
+	rm.engine.GET("/health", func(c *gin.Context) { c.JSON(http.StatusOK, gin.H{"status": "ok"}) })
+	rm.engine.GET("/ping", func(c *gin.Context) { c.JSON(http.StatusOK, gin.H{"message": "pong"}) })
+	return rm.engine
+}
+
+func (rm *Manager) registerAPI(prefix string) {
+	api := rm.engine.Group(prefix)
 	routes.RegisterAuthRoutes(api.Group("/auth"), rm.controllers)
 
 	authed := api.Group("")
@@ -48,8 +57,4 @@ func (rm *Manager) SetupRoutes() *gin.Engine {
 	routes.RegisterAuditLogRoutes(authed, rm.controllers)
 	routes.RegisterSettlementRoutes(authed.Group("/settlements"), rm.controllers)
 	routes.RegisterUserAdminRoutes(authed, rm.controllers)
-
-	rm.engine.GET("/health", func(c *gin.Context) { c.JSON(http.StatusOK, gin.H{"status": "ok"}) })
-	rm.engine.GET("/ping", func(c *gin.Context) { c.JSON(http.StatusOK, gin.H{"message": "pong"}) })
-	return rm.engine
 }

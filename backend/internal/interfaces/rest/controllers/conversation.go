@@ -61,15 +61,15 @@ func (c *Controllers) CommitConversation(ctx *gin.Context) {
 		case "CONVERSATION_ENDED":
 			responses.BadRequest(ctx, "CONVERSATION_ENDED", "会话已结束，请新建会话")
 		case "UNSUPPORTED_INTENT":
-			responses.BadRequest(ctx, "UNSUPPORTED_INTENT", "当前会话意图不支持提交")
+			responses.BadRequest(ctx, "UNSUPPORTED_INTENT", "这段对话暂时不能直接提交，请先补充必要信息")
 		case "SUPPLIER_REQUIRED":
-			responses.BadRequest(ctx, "SUPPLIER_REQUIRED", "缺少供应商")
+			responses.BadRequest(ctx, "SUPPLIER_REQUIRED", "请先选择供应商")
 		case "CUSTOMER_REQUIRED":
-			responses.BadRequest(ctx, "CUSTOMER_REQUIRED", "缺少客户")
+			responses.BadRequest(ctx, "CUSTOMER_REQUIRED", "请先选择客户")
 		case "REASON_REQUIRED":
-			responses.BadRequest(ctx, "REASON_REQUIRED", "缺少调整原因")
+			responses.BadRequest(ctx, "REASON_REQUIRED", "请先填写调整原因")
 		case "LINES_REQUIRED":
-			responses.BadRequest(ctx, "LINES_REQUIRED", "缺少商品行")
+			responses.BadRequest(ctx, "LINES_REQUIRED", "请至少添加一条商品明细")
 		case "INSUFFICIENT_STOCK":
 			responses.Conflict(ctx, "INSUFFICIENT_STOCK", "库存不足，无法完成提交")
 		case "PRODUCT_REQUIRED", "INVALID_QTY", "INVALID_UNIT_PRICE":

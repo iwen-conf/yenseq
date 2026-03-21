@@ -9,6 +9,7 @@ import (
 	"os"
 	"os/signal"
 	"path/filepath"
+	"strings"
 	"syscall"
 	"time"
 
@@ -43,15 +44,50 @@ const (
 )
 
 type AppConfig struct {
-	Addr      string
-	DBPath    string
-	JWTSecret string
+	Addr             string
+	DBPath           string
+	JWTSecret        string
+	FrontendBaseURL  string
+	OIDCIssuerURL    string
+	OIDCClientID     string
+	OIDCClientSecret string
+	OIDCRedirectURL  string
+	OIDCScopes       []string
 }
 
 func loadConfig() *AppConfig {
+	fileCfg, fileCfgOK := loadConfigFromToml()
 	dbFlag := flag.String("db", "./cloudpsi.db", "SQLite数据库文件路径")
 	addrFlag := flag.String("addr", "", "HTTP监听地址，例如 :8115")
 	jwtFlag := flag.String("jwt-secret", "", "用于签名Token的JWT密钥")
+	frontendBaseURLFlag := flag.String("frontend-base-url", strings.TrimSpace(os.Getenv("FRONTEND_BASE_URL")), "前端地址，用于 OIDC 回调后的页面跳转")
+	oidcIssuerFlag := flag.String(
+		"oidc-issuer-url",
+		firstNonEmpty(
+			os.Getenv("OIDC_ISSUER_URL"),
+			os.Getenv("LAZYCAT_AUTH_OIDC_ISSUER_URI"),
+			os.Getenv("LAZYCAT_AUTH_OIDC_ENDPOINT"),
+		),
+		"OIDC issuer 或 discovery 地址",
+	)
+	oidcClientIDFlag := flag.String(
+		"oidc-client-id",
+		firstNonEmpty(
+			os.Getenv("OIDC_CLIENT_ID"),
+			os.Getenv("LAZYCAT_AUTH_OIDC_CLIENT_ID"),
+		),
+		"OIDC client id",
+	)
+	oidcClientSecretFlag := flag.String(
+		"oidc-client-secret",
+		firstNonEmpty(
+			os.Getenv("OIDC_CLIENT_SECRET"),
+			os.Getenv("LAZYCAT_AUTH_OIDC_CLIENT_SECRET"),
+		),
+		"OIDC client secret",
+	)
+	oidcRedirectFlag := flag.String("oidc-redirect-url", strings.TrimSpace(os.Getenv("OIDC_REDIRECT_URL")), "显式指定 OIDC 回调地址")
+	oidcScopesFlag := flag.String("oidc-scopes", firstNonEmpty(os.Getenv("OIDC_SCOPES"), "openid,profile,email"), "逗号分隔的 OIDC scopes")
 	if !flag.Parsed() {
 		flag.Parse()
 	}
@@ -60,8 +96,8 @@ func loadConfig() *AppConfig {
 	if addr == "" {
 		addr = os.Getenv(envAddr)
 		if addr == "" {
-			if fcfg, ok := loadConfigFromToml(); ok && fcfg.Addr != "" {
-				addr = fcfg.Addr
+			if fileCfgOK && fileCfg.Addr != "" {
+				addr = fileCfg.Addr
 			} else {
 				addr = defaultAddr
 			}
@@ -72,8 +108,8 @@ func loadConfig() *AppConfig {
 	if dbPath == "" {
 		dbPath = os.Getenv(envSQLiteDSN)
 		if dbPath == "" {
-			if fcfg, ok := loadConfigFromToml(); ok && fcfg.DBPath != "" {
-				dbPath = fcfg.DBPath
+			if fileCfgOK && fileCfg.DBPath != "" {
+				dbPath = fileCfg.DBPath
 			} else {
 				dbPath = defaultSQLiteDSN
 			}
@@ -84,15 +120,25 @@ func loadConfig() *AppConfig {
 	if secret == "" {
 		secret = os.Getenv(envJWTSecret)
 		if secret == "" {
-			if fcfg, ok := loadConfigFromToml(); ok && fcfg.JWTSecret != "" {
-				secret = fcfg.JWTSecret
+			if fileCfgOK && fileCfg.JWTSecret != "" {
+				secret = fileCfg.JWTSecret
 			} else {
 				secret = defaultJWTSecret
 			}
 		}
 	}
 
-	return &AppConfig{Addr: addr, DBPath: dbPath, JWTSecret: secret}
+	return &AppConfig{
+		Addr:             addr,
+		DBPath:           dbPath,
+		JWTSecret:        secret,
+		FrontendBaseURL:  strings.TrimRight(strings.TrimSpace(*frontendBaseURLFlag), "/"),
+		OIDCIssuerURL:    strings.TrimSpace(*oidcIssuerFlag),
+		OIDCClientID:     strings.TrimSpace(*oidcClientIDFlag),
+		OIDCClientSecret: strings.TrimSpace(*oidcClientSecretFlag),
+		OIDCRedirectURL:  strings.TrimSpace(*oidcRedirectFlag),
+		OIDCScopes:       splitAndTrim(*oidcScopesFlag),
+	}
 }
 
 func loadConfigFromToml() (*AppConfig, bool) {
@@ -147,9 +193,10 @@ func loadConfigFromToml() (*AppConfig, bool) {
 }
 
 type Application struct {
-	Config *AppConfig
-	DB     *gorm.DB
-	Token  *jwt.TokenManager
+	Config      *AppConfig
+	DB          *gorm.DB
+	Token       *jwt.TokenManager
+	OIDCManager *authUC.Manager
 
 	Users repositories.UserRepository
 	Repos Repos
@@ -177,10 +224,10 @@ func ProvideDB(cfg *AppConfig) (*gorm.DB, error) {
 }
 
 func ProvideTokenManager(cfg *AppConfig) *jwt.TokenManager {
-	secret := cfg.JWTSecret
+	secret := ensureJWTSecret(cfg.JWTSecret)
 	if secret == "" {
 		log.Printf("警告：未提供JWT密钥，使用默认密钥。请勿在生产环境使用！")
-		secret = defaultJWTSecret
+		secret = ensureJWTSecret(defaultJWTSecret)
 	}
 
 	opts := jwt.DefaultJWTOptions()
@@ -191,6 +238,17 @@ func ProvideTokenManager(cfg *AppConfig) *jwt.TokenManager {
 		log.Fatalf("创建Token管理器失败: %v", err)
 	}
 	return tm
+}
+
+func ProvideOIDCManager(cfg *AppConfig) (*authUC.Manager, error) {
+	return authUC.NewOIDCManager(context.Background(), authUC.OIDCConfig{
+		IssuerURL:       cfg.OIDCIssuerURL,
+		ClientID:        cfg.OIDCClientID,
+		ClientSecret:    cfg.OIDCClientSecret,
+		RedirectURL:     cfg.OIDCRedirectURL,
+		Scopes:          cfg.OIDCScopes,
+		FrontendBaseURL: cfg.FrontendBaseURL,
+	})
 }
 
 type Repos struct {
@@ -220,6 +278,10 @@ func BuildApplication() (*Application, error) {
 		return nil, err
 	}
 	tm := ProvideTokenManager(cfg)
+	oidcManager, err := ProvideOIDCManager(cfg)
+	if err != nil {
+		return nil, err
+	}
 	repos := ProvideRepositories(db)
 
 	authSvc := authUC.NewService(repos.Users)
@@ -246,6 +308,7 @@ func BuildApplication() (*Application, error) {
 		settlementSvc,
 		userAdminSvc,
 		tm,
+		oidcManager,
 		db,
 		controllers.Repos{
 			Users:            repos.Users,
@@ -271,13 +334,14 @@ func BuildApplication() (*Application, error) {
 	}
 
 	return &Application{
-		Config: cfg,
-		DB:     db,
-		Token:  tm,
-		Users:  repos.Users,
-		Repos:  repos,
-		Engine: r,
-		Server: srv,
+		Config:      cfg,
+		DB:          db,
+		Token:       tm,
+		OIDCManager: oidcManager,
+		Users:       repos.Users,
+		Repos:       repos,
+		Engine:      r,
+		Server:      srv,
 	}, nil
 }
 
@@ -302,4 +366,37 @@ func (a *Application) Run() error {
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 	return a.Server.Shutdown(ctx)
+}
+
+func firstNonEmpty(values ...string) string {
+	for _, value := range values {
+		value = strings.TrimSpace(value)
+		if value != "" {
+			return value
+		}
+	}
+	return ""
+}
+
+func splitAndTrim(raw string) []string {
+	parts := strings.Split(raw, ",")
+	items := make([]string, 0, len(parts))
+	for _, part := range parts {
+		part = strings.TrimSpace(part)
+		if part != "" {
+			items = append(items, part)
+		}
+	}
+	if len(items) == 0 {
+		return []string{"openid", "profile", "email"}
+	}
+	return items
+}
+
+func ensureJWTSecret(secret string) string {
+	secret = strings.TrimSpace(secret)
+	if secret == "" {
+		return ""
+	}
+	return "CloudPSI!" + secret + "#A1"
 }

@@ -29,12 +29,18 @@
 
 ## 1. Auth
 
+- `GET /v1/auth/options`
+- `GET /v1/auth/oidc/start?redirect=`
+- `GET /v1/auth/oidc/callback`
 - `POST /v1/auth/register`
 - `POST /v1/auth/login`
 - `POST /v1/auth/refresh`
 - `GET /v1/me`
 
-（可参考 `cloudmaze` 的 auth 设计，后续实现时对齐）
+说明：
+
+- `OIDC` 作为微服统一登录主路径
+- 本地注册 / 登录继续保留，供公开试用和评审兜底
 
 ## 1.1 Users / Roles
 

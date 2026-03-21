@@ -32,6 +32,15 @@ func (r *fakeUserRepo) GetByID(_ context.Context, id string) (*entities.User, er
 	return r.users[id], nil
 }
 func (r *fakeUserRepo) GetByEmail(context.Context, string) (*entities.User, error) { return nil, nil }
+func (r *fakeUserRepo) GetByOIDCSubject(context.Context, string) (*entities.User, error) {
+	return nil, nil
+}
+func (r *fakeUserRepo) Update(_ context.Context, u *entities.User) error {
+	if u != nil {
+		r.users[u.ID] = u
+	}
+	return nil
+}
 func (r *fakeUserRepo) UpdateRole(_ context.Context, id string, role string) error {
 	if user := r.users[id]; user != nil {
 		user.Role = role

@@ -5,23 +5,29 @@ import (
 	"testing"
 
 	"cloudpsi-backend/internal/domain/entities"
+	jwt "github.com/iwen-conf/utils-pkg/jwt"
 )
 
 type fakeUserRepo struct {
-	byID    map[string]*entities.User
-	byEmail map[string]*entities.User
+	byID          map[string]*entities.User
+	byEmail       map[string]*entities.User
+	byOIDCSubject map[string]*entities.User
 }
 
 func newFakeUserRepo() *fakeUserRepo {
 	return &fakeUserRepo{
-		byID:    map[string]*entities.User{},
-		byEmail: map[string]*entities.User{},
+		byID:          map[string]*entities.User{},
+		byEmail:       map[string]*entities.User{},
+		byOIDCSubject: map[string]*entities.User{},
 	}
 }
 
 func (r *fakeUserRepo) Create(_ context.Context, u *entities.User) error {
 	r.byID[u.ID] = u
 	r.byEmail[u.Email] = u
+	if u.OIDCSubject != nil && *u.OIDCSubject != "" {
+		r.byOIDCSubject[*u.OIDCSubject] = u
+	}
 	return nil
 }
 
@@ -43,6 +49,25 @@ func (r *fakeUserRepo) GetByID(_ context.Context, id string) (*entities.User, er
 
 func (r *fakeUserRepo) GetByEmail(_ context.Context, email string) (*entities.User, error) {
 	return r.byEmail[email], nil
+}
+
+func (r *fakeUserRepo) GetByOIDCSubject(_ context.Context, subject string) (*entities.User, error) {
+	return r.byOIDCSubject[subject], nil
+}
+
+func (r *fakeUserRepo) Update(_ context.Context, u *entities.User) error {
+	if existing := r.byID[u.ID]; existing != nil {
+		delete(r.byEmail, existing.Email)
+		if existing.OIDCSubject != nil && *existing.OIDCSubject != "" {
+			delete(r.byOIDCSubject, *existing.OIDCSubject)
+		}
+	}
+	r.byID[u.ID] = u
+	r.byEmail[u.Email] = u
+	if u.OIDCSubject != nil && *u.OIDCSubject != "" {
+		r.byOIDCSubject[*u.OIDCSubject] = u
+	}
+	return nil
 }
 
 func (r *fakeUserRepo) UpdatePassword(_ context.Context, id string, passwordHash string) error {
@@ -87,5 +112,112 @@ func TestRegisterAssignsOwnerThenWarehouseClerk(t *testing.T) {
 	}
 	if second.User.Role != roleWarehouseClerk {
 		t.Fatalf("expected second user role %q, got %q", roleWarehouseClerk, second.User.Role)
+	}
+}
+
+func TestRegisterAndLoginIssueRefreshToken(t *testing.T) {
+	t.Parallel()
+
+	repo := newFakeUserRepo()
+	tm := jwt.MustNewTokenManager("Cloudpsi-Test-Secret-2026!Refresh")
+	t.Cleanup(tm.Shutdown)
+	service := NewService(repo).(*Service)
+	service.WithTokenManager(tm)
+
+	registered, err := service.Register(context.Background(), RegisterParams{
+		Email:    "owner@example.com",
+		Password: "password123",
+		Nickname: "owner",
+	})
+	if err != nil {
+		t.Fatalf("register user: %v", err)
+	}
+	if registered.AccessToken == "" || registered.RefreshToken == "" {
+		t.Fatalf("register should return both access and refresh tokens: %#v", registered)
+	}
+
+	loggedIn, err := service.Login(context.Background(), LoginParams{
+		Email:    "OWNER@example.com",
+		Password: "password123",
+	})
+	if err != nil {
+		t.Fatalf("login user: %v", err)
+	}
+	if loggedIn.AccessToken == "" || loggedIn.RefreshToken == "" {
+		t.Fatalf("login should return both access and refresh tokens: %#v", loggedIn)
+	}
+	if loggedIn.User.Email != "owner@example.com" {
+		t.Fatalf("expected normalized email owner@example.com, got %q", loggedIn.User.Email)
+	}
+	if loggedIn.RefreshTokenExpires <= 0 {
+		t.Fatalf("expected positive refresh token ttl, got %d", loggedIn.RefreshTokenExpires)
+	}
+}
+
+func TestRegisterBindsLocalPasswordForOIDCUser(t *testing.T) {
+	t.Parallel()
+
+	repo := newFakeUserRepo()
+	seed := &entities.User{
+		ID:           "oidc-user",
+		Status:       "active",
+		Email:        "reviewer@example.com",
+		Nickname:     "reviewer",
+		Role:         roleOwner,
+		AuthProvider: "oidc",
+		OIDCSubject:  stringPtr("lazycat-reviewer"),
+	}
+	if err := repo.Create(context.Background(), seed); err != nil {
+		t.Fatalf("seed user: %v", err)
+	}
+
+	service := NewService(repo)
+	result, err := service.Register(context.Background(), RegisterParams{
+		Email:    "reviewer@example.com",
+		Password: "password123",
+		Nickname: "本地兜底账号",
+	})
+	if err != nil {
+		t.Fatalf("register existing oidc user: %v", err)
+	}
+	if result.User.OIDCSubject != "lazycat-reviewer" {
+		t.Fatalf("expected oidc subject to stay bound, got %q", result.User.OIDCSubject)
+	}
+	if repo.byID["oidc-user"].PasswordHash == "" {
+		t.Fatalf("expected local password to be bound")
+	}
+}
+
+func TestSyncOIDCUserBindsExistingLocalAccount(t *testing.T) {
+	t.Parallel()
+
+	repo := newFakeUserRepo()
+	service := NewService(repo)
+
+	registered, err := service.Register(context.Background(), RegisterParams{
+		Email:    "buyer@example.com",
+		Password: "password123",
+		Nickname: "采购员",
+	})
+	if err != nil {
+		t.Fatalf("seed local user: %v", err)
+	}
+
+	result, err := service.SyncOIDCUser(context.Background(), OIDCProfile{
+		Subject: "lazycat-buyer",
+		Email:   "buyer@example.com",
+		Name:    "采购主管",
+	})
+	if err != nil {
+		t.Fatalf("sync oidc user: %v", err)
+	}
+	if result.User.ID != registered.User.ID {
+		t.Fatalf("expected oidc sync to reuse local user, got %q want %q", result.User.ID, registered.User.ID)
+	}
+	if result.User.AuthProvider != "oidc" {
+		t.Fatalf("expected auth provider oidc, got %q", result.User.AuthProvider)
+	}
+	if result.User.OIDCSubject != "lazycat-buyer" {
+		t.Fatalf("expected oidc subject lazycat-buyer, got %q", result.User.OIDCSubject)
 	}
 }

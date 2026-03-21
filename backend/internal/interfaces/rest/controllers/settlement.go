@@ -121,21 +121,21 @@ func registerSettlementTx(ctx *gin.Context, fn func(context.Context, setUC.Regis
 	if err != nil {
 		switch err.Error() {
 		case "IDEMPOTENCY_KEY_REQUIRED":
-			responses.BadRequest(ctx, "IDEMPOTENCY_KEY_REQUIRED", "收付款请求必须携带 Idempotency-Key")
+			responses.BadRequest(ctx, "IDEMPOTENCY_KEY_REQUIRED", "请求缺少必要信息，请刷新后再试")
 		case "INVALID_AMOUNT":
 			responses.BadRequest(ctx, "INVALID_AMOUNT", "金额必须大于 0")
 		case "NOT_FOUND":
-			responses.NotFound(ctx, "NOT_FOUND", "台账不存在")
+			responses.NotFound(ctx, "NOT_FOUND", "这笔账单不存在或已被删除")
 		case "IDEMPOTENCY_KEY_REUSED":
-			responses.Conflict(ctx, "IDEMPOTENCY_KEY_REUSED", "相同 Idempotency-Key 对应的请求参数不一致")
+			responses.Conflict(ctx, "IDEMPOTENCY_KEY_REUSED", "这次登记和刚才的请求不一致，请刷新后重新提交")
 		case "INVALID_DIRECTION":
-			responses.Conflict(ctx, "INVALID_DIRECTION", "台账方向不匹配当前操作")
+			responses.Conflict(ctx, "INVALID_DIRECTION", "这笔账单不支持当前操作，请确认是收款还是付款")
 		case "INVALID_LEDGER_DIRECTION":
-			responses.Conflict(ctx, "INVALID_LEDGER_DIRECTION", "台账方向配置错误")
+			responses.Conflict(ctx, "INVALID_LEDGER_DIRECTION", "这笔账单的方向设置有误，请联系管理员检查")
 		case "ALREADY_SETTLED":
-			responses.Conflict(ctx, "ALREADY_SETTLED", "台账已结清")
+			responses.Conflict(ctx, "ALREADY_SETTLED", "这笔账已经结清，无需重复登记")
 		case "OVER_SETTLEMENT":
-			responses.Conflict(ctx, "OVER_SETTLEMENT", "本次登记金额超过未结清金额")
+			responses.Conflict(ctx, "OVER_SETTLEMENT", "登记金额不能超过未结金额")
 		default:
 			responses.InternalServerError(ctx, "INTERNAL_SERVER_ERROR", "服务器内部错误")
 		}

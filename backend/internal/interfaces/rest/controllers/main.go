@@ -26,6 +26,7 @@ type Controllers struct {
 	settlementService setUC.Contract
 	userAdminService  useradminUC.Contract
 	tokenManager      *jwt.TokenManager
+	oidcManager       *authUC.Manager
 	db                *gorm.DB
 	repos             Repos
 }
@@ -50,6 +51,7 @@ func NewControllers(
 	settlementSvc setUC.Contract,
 	userAdminSvc useradminUC.Contract,
 	tm *jwt.TokenManager,
+	oidcManager *authUC.Manager,
 	db *gorm.DB,
 	repos Repos,
 ) *Controllers {
@@ -64,6 +66,7 @@ func NewControllers(
 		settlementService: settlementSvc,
 		userAdminService:  userAdminSvc,
 		tokenManager:      tm,
+		oidcManager:       oidcManager,
 		db:                db,
 		repos:             repos,
 	}
