@@ -109,6 +109,9 @@ func (s *Service) Login(ctx context.Context, p LoginParams) (*AuthResult, error)
 	if u == nil {
 		return nil, errors.New("INVALID_CREDENTIALS")
 	}
+	if strings.TrimSpace(u.Status) != "" && strings.TrimSpace(u.Status) != "active" {
+		return nil, errors.New("ACCOUNT_INACTIVE")
+	}
 	if strings.TrimSpace(u.PasswordHash) == "" {
 		return nil, errors.New("INVALID_CREDENTIALS")
 	}
@@ -165,6 +168,10 @@ func (s *Service) SyncOIDCUser(ctx context.Context, profile OIDCProfile) (*AuthR
 			return nil, err
 		}
 		return s.issueAuthResult(u)
+	}
+
+	if strings.TrimSpace(u.Status) != "" && strings.TrimSpace(u.Status) != "active" {
+		return nil, errors.New("ACCOUNT_INACTIVE")
 	}
 
 	if nick == "" {

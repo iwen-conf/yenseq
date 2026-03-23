@@ -22,7 +22,9 @@ import (
 	authUC "cloudpsi-backend/internal/usecase/auth"
 	convUC "cloudpsi-backend/internal/usecase/conversation"
 	piUC "cloudpsi-backend/internal/usecase/purchaseinbound"
+	prUC "cloudpsi-backend/internal/usecase/purchasereturn"
 	soUC "cloudpsi-backend/internal/usecase/salesoutbound"
+	srUC "cloudpsi-backend/internal/usecase/salesreturn"
 	setUC "cloudpsi-backend/internal/usecase/settlement"
 	saUC "cloudpsi-backend/internal/usecase/stockadjust"
 	scUC "cloudpsi-backend/internal/usecase/stockcount"
@@ -256,6 +258,7 @@ type Repos struct {
 	Warehouses       repositories.WarehouseRepository
 	Products         repositories.ProductRepository
 	Suppliers        repositories.SupplierRepository
+	Customers        repositories.CustomerRepository
 	PurchaseInbounds repositories.PurchaseInboundRepository
 	StockMovements   repositories.StockMovementRepository
 }
@@ -266,6 +269,7 @@ func ProvideRepositories(db *gorm.DB) Repos {
 		Warehouses:       repo.NewWarehouseRepository(db),
 		Products:         repo.NewProductRepository(db),
 		Suppliers:        repo.NewSupplierRepository(db),
+		Customers:        repo.NewCustomerRepository(db),
 		PurchaseInbounds: repo.NewPurchaseInboundRepository(db),
 		StockMovements:   repo.NewStockMovementRepository(db),
 	}
@@ -289,19 +293,23 @@ func BuildApplication() (*Application, error) {
 		srv.WithTokenManager(tm)
 	}
 	piSvc := piUC.NewService(db)
+	prSvc := prUC.NewService(db)
 	soSvc := soUC.NewService(db)
+	srSvc := srUC.NewService(db)
 	scSvc := scUC.NewService(db)
 	saSvc := saUC.NewService(db)
 	auditSvc := auditUC.NewService(db)
 	settlementSvc := setUC.NewService(db)
 	userAdminSvc := useradminUC.NewService(repos.Users)
-	convSvc := convUC.NewService(piSvc, soSvc, scSvc, saSvc)
+	convSvc := convUC.NewService(db, piSvc, prSvc, soSvc, srSvc, scSvc, saSvc)
 
 	ctrl := controllers.NewControllers(
 		authSvc,
 		convSvc,
 		piSvc,
+		prSvc,
 		soSvc,
+		srSvc,
 		scSvc,
 		saSvc,
 		auditSvc,
@@ -315,6 +323,7 @@ func BuildApplication() (*Application, error) {
 			Warehouses:       repos.Warehouses,
 			Products:         repos.Products,
 			Suppliers:        repos.Suppliers,
+			Customers:        repos.Customers,
 			PurchaseInbounds: repos.PurchaseInbounds,
 			StockMovements:   repos.StockMovements,
 		},

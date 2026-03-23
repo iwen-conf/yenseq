@@ -84,6 +84,13 @@ func (r *fakeUserRepo) UpdateRole(_ context.Context, id string, role string) err
 	return nil
 }
 
+func (r *fakeUserRepo) UpdateStatus(_ context.Context, id string, status string) error {
+	if user := r.byID[id]; user != nil {
+		user.Status = status
+	}
+	return nil
+}
+
 func TestRegisterAssignsOwnerThenWarehouseClerk(t *testing.T) {
 	t.Parallel()
 

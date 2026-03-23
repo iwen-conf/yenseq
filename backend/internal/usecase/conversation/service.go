@@ -3,16 +3,22 @@ package conversation
 import (
 	"context"
 	"errors"
+	"fmt"
 	"strconv"
 	"strings"
 	"sync"
 	"time"
 
+	"cloudpsi-backend/internal/domain/entities"
 	piUC "cloudpsi-backend/internal/usecase/purchaseinbound"
+	prUC "cloudpsi-backend/internal/usecase/purchasereturn"
 	soUC "cloudpsi-backend/internal/usecase/salesoutbound"
+	srUC "cloudpsi-backend/internal/usecase/salesreturn"
+	"cloudpsi-backend/internal/usecase/shared"
 	saUC "cloudpsi-backend/internal/usecase/stockadjust"
 	scUC "cloudpsi-backend/internal/usecase/stockcount"
 	"github.com/google/uuid"
+	"gorm.io/gorm"
 )
 
 type session struct {
@@ -27,22 +33,31 @@ type session struct {
 type Service struct {
 	mu              sync.Mutex
 	sessions        map[string]*session
+	db              *gorm.DB
 	purchaseInbound piUC.Contract
+	purchaseReturn  prUC.Contract
 	salesOutbound   soUC.Contract
+	salesReturn     srUC.Contract
 	stockCount      scUC.Contract
 	stockAdjust     saUC.Contract
 }
 
 func NewService(
+	db *gorm.DB,
 	purchaseInbound piUC.Contract,
+	purchaseReturn prUC.Contract,
 	salesOutbound soUC.Contract,
+	salesReturn srUC.Contract,
 	stockCount scUC.Contract,
 	stockAdjust saUC.Contract,
 ) Contract {
 	return &Service{
 		sessions:        map[string]*session{},
+		db:              db,
 		purchaseInbound: purchaseInbound,
+		purchaseReturn:  purchaseReturn,
 		salesOutbound:   salesOutbound,
+		salesReturn:     salesReturn,
 		stockCount:      stockCount,
 		stockAdjust:     stockAdjust,
 	}
@@ -105,20 +120,31 @@ func (s *Service) SendMessage(ctx context.Context, userID, conversationID, text 
 	if ss.Draft.Intent == "" {
 		ss.Draft.Intent = classifyIntent(text)
 		ss.UpdatedAt = time.Now().UTC()
-		d := ss.Draft
-		s.mu.Unlock()
-		if d.Intent == "" {
-			return &Reply{Type: "QUESTION", Text: "我没理解你的意图。你可以说：入库 / 出库 / 盘点 / 调整 / 查库存。"}, &d, nil
+		draft := ss.Draft
+		if draft.Intent == "" {
+			s.mu.Unlock()
+			return &Reply{Type: "QUESTION", Text: "我没理解你的意图。你可以说：入库 / 出库 / 盘点 / 调整 / 查库存 / 查单据 / 建商品。"}, &draft, nil
 		}
-		return &Reply{Type: "QUESTION", Text: firstQuestionForIntent(d.Intent)}, &d, nil
+		var (
+			reply *Reply
+			err   error
+		)
+		if shouldProcessImmediately(draft.Intent) {
+			reply, draft, err = s.advanceDraft(ctx, draft, text)
+		} else {
+			reply = &Reply{Type: "QUESTION", Text: firstQuestionForIntent(draft.Intent)}
+		}
+		ss.Draft = draft
+		s.mu.Unlock()
+		return reply, &draft, err
 	}
 
-	reply, updated := advanceDraft(ss.Draft, text)
+	reply, updated, err := s.advanceDraft(ctx, ss.Draft, text)
 	ss.Draft = updated
 	ss.UpdatedAt = time.Now().UTC()
 	d := ss.Draft
 	s.mu.Unlock()
-	return reply, &d, nil
+	return reply, &d, err
 }
 
 func (s *Service) Commit(ctx context.Context, userID, conversationID string) (*CommitResult, error) {
@@ -240,6 +266,76 @@ func (s *Service) commitDraft(ctx context.Context, userID string, draft Draft) (
 			return nil, err
 		}
 		return &CommitResult{DocType: "sales_outbound", DocID: doc.ID, DocNo: doc.No, Status: doc.Status}, nil
+	case "purchase_return.create":
+		sourceDocNo := stringSlot(draft.Slots, "source_doc_no")
+		if sourceDocNo == "" {
+			return nil, errors.New("SOURCE_DOC_REQUIRED")
+		}
+		source, err := s.findPurchaseInboundByNo(ctx, sourceDocNo)
+		if err != nil {
+			return nil, err
+		}
+		lines := make([]prUC.LineParam, 0, len(draft.Lines))
+		for _, ln := range draft.Lines {
+			sourceLineID, _ := ln["source_line_id"].(string)
+			qty, ok := intValue(ln["qty"])
+			if strings.TrimSpace(sourceLineID) == "" || !ok || qty <= 0 {
+				continue
+			}
+			lines = append(lines, prUC.LineParam{SourceLineID: sourceLineID, Qty: qty})
+		}
+		if len(lines) == 0 {
+			return nil, errors.New("LINES_REQUIRED")
+		}
+		doc, err := s.purchaseReturn.CreateDraft(ctx, prUC.CreateDraftParams{
+			CreatedBy:   userID,
+			SourceDocID: source.ID,
+			Remark:      stringSlot(draft.Slots, "remark"),
+			Lines:       lines,
+		})
+		if err != nil {
+			return nil, err
+		}
+		doc, err = s.purchaseReturn.Submit(ctx, doc.ID, userID)
+		if err != nil {
+			return nil, err
+		}
+		return &CommitResult{DocType: "purchase_return", DocID: doc.ID, DocNo: doc.No, Status: doc.Status}, nil
+	case "sales_return.create":
+		sourceDocNo := stringSlot(draft.Slots, "source_doc_no")
+		if sourceDocNo == "" {
+			return nil, errors.New("SOURCE_DOC_REQUIRED")
+		}
+		source, err := s.findSalesOutboundByNo(ctx, sourceDocNo)
+		if err != nil {
+			return nil, err
+		}
+		lines := make([]srUC.LineParam, 0, len(draft.Lines))
+		for _, ln := range draft.Lines {
+			sourceLineID, _ := ln["source_line_id"].(string)
+			qty, ok := intValue(ln["qty"])
+			if strings.TrimSpace(sourceLineID) == "" || !ok || qty <= 0 {
+				continue
+			}
+			lines = append(lines, srUC.LineParam{SourceLineID: sourceLineID, Qty: qty})
+		}
+		if len(lines) == 0 {
+			return nil, errors.New("LINES_REQUIRED")
+		}
+		doc, err := s.salesReturn.CreateDraft(ctx, srUC.CreateDraftParams{
+			CreatedBy:   userID,
+			SourceDocID: source.ID,
+			Remark:      stringSlot(draft.Slots, "remark"),
+			Lines:       lines,
+		})
+		if err != nil {
+			return nil, err
+		}
+		doc, err = s.salesReturn.Submit(ctx, doc.ID, userID)
+		if err != nil {
+			return nil, err
+		}
+		return &CommitResult{DocType: "sales_return", DocID: doc.ID, DocNo: doc.No, Status: doc.Status}, nil
 	case "stock.count":
 		lines := make([]scUC.LineParam, 0, len(draft.Lines))
 		for _, ln := range draft.Lines {
@@ -297,6 +393,8 @@ func (s *Service) commitDraft(ctx context.Context, userID string, draft Draft) (
 			return nil, err
 		}
 		return &CommitResult{DocType: "stock_adjust", DocID: doc.ID, DocNo: doc.No, Status: doc.Status}, nil
+	case "stock.query", "document.query", "masterdata.create":
+		return nil, errors.New("UNSUPPORTED_INTENT")
 	default:
 		return nil, errors.New("UNSUPPORTED_INTENT")
 	}
@@ -305,10 +403,20 @@ func (s *Service) commitDraft(ctx context.Context, userID string, draft Draft) (
 func classifyIntent(text string) string {
 	t := strings.ToLower(strings.TrimSpace(text))
 	switch {
+	case strings.Contains(t, "采购退货") || strings.Contains(t, "退供应商"):
+		return "purchase_return.create"
+	case strings.Contains(t, "销售退货") || strings.Contains(t, "客户退货"):
+		return "sales_return.create"
+	case strings.Contains(t, "退货"):
+		return "sales_return.create"
 	case strings.Contains(t, "入库"):
 		return "purchase_inbound.create"
 	case strings.Contains(t, "出库"):
 		return "sales_outbound.create"
+	case strings.Contains(t, "建档") || strings.Contains(t, "建商品") || strings.Contains(t, "建客户") || strings.Contains(t, "建供应商") || strings.Contains(t, "新建商品") || strings.Contains(t, "新建客户") || strings.Contains(t, "新建供应商"):
+		return "masterdata.create"
+	case strings.Contains(t, "查单") || strings.Contains(t, "单据"):
+		return "document.query"
 	case strings.Contains(t, "盘点"):
 		return "stock.count"
 	case strings.Contains(t, "调整") || strings.Contains(t, "报损") || strings.Contains(t, "报溢"):
@@ -326,34 +434,86 @@ func firstQuestionForIntent(intent string) string {
 		return "要入库哪些商品？请按 `商品名 数量 单价` 输入，例如：`可乐 24 3.2`。"
 	case "sales_outbound.create":
 		return "要出库哪些商品？请按 `商品名 数量 单价` 输入，例如：`纸巾 10 12.5`。"
+	case "purchase_return.create":
+		return "要退哪张采购单？请输入原单号，例如：`PI-20260323-ABCD`。"
+	case "sales_return.create":
+		return "要退哪张销售单？请输入原单号，例如：`SO-20260323-ABCD`。"
 	case "stock.count":
 		return "要盘点哪种商品？请按 `商品名 实盘数量` 输入，例如：`可乐 68`。"
 	case "stock.adjust":
 		return "要调整哪种商品？请按 `商品名 调整数` 输入，例如：`可乐 -5` 或 `可乐 8`。"
 	case "stock.query":
-		return "库存查询请先使用右侧库存页；聊天查询会在下一轮补齐。"
+		return "要查哪个商品？可以直接说商品名，例如：`可乐`。不填商品时会返回当前库存摘要。"
+	case "document.query":
+		return "要查哪类单据？可以直接说：`采购 待审核`、`销售 已完成`、`退货`。不填条件时会返回最近单据。"
+	case "masterdata.create":
+		return "要建什么档案？请输入 `商品 名称`、`客户 名称` 或 `供应商 名称`。"
 	default:
-		return "你想做什么？可以说：入库 / 出库 / 盘点 / 调整 / 查库存。"
+		return "你想做什么？可以说：入库 / 出库 / 盘点 / 调整 / 查库存 / 查单据 / 建商品。"
 	}
 }
 
-func advanceDraft(d Draft, text string) (*Reply, Draft) {
+func shouldProcessImmediately(intent string) bool {
+	switch intent {
+	case "purchase_return.create", "sales_return.create", "stock.query", "document.query", "masterdata.create":
+		return true
+	default:
+		return false
+	}
+}
+
+func (s *Service) advanceDraft(ctx context.Context, d Draft, text string) (*Reply, Draft, error) {
 	switch d.Intent {
 	case "purchase_inbound.create":
-		return advancePurchaseInbound(d, text)
+		reply, updated := advancePurchaseInbound(d, text)
+		return reply, updated, nil
+	case "purchase_return.create":
+		return s.advancePurchaseReturn(ctx, d, text)
 	case "sales_outbound.create":
-		return advanceSalesOutbound(d, text)
+		reply, updated := advanceSalesOutbound(d, text)
+		return reply, updated, nil
+	case "sales_return.create":
+		return s.advanceSalesReturn(ctx, d, text)
 	case "stock.count":
-		return advanceStockCount(d, text)
+		reply, updated := advanceStockCount(d, text)
+		return reply, updated, nil
 	case "stock.adjust":
-		return advanceStockAdjust(d, text)
+		reply, updated := advanceStockAdjust(d, text)
+		return reply, updated, nil
+	case "stock.query":
+		return s.advanceStockQuery(ctx, d, text)
+	case "document.query":
+		return s.advanceDocumentQuery(ctx, d, text)
+	case "masterdata.create":
+		return s.advanceMasterDataCreate(ctx, d, text)
 	default:
-		return &Reply{Type: "INFO", Text: "当前会话还没有可执行的录单流程，请重新开始。"}, d
+		return &Reply{Type: "INFO", Text: "当前会话还没有可执行的录单流程，请重新开始。"}, d, nil
 	}
 }
 
 func advancePurchaseInbound(d Draft, text string) (*Reply, Draft) {
 	initDraft(&d)
+	if handled := applyDraftRemarkCommand(&d, text); handled {
+		return purchaseInboundProgressReply(d), d
+	}
+	if handled := applyLineAppendCommand(&d, text, parsePriceLine); handled {
+		return purchaseInboundProgressReply(d), d
+	}
+	if handled := applyLineDeleteCommand(&d, text); handled {
+		return purchaseInboundProgressReply(d), d
+	}
+	if handled := applyLineStringCommand(&d, text, "product_name", []string{"改商品", "商品改成"}); handled {
+		return purchaseInboundProgressReply(d), d
+	}
+	if handled := applyLineIntCommand(&d, text, "qty", []string{"改数量", "数量改成"}); handled {
+		return purchaseInboundProgressReply(d), d
+	}
+	if handled := applyLineMoneyCommand(&d, text, "unit_price_cents", []string{"改单价", "单价改成"}); handled {
+		return purchaseInboundProgressReply(d), d
+	}
+	if handled := applySlotCommand(&d, text, "supplier_name", []string{"改供应商", "供应商改成"}); handled {
+		return purchaseInboundProgressReply(d), d
+	}
 	if len(d.Lines) == 0 {
 		line, ok := parsePriceLine(text)
 		if !ok {
@@ -375,6 +535,27 @@ func advancePurchaseInbound(d Draft, text string) (*Reply, Draft) {
 
 func advanceSalesOutbound(d Draft, text string) (*Reply, Draft) {
 	initDraft(&d)
+	if handled := applyDraftRemarkCommand(&d, text); handled {
+		return salesOutboundProgressReply(d), d
+	}
+	if handled := applyLineAppendCommand(&d, text, parsePriceLine); handled {
+		return salesOutboundProgressReply(d), d
+	}
+	if handled := applyLineDeleteCommand(&d, text); handled {
+		return salesOutboundProgressReply(d), d
+	}
+	if handled := applyLineStringCommand(&d, text, "product_name", []string{"改商品", "商品改成"}); handled {
+		return salesOutboundProgressReply(d), d
+	}
+	if handled := applyLineIntCommand(&d, text, "qty", []string{"改数量", "数量改成"}); handled {
+		return salesOutboundProgressReply(d), d
+	}
+	if handled := applyLineMoneyCommand(&d, text, "unit_price_cents", []string{"改单价", "单价改成"}); handled {
+		return salesOutboundProgressReply(d), d
+	}
+	if handled := applySlotCommand(&d, text, "customer_name", []string{"改客户", "客户改成"}); handled {
+		return salesOutboundProgressReply(d), d
+	}
 	if len(d.Lines) == 0 {
 		line, ok := parsePriceLine(text)
 		if !ok {
@@ -394,8 +575,65 @@ func advanceSalesOutbound(d Draft, text string) (*Reply, Draft) {
 	return finalizeDraftReply(d)
 }
 
+func (s *Service) advancePurchaseReturn(ctx context.Context, d Draft, text string) (*Reply, Draft, error) {
+	initDraft(&d)
+	if handled := applyDraftRemarkCommand(&d, text); handled {
+		return purchaseReturnProgressReply(d), d, nil
+	}
+	if loaded, err := s.tryLoadReturnSource(ctx, &d, text, "purchase"); loaded || err != nil {
+		if err != nil {
+			return nil, d, err
+		}
+		return purchaseReturnProgressReply(d), d, nil
+	}
+	if handled := applyReturnQuantityCommand(&d, text); handled {
+		return purchaseReturnProgressReply(d), d, nil
+	}
+	if _, ok := d.Slots["source_doc_no"]; !ok {
+		return &Reply{Type: "QUESTION", Text: "要退哪张采购单？请输入原单号，例如：`PI-20260323-ABCD`。"}, d, nil
+	}
+	reply, updated := finalizeDraftReply(d)
+	return reply, updated, nil
+}
+
+func (s *Service) advanceSalesReturn(ctx context.Context, d Draft, text string) (*Reply, Draft, error) {
+	initDraft(&d)
+	if handled := applyDraftRemarkCommand(&d, text); handled {
+		return salesReturnProgressReply(d), d, nil
+	}
+	if loaded, err := s.tryLoadReturnSource(ctx, &d, text, "sales"); loaded || err != nil {
+		if err != nil {
+			return nil, d, err
+		}
+		return salesReturnProgressReply(d), d, nil
+	}
+	if handled := applyReturnQuantityCommand(&d, text); handled {
+		return salesReturnProgressReply(d), d, nil
+	}
+	if _, ok := d.Slots["source_doc_no"]; !ok {
+		return &Reply{Type: "QUESTION", Text: "要退哪张销售单？请输入原单号，例如：`SO-20260323-ABCD`。"}, d, nil
+	}
+	reply, updated := finalizeDraftReply(d)
+	return reply, updated, nil
+}
+
 func advanceStockCount(d Draft, text string) (*Reply, Draft) {
 	initDraft(&d)
+	if handled := applyDraftRemarkCommand(&d, text); handled {
+		return stockCountProgressReply(d), d
+	}
+	if handled := applyLineAppendCommand(&d, text, parseCountLine); handled {
+		return stockCountProgressReply(d), d
+	}
+	if handled := applyLineDeleteCommand(&d, text); handled {
+		return stockCountProgressReply(d), d
+	}
+	if handled := applyLineStringCommand(&d, text, "product_name", []string{"改商品", "商品改成"}); handled {
+		return stockCountProgressReply(d), d
+	}
+	if handled := applyLineIntCommand(&d, text, "count_qty", []string{"改数量", "数量改成", "改实盘", "实盘改成"}); handled {
+		return stockCountProgressReply(d), d
+	}
 	if len(d.Lines) == 0 {
 		line, ok := parseCountLine(text)
 		if !ok {
@@ -409,6 +647,24 @@ func advanceStockCount(d Draft, text string) (*Reply, Draft) {
 
 func advanceStockAdjust(d Draft, text string) (*Reply, Draft) {
 	initDraft(&d)
+	if handled := applyDraftRemarkCommand(&d, text); handled {
+		return stockAdjustProgressReply(d), d
+	}
+	if handled := applyLineAppendCommand(&d, text, parseAdjustLine); handled {
+		return stockAdjustProgressReply(d), d
+	}
+	if handled := applyLineDeleteCommand(&d, text); handled {
+		return stockAdjustProgressReply(d), d
+	}
+	if handled := applyLineStringCommand(&d, text, "product_name", []string{"改商品", "商品改成"}); handled {
+		return stockAdjustProgressReply(d), d
+	}
+	if handled := applyLineIntCommand(&d, text, "qty_delta", []string{"改数量", "数量改成", "改调整", "调整改成"}); handled {
+		return stockAdjustProgressReply(d), d
+	}
+	if handled := applySlotCommand(&d, text, "reason", []string{"改原因", "原因改成"}); handled {
+		return stockAdjustProgressReply(d), d
+	}
 	if len(d.Lines) == 0 {
 		line, ok := parseAdjustLine(text)
 		if !ok {
@@ -426,6 +682,63 @@ func advanceStockAdjust(d Draft, text string) (*Reply, Draft) {
 		return confirmReply("调整单", d), d
 	}
 	return finalizeDraftReply(d)
+}
+
+func purchaseInboundProgressReply(d Draft) *Reply {
+	if len(d.Lines) == 0 {
+		return &Reply{Type: "QUESTION", Text: "请先补一条商品行，格式：`商品名 数量 单价`。"}
+	}
+	if stringSlot(d.Slots, "supplier_name") == "" {
+		return &Reply{Type: "QUESTION", Text: "供应商是谁？例如：`老王`。"}
+	}
+	return confirmReply("采购入库", d)
+}
+
+func salesOutboundProgressReply(d Draft) *Reply {
+	if len(d.Lines) == 0 {
+		return &Reply{Type: "QUESTION", Text: "请先补一条商品行，格式：`商品名 数量 单价`。"}
+	}
+	if stringSlot(d.Slots, "customer_name") == "" {
+		return &Reply{Type: "QUESTION", Text: "客户是谁？例如：`张三商贸`。"}
+	}
+	return confirmReply("销售出库", d)
+}
+
+func stockCountProgressReply(d Draft) *Reply {
+	if len(d.Lines) == 0 {
+		return &Reply{Type: "QUESTION", Text: "请先补一条盘点行，格式：`商品名 实盘数量`。"}
+	}
+	return confirmReply("盘点单", d)
+}
+
+func stockAdjustProgressReply(d Draft) *Reply {
+	if len(d.Lines) == 0 {
+		return &Reply{Type: "QUESTION", Text: "请先补一条调整行，格式：`商品名 调整数`。"}
+	}
+	if stringSlot(d.Slots, "reason") == "" {
+		return &Reply{Type: "QUESTION", Text: "调整原因是什么？例如：`报损`。"}
+	}
+	return confirmReply("调整单", d)
+}
+
+func purchaseReturnProgressReply(d Draft) *Reply {
+	if stringSlot(d.Slots, "source_doc_no") == "" {
+		return &Reply{Type: "QUESTION", Text: "要退哪张采购单？请输入原单号，例如：`PI-20260323-ABCD`。"}
+	}
+	if len(d.Lines) == 0 {
+		return &Reply{Type: "INFO", Text: "这张采购单当前没有可退明细。"}
+	}
+	return confirmReply("采购退货", d)
+}
+
+func salesReturnProgressReply(d Draft) *Reply {
+	if stringSlot(d.Slots, "source_doc_no") == "" {
+		return &Reply{Type: "QUESTION", Text: "要退哪张销售单？请输入原单号，例如：`SO-20260323-ABCD`。"}
+	}
+	if len(d.Lines) == 0 {
+		return &Reply{Type: "INFO", Text: "这张销售单当前没有可退明细。"}
+	}
+	return confirmReply("销售退货", d)
 }
 
 func finalizeDraftReply(d Draft) (*Reply, Draft) {
@@ -510,6 +823,663 @@ func parseAdjustLine(text string) (map[string]any, bool) {
 		"product_name": productName,
 		"qty_delta":    qtyDelta,
 	}, true
+}
+
+func extractDocNo(text string, prefix string) string {
+	for _, token := range strings.Fields(strings.ToUpper(strings.ReplaceAll(text, "，", " "))) {
+		token = strings.TrimSpace(strings.Trim(token, "。,."))
+		if strings.HasPrefix(token, prefix) {
+			return token
+		}
+	}
+	upper := strings.ToUpper(strings.TrimSpace(text))
+	if strings.HasPrefix(upper, prefix) {
+		return upper
+	}
+	return ""
+}
+
+func applyReturnQuantityCommand(d *Draft, text string) bool {
+	if len(d.Lines) == 0 {
+		return false
+	}
+	trimmed := strings.TrimSpace(strings.ReplaceAll(text, "：", " "))
+	if strings.EqualFold(trimmed, "全部") {
+		for _, line := range d.Lines {
+			line["qty"] = line["max_qty"]
+		}
+		return true
+	}
+	if value, ok := extractPrefixedValue(trimmed, []string{"改数量", "数量改成"}); ok && len(d.Lines) == 1 {
+		qty, valid := parseSignedInt64(value)
+		if !valid {
+			return false
+		}
+		maxQty, _ := intValue(d.Lines[0]["max_qty"])
+		if qty < 0 || qty > maxQty {
+			return false
+		}
+		d.Lines[0]["qty"] = qty
+		return true
+	}
+	parts := strings.Fields(trimmed)
+	if len(parts) < 2 {
+		return false
+	}
+	qty, valid := parseSignedInt64(parts[len(parts)-1])
+	if !valid {
+		return false
+	}
+	name := strings.TrimSpace(strings.Join(parts[:len(parts)-1], " "))
+	if name == "" {
+		return false
+	}
+	for _, line := range d.Lines {
+		productName, _ := line["product_name"].(string)
+		if strings.EqualFold(productName, name) || strings.Contains(productName, name) || strings.Contains(name, productName) {
+			maxQty, _ := intValue(line["max_qty"])
+			if qty < 0 || qty > maxQty {
+				return false
+			}
+			line["qty"] = qty
+			return true
+		}
+	}
+	return false
+}
+
+func (s *Service) tryLoadReturnSource(ctx context.Context, d *Draft, text, kind string) (bool, error) {
+	docNo := extractReturnSourceDocNo(text, kind)
+	if docNo == "" {
+		return false, nil
+	}
+	switch kind {
+	case "purchase":
+		lines, sourceNo, err := s.loadPurchaseReturnSource(ctx, docNo)
+		if err != nil {
+			return true, err
+		}
+		d.Slots["source_doc_no"] = sourceNo
+		d.Lines = lines
+		return true, nil
+	case "sales":
+		lines, sourceNo, err := s.loadSalesReturnSource(ctx, docNo)
+		if err != nil {
+			return true, err
+		}
+		d.Slots["source_doc_no"] = sourceNo
+		d.Lines = lines
+		return true, nil
+	default:
+		return false, nil
+	}
+}
+
+func extractReturnSourceDocNo(text, kind string) string {
+	trimmed := strings.TrimSpace(text)
+	switch kind {
+	case "purchase":
+		if value, ok := extractPrefixedValue(trimmed, []string{"改原单", "原单改成"}); ok {
+			return extractDocNo(value, "PI-")
+		}
+		return extractDocNo(trimmed, "PI-")
+	case "sales":
+		if value, ok := extractPrefixedValue(trimmed, []string{"改原单", "原单改成"}); ok {
+			return extractDocNo(value, "SO-")
+		}
+		return extractDocNo(trimmed, "SO-")
+	default:
+		return ""
+	}
+}
+
+func (s *Service) loadPurchaseReturnSource(ctx context.Context, docNo string) ([]map[string]any, string, error) {
+	source, err := s.findPurchaseInboundByNo(ctx, docNo)
+	if err != nil {
+		return nil, "", err
+	}
+	if source.Status != shared.DocStatusCompleted {
+		return nil, "", errors.New("SOURCE_DOC_STATUS_INVALID")
+	}
+	remaining, err := s.remainingReturnQty(ctx, "purchase", source.ID)
+	if err != nil {
+		return nil, "", err
+	}
+	var lines []entities.PurchaseInboundLine
+	if err := s.db.WithContext(ctx).Where("purchase_inbound_id = ?", source.ID).Find(&lines).Error; err != nil {
+		return nil, "", err
+	}
+	result := make([]map[string]any, 0, len(lines))
+	for _, line := range lines {
+		qty := line.Qty - remaining[line.ID]
+		if qty <= 0 {
+			continue
+		}
+		result = append(result, map[string]any{
+			"source_line_id":   line.ID,
+			"product_name":     line.ProductName,
+			"qty":              qty,
+			"max_qty":          qty,
+			"unit_price_cents": line.UnitPriceCents,
+		})
+	}
+	if len(result) == 0 {
+		return nil, "", errors.New("NOTHING_TO_RETURN")
+	}
+	return result, source.No, nil
+}
+
+func (s *Service) loadSalesReturnSource(ctx context.Context, docNo string) ([]map[string]any, string, error) {
+	source, err := s.findSalesOutboundByNo(ctx, docNo)
+	if err != nil {
+		return nil, "", err
+	}
+	if source.Status != shared.DocStatusCompleted {
+		return nil, "", errors.New("SOURCE_DOC_STATUS_INVALID")
+	}
+	remaining, err := s.remainingReturnQty(ctx, "sales", source.ID)
+	if err != nil {
+		return nil, "", err
+	}
+	var lines []entities.SalesOutboundLine
+	if err := s.db.WithContext(ctx).Where("sales_outbound_id = ?", source.ID).Find(&lines).Error; err != nil {
+		return nil, "", err
+	}
+	result := make([]map[string]any, 0, len(lines))
+	for _, line := range lines {
+		qty := line.Qty - remaining[line.ID]
+		if qty <= 0 {
+			continue
+		}
+		result = append(result, map[string]any{
+			"source_line_id":   line.ID,
+			"product_name":     line.ProductName,
+			"qty":              qty,
+			"max_qty":          qty,
+			"unit_price_cents": line.UnitPriceCents,
+		})
+	}
+	if len(result) == 0 {
+		return nil, "", errors.New("NOTHING_TO_RETURN")
+	}
+	return result, source.No, nil
+}
+
+func (s *Service) remainingReturnQty(ctx context.Context, kind, sourceDocID string) (map[string]int64, error) {
+	if s.db == nil {
+		return nil, errors.New("nil db")
+	}
+	type row struct {
+		SourceLineID string
+		Qty          int64
+	}
+	var rows []row
+	switch kind {
+	case "purchase":
+		if err := s.db.WithContext(ctx).Table("purchase_return_lines prl").
+			Select("prl.source_line_id as source_line_id, coalesce(sum(prl.qty), 0) as qty").
+			Joins("join purchase_returns pr on pr.id = prl.purchase_return_id").
+			Where("pr.source_doc_id = ? AND pr.status <> ?", sourceDocID, shared.DocStatusCanceled).
+			Group("prl.source_line_id").
+			Scan(&rows).Error; err != nil {
+			return nil, err
+		}
+	case "sales":
+		if err := s.db.WithContext(ctx).Table("sales_return_lines srl").
+			Select("srl.source_line_id as source_line_id, coalesce(sum(srl.qty), 0) as qty").
+			Joins("join sales_returns sr on sr.id = srl.sales_return_id").
+			Where("sr.source_doc_id = ? AND sr.status <> ?", sourceDocID, shared.DocStatusCanceled).
+			Group("srl.source_line_id").
+			Scan(&rows).Error; err != nil {
+			return nil, err
+		}
+	}
+	result := map[string]int64{}
+	for _, item := range rows {
+		result[item.SourceLineID] = item.Qty
+	}
+	return result, nil
+}
+
+func applyDraftRemarkCommand(d *Draft, text string) bool {
+	value, ok := extractPrefixedValue(text, []string{"加备注", "改备注", "备注"})
+	if !ok {
+		return false
+	}
+	if strings.TrimSpace(value) == "" {
+		delete(d.Slots, "remark")
+		return true
+	}
+	d.Slots["remark"] = strings.TrimSpace(value)
+	return true
+}
+
+func applySlotCommand(d *Draft, text, slotKey string, prefixes []string) bool {
+	value, ok := extractPrefixedValue(text, prefixes)
+	if !ok {
+		return false
+	}
+	if strings.TrimSpace(value) == "" {
+		delete(d.Slots, slotKey)
+		return true
+	}
+	d.Slots[slotKey] = strings.TrimSpace(value)
+	return true
+}
+
+func applyLineStringCommand(d *Draft, text, field string, prefixes []string) bool {
+	value, ok := extractPrefixedValue(text, prefixes)
+	if !ok || len(d.Lines) == 0 {
+		return false
+	}
+	d.Lines[len(d.Lines)-1][field] = strings.TrimSpace(value)
+	return true
+}
+
+func applyLineIntCommand(d *Draft, text, field string, prefixes []string) bool {
+	value, ok := extractPrefixedValue(text, prefixes)
+	if !ok || len(d.Lines) == 0 {
+		return false
+	}
+	n, valid := parseSignedInt64(value)
+	if !valid {
+		return false
+	}
+	d.Lines[len(d.Lines)-1][field] = n
+	return true
+}
+
+func applyLineMoneyCommand(d *Draft, text, field string, prefixes []string) bool {
+	value, ok := extractPrefixedValue(text, prefixes)
+	if !ok || len(d.Lines) == 0 {
+		return false
+	}
+	cents, valid := parseMoneyToCents(value)
+	if !valid {
+		return false
+	}
+	d.Lines[len(d.Lines)-1][field] = cents
+	return true
+}
+
+func applyLineDeleteCommand(d *Draft, text string) bool {
+	if len(d.Lines) == 0 {
+		return false
+	}
+	switch strings.TrimSpace(text) {
+	case "删除一行", "删掉一行", "删除商品", "删掉商品":
+		d.Lines = d.Lines[:len(d.Lines)-1]
+		return true
+	default:
+		return false
+	}
+}
+
+func applyLineAppendCommand(d *Draft, text string, parser func(string) (map[string]any, bool)) bool {
+	rest, ok := extractPrefixedValue(text, []string{"再来一行", "新增", "加一行"})
+	if !ok {
+		return false
+	}
+	line, valid := parser(rest)
+	if !valid {
+		return false
+	}
+	d.Lines = append(d.Lines, line)
+	return true
+}
+
+func extractPrefixedValue(text string, prefixes []string) (string, bool) {
+	trimmed := strings.TrimSpace(strings.ReplaceAll(text, "：", " "))
+	for _, prefix := range prefixes {
+		if strings.HasPrefix(trimmed, prefix+" ") {
+			return strings.TrimSpace(strings.TrimPrefix(trimmed, prefix+" ")), true
+		}
+		if strings.HasPrefix(trimmed, prefix) && len(trimmed) > len(prefix) {
+			return strings.TrimSpace(strings.TrimPrefix(trimmed, prefix)), true
+		}
+	}
+	return "", false
+}
+
+func (s *Service) advanceStockQuery(ctx context.Context, d Draft, text string) (*Reply, Draft, error) {
+	initDraft(&d)
+	keyword := extractStockKeyword(text)
+	if keyword != "" {
+		d.Slots["keyword"] = keyword
+	}
+	items, err := s.queryStock(ctx, keyword)
+	if err != nil {
+		return nil, d, err
+	}
+	d.Meta["query_type"] = "stock"
+	d.Meta["result_count"] = len(items)
+	if len(items) == 0 {
+		if keyword == "" {
+			return &Reply{Type: "INFO", Text: "当前还没有库存记录。"}, d, nil
+		}
+		return &Reply{Type: "INFO", Text: fmt.Sprintf("没有找到和“%s”相关的库存记录。", keyword)}, d, nil
+	}
+	return &Reply{Type: "INFO", Text: formatStockQueryReply(keyword, items)}, d, nil
+}
+
+func (s *Service) advanceDocumentQuery(ctx context.Context, d Draft, text string) (*Reply, Draft, error) {
+	initDraft(&d)
+	scope, status := parseDocumentQuery(text)
+	if scope != "" {
+		d.Slots["scope"] = scope
+	}
+	if status != "" {
+		d.Slots["status"] = status
+	}
+	items, err := s.queryDocuments(ctx, scope, status, 5)
+	if err != nil {
+		return nil, d, err
+	}
+	d.Meta["query_type"] = "document"
+	d.Meta["result_count"] = len(items)
+	if len(items) == 0 {
+		return &Reply{Type: "INFO", Text: "当前没有符合条件的单据。"}, d, nil
+	}
+	return &Reply{Type: "INFO", Text: formatDocumentQueryReply(scope, status, items)}, d, nil
+}
+
+func (s *Service) advanceMasterDataCreate(ctx context.Context, d Draft, text string) (*Reply, Draft, error) {
+	initDraft(&d)
+	kind, name := parseMasterDataCreate(text)
+	if kind == "" || name == "" {
+		return &Reply{Type: "QUESTION", Text: "请输入 `商品 名称`、`客户 名称` 或 `供应商 名称`。例如：`商品 燕麦奶`。"}, d, nil
+	}
+	resultText, err := s.ensureMasterData(ctx, kind, name)
+	if err != nil {
+		return nil, d, err
+	}
+	d.Slots["kind"] = kind
+	d.Slots["name"] = name
+	d.Meta["created"] = true
+	return &Reply{Type: "INFO", Text: resultText}, d, nil
+}
+
+type stockQueryItem struct {
+	ProductID   string
+	ProductName string
+	OnHandQty   int64
+}
+
+func (s *Service) queryStock(ctx context.Context, keyword string) ([]stockQueryItem, error) {
+	if s.db == nil {
+		return nil, errors.New("nil db")
+	}
+	q := s.db.WithContext(ctx).
+		Table("products p").
+		Select("p.id as product_id, p.name as product_name, coalesce(sum(sm.qty_delta), 0) as on_hand_qty").
+		Joins("left join stock_movements sm on sm.product_id = p.id").
+		Group("p.id, p.name").
+		Order("on_hand_qty desc, p.updated_at desc").
+		Limit(5)
+	if keyword = strings.TrimSpace(keyword); keyword != "" {
+		pattern := "%" + keyword + "%"
+		q = q.Where("p.name like ? OR p.sku_code like ? OR p.barcode like ?", pattern, pattern, pattern)
+	}
+	var items []stockQueryItem
+	if err := q.Scan(&items).Error; err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+type documentQueryItem struct {
+	DocType          string
+	DocID            string
+	DocNo            string
+	Status           string
+	CounterpartyName string
+	OccurredAt       time.Time
+}
+
+func (s *Service) queryDocuments(ctx context.Context, scope, status string, limit int) ([]documentQueryItem, error) {
+	if s.db == nil {
+		return nil, errors.New("nil db")
+	}
+	var items []documentQueryItem
+	if err := s.db.WithContext(ctx).Raw(`
+		SELECT *
+		FROM (
+			SELECT 'purchase_inbound' AS doc_type, id AS doc_id, no AS doc_no, status, supplier_name AS counterparty_name, occurred_at
+			FROM purchase_inbounds
+			UNION ALL
+			SELECT 'purchase_return' AS doc_type, id AS doc_id, no AS doc_no, status, supplier_name AS counterparty_name, occurred_at
+			FROM purchase_returns
+			UNION ALL
+			SELECT 'sales_outbound' AS doc_type, id AS doc_id, no AS doc_no, status, customer_name AS counterparty_name, occurred_at
+			FROM sales_outbounds
+			UNION ALL
+			SELECT 'sales_return' AS doc_type, id AS doc_id, no AS doc_no, status, customer_name AS counterparty_name, occurred_at
+			FROM sales_returns
+			UNION ALL
+			SELECT 'stock_count' AS doc_type, id AS doc_id, no AS doc_no, status, warehouse_name AS counterparty_name, occurred_at
+			FROM stock_counts
+			UNION ALL
+			SELECT 'stock_adjust' AS doc_type, id AS doc_id, no AS doc_no, status, reason AS counterparty_name, occurred_at
+			FROM stock_adjusts
+		) docs
+		ORDER BY occurred_at DESC
+		LIMIT ?
+	`, 30).Scan(&items).Error; err != nil {
+		return nil, err
+	}
+	filtered := make([]documentQueryItem, 0, limit)
+	for _, item := range items {
+		if status != "" && item.Status != status {
+			continue
+		}
+		if !matchDocumentScope(item.DocType, scope) {
+			continue
+		}
+		filtered = append(filtered, item)
+		if len(filtered) >= limit {
+			break
+		}
+	}
+	return filtered, nil
+}
+
+func (s *Service) ensureMasterData(ctx context.Context, kind, name string) (string, error) {
+	if s.db == nil {
+		return "", errors.New("nil db")
+	}
+	name = strings.TrimSpace(name)
+	if name == "" {
+		return "", errors.New("NAME_REQUIRED")
+	}
+	var text string
+	err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		switch kind {
+		case "product":
+			existed, err := shared.GetOrCreateProduct(tx, name)
+			if err != nil {
+				return err
+			}
+			if existed.CreatedAt.IsZero() {
+				text = "商品已存在"
+				return nil
+			}
+			text = fmt.Sprintf("已准备商品档案：%s。", existed.Name)
+		case "customer":
+			existed, err := shared.GetOrCreateCustomer(tx, name)
+			if err != nil {
+				return err
+			}
+			text = fmt.Sprintf("已准备客户档案：%s。", existed.Name)
+		case "supplier":
+			existed, err := shared.GetOrCreateSupplier(tx, name)
+			if err != nil {
+				return err
+			}
+			text = fmt.Sprintf("已准备供应商档案：%s。", existed.Name)
+		default:
+			return errors.New("INVALID_MASTERDATA_KIND")
+		}
+		return nil
+	})
+	if err != nil {
+		return "", err
+	}
+	return text, nil
+}
+
+func extractStockKeyword(text string) string {
+	replacer := strings.NewReplacer("查一下", "", "查查", "", "库存", "", "还有多少", "", "多少", "", "看看", "", "一下", "")
+	cleaned := strings.TrimSpace(replacer.Replace(text))
+	cleaned = strings.Trim(strings.ReplaceAll(cleaned, "：", " "), " ")
+	cleaned = strings.Join(strings.Fields(cleaned), " ")
+	cleaned = strings.TrimSpace(strings.TrimPrefix(cleaned, "查询"))
+	cleaned = strings.TrimSpace(strings.TrimPrefix(cleaned, "查"))
+	if cleaned == "库存" || cleaned == "" {
+		return ""
+	}
+	return cleaned
+}
+
+func parseDocumentQuery(text string) (string, string) {
+	t := strings.TrimSpace(text)
+	scope := ""
+	switch {
+	case strings.Contains(t, "采购退货"):
+		scope = "purchase_return"
+	case strings.Contains(t, "销售退货"):
+		scope = "sales_return"
+	case strings.Contains(t, "退货"):
+		scope = "return"
+	case strings.Contains(t, "采购"):
+		scope = "purchase"
+	case strings.Contains(t, "销售") || strings.Contains(t, "出库"):
+		scope = "sales"
+	case strings.Contains(t, "盘点"):
+		scope = "count"
+	case strings.Contains(t, "调整"):
+		scope = "adjust"
+	}
+	status := ""
+	switch {
+	case strings.Contains(t, "待审核") || strings.Contains(t, "待审"):
+		status = shared.DocStatusPendingReview
+	case strings.Contains(t, "已完成") || strings.Contains(t, "完成"):
+		status = shared.DocStatusCompleted
+	case strings.Contains(t, "作废") || strings.Contains(t, "取消"):
+		status = shared.DocStatusCanceled
+	case strings.Contains(t, "草稿"):
+		status = shared.DocStatusDraft
+	}
+	return scope, status
+}
+
+func matchDocumentScope(docType, scope string) bool {
+	switch scope {
+	case "":
+		return true
+	case "purchase":
+		return docType == "purchase_inbound"
+	case "sales":
+		return docType == "sales_outbound"
+	case "return":
+		return docType == "purchase_return" || docType == "sales_return"
+	case "purchase_return":
+		return docType == "purchase_return"
+	case "sales_return":
+		return docType == "sales_return"
+	case "count":
+		return docType == "stock_count"
+	case "adjust":
+		return docType == "stock_adjust"
+	default:
+		return true
+	}
+}
+
+func parseMasterDataCreate(text string) (string, string) {
+	t := strings.TrimSpace(strings.ReplaceAll(text, "：", " "))
+	parts := strings.Fields(t)
+	if len(parts) == 0 {
+		return "", ""
+	}
+	kind := ""
+	nameStart := 0
+	switch {
+	case strings.Contains(parts[0], "商品"):
+		kind = "product"
+		nameStart = 1
+	case strings.Contains(parts[0], "客户"):
+		kind = "customer"
+		nameStart = 1
+	case strings.Contains(parts[0], "供应商"):
+		kind = "supplier"
+		nameStart = 1
+	case len(parts) >= 2 && (strings.Contains(parts[0], "建") || strings.Contains(parts[0], "新建")):
+		switch {
+		case strings.Contains(parts[1], "商品"):
+			kind = "product"
+		case strings.Contains(parts[1], "客户"):
+			kind = "customer"
+		case strings.Contains(parts[1], "供应商"):
+			kind = "supplier"
+		}
+		nameStart = 2
+	}
+	if kind == "" || len(parts) <= nameStart {
+		return "", ""
+	}
+	return kind, strings.Join(parts[nameStart:], " ")
+}
+
+func formatStockQueryReply(keyword string, items []stockQueryItem) string {
+	lines := make([]string, 0, len(items))
+	for _, item := range items {
+		lines = append(lines, fmt.Sprintf("%s：%d", item.ProductName, item.OnHandQty))
+	}
+	if keyword == "" {
+		return "当前库存摘要：" + strings.Join(lines, "；") + "。"
+	}
+	return fmt.Sprintf("和“%s”相关的库存：%s。", keyword, strings.Join(lines, "；"))
+}
+
+func formatDocumentQueryReply(scope, status string, items []documentQueryItem) string {
+	lines := make([]string, 0, len(items))
+	for _, item := range items {
+		lines = append(lines, fmt.Sprintf("%s %s %s", item.DocNo, item.Status, item.CounterpartyName))
+	}
+	prefix := "最近单据"
+	if scope != "" || status != "" {
+		prefix = "符合条件的单据"
+	}
+	return prefix + "：" + strings.Join(lines, "；") + "。"
+}
+
+func (s *Service) findPurchaseInboundByNo(ctx context.Context, no string) (*entities.PurchaseInbound, error) {
+	if s.db == nil {
+		return nil, errors.New("nil db")
+	}
+	var doc entities.PurchaseInbound
+	if err := s.db.WithContext(ctx).First(&doc, "no = ?", strings.TrimSpace(strings.ToUpper(no))).Error; err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			return nil, errors.New("SOURCE_DOC_NOT_FOUND")
+		}
+		return nil, err
+	}
+	return &doc, nil
+}
+
+func (s *Service) findSalesOutboundByNo(ctx context.Context, no string) (*entities.SalesOutbound, error) {
+	if s.db == nil {
+		return nil, errors.New("nil db")
+	}
+	var doc entities.SalesOutbound
+	if err := s.db.WithContext(ctx).First(&doc, "no = ?", strings.TrimSpace(strings.ToUpper(no))).Error; err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			return nil, errors.New("SOURCE_DOC_NOT_FOUND")
+		}
+		return nil, err
+	}
+	return &doc, nil
 }
 
 func toPurchaseLine(item map[string]any) (piUC.LineParam, error) {

@@ -62,6 +62,9 @@ func (s *Service) CreateDraft(ctx context.Context, p CreateDraftParams) (*entiti
 
 		now := time.Now().UTC()
 		docID := uuid.NewString()
+		lines := make([]entities.PurchaseInboundLine, 0, len(p.Lines))
+		var amountExclTaxCents int64
+		var amountTaxCents int64
 		doc = &entities.PurchaseInbound{
 			ID:            docID,
 			No:            shared.GenerateDocNo("PI", occurredAt),
@@ -70,21 +73,20 @@ func (s *Service) CreateDraft(ctx context.Context, p CreateDraftParams) (*entiti
 			SupplierName:  supplier.Name,
 			WarehouseID:   warehouse.ID,
 			WarehouseName: warehouse.Name,
+			DueAt:         shared.NormalizeDueAt(occurredAt, supplier.PaymentTermDays),
 			OccurredAt:    occurredAt,
 			Remark:        strings.TrimSpace(p.Remark),
 			CreatedBy:     p.CreatedBy,
 			CreatedAt:     now,
 		}
-		if err := tx.Create(doc).Error; err != nil {
-			return err
-		}
-
-		lines := make([]entities.PurchaseInboundLine, 0, len(p.Lines))
 		for _, ln := range p.Lines {
 			product, err := shared.GetOrCreateProduct(tx, ln.ProductName)
 			if err != nil {
 				return err
 			}
+			tax := shared.CalculateTaxSummary(ln.Qty, ln.UnitPriceCents, product.TaxMode, product.DefaultTaxRateBps)
+			amountExclTaxCents += tax.LineSubtotalCents
+			amountTaxCents += tax.LineTaxCents
 			lines = append(lines, entities.PurchaseInboundLine{
 				ID:                uuid.NewString(),
 				PurchaseInboundID: doc.ID,
@@ -92,8 +94,19 @@ func (s *Service) CreateDraft(ctx context.Context, p CreateDraftParams) (*entiti
 				ProductName:       product.Name,
 				Qty:               ln.Qty,
 				UnitPriceCents:    ln.UnitPriceCents,
+				TaxMode:           tax.TaxMode,
+				TaxRateBps:        tax.TaxRateBps,
+				LineSubtotalCents: tax.LineSubtotalCents,
+				LineTaxCents:      tax.LineTaxCents,
+				LineTotalCents:    tax.LineTotalCents,
 				CreatedAt:         now,
 			})
+		}
+		doc.AmountExclTaxCents = amountExclTaxCents
+		doc.AmountTaxCents = amountTaxCents
+		doc.AmountTotalCents = amountExclTaxCents + amountTaxCents
+		if err := tx.Create(doc).Error; err != nil {
+			return err
 		}
 		if err := tx.Create(&lines).Error; err != nil {
 			return err
@@ -137,16 +150,31 @@ func (s *Service) Approve(ctx context.Context, documentID, actorID string) (*ent
 
 		now := time.Now().UTC()
 		movements := make([]entities.StockMovement, 0, len(doc.Lines))
-		var amountDueCents int64
+		amountDueCents := doc.AmountTotalCents
+		if amountDueCents <= 0 {
+			amountDueCents = 0
+		}
 		for _, ln := range doc.Lines {
-			amountDueCents += ln.Qty * ln.UnitPriceCents
+			if amountDueCents == 0 {
+				amountDueCents += ln.LineTotalCents
+				if ln.LineTotalCents == 0 {
+					amountDueCents += ln.Qty * ln.UnitPriceCents
+				}
+			}
+			unitCostCents := int64(0)
+			if ln.Qty > 0 {
+				unitCostCents = ln.LineSubtotalCents / ln.Qty
+				if unitCostCents == 0 {
+					unitCostCents = ln.UnitPriceCents
+				}
+			}
 			movements = append(movements, entities.StockMovement{
 				ID:            uuid.NewString(),
 				MovementType:  shared.MovementInboundPurchase,
 				WarehouseID:   doc.WarehouseID,
 				ProductID:     ln.ProductID,
 				QtyDelta:      ln.Qty,
-				UnitCostCents: ln.UnitPriceCents,
+				UnitCostCents: unitCostCents,
 				DocType:       docType,
 				DocID:         doc.ID,
 				DocNo:         doc.No,
@@ -169,6 +197,7 @@ func (s *Service) Approve(ctx context.Context, documentID, actorID string) (*ent
 			SourceDocID:      doc.ID,
 			SourceDocNo:      doc.No,
 			AmountDueCents:   amountDueCents,
+			DueAt:            doc.DueAt,
 			OccurredAt:       doc.OccurredAt,
 			CreatedBy:        actorID,
 		}); err != nil {

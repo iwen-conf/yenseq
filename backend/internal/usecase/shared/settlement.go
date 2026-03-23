@@ -34,6 +34,7 @@ type CreateLedgerParams struct {
 	SourceDocID      string
 	SourceDocNo      string
 	AmountDueCents   int64
+	DueAt            time.Time
 	OccurredAt       time.Time
 	CreatedBy        string
 }
@@ -78,10 +79,14 @@ func CreateLedgerIfAbsent(tx *gorm.DB, p CreateLedgerParams) error {
 		AmountSettledCents:     0,
 		AmountOutstandingCents: outstanding,
 		Status:                 status,
+		DueAt:                  p.DueAt.UTC(),
 		OccurredAt:             p.OccurredAt.UTC(),
 		CreatedBy:              strings.TrimSpace(p.CreatedBy),
 		CreatedAt:              now,
 		UpdatedAt:              now,
+	}
+	if ledger.DueAt.IsZero() {
+		ledger.DueAt = ledger.OccurredAt
 	}
 	if ledger.OccurredAt.IsZero() {
 		ledger.OccurredAt = now

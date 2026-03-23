@@ -20,11 +20,13 @@ const (
 	DocStatusCompleted     = "COMPLETED"
 	DocStatusCanceled      = "CANCELED"
 
-	MovementInboundPurchase = "INBOUND_PURCHASE"
-	MovementOutboundSale    = "OUTBOUND_SALE"
-	MovementAdjustUp        = "ADJUST_UP"
-	MovementAdjustDown      = "ADJUST_DOWN"
-	MovementCountCorrection = "COUNT_CORRECTION"
+	MovementInboundPurchase        = "INBOUND_PURCHASE"
+	MovementOutboundSale           = "OUTBOUND_SALE"
+	MovementOutboundPurchaseReturn = "OUTBOUND_PURCHASE_RETURN"
+	MovementInboundSalesReturn     = "INBOUND_SALES_RETURN"
+	MovementAdjustUp               = "ADJUST_UP"
+	MovementAdjustDown             = "ADJUST_DOWN"
+	MovementCountCorrection        = "COUNT_CORRECTION"
 )
 
 func GenerateDocNo(prefix string, t time.Time) string {
@@ -48,6 +50,7 @@ func EnsureDefaultWarehouse(tx *gorm.DB) (*entities.Warehouse, error) {
 		Status:    "active",
 		Name:      DefaultWarehouseName,
 		CreatedAt: now,
+		UpdatedAt: now,
 	}
 	if err := tx.Create(&wh).Error; err != nil {
 		return nil, err
@@ -74,6 +77,7 @@ func GetOrCreateSupplier(tx *gorm.DB, name string) (*entities.Supplier, error) {
 		Status:    "active",
 		Name:      name,
 		CreatedAt: time.Now().UTC(),
+		UpdatedAt: time.Now().UTC(),
 	}
 	if err := tx.Create(&item).Error; err != nil {
 		return nil, err
@@ -100,6 +104,7 @@ func GetOrCreateCustomer(tx *gorm.DB, name string) (*entities.Customer, error) {
 		Status:    "active",
 		Name:      name,
 		CreatedAt: time.Now().UTC(),
+		UpdatedAt: time.Now().UTC(),
 	}
 	if err := tx.Create(&item).Error; err != nil {
 		return nil, err
@@ -125,7 +130,9 @@ func GetOrCreateProduct(tx *gorm.DB, name string) (*entities.Product, error) {
 		ID:        uuid.NewString(),
 		Status:    "active",
 		Name:      name,
+		TaxMode:   "EXCLUSIVE",
 		CreatedAt: time.Now().UTC(),
+		UpdatedAt: time.Now().UTC(),
 	}
 	if err := tx.Create(&item).Error; err != nil {
 		return nil, err
@@ -145,6 +152,92 @@ func CurrentOnHand(tx *gorm.DB, warehouseID, productID string) (int64, error) {
 		return 0, err
 	}
 	return result.Qty, nil
+}
+
+func CurrentInventoryMetrics(tx *gorm.DB, warehouseID, productID string) (int64, int64, int64, error) {
+	type row struct {
+		Qty            int64
+		InventoryValue int64
+	}
+	var result row
+	if err := tx.Model(&entities.StockMovement{}).
+		Select("coalesce(sum(qty_delta), 0) as qty, coalesce(sum(qty_delta * unit_cost_cents), 0) as inventory_value").
+		Where("warehouse_id = ? AND product_id = ?", warehouseID, productID).
+		Scan(&result).Error; err != nil {
+		return 0, 0, 0, err
+	}
+	avgCost := int64(0)
+	if result.Qty > 0 {
+		avgCost = roundDiv(result.InventoryValue, result.Qty)
+	}
+	return result.Qty, result.InventoryValue, avgCost, nil
+}
+
+type TaxSummary struct {
+	TaxMode           string
+	TaxRateBps        int
+	LineSubtotalCents int64
+	LineTaxCents      int64
+	LineTotalCents    int64
+}
+
+func CalculateTaxSummary(qty, unitPriceCents int64, taxMode string, taxRateBps int) TaxSummary {
+	lineTotal := qty * unitPriceCents
+	mode := normalizeTaxMode(taxMode)
+	if taxRateBps <= 0 {
+		return TaxSummary{
+			TaxMode:           mode,
+			TaxRateBps:        0,
+			LineSubtotalCents: lineTotal,
+			LineTaxCents:      0,
+			LineTotalCents:    lineTotal,
+		}
+	}
+	if mode == "INCLUSIVE" {
+		subtotal := roundDiv(lineTotal*10000, int64(10000+taxRateBps))
+		return TaxSummary{
+			TaxMode:           mode,
+			TaxRateBps:        taxRateBps,
+			LineSubtotalCents: subtotal,
+			LineTaxCents:      lineTotal - subtotal,
+			LineTotalCents:    lineTotal,
+		}
+	}
+	tax := roundDiv(lineTotal*int64(taxRateBps), 10000)
+	return TaxSummary{
+		TaxMode:           mode,
+		TaxRateBps:        taxRateBps,
+		LineSubtotalCents: lineTotal,
+		LineTaxCents:      tax,
+		LineTotalCents:    lineTotal + tax,
+	}
+}
+
+func NormalizeDueAt(occurredAt time.Time, paymentTermDays int) time.Time {
+	if occurredAt.IsZero() {
+		occurredAt = time.Now().UTC()
+	}
+	if paymentTermDays <= 0 {
+		return occurredAt.UTC()
+	}
+	return occurredAt.UTC().AddDate(0, 0, paymentTermDays)
+}
+
+func normalizeTaxMode(raw string) string {
+	if strings.EqualFold(strings.TrimSpace(raw), "INCLUSIVE") {
+		return "INCLUSIVE"
+	}
+	return "EXCLUSIVE"
+}
+
+func roundDiv(numerator, denominator int64) int64 {
+	if denominator == 0 {
+		return 0
+	}
+	if numerator >= 0 {
+		return (numerator + denominator/2) / denominator
+	}
+	return (numerator - denominator/2) / denominator
 }
 
 func WriteAuditLog(tx *gorm.DB, action, docType, docID, docNo, actorID string, detail any) error {

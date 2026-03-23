@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"testing"
+	"time"
 
 	"cloudpsi-backend/internal/domain/entities"
 	sqlite "cloudpsi-backend/internal/infrastructure/persistence/sqlite"
@@ -29,6 +30,28 @@ func TestApproveCreatesReceivableLedger(t *testing.T) {
 	t.Parallel()
 
 	db := openSalesTestDB(t)
+	now := time.Now().UTC()
+	if err := db.Create(&entities.Customer{
+		ID:              "customer-1",
+		Status:          "active",
+		Name:            "零售客户",
+		PaymentTermDays: 7,
+		CreatedAt:       now,
+		UpdatedAt:       now,
+	}).Error; err != nil {
+		t.Fatalf("seed customer: %v", err)
+	}
+	if err := db.Create(&entities.Product{
+		ID:                "product-paper",
+		Status:            "active",
+		Name:              "纸巾",
+		DefaultTaxRateBps: 600,
+		TaxMode:           "EXCLUSIVE",
+		CreatedAt:         now,
+		UpdatedAt:         now,
+	}).Error; err != nil {
+		t.Fatalf("seed product: %v", err)
+	}
 	purchaseService := pi.NewService(db)
 	salesService := NewService(db)
 
@@ -73,7 +96,24 @@ func TestApproveCreatesReceivableLedger(t *testing.T) {
 	if ledger.Direction != shared.SettlementDirectionReceivable {
 		t.Fatalf("expected receivable ledger, got %q", ledger.Direction)
 	}
-	if ledger.AmountDueCents != 3200 || ledger.AmountOutstandingCents != 3200 {
+	if ledger.AmountDueCents != 3392 || ledger.AmountOutstandingCents != 3392 {
 		t.Fatalf("unexpected ledger amount: due=%d outstanding=%d", ledger.AmountDueCents, ledger.AmountOutstandingCents)
+	}
+	if outbound.AmountExclTaxCents != 3200 || outbound.AmountTaxCents != 192 || outbound.AmountTotalCents != 3392 {
+		t.Fatalf("unexpected sales totals: excl=%d tax=%d total=%d", outbound.AmountExclTaxCents, outbound.AmountTaxCents, outbound.AmountTotalCents)
+	}
+	if outbound.DueAt.Sub(outbound.OccurredAt) < 7*24*time.Hour-time.Minute || outbound.DueAt.Sub(outbound.OccurredAt) > 7*24*time.Hour+time.Minute {
+		t.Fatalf("unexpected due at: occurred=%s due=%s", outbound.OccurredAt, outbound.DueAt)
+	}
+	detailed, err := salesService.Get(context.Background(), outbound.ID)
+	if err != nil {
+		t.Fatalf("reload outbound: %v", err)
+	}
+	if detailed == nil || len(detailed.Lines) != 1 {
+		t.Fatalf("unexpected outbound detail: %+v", detailed)
+	}
+	line := detailed.Lines[0]
+	if line.UnitCostCents != 500 || line.LineCostCents != 2000 || line.LineGrossProfitCents != 1200 {
+		t.Fatalf("unexpected sales cost fields: unit=%d cost=%d profit=%d", line.UnitCostCents, line.LineCostCents, line.LineGrossProfitCents)
 	}
 }

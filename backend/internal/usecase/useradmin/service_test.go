@@ -47,6 +47,12 @@ func (r *fakeUserRepo) UpdateRole(_ context.Context, id string, role string) err
 	}
 	return nil
 }
+func (r *fakeUserRepo) UpdateStatus(_ context.Context, id string, status string) error {
+	if user := r.users[id]; user != nil {
+		user.Status = status
+	}
+	return nil
+}
 func (r *fakeUserRepo) UpdatePassword(context.Context, string, string) error { return nil }
 
 func TestUpdateUserRoleRejectsSelfChange(t *testing.T) {
@@ -91,5 +97,55 @@ func TestUpdateUserRoleAllowsOwnerAssignmentByOwner(t *testing.T) {
 	}
 	if user.Role != "owner" {
 		t.Fatalf("expected owner, got %q", user.Role)
+	}
+}
+
+func TestUpdateUserStatusRejectsSelfDeactivate(t *testing.T) {
+	t.Parallel()
+
+	repo := newFakeUserRepo(&entities.User{ID: "u1", Role: "owner", Status: "active"})
+	service := NewService(repo)
+
+	_, err := service.UpdateUserStatus(context.Background(), "u1", "owner", "u1", "inactive")
+	if err == nil || err.Error() != "SELF_STATUS_CHANGE_FORBIDDEN" {
+		t.Fatalf("expected SELF_STATUS_CHANGE_FORBIDDEN, got %v", err)
+	}
+}
+
+func TestUpdateUserStatusRejectsLastActiveOwnerDeactivate(t *testing.T) {
+	t.Parallel()
+
+	repo := newFakeUserRepo(
+		&entities.User{ID: "u1", Role: "owner", Status: "active"},
+		&entities.User{ID: "u2", Role: "admin", Status: "active"},
+	)
+	service := NewService(repo)
+
+	_, err := service.UpdateUserStatus(context.Background(), "u1", "owner", "u1", "inactive")
+	if err == nil || err.Error() != "SELF_STATUS_CHANGE_FORBIDDEN" {
+		t.Fatalf("expected SELF_STATUS_CHANGE_FORBIDDEN for self deactivate, got %v", err)
+	}
+
+	_, err = service.UpdateUserStatus(context.Background(), "u2", "admin", "u1", "inactive")
+	if err == nil || err.Error() != "OWNER_STATUS_CHANGE_FORBIDDEN" {
+		t.Fatalf("expected OWNER_STATUS_CHANGE_FORBIDDEN, got %v", err)
+	}
+}
+
+func TestUpdateUserStatusAllowsOwnerToggleOtherUser(t *testing.T) {
+	t.Parallel()
+
+	repo := newFakeUserRepo(
+		&entities.User{ID: "u1", Role: "owner", Status: "active"},
+		&entities.User{ID: "u2", Role: "seller", Status: "active"},
+	)
+	service := NewService(repo)
+
+	user, err := service.UpdateUserStatus(context.Background(), "u1", "owner", "u2", "inactive")
+	if err != nil {
+		t.Fatalf("update status: %v", err)
+	}
+	if user.Status != "inactive" {
+		t.Fatalf("expected inactive, got %q", user.Status)
 	}
 }

@@ -3,6 +3,7 @@ package settlement
 import (
 	"context"
 	"errors"
+	"fmt"
 	"strings"
 
 	"cloudpsi-backend/internal/domain/entities"
@@ -29,6 +30,9 @@ func (s *Service) ListLedgers(ctx context.Context, p ListLedgersParams) ([]entit
 	q := s.db.WithContext(ctx).Order("occurred_at desc").Limit(limit)
 	if v := strings.TrimSpace(p.Direction); v != "" {
 		q = q.Where("direction = ?", v)
+	}
+	if v := strings.TrimSpace(p.CounterpartyType); v != "" {
+		q = q.Where("counterparty_type = ?", v)
 	}
 	if v := strings.TrimSpace(p.Status); v != "" {
 		q = q.Where("status = ?", v)
@@ -128,25 +132,56 @@ func (s *Service) ListCounterpartySummary(ctx context.Context, p ListSummaryPara
 		limit = 100
 	}
 	type row struct {
-		CounterpartyID         string
-		CounterpartyName       string
-		OpenLedgerCount        int64
-		AmountDueCents         int64
-		AmountSettledCents     int64
-		AmountOutstandingCents int64
+		CounterpartyID             string
+		CounterpartyName           string
+		OpenLedgerCount            int64
+		ReceivableOpenLedgerCount  int64
+		PayableOpenLedgerCount     int64
+		AmountDueCents             int64
+		AmountSettledCents         int64
+		AmountOutstandingCents     int64
+		ReceivableDueCents         int64
+		ReceivableSettledCents     int64
+		ReceivableOutstandingCents int64
+		PayableDueCents            int64
+		PayableSettledCents        int64
+		PayableOutstandingCents    int64
+		NetOutstandingCents        int64
 	}
+	receivable := shared.SettlementDirectionReceivable
+	payable := shared.SettlementDirectionPayable
 	q := s.db.WithContext(ctx).
 		Model(&entities.SettlementLedger{}).
-		Select(
-			"counterparty_id as counterparty_id, " +
-				"counterparty_name as counterparty_name, " +
-				"sum(case when amount_outstanding_cents > 0 then 1 else 0 end) as open_ledger_count, " +
-				"coalesce(sum(amount_due_cents),0) as amount_due_cents, " +
-				"coalesce(sum(amount_settled_cents),0) as amount_settled_cents, " +
-				"coalesce(sum(amount_outstanding_cents),0) as amount_outstanding_cents",
-		).
+		Select(fmt.Sprintf(
+			"counterparty_id as counterparty_id, "+
+				"counterparty_name as counterparty_name, "+
+				"sum(case when amount_outstanding_cents > 0 then 1 else 0 end) as open_ledger_count, "+
+				"sum(case when direction = '%s' and amount_outstanding_cents > 0 then 1 else 0 end) as receivable_open_ledger_count, "+
+				"sum(case when direction = '%s' and amount_outstanding_cents > 0 then 1 else 0 end) as payable_open_ledger_count, "+
+				"coalesce(sum(amount_due_cents),0) as amount_due_cents, "+
+				"coalesce(sum(amount_settled_cents),0) as amount_settled_cents, "+
+				"coalesce(sum(amount_outstanding_cents),0) as amount_outstanding_cents, "+
+				"coalesce(sum(case when direction = '%s' then amount_due_cents else 0 end),0) as receivable_due_cents, "+
+				"coalesce(sum(case when direction = '%s' then amount_settled_cents else 0 end),0) as receivable_settled_cents, "+
+				"coalesce(sum(case when direction = '%s' then amount_outstanding_cents else 0 end),0) as receivable_outstanding_cents, "+
+				"coalesce(sum(case when direction = '%s' then amount_due_cents else 0 end),0) as payable_due_cents, "+
+				"coalesce(sum(case when direction = '%s' then amount_settled_cents else 0 end),0) as payable_settled_cents, "+
+				"coalesce(sum(case when direction = '%s' then amount_outstanding_cents else 0 end),0) as payable_outstanding_cents, "+
+				"coalesce(sum(case when direction = '%s' then amount_outstanding_cents else 0 end),0) - "+
+				"coalesce(sum(case when direction = '%s' then amount_outstanding_cents else 0 end),0) as net_outstanding_cents",
+			receivable,
+			payable,
+			receivable,
+			receivable,
+			receivable,
+			payable,
+			payable,
+			payable,
+			receivable,
+			payable,
+		)).
 		Group("counterparty_id, counterparty_name").
-		Order("amount_outstanding_cents desc").
+		Order("amount_outstanding_cents desc, counterparty_name asc").
 		Limit(limit)
 	if v := strings.TrimSpace(p.CounterpartyType); v != "" {
 		q = q.Where("counterparty_type = ?", v)
@@ -161,12 +196,21 @@ func (s *Service) ListCounterpartySummary(ctx context.Context, p ListSummaryPara
 	items := make([]CounterpartySummary, 0, len(rows))
 	for _, r := range rows {
 		items = append(items, CounterpartySummary{
-			CounterpartyID:         r.CounterpartyID,
-			CounterpartyName:       r.CounterpartyName,
-			OpenLedgerCount:        r.OpenLedgerCount,
-			AmountDueCents:         r.AmountDueCents,
-			AmountSettledCents:     r.AmountSettledCents,
-			AmountOutstandingCents: r.AmountOutstandingCents,
+			CounterpartyID:             r.CounterpartyID,
+			CounterpartyName:           r.CounterpartyName,
+			OpenLedgerCount:            r.OpenLedgerCount,
+			ReceivableOpenLedgerCount:  r.ReceivableOpenLedgerCount,
+			PayableOpenLedgerCount:     r.PayableOpenLedgerCount,
+			AmountDueCents:             r.AmountDueCents,
+			AmountSettledCents:         r.AmountSettledCents,
+			AmountOutstandingCents:     r.AmountOutstandingCents,
+			ReceivableDueCents:         r.ReceivableDueCents,
+			ReceivableSettledCents:     r.ReceivableSettledCents,
+			ReceivableOutstandingCents: r.ReceivableOutstandingCents,
+			PayableDueCents:            r.PayableDueCents,
+			PayableSettledCents:        r.PayableSettledCents,
+			PayableOutstandingCents:    r.PayableOutstandingCents,
+			NetOutstandingCents:        r.NetOutstandingCents,
 		})
 	}
 	return items, nil

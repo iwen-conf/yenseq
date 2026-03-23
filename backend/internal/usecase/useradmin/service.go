@@ -18,6 +18,11 @@ var allowedRoles = map[string]struct{}{
 	"auditor":         {},
 }
 
+var allowedStatuses = map[string]struct{}{
+	"active":   {},
+	"inactive": {},
+}
+
 type Service struct {
 	users repositories.UserRepository
 }
@@ -87,4 +92,68 @@ func (s *Service) UpdateUserRole(ctx context.Context, actorID, actorRole, target
 	}
 	target.Role = nextRole
 	return target, nil
+}
+
+func (s *Service) UpdateUserStatus(ctx context.Context, actorID, actorRole, targetID, nextStatus string) (*entities.User, error) {
+	if s.users == nil {
+		return nil, errors.New("nil users repo")
+	}
+	actorID = strings.TrimSpace(actorID)
+	actorRole = strings.TrimSpace(actorRole)
+	targetID = strings.TrimSpace(targetID)
+	nextStatus = strings.TrimSpace(nextStatus)
+	if targetID == "" {
+		return nil, errors.New("TARGET_REQUIRED")
+	}
+	if nextStatus == "" {
+		return nil, errors.New("STATUS_REQUIRED")
+	}
+	if _, ok := allowedStatuses[nextStatus]; !ok {
+		return nil, errors.New("INVALID_STATUS")
+	}
+
+	target, err := s.users.GetByID(ctx, targetID)
+	if err != nil {
+		return nil, err
+	}
+	if target == nil {
+		return nil, errors.New("NOT_FOUND")
+	}
+	if actorID == target.ID && strings.TrimSpace(target.Status) != nextStatus {
+		return nil, errors.New("SELF_STATUS_CHANGE_FORBIDDEN")
+	}
+	if strings.TrimSpace(target.Role) == "owner" && actorRole != "owner" && strings.TrimSpace(target.Status) != nextStatus {
+		return nil, errors.New("OWNER_STATUS_CHANGE_FORBIDDEN")
+	}
+	if currentStatus(target.Status) == nextStatus {
+		target.Status = nextStatus
+		return target, nil
+	}
+	if strings.TrimSpace(target.Role) == "owner" && nextStatus != "active" {
+		users, err := s.users.List(ctx, 1000, "")
+		if err != nil {
+			return nil, err
+		}
+		activeOwnerCount := 0
+		for _, user := range users {
+			if strings.TrimSpace(user.Role) == "owner" && currentStatus(user.Status) == "active" {
+				activeOwnerCount++
+			}
+		}
+		if activeOwnerCount <= 1 {
+			return nil, errors.New("LAST_ACTIVE_OWNER")
+		}
+	}
+	if err := s.users.UpdateStatus(ctx, target.ID, nextStatus); err != nil {
+		return nil, err
+	}
+	target.Status = nextStatus
+	return target, nil
+}
+
+func currentStatus(status string) string {
+	if strings.TrimSpace(status) == "" {
+		return "active"
+	}
+	return strings.TrimSpace(status)
 }

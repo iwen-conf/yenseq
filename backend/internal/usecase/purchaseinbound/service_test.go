@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"testing"
+	"time"
 
 	"cloudpsi-backend/internal/domain/entities"
 	sqlite "cloudpsi-backend/internal/infrastructure/persistence/sqlite"
@@ -29,6 +30,28 @@ func TestApproveCreatesPayableLedger(t *testing.T) {
 
 	db := openPurchaseTestDB(t)
 	service := NewService(db)
+	now := time.Now().UTC()
+	if err := db.Create(&entities.Supplier{
+		ID:              "supplier-1",
+		Status:          "active",
+		Name:            "杭州供应商",
+		PaymentTermDays: 14,
+		CreatedAt:       now,
+		UpdatedAt:       now,
+	}).Error; err != nil {
+		t.Fatalf("seed supplier: %v", err)
+	}
+	if err := db.Create(&entities.Product{
+		ID:                "product-1",
+		Status:            "active",
+		Name:              "可乐",
+		DefaultTaxRateBps: 1300,
+		TaxMode:           "EXCLUSIVE",
+		CreatedAt:         now,
+		UpdatedAt:         now,
+	}).Error; err != nil {
+		t.Fatalf("seed product: %v", err)
+	}
 
 	doc, err := service.CreateDraft(context.Background(), CreateDraftParams{
 		CreatedBy:    "owner-1",
@@ -54,7 +77,13 @@ func TestApproveCreatesPayableLedger(t *testing.T) {
 	if ledger.Direction != shared.SettlementDirectionPayable {
 		t.Fatalf("expected payable ledger, got %q", ledger.Direction)
 	}
-	if ledger.AmountDueCents != 1600 || ledger.AmountOutstandingCents != 1600 {
+	if ledger.AmountDueCents != 1808 || ledger.AmountOutstandingCents != 1808 {
 		t.Fatalf("unexpected ledger amount: due=%d outstanding=%d", ledger.AmountDueCents, ledger.AmountOutstandingCents)
+	}
+	if doc.AmountExclTaxCents != 1600 || doc.AmountTaxCents != 208 || doc.AmountTotalCents != 1808 {
+		t.Fatalf("unexpected purchase totals: excl=%d tax=%d total=%d", doc.AmountExclTaxCents, doc.AmountTaxCents, doc.AmountTotalCents)
+	}
+	if doc.DueAt.Sub(doc.OccurredAt) < 14*24*time.Hour-time.Minute || doc.DueAt.Sub(doc.OccurredAt) > 14*24*time.Hour+time.Minute {
+		t.Fatalf("unexpected due at: occurred=%s due=%s", doc.OccurredAt, doc.DueAt)
 	}
 }

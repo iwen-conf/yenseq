@@ -3,12 +3,15 @@ package conversation
 import (
 	"context"
 	"fmt"
+	"strings"
 	"testing"
 
 	"cloudpsi-backend/internal/domain/entities"
 	sqlite "cloudpsi-backend/internal/infrastructure/persistence/sqlite"
 	piUC "cloudpsi-backend/internal/usecase/purchaseinbound"
+	prUC "cloudpsi-backend/internal/usecase/purchasereturn"
 	soUC "cloudpsi-backend/internal/usecase/salesoutbound"
+	srUC "cloudpsi-backend/internal/usecase/salesreturn"
 	"cloudpsi-backend/internal/usecase/shared"
 	saUC "cloudpsi-backend/internal/usecase/stockadjust"
 	scUC "cloudpsi-backend/internal/usecase/stockcount"
@@ -31,8 +34,11 @@ func openConversationTestDB(t *testing.T) *gorm.DB {
 func newConversationTestService(t *testing.T, db *gorm.DB) Contract {
 	t.Helper()
 	return NewService(
+		db,
 		piUC.NewService(db),
+		prUC.NewService(db),
 		soUC.NewService(db),
+		srUC.NewService(db),
 		scUC.NewService(db),
 		saUC.NewService(db),
 	)
@@ -222,5 +228,413 @@ func TestCommitStockAdjustStopsAtPendingReview(t *testing.T) {
 	}
 	if len(movements) != 0 {
 		t.Fatalf("expected no stock movement before approval, got %d", len(movements))
+	}
+}
+
+func TestCommitPurchaseReturnStopsAtPendingReview(t *testing.T) {
+	t.Parallel()
+
+	db := openConversationTestDB(t)
+	purchaseService := piUC.NewService(db)
+	inbound, err := purchaseService.CreateDraft(context.Background(), piUC.CreateDraftParams{
+		CreatedBy:    "owner-1",
+		SupplierName: "退货供应商",
+		Lines:        []piUC.LineParam{{ProductName: "酸奶", Qty: 6, UnitPriceCents: 450}},
+	})
+	if err != nil {
+		t.Fatalf("seed inbound draft: %v", err)
+	}
+	if _, err := purchaseService.Submit(context.Background(), inbound.ID, "owner-1"); err != nil {
+		t.Fatalf("submit inbound: %v", err)
+	}
+	if _, err := purchaseService.Approve(context.Background(), inbound.ID, "owner-1"); err != nil {
+		t.Fatalf("approve inbound: %v", err)
+	}
+
+	service := newConversationTestService(t, db)
+	result := createCommittedDraft(t, service, "owner-1", "采购退货", inbound.No)
+
+	if result.DocType != "purchase_return" {
+		t.Fatalf("unexpected doc type: %s", result.DocType)
+	}
+	if result.Status != shared.DocStatusPendingReview {
+		t.Fatalf("unexpected status: %s", result.Status)
+	}
+
+	var doc entities.PurchaseReturn
+	if err := db.First(&doc, "id = ?", result.DocID).Error; err != nil {
+		t.Fatalf("load purchase return doc: %v", err)
+	}
+	if doc.Status != shared.DocStatusPendingReview {
+		t.Fatalf("doc status = %s, want %s", doc.Status, shared.DocStatusPendingReview)
+	}
+}
+
+func TestCommitSalesReturnStopsAtPendingReview(t *testing.T) {
+	t.Parallel()
+
+	db := openConversationTestDB(t)
+	purchaseService := piUC.NewService(db)
+	inbound, err := purchaseService.CreateDraft(context.Background(), piUC.CreateDraftParams{
+		CreatedBy:    "owner-1",
+		SupplierName: "预置供应商",
+		Lines:        []piUC.LineParam{{ProductName: "饼干", Qty: 8, UnitPriceCents: 300}},
+	})
+	if err != nil {
+		t.Fatalf("seed inbound draft: %v", err)
+	}
+	if _, err := purchaseService.Submit(context.Background(), inbound.ID, "owner-1"); err != nil {
+		t.Fatalf("submit inbound: %v", err)
+	}
+	if _, err := purchaseService.Approve(context.Background(), inbound.ID, "owner-1"); err != nil {
+		t.Fatalf("approve inbound: %v", err)
+	}
+	salesService := soUC.NewService(db)
+	outbound, err := salesService.CreateDraft(context.Background(), soUC.CreateDraftParams{
+		CreatedBy:    "owner-1",
+		CustomerName: "零售客户",
+		Lines:        []soUC.LineParam{{ProductName: "饼干", Qty: 2, UnitPriceCents: 650}},
+	})
+	if err != nil {
+		t.Fatalf("seed outbound draft: %v", err)
+	}
+	if _, err := salesService.Submit(context.Background(), outbound.ID, "owner-1"); err != nil {
+		t.Fatalf("submit outbound: %v", err)
+	}
+	if _, err := salesService.Approve(context.Background(), outbound.ID, "owner-1"); err != nil {
+		t.Fatalf("approve outbound: %v", err)
+	}
+
+	service := newConversationTestService(t, db)
+	result := createCommittedDraft(t, service, "owner-1", "销售退货", outbound.No)
+
+	if result.DocType != "sales_return" {
+		t.Fatalf("unexpected doc type: %s", result.DocType)
+	}
+	if result.Status != shared.DocStatusPendingReview {
+		t.Fatalf("unexpected status: %s", result.Status)
+	}
+
+	var doc entities.SalesReturn
+	if err := db.First(&doc, "id = ?", result.DocID).Error; err != nil {
+		t.Fatalf("load sales return doc: %v", err)
+	}
+	if doc.Status != shared.DocStatusPendingReview {
+		t.Fatalf("doc status = %s, want %s", doc.Status, shared.DocStatusPendingReview)
+	}
+}
+
+func TestCommitPurchaseReturnAfterQuantityEdit(t *testing.T) {
+	t.Parallel()
+
+	db := openConversationTestDB(t)
+	purchaseService := piUC.NewService(db)
+	inbound, err := purchaseService.CreateDraft(context.Background(), piUC.CreateDraftParams{
+		CreatedBy:    "owner-1",
+		SupplierName: "退货供应商",
+		Lines:        []piUC.LineParam{{ProductName: "牛奶", Qty: 6, UnitPriceCents: 500}},
+	})
+	if err != nil {
+		t.Fatalf("seed inbound draft: %v", err)
+	}
+	if _, err := purchaseService.Submit(context.Background(), inbound.ID, "owner-1"); err != nil {
+		t.Fatalf("submit inbound: %v", err)
+	}
+	if _, err := purchaseService.Approve(context.Background(), inbound.ID, "owner-1"); err != nil {
+		t.Fatalf("approve inbound: %v", err)
+	}
+
+	service := newConversationTestService(t, db)
+	ctx := context.Background()
+	conv, err := service.CreateConversation(ctx, "owner-1")
+	if err != nil {
+		t.Fatalf("create conversation: %v", err)
+	}
+	messages := []string{"采购退货", inbound.No, "改数量 2", "加备注 部分退货"}
+	for _, message := range messages {
+		if _, _, err := service.SendMessage(ctx, "owner-1", conv.ID, message); err != nil {
+			t.Fatalf("send message %q: %v", message, err)
+		}
+	}
+	result, err := service.Commit(ctx, "owner-1", conv.ID)
+	if err != nil {
+		t.Fatalf("commit conversation: %v", err)
+	}
+
+	var doc entities.PurchaseReturn
+	if err := db.Preload("Lines").First(&doc, "id = ?", result.DocID).Error; err != nil {
+		t.Fatalf("load purchase return doc: %v", err)
+	}
+	if doc.Remark != "部分退货" {
+		t.Fatalf("unexpected return remark: %s", doc.Remark)
+	}
+	if len(doc.Lines) != 1 || doc.Lines[0].Qty != 2 {
+		t.Fatalf("unexpected return lines: %+v", doc.Lines)
+	}
+}
+
+func TestCommitSalesReturnAfterSourceSwitch(t *testing.T) {
+	t.Parallel()
+
+	db := openConversationTestDB(t)
+	purchaseService := piUC.NewService(db)
+	for _, product := range []string{"面包", "可颂"} {
+		inbound, err := purchaseService.CreateDraft(context.Background(), piUC.CreateDraftParams{
+			CreatedBy:    "owner-1",
+			SupplierName: "预置供应商",
+			Lines:        []piUC.LineParam{{ProductName: product, Qty: 10, UnitPriceCents: 300}},
+		})
+		if err != nil {
+			t.Fatalf("seed inbound draft: %v", err)
+		}
+		if _, err := purchaseService.Submit(context.Background(), inbound.ID, "owner-1"); err != nil {
+			t.Fatalf("submit inbound: %v", err)
+		}
+		if _, err := purchaseService.Approve(context.Background(), inbound.ID, "owner-1"); err != nil {
+			t.Fatalf("approve inbound: %v", err)
+		}
+	}
+	salesService := soUC.NewService(db)
+	first, err := salesService.CreateDraft(context.Background(), soUC.CreateDraftParams{
+		CreatedBy:    "owner-1",
+		CustomerName: "零售客户",
+		Lines:        []soUC.LineParam{{ProductName: "面包", Qty: 2, UnitPriceCents: 700}},
+	})
+	if err != nil {
+		t.Fatalf("seed first outbound: %v", err)
+	}
+	if _, err := salesService.Submit(context.Background(), first.ID, "owner-1"); err != nil {
+		t.Fatalf("submit first outbound: %v", err)
+	}
+	if _, err := salesService.Approve(context.Background(), first.ID, "owner-1"); err != nil {
+		t.Fatalf("approve first outbound: %v", err)
+	}
+	second, err := salesService.CreateDraft(context.Background(), soUC.CreateDraftParams{
+		CreatedBy:    "owner-1",
+		CustomerName: "零售客户",
+		Lines:        []soUC.LineParam{{ProductName: "可颂", Qty: 3, UnitPriceCents: 800}},
+	})
+	if err != nil {
+		t.Fatalf("seed second outbound: %v", err)
+	}
+	if _, err := salesService.Submit(context.Background(), second.ID, "owner-1"); err != nil {
+		t.Fatalf("submit second outbound: %v", err)
+	}
+	if _, err := salesService.Approve(context.Background(), second.ID, "owner-1"); err != nil {
+		t.Fatalf("approve second outbound: %v", err)
+	}
+
+	service := newConversationTestService(t, db)
+	ctx := context.Background()
+	conv, err := service.CreateConversation(ctx, "owner-1")
+	if err != nil {
+		t.Fatalf("create conversation: %v", err)
+	}
+	messages := []string{"销售退货", first.No, "改原单 " + second.No, "可颂 1"}
+	for _, message := range messages {
+		if _, _, err := service.SendMessage(ctx, "owner-1", conv.ID, message); err != nil {
+			t.Fatalf("send message %q: %v", message, err)
+		}
+	}
+	result, err := service.Commit(ctx, "owner-1", conv.ID)
+	if err != nil {
+		t.Fatalf("commit conversation: %v", err)
+	}
+
+	var doc entities.SalesReturn
+	if err := db.Preload("Lines").First(&doc, "id = ?", result.DocID).Error; err != nil {
+		t.Fatalf("load sales return doc: %v", err)
+	}
+	if doc.SourceDocNo != second.No {
+		t.Fatalf("expected switched source doc %s, got %s", second.No, doc.SourceDocNo)
+	}
+	if len(doc.Lines) != 1 || doc.Lines[0].ProductName != "可颂" || doc.Lines[0].Qty != 1 {
+		t.Fatalf("unexpected sales return lines: %+v", doc.Lines)
+	}
+}
+
+func TestQueryInventoryConversation(t *testing.T) {
+	t.Parallel()
+
+	db := openConversationTestDB(t)
+	purchaseService := piUC.NewService(db)
+	doc, err := purchaseService.CreateDraft(context.Background(), piUC.CreateDraftParams{
+		CreatedBy:    "owner-1",
+		SupplierName: "库存供应商",
+		Lines:        []piUC.LineParam{{ProductName: "橙汁", Qty: 7, UnitPriceCents: 420}},
+	})
+	if err != nil {
+		t.Fatalf("create inbound: %v", err)
+	}
+	if _, err := purchaseService.Submit(context.Background(), doc.ID, "owner-1"); err != nil {
+		t.Fatalf("submit inbound: %v", err)
+	}
+	if _, err := purchaseService.Approve(context.Background(), doc.ID, "owner-1"); err != nil {
+		t.Fatalf("approve inbound: %v", err)
+	}
+
+	service := newConversationTestService(t, db)
+	conv, err := service.CreateConversation(context.Background(), "owner-1")
+	if err != nil {
+		t.Fatalf("create conversation: %v", err)
+	}
+	reply, draft, err := service.SendMessage(context.Background(), "owner-1", conv.ID, "查库存 橙汁")
+	if err != nil {
+		t.Fatalf("send inventory query: %v", err)
+	}
+	if reply.Type != "INFO" || !strings.Contains(reply.Text, "橙汁：7") {
+		t.Fatalf("unexpected inventory reply: %+v", reply)
+	}
+	if draft.Intent != "stock.query" {
+		t.Fatalf("unexpected draft intent: %s", draft.Intent)
+	}
+}
+
+func TestQueryDocumentsConversation(t *testing.T) {
+	t.Parallel()
+
+	db := openConversationTestDB(t)
+	purchaseService := piUC.NewService(db)
+	doc, err := purchaseService.CreateDraft(context.Background(), piUC.CreateDraftParams{
+		CreatedBy:    "owner-1",
+		SupplierName: "待审核供应商",
+		Lines:        []piUC.LineParam{{ProductName: "矿泉水", Qty: 2, UnitPriceCents: 200}},
+	})
+	if err != nil {
+		t.Fatalf("create inbound: %v", err)
+	}
+	if _, err := purchaseService.Submit(context.Background(), doc.ID, "owner-1"); err != nil {
+		t.Fatalf("submit inbound: %v", err)
+	}
+
+	service := newConversationTestService(t, db)
+	conv, err := service.CreateConversation(context.Background(), "owner-1")
+	if err != nil {
+		t.Fatalf("create conversation: %v", err)
+	}
+	reply, draft, err := service.SendMessage(context.Background(), "owner-1", conv.ID, "查单据 采购 待审核")
+	if err != nil {
+		t.Fatalf("send document query: %v", err)
+	}
+	if reply.Type != "INFO" || !strings.Contains(reply.Text, doc.No) || !strings.Contains(reply.Text, shared.DocStatusPendingReview) {
+		t.Fatalf("unexpected document reply: %+v", reply)
+	}
+	if draft.Intent != "document.query" {
+		t.Fatalf("unexpected draft intent: %s", draft.Intent)
+	}
+}
+
+func TestCreateMasterDataConversation(t *testing.T) {
+	t.Parallel()
+
+	db := openConversationTestDB(t)
+	service := newConversationTestService(t, db)
+	conv, err := service.CreateConversation(context.Background(), "owner-1")
+	if err != nil {
+		t.Fatalf("create conversation: %v", err)
+	}
+	reply, draft, err := service.SendMessage(context.Background(), "owner-1", conv.ID, "建商品 燕麦奶")
+	if err != nil {
+		t.Fatalf("send masterdata create: %v", err)
+	}
+	if reply.Type != "INFO" || !strings.Contains(reply.Text, "燕麦奶") {
+		t.Fatalf("unexpected masterdata reply: %+v", reply)
+	}
+	if draft.Intent != "masterdata.create" {
+		t.Fatalf("unexpected draft intent: %s", draft.Intent)
+	}
+
+	var product entities.Product
+	if err := db.First(&product, "name = ?", "燕麦奶").Error; err != nil {
+		t.Fatalf("load created product: %v", err)
+	}
+}
+
+func TestCommitPurchaseInboundAfterDraftEdits(t *testing.T) {
+	t.Parallel()
+
+	db := openConversationTestDB(t)
+	service := newConversationTestService(t, db)
+	ctx := context.Background()
+	conv, err := service.CreateConversation(ctx, "owner-1")
+	if err != nil {
+		t.Fatalf("create conversation: %v", err)
+	}
+	messages := []string{"入库", "可乐 5 3.2", "杭州供应商", "改数量 8", "改单价 4.5", "加备注 急单"}
+	for _, message := range messages {
+		if _, _, err := service.SendMessage(ctx, "owner-1", conv.ID, message); err != nil {
+			t.Fatalf("send message %q: %v", message, err)
+		}
+	}
+	result, err := service.Commit(ctx, "owner-1", conv.ID)
+	if err != nil {
+		t.Fatalf("commit conversation: %v", err)
+	}
+
+	var doc entities.PurchaseInbound
+	if err := db.Preload("Lines").First(&doc, "id = ?", result.DocID).Error; err != nil {
+		t.Fatalf("load purchase doc: %v", err)
+	}
+	if doc.Remark != "急单" {
+		t.Fatalf("unexpected remark: %s", doc.Remark)
+	}
+	if len(doc.Lines) != 1 {
+		t.Fatalf("unexpected line count: %d", len(doc.Lines))
+	}
+	if doc.Lines[0].Qty != 8 || doc.Lines[0].UnitPriceCents != 450 {
+		t.Fatalf("unexpected line after edits: %+v", doc.Lines[0])
+	}
+}
+
+func TestDeleteAndAppendDraftLineBeforeCommit(t *testing.T) {
+	t.Parallel()
+
+	db := openConversationTestDB(t)
+	purchaseService := piUC.NewService(db)
+	inbound, err := purchaseService.CreateDraft(context.Background(), piUC.CreateDraftParams{
+		CreatedBy:    "owner-1",
+		SupplierName: "预置供应商",
+		Lines:        []piUC.LineParam{{ProductName: "纸巾", Qty: 10, UnitPriceCents: 500}},
+	})
+	if err != nil {
+		t.Fatalf("seed inbound draft: %v", err)
+	}
+	if _, err := purchaseService.Submit(context.Background(), inbound.ID, "owner-1"); err != nil {
+		t.Fatalf("submit inbound: %v", err)
+	}
+	if _, err := purchaseService.Approve(context.Background(), inbound.ID, "owner-1"); err != nil {
+		t.Fatalf("approve inbound: %v", err)
+	}
+
+	service := newConversationTestService(t, db)
+	ctx := context.Background()
+	conv, err := service.CreateConversation(ctx, "owner-1")
+	if err != nil {
+		t.Fatalf("create conversation: %v", err)
+	}
+	messages := []string{"出库", "纸巾 3 8", "零售客户", "删除一行", "再来一行 雪碧 4 6.5"}
+	for _, message := range messages {
+		reply, _, err := service.SendMessage(ctx, "owner-1", conv.ID, message)
+		if err != nil {
+			t.Fatalf("send message %q: %v", message, err)
+		}
+		if message == "删除一行" && reply.Type != "QUESTION" {
+			t.Fatalf("expected question after delete, got %+v", reply)
+		}
+	}
+	result, err := service.Commit(ctx, "owner-1", conv.ID)
+	if err != nil {
+		t.Fatalf("commit conversation: %v", err)
+	}
+
+	var doc entities.SalesOutbound
+	if err := db.Preload("Lines").First(&doc, "id = ?", result.DocID).Error; err != nil {
+		t.Fatalf("load sales doc: %v", err)
+	}
+	if len(doc.Lines) != 1 {
+		t.Fatalf("unexpected line count: %d", len(doc.Lines))
+	}
+	if doc.Lines[0].ProductName != "雪碧" || doc.Lines[0].Qty != 4 || doc.Lines[0].UnitPriceCents != 650 {
+		t.Fatalf("unexpected sales line after replace: %+v", doc.Lines[0])
 	}
 }

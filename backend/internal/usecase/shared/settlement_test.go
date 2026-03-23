@@ -35,6 +35,7 @@ func createTestLedger(t *testing.T, db *gorm.DB, amount int64) *entities.Settlem
 		SourceDocID:      "doc-1",
 		SourceDocNo:      "SO-001",
 		AmountDueCents:   amount,
+		DueAt:            time.Now().UTC().AddDate(0, 0, 15),
 		OccurredAt:       time.Now().UTC(),
 		CreatedBy:        "admin",
 	})
@@ -45,6 +46,9 @@ func createTestLedger(t *testing.T, db *gorm.DB, amount int64) *entities.Settlem
 	var ledger entities.SettlementLedger
 	if err := db.First(&ledger, "source_doc_id = ?", "doc-1").Error; err != nil {
 		t.Fatalf("load ledger: %v", err)
+	}
+	if ledger.DueAt.IsZero() {
+		t.Fatalf("expected due_at to be populated")
 	}
 	return &ledger
 }
