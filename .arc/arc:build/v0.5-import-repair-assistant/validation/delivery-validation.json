@@ -1,0 +1,22 @@
+{
+  "status": "pass",
+  "mode": "standard",
+  "checked_at": "2026-03-23T13:55:00+08:00",
+  "case_dir": "/Users/iluwen/Documents/Code/Lazycat/Projects/cloudpsi/.arc/arc:build/v0.5-import-repair-assistant",
+  "items": [
+    {
+      "severity": "pass",
+      "rule": "tests",
+      "file": "tasks/todo.md",
+      "line": 1,
+      "message": "`make verify` 通过，主数据修复导入链路已覆盖"
+    },
+    {
+      "severity": "pass",
+      "rule": "scope",
+      "file": "ui/src/workspace/hooks/useMasterDataWorkspace.ts",
+      "line": 1,
+      "message": "变更集中在导入助手和 CSV 兼容逻辑"
+    }
+  ]
+}

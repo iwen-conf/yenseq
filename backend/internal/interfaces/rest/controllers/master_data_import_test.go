@@ -43,7 +43,7 @@ func TestImportProductsCSV(t *testing.T) {
 	if err != nil {
 		t.Fatalf("create form file: %v", err)
 	}
-	csvContent := "商品名称,SKU,分类,单位,默认采购价,默认销售价,默认税率,低库存阈值,状态\n经典可乐,COLA-001,饮料,瓶,3.2,5.8,13,9,active\n燕麦奶,OAT-001,饮料,盒,5.6,8.8,13,4,active\n"
+	csvContent := "商品名称,SKU,分类,单位,默认采购价,默认销售价,默认税率,低库存阈值,状态\n经典可乐,COLA-001,饮料,瓶,3.2,5.8,13,9,active\n燕麦奶,OAT-001,饮料,盒,5.6,8.8,13,4,active\n坏数据,BAD-001,饮料,盒,abc,8.8,13,4,active\n"
 	if _, err := part.Write([]byte(csvContent)); err != nil {
 		t.Fatalf("write csv: %v", err)
 	}
@@ -67,15 +67,31 @@ func TestImportProductsCSV(t *testing.T) {
 		Data struct {
 			CreatedCount int `json:"created_count"`
 			UpdatedCount int `json:"updated_count"`
+			FailedCount  int `json:"failed_count"`
 			SkippedCount int `json:"skipped_count"`
 			TotalRows    int `json:"total_rows"`
+			Items        []struct {
+				RowNo   int    `json:"row_no"`
+				Action  string `json:"action"`
+				Name    string `json:"name"`
+				Message string `json:"message"`
+			} `json:"items"`
 		} `json:"data"`
 	}
 	if err := json.Unmarshal(resp.Body.Bytes(), &payload); err != nil {
 		t.Fatalf("decode response: %v", err)
 	}
-	if payload.Data.CreatedCount != 1 || payload.Data.UpdatedCount != 1 || payload.Data.TotalRows != 2 {
+	if payload.Data.CreatedCount != 1 || payload.Data.UpdatedCount != 1 || payload.Data.FailedCount != 1 || payload.Data.TotalRows != 3 {
 		t.Fatalf("unexpected import summary: %+v", payload.Data)
+	}
+	if len(payload.Data.Items) != 3 {
+		t.Fatalf("unexpected import detail items: %+v", payload.Data.Items)
+	}
+	if payload.Data.Items[0].RowNo != 2 || payload.Data.Items[1].RowNo != 3 || payload.Data.Items[2].RowNo != 4 {
+		t.Fatalf("unexpected import detail items: %+v", payload.Data.Items)
+	}
+	if payload.Data.Items[2].Action != "FAILED" {
+		t.Fatalf("expected failed import item, got %+v", payload.Data.Items[2])
 	}
 
 	updated, err := productRepo.GetBySKUCode(context.Background(), "COLA-001")
@@ -92,6 +108,43 @@ func TestImportProductsCSV(t *testing.T) {
 	}
 	if created.Name != "燕麦奶" || created.UnitName != "盒" {
 		t.Fatalf("unexpected created product: %+v", created)
+	}
+}
+
+func TestImportProductsRepairCSVWithMetadataRow(t *testing.T) {
+	t.Parallel()
+
+	gin.SetMode(gin.TestMode)
+	db := openControllerTestDB(t)
+	ctrl := newDataController(db)
+
+	var body bytes.Buffer
+	writer := multipart.NewWriter(&body)
+	part, err := writer.CreateFormFile("file", "cloudpsi-products-import-failures.csv")
+	if err != nil {
+		t.Fatalf("create form file: %v", err)
+	}
+	csvContent := "\uFEFF\"# cloudpsi-repair-template\",\"kind=products\",\"generated_at=2026-03-23T00:00:00Z\"\n\"商品名称\",\"SKU\",\"分类\",\"单位\",\"默认采购价\",\"默认销售价\",\"默认税率\",\"低库存阈值\",\"状态\",\"错误说明\"\n\"修复燕麦奶\",\"FIX-001\",\"饮料\",\"盒\",\"5.2\",\"8.8\",\"13\",\"4\",\"active\",\"默认采购价格式错误\"\n"
+	if _, err := part.Write([]byte(csvContent)); err != nil {
+		t.Fatalf("write csv: %v", err)
+	}
+	if err := writer.Close(); err != nil {
+		t.Fatalf("close writer: %v", err)
+	}
+
+	router := gin.New()
+	router.POST("/products/import", ctrl.ImportProducts)
+
+	req := httptest.NewRequest(http.MethodPost, "/products/import", &body)
+	req.Header.Set("Content-Type", writer.FormDataContentType())
+	resp := httptest.NewRecorder()
+	router.ServeHTTP(resp, req)
+
+	if resp.Code != http.StatusOK {
+		t.Fatalf("expected 200, got %d, body=%s", resp.Code, resp.Body.String())
+	}
+	if !bytes.Contains(resp.Body.Bytes(), []byte(`"created_count":1`)) {
+		t.Fatalf("unexpected response: %s", resp.Body.String())
 	}
 }
 
