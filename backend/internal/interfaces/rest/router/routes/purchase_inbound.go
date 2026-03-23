@@ -19,4 +19,5 @@ func RegisterPurchaseInboundRoutes(r *gin.RouterGroup, c *controllers.Controller
 
 	r.GET("", c.ListPurchaseInbounds)
 	r.GET("/:id", c.GetPurchaseInbound)
+	r.GET("/:id/export", c.ExportPurchaseInbound)
 }

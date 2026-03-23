@@ -66,6 +66,7 @@ func (c *Controllers) ensureDefaultWarehouse(ctx *gin.Context) (*entities.Wareho
 		Status:    "active",
 		Name:      defaultWarehouseName,
 		CreatedAt: now,
+		UpdatedAt: now,
 	}
 	if err := c.repos.Warehouses.Create(ctx, wh); err != nil {
 		// concurrent create: try re-fetch once

@@ -66,6 +66,14 @@ func (c *Controllers) CommitConversation(ctx *gin.Context) {
 			responses.BadRequest(ctx, "SUPPLIER_REQUIRED", "请先选择供应商")
 		case "CUSTOMER_REQUIRED":
 			responses.BadRequest(ctx, "CUSTOMER_REQUIRED", "请先选择客户")
+		case "SOURCE_DOC_REQUIRED":
+			responses.BadRequest(ctx, "SOURCE_DOC_REQUIRED", "请先提供原始单据编号")
+		case "SOURCE_DOC_NOT_FOUND":
+			responses.NotFound(ctx, "SOURCE_DOC_NOT_FOUND", "原始单据不存在")
+		case "SOURCE_DOC_STATUS_INVALID":
+			responses.Conflict(ctx, "SOURCE_DOC_STATUS_INVALID", "原始单据当前状态不允许退货")
+		case "NOTHING_TO_RETURN":
+			responses.Conflict(ctx, "NOTHING_TO_RETURN", "这张单据已经没有可退数量")
 		case "REASON_REQUIRED":
 			responses.BadRequest(ctx, "REASON_REQUIRED", "请先填写调整原因")
 		case "LINES_REQUIRED":

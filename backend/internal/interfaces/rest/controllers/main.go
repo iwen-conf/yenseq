@@ -6,7 +6,9 @@ import (
 	authUC "cloudpsi-backend/internal/usecase/auth"
 	convUC "cloudpsi-backend/internal/usecase/conversation"
 	piUC "cloudpsi-backend/internal/usecase/purchaseinbound"
+	prUC "cloudpsi-backend/internal/usecase/purchasereturn"
 	soUC "cloudpsi-backend/internal/usecase/salesoutbound"
+	srUC "cloudpsi-backend/internal/usecase/salesreturn"
 	setUC "cloudpsi-backend/internal/usecase/settlement"
 	saUC "cloudpsi-backend/internal/usecase/stockadjust"
 	scUC "cloudpsi-backend/internal/usecase/stockcount"
@@ -19,7 +21,9 @@ type Controllers struct {
 	authService       authUC.Contract
 	convService       convUC.Contract
 	piService         piUC.Contract
+	prService         prUC.Contract
 	soService         soUC.Contract
+	srService         srUC.Contract
 	scService         scUC.Contract
 	saService         saUC.Contract
 	auditService      auditUC.Contract
@@ -36,6 +40,7 @@ type Repos struct {
 	Warehouses       repositories.WarehouseRepository
 	Products         repositories.ProductRepository
 	Suppliers        repositories.SupplierRepository
+	Customers        repositories.CustomerRepository
 	PurchaseInbounds repositories.PurchaseInboundRepository
 	StockMovements   repositories.StockMovementRepository
 }
@@ -44,7 +49,9 @@ func NewControllers(
 	authSvc authUC.Contract,
 	convSvc convUC.Contract,
 	piSvc piUC.Contract,
+	prSvc prUC.Contract,
 	soSvc soUC.Contract,
+	srSvc srUC.Contract,
 	scSvc scUC.Contract,
 	saSvc saUC.Contract,
 	auditSvc auditUC.Contract,
@@ -59,7 +66,9 @@ func NewControllers(
 		authService:       authSvc,
 		convService:       convSvc,
 		piService:         piSvc,
+		prService:         prSvc,
 		soService:         soSvc,
+		srService:         srSvc,
 		scService:         scSvc,
 		saService:         saSvc,
 		auditService:      auditSvc,

@@ -51,6 +51,8 @@ func (c *Controllers) Login(ctx *gin.Context) {
 		switch err.Error() {
 		case "INVALID_REQUEST_BODY":
 			responses.BadRequest(ctx, "INVALID_REQUEST_BODY", "提交内容不完整，请检查后重试")
+		case "ACCOUNT_INACTIVE":
+			responses.Forbidden(ctx, "ACCOUNT_INACTIVE", "当前账号已停用")
 		case "INVALID_CREDENTIALS":
 			responses.Unauthorized(ctx, "INVALID_CREDENTIALS", "邮箱或密码不对，请重新输入")
 		default:

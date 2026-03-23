@@ -33,6 +33,7 @@ func (r *stubUserRepo) GetByOIDCSubject(context.Context, string) (*entities.User
 }
 func (r *stubUserRepo) Update(context.Context, *entities.User) error         { return nil }
 func (r *stubUserRepo) UpdateRole(context.Context, string, string) error     { return nil }
+func (r *stubUserRepo) UpdateStatus(context.Context, string, string) error   { return nil }
 func (r *stubUserRepo) UpdatePassword(context.Context, string, string) error { return nil }
 
 func TestRequireRolesRejectsForbiddenRole(t *testing.T) {

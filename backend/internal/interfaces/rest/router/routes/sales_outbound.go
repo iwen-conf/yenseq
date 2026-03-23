@@ -19,4 +19,5 @@ func RegisterSalesOutboundRoutes(r *gin.RouterGroup, c *controllers.Controllers)
 
 	r.GET("", c.ListSalesOutbounds)
 	r.GET("/:id", c.GetSalesOutbound)
+	r.GET("/:id/export", c.ExportSalesOutbound)
 }

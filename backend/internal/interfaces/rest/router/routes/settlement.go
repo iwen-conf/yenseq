@@ -14,7 +14,9 @@ func RegisterSettlementRoutes(r *gin.RouterGroup, c *controllers.Controllers) {
 	reader.GET("/ledgers/:id", c.GetSettlementLedger)
 	reader.GET("/transactions", c.ListSettlementTransactions)
 	reader.GET("/reconciliations/customers", c.ListCustomerReconciliation)
+	reader.GET("/reconciliations/customers/export", c.ExportCustomerReconciliation)
 	reader.GET("/reconciliations/suppliers", c.ListSupplierReconciliation)
+	reader.GET("/reconciliations/suppliers/export", c.ExportSupplierReconciliation)
 
 	writer := r.Group("")
 	writer.Use(middlewares.RequireRoles("owner", "admin"))

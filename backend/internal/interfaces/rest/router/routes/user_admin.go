@@ -16,4 +16,5 @@ func RegisterUserAdminRoutes(r *gin.RouterGroup, c *controllers.Controllers) {
 	writer := r.Group("/users")
 	writer.Use(middlewares.RequireRoles("owner", "admin"))
 	writer.PATCH("/:id/role", c.UpdateUserRole)
+	writer.PATCH("/:id/status", c.UpdateUserStatus)
 }

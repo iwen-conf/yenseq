@@ -19,4 +19,5 @@ func RegisterStockAdjustRoutes(r *gin.RouterGroup, c *controllers.Controllers) {
 
 	r.GET("", c.ListStockAdjusts)
 	r.GET("/:id", c.GetStockAdjust)
+	r.GET("/:id/export", c.ExportStockAdjust)
 }

@@ -19,4 +19,5 @@ func RegisterStockCountRoutes(r *gin.RouterGroup, c *controllers.Controllers) {
 
 	r.GET("", c.ListStockCounts)
 	r.GET("/:id", c.GetStockCount)
+	r.GET("/:id/export", c.ExportStockCount)
 }

@@ -67,3 +67,37 @@ func (c *Controllers) UpdateUserRole(ctx *gin.Context) {
 	}
 	responses.Success(ctx, user)
 }
+
+func (c *Controllers) UpdateUserStatus(ctx *gin.Context) {
+	type body struct {
+		Status string `json:"status"`
+	}
+	var b body
+	if err := ctx.ShouldBindJSON(&b); err != nil {
+		responses.BadRequest(ctx, "INVALID_REQUEST_BODY", "请求体格式错误")
+		return
+	}
+	user, err := c.userAdminService.UpdateUserStatus(
+		ctx,
+		ctx.GetString("user_id"),
+		ctx.GetString("user_role"),
+		ctx.Param("id"),
+		b.Status,
+	)
+	if err != nil {
+		switch err.Error() {
+		case "TARGET_REQUIRED", "STATUS_REQUIRED", "INVALID_STATUS":
+			responses.BadRequest(ctx, err.Error(), "状态参数不合法")
+		case "NOT_FOUND":
+			responses.NotFound(ctx, "NOT_FOUND", "用户不存在")
+		case "SELF_STATUS_CHANGE_FORBIDDEN", "OWNER_STATUS_CHANGE_FORBIDDEN":
+			responses.Forbidden(ctx, err.Error(), "当前账号没有执行该状态变更的权限")
+		case "LAST_ACTIVE_OWNER":
+			responses.Conflict(ctx, "LAST_ACTIVE_OWNER", "系统至少需要保留一个启用中的 owner 账号")
+		default:
+			responses.InternalServerError(ctx, "INTERNAL_SERVER_ERROR", "服务器内部错误")
+		}
+		return
+	}
+	responses.Success(ctx, user)
+}

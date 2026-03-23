@@ -1,0 +1,92 @@
+package controllers
+
+import (
+	"time"
+
+	"cloudpsi-backend/internal/interfaces/rest/dto/responses"
+	srUC "cloudpsi-backend/internal/usecase/salesreturn"
+	"github.com/gin-gonic/gin"
+)
+
+func (c *Controllers) CreateSalesReturn(ctx *gin.Context) {
+	type line struct {
+		SourceLineID string `json:"source_line_id"`
+		Qty          int64  `json:"qty"`
+	}
+	type body struct {
+		SourceDocID string     `json:"source_doc_id"`
+		Remark      string     `json:"remark"`
+		OccurredAt  *time.Time `json:"occurred_at"`
+		Lines       []line     `json:"lines"`
+	}
+	var b body
+	if err := ctx.ShouldBindJSON(&b); err != nil {
+		responses.BadRequest(ctx, "INVALID_REQUEST_BODY", "请求体格式错误")
+		return
+	}
+	lines := make([]srUC.LineParam, 0, len(b.Lines))
+	for _, item := range b.Lines {
+		lines = append(lines, srUC.LineParam{SourceLineID: item.SourceLineID, Qty: item.Qty})
+	}
+	doc, err := c.srService.CreateDraft(ctx, srUC.CreateDraftParams{
+		CreatedBy:   ctx.GetString("user_id"),
+		SourceDocID: b.SourceDocID,
+		Remark:      b.Remark,
+		OccurredAt:  b.OccurredAt,
+		Lines:       lines,
+	})
+	if err != nil {
+		handleReturnCreateError(ctx, err)
+		return
+	}
+	responses.SuccessCreated(ctx, doc)
+}
+
+func (c *Controllers) ListSalesReturns(ctx *gin.Context) {
+	items, err := c.srService.List(ctx, ctx.Query("status"), 100)
+	if err != nil {
+		responses.InternalServerError(ctx, "INTERNAL_SERVER_ERROR", "服务器内部错误")
+		return
+	}
+	responses.Success(ctx, gin.H{"items": items})
+}
+
+func (c *Controllers) GetSalesReturn(ctx *gin.Context) {
+	doc, err := c.srService.Get(ctx, ctx.Param("id"))
+	if err != nil {
+		responses.InternalServerError(ctx, "INTERNAL_SERVER_ERROR", "服务器内部错误")
+		return
+	}
+	if doc == nil {
+		responses.NotFound(ctx, "NOT_FOUND", "单据不存在")
+		return
+	}
+	responses.Success(ctx, doc)
+}
+
+func (c *Controllers) SubmitSalesReturn(ctx *gin.Context) {
+	doc, err := c.srService.Submit(ctx, ctx.Param("id"), ctx.GetString("user_id"))
+	if err != nil {
+		handleDocumentActionError(ctx, err)
+		return
+	}
+	responses.Success(ctx, doc)
+}
+
+func (c *Controllers) ApproveSalesReturn(ctx *gin.Context) {
+	doc, err := c.srService.Approve(ctx, ctx.Param("id"), ctx.GetString("user_id"))
+	if err != nil {
+		handleDocumentActionError(ctx, err)
+		return
+	}
+	responses.Success(ctx, doc)
+}
+
+func (c *Controllers) CancelSalesReturn(ctx *gin.Context) {
+	doc, err := c.srService.Cancel(ctx, ctx.Param("id"), ctx.GetString("user_id"))
+	if err != nil {
+		handleDocumentActionError(ctx, err)
+		return
+	}
+	responses.Success(ctx, doc)
+}
