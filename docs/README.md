@@ -12,6 +12,8 @@
 6. `permissions.md`：权限模型（决定“谁能做什么”）
 7. `roadmap.md`：里程碑拆分（决定“先做哪条链路”）
 8. `release-prep/v0.4-lite.md`：提审摘要与演示路径（决定“reviewer 先看什么”）
+9. `release-prep/demo-script.md`：提审演示脚本（决定“演示时按什么顺序讲”）
+10. `release-prep/screenshots.md`：提审截图清单（决定“截图拍哪些页面”）
 
 ## 文档约定
 

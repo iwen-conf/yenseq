@@ -1,0 +1,2 @@
+chore(release-prep): capture login screenshot for reviewer assets
+docs(release-prep): sync screenshot inventory with generated outputs
