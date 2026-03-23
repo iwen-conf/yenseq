@@ -715,6 +715,10 @@ export async function importProducts(file: File) {
   return unwrap(res.data)
 }
 
+export async function downloadProductImportTemplate() {
+  await downloadWorkbookFile('/products/import-template', {}, 'cloudpsi-products-import-template.xlsx')
+}
+
 export async function updateProduct(id: string, payload: {
   name: string
   sku_code?: string
@@ -762,6 +766,10 @@ export async function importSuppliers(file: File) {
   return unwrap(res.data)
 }
 
+export async function downloadSupplierImportTemplate() {
+  await downloadWorkbookFile('/suppliers/import-template', {}, 'cloudpsi-suppliers-import-template.xlsx')
+}
+
 export async function updateSupplier(id: string, payload: {
   name: string
   contact_name?: string
@@ -806,6 +814,10 @@ export async function importCustomers(file: File) {
   return unwrap(res.data)
 }
 
+export async function downloadCustomerImportTemplate() {
+  await downloadWorkbookFile('/customers/import-template', {}, 'cloudpsi-customers-import-template.xlsx')
+}
+
 export async function updateCustomer(id: string, payload: {
   name: string
   contact_name?: string
@@ -823,6 +835,16 @@ export async function updateCustomer(id: string, payload: {
 export async function listUsers(keyword = '') {
   const res = await api.get<Envelope<{ items: User[] }>>('/users', { params: { keyword } })
   return unwrap(res.data).items
+}
+
+export async function createUser(payload: {
+  email: string
+  nickname?: string
+  password: string
+  role: string
+}) {
+  const res = await api.post<Envelope<User>>('/users', payload)
+  return unwrap(res.data)
 }
 
 export async function updateUserRole(id: string, role: string) {

@@ -8,6 +8,10 @@ import {
   type InventoryItem,
   type StockMovement,
   type User,
+  createUser,
+  downloadCustomerImportTemplate,
+  downloadProductImportTemplate,
+  downloadSupplierImportTemplate,
   exportDashboardOperationsReport,
   exportInventorySummary,
   exportPurchaseInbound,
@@ -77,6 +81,10 @@ export default function App() {
 
   const [users, setUsers] = createSignal<User[]>([])
   const [auditLogs, setAuditLogs] = createSignal<AuditLog[]>([])
+  const [inviteEmail, setInviteEmail] = createSignal('')
+  const [inviteNickname, setInviteNickname] = createSignal('')
+  const [invitePassword, setInvitePassword] = createSignal('')
+  const [inviteRole, setInviteRole] = createSignal('warehouse_clerk')
 
   function navigateToTab(tab: TabKey, replace = false) {
     void navigate(workspacePathByTab[tab], { replace })
@@ -510,6 +518,52 @@ export default function App() {
     }
   }
 
+  async function inviteUser() {
+    if (!inviteEmail().trim()) {
+      setPageError('请填写成员邮箱')
+      return
+    }
+    if (!invitePassword().trim()) {
+      setPageError('请填写临时密码')
+      return
+    }
+    setPageBusy(true)
+    try {
+      await createUser({
+        email: inviteEmail().trim(),
+        nickname: inviteNickname().trim(),
+        password: invitePassword(),
+        role: inviteRole(),
+      })
+      setInviteEmail('')
+      setInviteNickname('')
+      setInvitePassword('')
+      setInviteRole('warehouse_clerk')
+      await loadUsers()
+    } catch (error) {
+      setPageError(getErrorMessage(error, '暂时无法邀请成员'))
+    } finally {
+      setPageBusy(false)
+    }
+  }
+
+  async function downloadMasterDataTemplate(kind: 'product' | 'supplier' | 'customer') {
+    setPageBusy(true)
+    try {
+      if (kind === 'product') {
+        await downloadProductImportTemplate()
+      } else if (kind === 'supplier') {
+        await downloadSupplierImportTemplate()
+      } else {
+        await downloadCustomerImportTemplate()
+      }
+    } catch (error) {
+      setPageError(getErrorMessage(error, '暂时无法下载导入模板'))
+    } finally {
+      setPageBusy(false)
+    }
+  }
+
   return (
     <div class="min-h-full bg-[#0b1220] text-slate-100">
       <header class="border-b border-white/10 bg-white/5 px-5 py-4 backdrop-blur">
@@ -838,18 +892,21 @@ export default function App() {
                 onProductForm={setProductForm}
                 onSaveProduct={() => void saveProduct()}
                 onImportProducts={(file) => void importProductsFile(file)}
+                onDownloadProductTemplate={() => void downloadMasterDataTemplate('product')}
                 onResetProduct={() => setProductForm(emptyProductForm())}
                 onEditProduct={editProduct}
                 supplierForm={supplierForm()}
                 onSupplierForm={setSupplierForm}
                 onSaveSupplier={() => void saveParty('supplier')}
                 onImportSuppliers={(file) => void importPartyFile('supplier', file)}
+                onDownloadSupplierTemplate={() => void downloadMasterDataTemplate('supplier')}
                 onResetSupplier={() => setSupplierForm(emptyPartyForm())}
                 onEditSupplier={(item) => editParty('supplier', item)}
                 customerForm={customerForm()}
                 onCustomerForm={setCustomerForm}
                 onSaveCustomer={() => void saveParty('customer')}
                 onImportCustomers={(file) => void importPartyFile('customer', file)}
+                onDownloadCustomerTemplate={() => void downloadMasterDataTemplate('customer')}
                 onResetCustomer={() => setCustomerForm(emptyPartyForm())}
                 onEditCustomer={(item) => editParty('customer', item)}
               />
@@ -880,6 +937,15 @@ export default function App() {
                 users={users()}
                 currentUserId={currentUser()?.id || ''}
                 canManageUsers={canManageUsers()}
+                inviteEmail={inviteEmail()}
+                inviteNickname={inviteNickname()}
+                invitePassword={invitePassword()}
+                inviteRole={inviteRole()}
+                onInviteEmail={setInviteEmail}
+                onInviteNickname={setInviteNickname}
+                onInvitePassword={setInvitePassword}
+                onInviteRole={setInviteRole}
+                onInviteUser={() => void inviteUser()}
                 onRefresh={() => void loadUsers()}
                 onSaveUserRole={(userId, role) => void saveUserRole(userId, role)}
                 onSaveUserStatus={(userId, status) => void saveUserStatus(userId, status)}

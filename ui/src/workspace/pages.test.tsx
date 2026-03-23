@@ -238,6 +238,9 @@ describe('workspace pages', () => {
     const onImportProducts = vi.fn()
     const onImportSuppliers = vi.fn()
     const onImportCustomers = vi.fn()
+    const onDownloadProductTemplate = vi.fn()
+    const onDownloadSupplierTemplate = vi.fn()
+    const onDownloadCustomerTemplate = vi.fn()
     const file = new File(['name,sku_code\n燕麦奶,OAT-001\n'], 'products.csv', { type: 'text/csv' })
     const supplierFile = new File(['name,contact_name\n杭州供应商,老王\n'], 'suppliers.csv', { type: 'text/csv' })
     const customerFile = new File(['name,contact_name\n零售客户,小李\n'], 'customers.csv', { type: 'text/csv' })
@@ -269,18 +272,21 @@ describe('workspace pages', () => {
           onProductForm={vi.fn()}
           onSaveProduct={vi.fn()}
           onImportProducts={onImportProducts}
+          onDownloadProductTemplate={onDownloadProductTemplate}
           onResetProduct={vi.fn()}
           onEditProduct={vi.fn()}
           supplierForm={{ id: '', name: '', contact_name: '', phone: '', email: '', address: '', tax_no: '', payment_term_days: '0', status: 'active' }}
           onSupplierForm={vi.fn()}
           onSaveSupplier={vi.fn()}
           onImportSuppliers={onImportSuppliers}
+          onDownloadSupplierTemplate={onDownloadSupplierTemplate}
           onResetSupplier={vi.fn()}
           onEditSupplier={vi.fn()}
           customerForm={{ id: '', name: '', contact_name: '', phone: '', email: '', address: '', tax_no: '', payment_term_days: '0', status: 'active' }}
           onCustomerForm={vi.fn()}
           onSaveCustomer={vi.fn()}
           onImportCustomers={onImportCustomers}
+          onDownloadCustomerTemplate={onDownloadCustomerTemplate}
           onResetCustomer={vi.fn()}
           onEditCustomer={vi.fn()}
         />
@@ -289,24 +295,31 @@ describe('workspace pages', () => {
 
     const productInput = screen.getByLabelText('导入商品文件') as HTMLInputElement
     await fireEvent.change(productInput, { target: { files: [file] } })
+    await fireEvent.click(screen.getByRole('button', { name: '下载商品模板' }))
     await fireEvent.click(screen.getByRole('button', { name: '供应商' }))
     const supplierInput = screen.getByLabelText('导入供应商文件') as HTMLInputElement
     await fireEvent.change(supplierInput, { target: { files: [supplierFile] } })
+    await fireEvent.click(screen.getByRole('button', { name: '下载供应商模板' }))
     await fireEvent.click(screen.getByRole('button', { name: '客户' }))
     const customerInput = screen.getByLabelText('导入客户文件') as HTMLInputElement
     await fireEvent.change(customerInput, { target: { files: [customerFile] } })
+    await fireEvent.click(screen.getByRole('button', { name: '下载客户模板' }))
 
     expect(onImportProducts).toHaveBeenCalledTimes(1)
     expect(onImportProducts).toHaveBeenCalledWith(file)
+    expect(onDownloadProductTemplate).toHaveBeenCalledTimes(1)
     expect(onImportSuppliers).toHaveBeenCalledTimes(1)
     expect(onImportSuppliers).toHaveBeenCalledWith(supplierFile)
+    expect(onDownloadSupplierTemplate).toHaveBeenCalledTimes(1)
     expect(onImportCustomers).toHaveBeenCalledTimes(1)
     expect(onImportCustomers).toHaveBeenCalledWith(customerFile)
+    expect(onDownloadCustomerTemplate).toHaveBeenCalledTimes(1)
   })
 
   it('renders team status action and triggers callbacks', async () => {
     const onSaveUserRole = vi.fn()
     const onSaveUserStatus = vi.fn()
+    const onInviteUser = vi.fn()
 
     render(() => (
       <TeamPage
@@ -316,6 +329,15 @@ describe('workspace pages', () => {
         ]}
         currentUserId="u-1"
         canManageUsers
+        inviteEmail="new@example.com"
+        inviteNickname="新成员"
+        invitePassword="password123"
+        inviteRole="buyer"
+        onInviteEmail={vi.fn()}
+        onInviteNickname={vi.fn()}
+        onInvitePassword={vi.fn()}
+        onInviteRole={vi.fn()}
+        onInviteUser={onInviteUser}
         onRefresh={vi.fn()}
         onSaveUserRole={onSaveUserRole}
         onSaveUserStatus={onSaveUserStatus}
@@ -325,10 +347,14 @@ describe('workspace pages', () => {
     expect(screen.getByText('启用中')).toBeInTheDocument()
     expect(screen.getByText('已停用')).toBeInTheDocument()
     expect(screen.getByLabelText('owner@example.com 停用账号')).toBeDisabled()
+    expect(screen.getByDisplayValue('new@example.com')).toBeInTheDocument()
+    expect(screen.getByDisplayValue('新成员')).toBeInTheDocument()
 
+    await fireEvent.click(screen.getByRole('button', { name: '邀请成员' }))
     await fireEvent.change(screen.getByLabelText('staff@example.com 角色'), { target: { value: 'buyer' } })
     await fireEvent.click(screen.getByLabelText('staff@example.com 启用账号'))
 
+    expect(onInviteUser).toHaveBeenCalledTimes(1)
     expect(onSaveUserRole).toHaveBeenCalledWith('u-2', 'buyer')
     expect(onSaveUserStatus).toHaveBeenCalledWith('u-2', 'active')
   })

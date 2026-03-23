@@ -985,18 +985,21 @@ export function MasterDataPage(props: {
   onProductForm: (updater: (value: ProductForm) => ProductForm) => void
   onSaveProduct: () => void
   onImportProducts: (file: File) => void
+  onDownloadProductTemplate: () => void
   onResetProduct: () => void
   onEditProduct: (item: ProductRecord) => void
   supplierForm: PartyForm
   onSupplierForm: (value: PartyForm) => void
   onSaveSupplier: () => void
   onImportSuppliers: (file: File) => void
+  onDownloadSupplierTemplate: () => void
   onResetSupplier: () => void
   onEditSupplier: (item: PartyRecord) => void
   customerForm: PartyForm
   onCustomerForm: (value: PartyForm) => void
   onSaveCustomer: () => void
   onImportCustomers: (file: File) => void
+  onDownloadCustomerTemplate: () => void
   onResetCustomer: () => void
   onEditCustomer: (item: PartyRecord) => void
 }) {
@@ -1097,6 +1100,9 @@ export function MasterDataPage(props: {
               <button class="rounded-xl border border-white/10 bg-white/5 px-4 py-2 text-sm hover:bg-white/10 disabled:opacity-50" disabled={!props.canManageMasterData} onClick={() => productImportInput.click()}>
                 导入商品
               </button>
+              <button class="rounded-xl border border-white/10 bg-white/5 px-4 py-2 text-sm hover:bg-white/10" onClick={props.onDownloadProductTemplate}>
+                下载商品模板
+              </button>
             </>
           }
           onReset={props.onResetProduct}
@@ -1135,6 +1141,9 @@ export function MasterDataPage(props: {
               />
               <button class="rounded-xl border border-white/10 bg-white/5 px-4 py-2 text-sm hover:bg-white/10 disabled:opacity-50" disabled={!props.canManageMasterData} onClick={() => supplierImportInput.click()}>
                 导入供应商
+              </button>
+              <button class="rounded-xl border border-white/10 bg-white/5 px-4 py-2 text-sm hover:bg-white/10" onClick={props.onDownloadSupplierTemplate}>
+                下载供应商模板
               </button>
             </>
           }
@@ -1175,6 +1184,9 @@ export function MasterDataPage(props: {
               <button class="rounded-xl border border-white/10 bg-white/5 px-4 py-2 text-sm hover:bg-white/10 disabled:opacity-50" disabled={!props.canManageMasterData} onClick={() => customerImportInput.click()}>
                 导入客户
               </button>
+              <button class="rounded-xl border border-white/10 bg-white/5 px-4 py-2 text-sm hover:bg-white/10" onClick={props.onDownloadCustomerTemplate}>
+                下载客户模板
+              </button>
             </>
           }
           onReset={props.onResetCustomer}
@@ -1195,6 +1207,15 @@ export function TeamPage(props: {
   users: User[]
   currentUserId: string
   canManageUsers: boolean
+  inviteEmail: string
+  inviteNickname: string
+  invitePassword: string
+  inviteRole: string
+  onInviteEmail: (value: string) => void
+  onInviteNickname: (value: string) => void
+  onInvitePassword: (value: string) => void
+  onInviteRole: (value: string) => void
+  onInviteUser: () => void
   onRefresh: () => void
   onSaveUserRole: (userId: string, role: string) => void
   onSaveUserStatus: (userId: string, status: string) => void
@@ -1204,11 +1225,37 @@ export function TeamPage(props: {
       <div class="mb-3 flex items-center justify-between">
         <div>
           <div class="text-lg font-semibold">成员与权限</div>
-          <div class="text-sm text-white/60">当前版本支持查看成员、调整角色，以及启用或停用账号。</div>
+          <div class="text-sm text-white/60">当前版本支持创建成员、调整角色，以及启用或停用账号。</div>
         </div>
         <button class="rounded-lg border border-white/10 bg-white/5 px-3 py-2 text-sm hover:bg-white/10" onClick={props.onRefresh}>
           刷新
         </button>
+      </div>
+      <div class="mb-4 rounded-2xl border border-white/10 bg-black/20 p-4">
+        <div class="mb-3 text-sm font-medium text-white/70">邀请成员</div>
+        <div class="grid gap-3 xl:grid-cols-4">
+          <LabeledField label="邮箱">
+            <input class="input" value={props.inviteEmail} onInput={(e) => props.onInviteEmail(e.currentTarget.value)} />
+          </LabeledField>
+          <LabeledField label="昵称">
+            <input class="input" value={props.inviteNickname} onInput={(e) => props.onInviteNickname(e.currentTarget.value)} />
+          </LabeledField>
+          <LabeledField label="临时密码">
+            <input class="input" type="password" value={props.invitePassword} onInput={(e) => props.onInvitePassword(e.currentTarget.value)} />
+          </LabeledField>
+          <LabeledField label="角色">
+            <select class="input" value={props.inviteRole} onChange={(e) => props.onInviteRole(e.currentTarget.value)}>
+              <For each={roleOptions}>
+                {(option) => <option value={option.value}>{option.label}</option>}
+              </For>
+            </select>
+          </LabeledField>
+        </div>
+        <div class="mt-3">
+          <button class="rounded-xl bg-emerald-500 px-4 py-2 font-medium text-slate-950 disabled:opacity-50" disabled={!props.canManageUsers} onClick={props.onInviteUser}>
+            邀请成员
+          </button>
+        </div>
       </div>
       <div class="space-y-2">
         <For each={props.users}>

@@ -602,6 +602,46 @@ test('supplier import uploads csv and refreshes supplier list', async ({ page },
   await expect(page.getByText(/账期 30 天/).first()).toBeVisible()
 })
 
+test('product import template downloads workbook file', async ({ page }, testInfo) => {
+  await ensureOwner(page)
+  await page.getByRole('button', { name: '主数据' }).click()
+  await expect(page.getByText('商品主数据')).toBeVisible()
+
+  const downloadPromise = page.waitForEvent('download')
+  await page.getByRole('button', { name: '下载商品模板' }).click()
+  const download = await downloadPromise
+  const filePath = testInfo.outputPath(download.suggestedFilename())
+  await download.saveAs(filePath)
+  const stat = await fs.stat(filePath)
+
+  expect(download.suggestedFilename()).toMatch(/^cloudpsi-products-import-template-.*\.xlsx$/)
+  expect(stat.size).toBeGreaterThan(0)
+})
+
+test('owner can invite member and invited account can log in', async ({ page }) => {
+  const suffix = Date.now().toString().slice(-6)
+  const memberEmail = `invited-${suffix}@example.com`
+  const memberPassword = 'password123'
+  const memberNickname = `新成员${suffix}`
+
+  await ensureOwner(page)
+  await page.getByRole('button', { name: '成员' }).click()
+  await expect(page.getByText('成员与权限')).toBeVisible()
+
+  await page.getByLabel('邮箱').fill(memberEmail)
+  await page.getByLabel('昵称').fill(memberNickname)
+  await page.getByLabel('临时密码').fill(memberPassword)
+  await page.getByLabel('角色').selectOption('seller')
+  await page.getByRole('button', { name: '邀请成员' }).click()
+  await expect(page.getByText(memberNickname)).toBeVisible()
+
+  await page.getByRole('button', { name: '退出' }).click()
+  await page.getByLabel('邮箱').fill(memberEmail)
+  await page.getByLabel('密码').fill(memberPassword)
+  await page.getByRole('button', { name: '登录' }).click()
+  await expect(page.getByText(`${memberNickname} · 销售`)).toBeVisible()
+})
+
 test('owner can deactivate member and inactive account cannot log in', async ({ page, request }) => {
   const suffix = Date.now().toString().slice(-6)
   const memberEmail = `inactive-${suffix}@example.com`
@@ -628,6 +668,27 @@ test('owner can deactivate member and inactive account cannot log in', async ({ 
   await page.getByLabel('密码').fill(memberPassword)
   await page.getByRole('button', { name: '登录' }).click()
   await expect(page.getByText('当前账号已停用')).toBeVisible()
+})
+
+test('audit log shows member invite and status changes', async ({ page }) => {
+  const suffix = Date.now().toString().slice(-6)
+  const memberEmail = `audit-member-${suffix}@example.com`
+  const memberPassword = 'password123'
+  const memberNickname = `审计成员${suffix}`
+
+  await ensureOwner(page)
+  await page.getByRole('button', { name: '成员' }).click()
+  await page.getByLabel('邮箱').fill(memberEmail)
+  await page.getByLabel('昵称').fill(memberNickname)
+  await page.getByLabel('临时密码').fill(memberPassword)
+  await page.getByLabel('角色').selectOption('buyer')
+  await page.getByRole('button', { name: '邀请成员' }).click()
+  await page.getByLabel(`${memberEmail} 停用账号`).click()
+
+  await page.getByRole('button', { name: '记录' }).click()
+  await expect(page.getByText('user.created').first()).toBeVisible()
+  await expect(page.getByText('user.status_updated').first()).toBeVisible()
+  await expect(page.getByText(`User · ${memberEmail}`).first()).toBeVisible()
 })
 
 test('chat can create master data and query stock/documents', async ({ page, request }) => {
