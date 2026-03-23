@@ -3,6 +3,7 @@ package repository
 import (
 	"context"
 	"errors"
+	"strings"
 
 	"cloudpsi-backend/internal/domain/entities"
 	"cloudpsi-backend/internal/domain/repositories"
@@ -15,6 +16,22 @@ type WarehouseRepository struct {
 
 func NewWarehouseRepository(db *gorm.DB) repositories.WarehouseRepository {
 	return &WarehouseRepository{db: db}
+}
+
+func (r *WarehouseRepository) List(ctx context.Context, limit int, keyword string) ([]entities.Warehouse, error) {
+	if limit <= 0 {
+		limit = 100
+	}
+	q := r.db.WithContext(ctx).Order("created_at asc").Limit(limit)
+	if keyword = strings.TrimSpace(keyword); keyword != "" {
+		pattern := "%" + keyword + "%"
+		q = q.Where("name LIKE ? OR remark LIKE ?", pattern, pattern)
+	}
+	var items []entities.Warehouse
+	if err := q.Find(&items).Error; err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 func (r *WarehouseRepository) GetFirst(ctx context.Context) (*entities.Warehouse, error) {

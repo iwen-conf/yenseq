@@ -15,5 +15,6 @@ type UserRepository interface {
 	GetByOIDCSubject(ctx context.Context, subject string) (*entities.User, error)
 	Update(ctx context.Context, u *entities.User) error
 	UpdateRole(ctx context.Context, id string, role string) error
+	UpdateStatus(ctx context.Context, id string, status string) error
 	UpdatePassword(ctx context.Context, id string, passwordHash string) error
 }

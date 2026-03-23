@@ -16,6 +16,7 @@ type SettlementLedger struct {
 	AmountSettledCents     int64     `json:"amount_settled_cents"`
 	AmountOutstandingCents int64     `json:"amount_outstanding_cents"`
 	Status                 string    `gorm:"size:32;index" json:"status"`
+	DueAt                  time.Time `gorm:"index" json:"due_at"`
 	OccurredAt             time.Time `gorm:"index" json:"occurred_at"`
 	LastSettledAt          time.Time `gorm:"index" json:"last_settled_at"`
 	CreatedBy              string    `gorm:"size:64;index" json:"created_by"`

@@ -7,7 +7,10 @@ import (
 )
 
 type ProductRepository interface {
+	List(ctx context.Context, limit int, keyword string) ([]entities.Product, error)
 	GetByID(ctx context.Context, id string) (*entities.Product, error)
 	GetByName(ctx context.Context, name string) (*entities.Product, error)
+	GetBySKUCode(ctx context.Context, skuCode string) (*entities.Product, error)
 	Create(ctx context.Context, p *entities.Product) error
+	Update(ctx context.Context, p *entities.Product) error
 }

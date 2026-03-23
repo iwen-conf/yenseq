@@ -127,6 +127,17 @@ func (r *UserRepository) UpdateRole(ctx context.Context, id string, role string)
 		Error
 }
 
+func (r *UserRepository) UpdateStatus(ctx context.Context, id string, status string) error {
+	if id == "" {
+		return errors.New("missing id")
+	}
+	return r.db.WithContext(ctx).
+		Model(&entities.User{}).
+		Where("id = ?", id).
+		Update("status", status).
+		Error
+}
+
 func (r *UserRepository) UpdatePassword(ctx context.Context, id string, passwordHash string) error {
 	if id == "" {
 		return errors.New("missing id")
