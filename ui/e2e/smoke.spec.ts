@@ -50,6 +50,49 @@ async function apiRegisterLocalUser(
   expect(response.ok()).toBeTruthy()
 }
 
+async function apiLoginLocalUser(
+  request: import('@playwright/test').APIRequestContext,
+  email: string,
+  password: string,
+) {
+  const response = await request.post(`${backendBaseUrl}/auth/login`, {
+    data: { email, password },
+  })
+  expect(response.ok()).toBeTruthy()
+  const payload = await response.json()
+  return payload.data.access_token as string
+}
+
+async function apiCreateManagedUser(
+  request: import('@playwright/test').APIRequestContext,
+  token: string,
+  params: { email: string; nickname: string; password: string; role: string },
+) {
+  const response = await request.post(`${backendBaseUrl}/users`, {
+    headers: { Authorization: `Bearer ${token}` },
+    data: params,
+  })
+  expect(response.ok()).toBeTruthy()
+}
+
+async function apiCreateProduct(
+  request: import('@playwright/test').APIRequestContext,
+  token: string,
+  params: { name: string; defaultPurchasePriceCents?: number; defaultSalePriceCents?: number },
+) {
+  const response = await request.post(`${backendBaseUrl}/products`, {
+    headers: { Authorization: `Bearer ${token}` },
+    data: {
+      name: params.name,
+      default_purchase_price_cents: params.defaultPurchasePriceCents ?? 0,
+      default_sale_price_cents: params.defaultSalePriceCents ?? 0,
+      tax_mode: 'EXCLUSIVE',
+      status: 'active',
+    },
+  })
+  expect(response.ok()).toBeTruthy()
+}
+
 async function apiCreateAndApprovePurchase(
   request: import('@playwright/test').APIRequestContext,
   token: string,
@@ -943,4 +986,414 @@ test('admin console updates dashboard alert policies', async ({ page, request })
   await page.getByRole('button', { name: '总览' }).click()
   await page.getByRole('button', { name: '刷新' }).click()
   await expect(page.getByText(`${overdueSale.docNo} 已逾期`)).toHaveCount(0)
+})
+
+test('admin console can disable auditor report exports end to end', async ({ page, request }) => {
+  const suffix = Date.now().toString().slice(-6)
+  const auditorEmail = `auditor-${suffix}@example.com`
+  const auditorPassword = 'password123'
+
+  await ensureOwner(page)
+  const ownerToken = await getAccessToken(page)
+  await apiCreateManagedUser(request, ownerToken, {
+    email: auditorEmail,
+    nickname: `审计员${suffix}`,
+    password: auditorPassword,
+    role: 'auditor',
+  })
+
+  await page.getByRole('button', { name: '控制台' }).click()
+  await page.getByLabel('auditor-export_reports').uncheck()
+  await page.getByRole('button', { name: '保存控制台' }).click()
+  await expect(page.getByText('控制台配置已保存')).toBeVisible()
+  await page.getByRole('button', { name: '退出' }).click()
+
+  await page.getByLabel('邮箱').fill(auditorEmail)
+  await page.getByLabel('密码').fill(auditorPassword)
+  await page.getByRole('button', { name: '登录' }).click()
+  await page.getByRole('button', { name: '总览' }).click()
+  await expect(page.getByRole('button', { name: '导出经营报表' })).toHaveCount(0)
+
+  const auditorToken = await apiLoginLocalUser(request, auditorEmail, auditorPassword)
+  const exportResponse = await request.get(`${backendBaseUrl}/dashboard/reports/operations/export?days=30`, {
+    headers: { Authorization: `Bearer ${auditorToken}` },
+  })
+  expect(exportResponse.status()).toBe(403)
+})
+
+test('admin console can disable admin document cancellation end to end', async ({ page, request }) => {
+  const suffix = Date.now().toString().slice(-6)
+  const adminEmail = `admin-cancel-${suffix}@example.com`
+  const adminPassword = 'password123'
+  const supplier = `作废供应商${suffix}`
+  const product = `作废商品${suffix}`
+
+  await ensureOwner(page)
+  const ownerToken = await getAccessToken(page)
+  await apiCreateManagedUser(request, ownerToken, {
+    email: adminEmail,
+    nickname: `管理员${suffix}`,
+    password: adminPassword,
+    role: 'admin',
+  })
+  const pendingPurchase = await apiCreateAndSubmitPurchase(request, ownerToken, {
+    supplier,
+    product,
+    qty: 1,
+    unitPriceCents: 100,
+  })
+
+  await page.getByRole('button', { name: '控制台' }).click()
+  await page.getByLabel('admin-cancel_purchase_inbound').uncheck()
+  await page.getByRole('button', { name: '保存控制台' }).click()
+  await expect(page.getByText('控制台配置已保存')).toBeVisible()
+  await page.getByRole('button', { name: '退出' }).click()
+
+  await page.getByLabel('邮箱').fill(adminEmail)
+  await page.getByLabel('密码').fill(adminPassword)
+  await page.getByRole('button', { name: '登录' }).click()
+  await page.getByRole('button', { name: '采购入库' }).click()
+  await page.getByRole('button', { name: pendingPurchase.docNo }).click()
+  await expect(page.getByRole('button', { name: '作废' })).toHaveCount(0)
+
+  const adminToken = await apiLoginLocalUser(request, adminEmail, adminPassword)
+  const cancelResponse = await request.post(`${backendBaseUrl}/purchase-inbounds/${pendingPurchase.docId}/cancel`, {
+    headers: { Authorization: `Bearer ${adminToken}` },
+  })
+  expect(cancelResponse.status()).toBe(403)
+})
+
+test('admin console can disable warehouse clerk document creation end to end', async ({ page, request }) => {
+  const suffix = Date.now().toString().slice(-6)
+  const clerkEmail = `clerk-create-${suffix}@example.com`
+  const clerkPassword = 'password123'
+
+  await ensureOwner(page)
+  const ownerToken = await getAccessToken(page)
+  await apiCreateManagedUser(request, ownerToken, {
+    email: clerkEmail,
+    nickname: `仓库员${suffix}`,
+    password: clerkPassword,
+    role: 'warehouse_clerk',
+  })
+
+  await page.getByRole('button', { name: '控制台' }).click()
+  await page.getByLabel('warehouse_clerk-create_stock_count').uncheck()
+  await page.getByRole('button', { name: '保存控制台' }).click()
+  await expect(page.getByText('控制台配置已保存')).toBeVisible()
+  await page.getByRole('button', { name: '退出' }).click()
+
+  await page.getByLabel('邮箱').fill(clerkEmail)
+  await page.getByLabel('密码').fill(clerkPassword)
+  await page.getByRole('button', { name: '登录' }).click()
+  await page.getByRole('button', { name: '盘点' }).click()
+  await expect(page.getByRole('button', { name: '新建盘点单' })).toHaveCount(0)
+
+  const clerkToken = await apiLoginLocalUser(request, clerkEmail, clerkPassword)
+  const createResponse = await request.post(`${backendBaseUrl}/stock-counts`, {
+    headers: { Authorization: `Bearer ${clerkToken}` },
+    data: {
+      remark: '禁止录单',
+      lines: [{ product_name: `盘点商品${suffix}`, count_qty: 1 }],
+    },
+  })
+  expect(createResponse.status()).toBe(403)
+})
+
+test('admin console can disable seller document submit end to end', async ({ page, request }) => {
+  const suffix = Date.now().toString().slice(-6)
+  const sellerEmail = `seller-submit-${suffix}@example.com`
+  const sellerPassword = 'password123'
+
+  await ensureOwner(page)
+  const ownerToken = await getAccessToken(page)
+  await apiCreateManagedUser(request, ownerToken, {
+    email: sellerEmail,
+    nickname: `销售员${suffix}`,
+    password: sellerPassword,
+    role: 'seller',
+  })
+
+  await page.getByRole('button', { name: '控制台' }).click()
+  await page.getByLabel('seller-submit_sales_outbound').uncheck()
+  await page.getByRole('button', { name: '保存控制台' }).click()
+  await expect(page.getByText('控制台配置已保存')).toBeVisible()
+
+  const sellerToken = await apiLoginLocalUser(request, sellerEmail, sellerPassword)
+  const createResponse = await request.post(`${backendBaseUrl}/sales-outbounds`, {
+    headers: { Authorization: `Bearer ${sellerToken}` },
+    data: {
+      customer_name: `提交客户${suffix}`,
+      lines: [{ product_name: `提交商品${suffix}`, qty: 1, unit_price_cents: 500 }],
+    },
+  })
+  expect(createResponse.ok()).toBeTruthy()
+  const created = await createResponse.json()
+  const docId = created.data.id as string
+  const docNo = created.data.no as string
+
+  await page.getByRole('button', { name: '退出' }).click()
+  await page.getByLabel('邮箱').fill(sellerEmail)
+  await page.getByLabel('密码').fill(sellerPassword)
+  await page.getByRole('button', { name: '登录' }).click()
+  await page.getByRole('button', { name: '销售出库' }).click()
+  await page.getByRole('button', { name: docNo }).click()
+  await expect(page.getByRole('button', { name: '提交审核' })).toHaveCount(0)
+
+  const submitResponse = await request.post(`${backendBaseUrl}/sales-outbounds/${docId}/submit`, {
+    headers: { Authorization: `Bearer ${sellerToken}` },
+  })
+  expect(submitResponse.status()).toBe(403)
+})
+
+test('admin console can disable buyer purchase price editing end to end', async ({ page, request }) => {
+  const suffix = Date.now().toString().slice(-6)
+  const buyerEmail = `buyer-price-${suffix}@example.com`
+  const buyerPassword = 'password123'
+  const product = `采购限价商品${suffix}`
+
+  await ensureOwner(page)
+  const ownerToken = await getAccessToken(page)
+  await apiCreateManagedUser(request, ownerToken, {
+    email: buyerEmail,
+    nickname: `采购员${suffix}`,
+    password: buyerPassword,
+    role: 'buyer',
+  })
+  await apiCreateProduct(request, ownerToken, {
+    name: product,
+    defaultPurchasePriceCents: 320,
+  })
+
+  await page.getByRole('button', { name: '控制台' }).click()
+  await page.getByLabel('buyer-submit_purchase_inbound').check()
+  await page.getByLabel('buyer-edit_purchase_price').uncheck()
+  await page.getByRole('button', { name: '保存控制台' }).click()
+  await expect(page.getByText('控制台配置已保存')).toBeVisible()
+  await page.getByRole('button', { name: '退出' }).click()
+
+  await page.getByLabel('邮箱').fill(buyerEmail)
+  await page.getByLabel('密码').fill(buyerPassword)
+  await page.getByRole('button', { name: '登录' }).click()
+  await expect(page.getByRole('button', { name: '总览' })).toBeVisible()
+  await page.reload()
+  await expect(page.getByRole('button', { name: '总览' })).toBeVisible()
+  await page.getByRole('button', { name: '采购入库' }).click()
+  await expect(page.getByPlaceholder('按默认采购价')).toBeDisabled()
+  await page.getByLabel('供应商').fill(`默认价供应商${suffix}`)
+  await page.getByPlaceholder('商品名称').fill(product)
+  await page.getByPlaceholder('数量').fill('2')
+  await page.getByRole('button', { name: '新建采购单' }).click()
+  await expect(page.getByText('采购单已创建')).toBeVisible()
+  const buyerToken = await apiLoginLocalUser(request, buyerEmail, buyerPassword)
+  const latestPurchaseListResponse = await request.get(`${backendBaseUrl}/purchase-inbounds`, {
+    headers: { Authorization: `Bearer ${buyerToken}` },
+  })
+  expect(latestPurchaseListResponse.ok()).toBeTruthy()
+  const latestPurchaseList = await latestPurchaseListResponse.json()
+  const latestPurchaseId = latestPurchaseList.data.items[0].id as string
+  const latestPurchaseDetailResponse = await request.get(`${backendBaseUrl}/purchase-inbounds/${latestPurchaseId}`, {
+    headers: { Authorization: `Bearer ${buyerToken}` },
+  })
+  expect(latestPurchaseDetailResponse.ok()).toBeTruthy()
+  const latestPurchaseDetail = await latestPurchaseDetailResponse.json()
+  expect(latestPurchaseDetail.data.lines[0].product_name).toBe(product)
+  expect(latestPurchaseDetail.data.lines[0].unit_price_cents).toBe(320)
+
+  const createResponse = await request.post(`${backendBaseUrl}/purchase-inbounds`, {
+    headers: { Authorization: `Bearer ${buyerToken}` },
+    data: {
+      supplier_name: `越权供应商${suffix}`,
+      lines: [{ product_name: product, qty: 1, unit_price_cents: 500 }],
+    },
+  })
+  expect(createResponse.status()).toBe(403)
+})
+
+test('admin console can disable seller sales price editing end to end', async ({ page, request }) => {
+  const suffix = Date.now().toString().slice(-6)
+  const sellerEmail = `seller-price-${suffix}@example.com`
+  const sellerPassword = 'password123'
+  const product = `销售限价商品${suffix}`
+
+  await ensureOwner(page)
+  const ownerToken = await getAccessToken(page)
+  await apiCreateManagedUser(request, ownerToken, {
+    email: sellerEmail,
+    nickname: `销售员${suffix}`,
+    password: sellerPassword,
+    role: 'seller',
+  })
+  await apiCreateProduct(request, ownerToken, {
+    name: product,
+    defaultSalePriceCents: 680,
+  })
+
+  await page.getByRole('button', { name: '控制台' }).click()
+  await page.getByLabel('seller-submit_sales_outbound').check()
+  await page.getByLabel('seller-edit_sales_price').uncheck()
+  await page.getByRole('button', { name: '保存控制台' }).click()
+  await expect(page.getByText('控制台配置已保存')).toBeVisible()
+  await page.getByRole('button', { name: '退出' }).click()
+
+  await page.getByLabel('邮箱').fill(sellerEmail)
+  await page.getByLabel('密码').fill(sellerPassword)
+  await page.getByRole('button', { name: '登录' }).click()
+  await expect(page.getByRole('button', { name: '总览' })).toBeVisible()
+  await page.reload()
+  await expect(page.getByRole('button', { name: '总览' })).toBeVisible()
+  await page.getByRole('button', { name: '销售出库' }).click()
+  await expect(page.getByPlaceholder('按默认售价')).toBeDisabled()
+  await page.getByLabel('客户').fill(`默认价客户${suffix}`)
+  await page.getByPlaceholder('商品名称').fill(product)
+  await page.getByPlaceholder('数量').fill('2')
+  await page.getByRole('button', { name: '新建销售单' }).click()
+  await expect(page.getByText('销售单已创建')).toBeVisible()
+  const sellerToken = await apiLoginLocalUser(request, sellerEmail, sellerPassword)
+  const latestSalesListResponse = await request.get(`${backendBaseUrl}/sales-outbounds`, {
+    headers: { Authorization: `Bearer ${sellerToken}` },
+  })
+  expect(latestSalesListResponse.ok()).toBeTruthy()
+  const latestSalesList = await latestSalesListResponse.json()
+  const latestSalesId = latestSalesList.data.items[0].id as string
+  const latestSalesDetailResponse = await request.get(`${backendBaseUrl}/sales-outbounds/${latestSalesId}`, {
+    headers: { Authorization: `Bearer ${sellerToken}` },
+  })
+  expect(latestSalesDetailResponse.ok()).toBeTruthy()
+  const latestSalesDetail = await latestSalesDetailResponse.json()
+  expect(latestSalesDetail.data.lines[0].product_name).toBe(product)
+  expect(latestSalesDetail.data.lines[0].unit_price_cents).toBe(680)
+
+  const createResponse = await request.post(`${backendBaseUrl}/sales-outbounds`, {
+    headers: { Authorization: `Bearer ${sellerToken}` },
+    data: {
+      customer_name: `越权客户${suffix}`,
+      lines: [{ product_name: product, qty: 1, unit_price_cents: 1000 }],
+    },
+  })
+  expect(createResponse.status()).toBe(403)
+})
+
+test('chat price permission rewrites buyer draft price to default', async ({ page, request }) => {
+  const suffix = Date.now().toString().slice(-6)
+  const buyerEmail = `buyer-chat-price-${suffix}@example.com`
+  const buyerPassword = 'password123'
+  const product = `问答采购商品${suffix}`
+
+  await ensureOwner(page)
+  const ownerToken = await getAccessToken(page)
+  await apiCreateManagedUser(request, ownerToken, {
+    email: buyerEmail,
+    nickname: `问答采购员${suffix}`,
+    password: buyerPassword,
+    role: 'buyer',
+  })
+  await apiCreateProduct(request, ownerToken, {
+    name: product,
+    defaultPurchasePriceCents: 320,
+  })
+
+  await page.getByRole('button', { name: '控制台' }).click()
+  await page.getByLabel('buyer-edit_purchase_price').uncheck()
+  await page.getByRole('button', { name: '保存控制台' }).click()
+  await expect(page.getByText('控制台配置已保存')).toBeVisible()
+  await page.getByRole('button', { name: '退出' }).click()
+
+  await page.getByLabel('邮箱').fill(buyerEmail)
+  await page.getByLabel('密码').fill(buyerPassword)
+  await page.getByRole('button', { name: '登录' }).click()
+  await expect(page.getByRole('button', { name: '总览' })).toBeVisible()
+  await page.reload()
+  await expect(page.getByRole('button', { name: '总览' })).toBeVisible()
+
+  await page.getByRole('button', { name: '问答录单' }).click()
+  await page.getByPlaceholder('例如：采购退货 PI-20260323-ABCD、查库存 可乐、建商品 燕麦奶').fill('入库')
+  await page.getByRole('button', { name: '发送' }).click()
+  await expect(page.getByText('要入库哪些商品？请按 `商品名 数量 单价` 输入，例如：`可乐 24 3.2`。')).toBeVisible()
+  await page.getByPlaceholder('例如：采购退货 PI-20260323-ABCD、查库存 可乐、建商品 燕麦奶').fill(`${product} 2 4.5`)
+  await page.getByRole('button', { name: '发送' }).click()
+  await expect(page.getByText('当前角色没有采购改价权限')).toBeVisible()
+  await expect(page.getByText('数量：2 · 单价：¥3.20')).toBeVisible()
+  await page.getByPlaceholder('例如：采购退货 PI-20260323-ABCD、查库存 可乐、建商品 燕麦奶').fill(`问答采购供应商${suffix}`)
+  await page.getByRole('button', { name: '发送' }).click()
+  await page.getByRole('button', { name: '确认提交' }).click()
+  await expect(page.getByText('当前账号没有执行该操作的权限')).toHaveCount(0)
+  await expect(page.getByText('数量：2 · 单价：¥3.20')).toBeVisible()
+
+  const buyerToken = await apiLoginLocalUser(request, buyerEmail, buyerPassword)
+  const listResponse = await request.get(`${backendBaseUrl}/purchase-inbounds`, {
+    headers: { Authorization: `Bearer ${buyerToken}` },
+  })
+  expect(listResponse.ok()).toBeTruthy()
+  const listPayload = await listResponse.json()
+  const latestId = listPayload.data.items[0].id as string
+  const detailResponse = await request.get(`${backendBaseUrl}/purchase-inbounds/${latestId}`, {
+    headers: { Authorization: `Bearer ${buyerToken}` },
+  })
+  expect(detailResponse.ok()).toBeTruthy()
+  const detailPayload = await detailResponse.json()
+  expect(detailPayload.data.lines[0].product_name).toBe(product)
+  expect(detailPayload.data.lines[0].unit_price_cents).toBe(320)
+})
+
+test('chat price permission rewrites seller draft price to default', async ({ page, request }) => {
+  const suffix = Date.now().toString().slice(-6)
+  const sellerEmail = `seller-chat-price-${suffix}@example.com`
+  const sellerPassword = 'password123'
+  const product = `问答销售商品${suffix}`
+
+  await ensureOwner(page)
+  const ownerToken = await getAccessToken(page)
+  await apiCreateManagedUser(request, ownerToken, {
+    email: sellerEmail,
+    nickname: `问答销售员${suffix}`,
+    password: sellerPassword,
+    role: 'seller',
+  })
+  await apiCreateProduct(request, ownerToken, {
+    name: product,
+    defaultSalePriceCents: 680,
+  })
+
+  await page.getByRole('button', { name: '控制台' }).click()
+  await page.getByLabel('seller-edit_sales_price').uncheck()
+  await page.getByRole('button', { name: '保存控制台' }).click()
+  await expect(page.getByText('控制台配置已保存')).toBeVisible()
+  await page.getByRole('button', { name: '退出' }).click()
+
+  await page.getByLabel('邮箱').fill(sellerEmail)
+  await page.getByLabel('密码').fill(sellerPassword)
+  await page.getByRole('button', { name: '登录' }).click()
+  await expect(page.getByRole('button', { name: '总览' })).toBeVisible()
+  await page.reload()
+  await expect(page.getByRole('button', { name: '总览' })).toBeVisible()
+
+  await page.getByRole('button', { name: '问答录单' }).click()
+  await page.getByPlaceholder('例如：采购退货 PI-20260323-ABCD、查库存 可乐、建商品 燕麦奶').fill('出库')
+  await page.getByRole('button', { name: '发送' }).click()
+  await expect(page.getByText('要出库哪些商品？请按 `商品名 数量 单价` 输入，例如：`纸巾 10 12.5`。')).toBeVisible()
+  await page.getByPlaceholder('例如：采购退货 PI-20260323-ABCD、查库存 可乐、建商品 燕麦奶').fill(`${product} 2 10`)
+  await page.getByRole('button', { name: '发送' }).click()
+  await expect(page.getByText('当前角色没有销售改价权限')).toBeVisible()
+  await expect(page.getByText('数量：2 · 单价：¥6.80')).toBeVisible()
+  await page.getByPlaceholder('例如：采购退货 PI-20260323-ABCD、查库存 可乐、建商品 燕麦奶').fill(`问答零售客户${suffix}`)
+  await page.getByRole('button', { name: '发送' }).click()
+  await page.getByRole('button', { name: '确认提交' }).click()
+  await expect(page.getByText('当前账号没有执行该操作的权限')).toHaveCount(0)
+  await expect(page.getByText('数量：2 · 单价：¥6.80')).toBeVisible()
+
+  const sellerToken = await apiLoginLocalUser(request, sellerEmail, sellerPassword)
+  const listResponse = await request.get(`${backendBaseUrl}/sales-outbounds`, {
+    headers: { Authorization: `Bearer ${sellerToken}` },
+  })
+  expect(listResponse.ok()).toBeTruthy()
+  const listPayload = await listResponse.json()
+  const latestId = listPayload.data.items[0].id as string
+  const detailResponse = await request.get(`${backendBaseUrl}/sales-outbounds/${latestId}`, {
+    headers: { Authorization: `Bearer ${sellerToken}` },
+  })
+  expect(detailResponse.ok()).toBeTruthy()
+  const detailPayload = await detailResponse.json()
+  expect(detailPayload.data.lines[0].product_name).toBe(product)
+  expect(detailPayload.data.lines[0].unit_price_cents).toBe(680)
 })

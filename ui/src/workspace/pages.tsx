@@ -34,7 +34,32 @@ import { openDocumentPrintPreview } from './print'
 import type { AdjustLineDraft, CountLineDraft, ImportTriggerSource, LatestImportReport, MasterTabKey, PartyForm, PricedLineDraft, ProductForm, ReturnLineDraft } from './types'
 
 const consolePermissionColumns = [
-  { key: 'review_documents', label: '审核' },
+  { key: 'create_purchase_inbound', label: '录采入' },
+  { key: 'submit_purchase_inbound', label: '提采入' },
+  { key: 'edit_purchase_price', label: '改采价' },
+  { key: 'review_purchase_inbound', label: '审采入' },
+  { key: 'cancel_purchase_inbound', label: '废采入' },
+  { key: 'create_purchase_return', label: '录采退' },
+  { key: 'submit_purchase_return', label: '提采退' },
+  { key: 'review_purchase_return', label: '审采退' },
+  { key: 'cancel_purchase_return', label: '废采退' },
+  { key: 'create_sales_outbound', label: '录销出' },
+  { key: 'submit_sales_outbound', label: '提销出' },
+  { key: 'edit_sales_price', label: '改售价' },
+  { key: 'review_sales_outbound', label: '审销出' },
+  { key: 'cancel_sales_outbound', label: '废销出' },
+  { key: 'create_sales_return', label: '录销退' },
+  { key: 'submit_sales_return', label: '提销退' },
+  { key: 'review_sales_return', label: '审销退' },
+  { key: 'cancel_sales_return', label: '废销退' },
+  { key: 'create_stock_count', label: '录盘点' },
+  { key: 'submit_stock_count', label: '提盘点' },
+  { key: 'review_stock_count', label: '审盘点' },
+  { key: 'cancel_stock_count', label: '废盘点' },
+  { key: 'create_stock_adjust', label: '录调整' },
+  { key: 'submit_stock_adjust', label: '提调整' },
+  { key: 'review_stock_adjust', label: '审调整' },
+  { key: 'cancel_stock_adjust', label: '废调整' },
   { key: 'manage_master_data', label: '主数据' },
   { key: 'export_reports', label: '导出' },
   { key: 'view_settlement', label: '看结算' },
@@ -169,6 +194,7 @@ export function ChatPage(props: {
   onChatInput: (value: string) => void
   onSend: () => void
   onCommit: () => void
+  canCommit: boolean
 }) {
   return (
     <section class="grid gap-4 xl:grid-cols-[minmax(0,1.4fr)_420px]">
@@ -220,7 +246,7 @@ export function ChatPage(props: {
           <button class="rounded-xl bg-sky-500 px-4 py-3 font-medium text-slate-950" onClick={props.onSend}>
             发送
           </button>
-          <button class="rounded-xl border border-white/10 bg-white/5 px-4 py-3 text-sm disabled:opacity-50" disabled={!props.draftSummary} onClick={props.onCommit}>
+          <button class="rounded-xl border border-white/10 bg-white/5 px-4 py-3 text-sm disabled:opacity-50" disabled={!props.draftSummary || !props.canCommit} onClick={props.onCommit}>
             确认提交
           </button>
         </div>
@@ -286,6 +312,9 @@ export function PurchasePage(props: {
   purchaseRemark: string
   onPurchaseRemark: (value: string) => void
   onCreatePurchaseDraft: () => void
+  canCreate: boolean
+  canEditPrice: boolean
+  canSubmit: boolean
   purchaseDocs: PurchaseInbound[]
   selectedPurchaseId: string
   selectedPurchase: PurchaseInbound | null
@@ -294,23 +323,30 @@ export function PurchasePage(props: {
   onGenerateReturn: (id: string) => void
   onTakeDocumentAction: (kind: 'purchase', action: 'submit' | 'approve' | 'cancel', id: string) => void
   canReview: boolean
+  canCancel: boolean
 }) {
   return (
     <DocumentSection
       title="采购入库"
       subtitle="先录入采购草稿，再提交审核或直接完成。"
       createLabel="新建采购单"
+      canCreate={props.canCreate}
       lines={props.purchaseLines}
       onAddLine={() => props.onPurchaseLines((items) => [...items, emptyPricedLine()])}
       onRemoveLine={(index) => props.onPurchaseLines((items) => items.filter((_, idx) => idx !== index || items.length === 1))}
       lineEditor={(line, index) => (
         <PricedLineEditor
           line={line}
+          unitPriceDisabled={!props.canEditPrice}
+          unitPricePlaceholder={props.canEditPrice ? '单价（元）' : '按默认采购价'}
           onChange={(key, value) => props.updatePricedLine(props.onPurchaseLines as any, props.purchaseLines, index, key, value)}
         />
       )}
       form={
         <>
+          <Show when={!props.canEditPrice}>
+            <div class="rounded-xl border border-amber-400/20 bg-amber-500/10 px-3 py-2 text-xs text-amber-100">当前角色没有采购改价权限，保存时会按商品默认采购价入单。</div>
+          </Show>
           <LabeledField label="供应商">
             <input class="input" value={props.purchaseSupplier} onInput={(e) => props.onPurchaseSupplier(e.currentTarget.value)} />
           </LabeledField>
@@ -366,7 +402,9 @@ export function PurchasePage(props: {
             onSubmit={() => props.onTakeDocumentAction('purchase', 'submit', doc.id)}
             onApprove={() => props.onTakeDocumentAction('purchase', 'approve', doc.id)}
             onCancel={() => props.onTakeDocumentAction('purchase', 'cancel', doc.id)}
+            canSubmit={props.canSubmit}
             canReview={props.canReview}
+            canCancel={props.canCancel}
           />
         )
       }}
@@ -382,6 +420,8 @@ export function PurchaseReturnPage(props: {
   onDraftQtyChange: (lineId: string, value: string) => void
   purchaseReturnRemark: string
   onDraftRemarkChange: (value: string) => void
+  canCreate: boolean
+  canSubmit: boolean
   onCreateDraft: () => void
   purchaseReturnDocs: PurchaseReturn[]
   selectedPurchaseReturnId: string
@@ -390,6 +430,7 @@ export function PurchaseReturnPage(props: {
   onExportReturn: (id: string) => void
   onTakeReturnAction: (kind: 'purchase', action: 'submit' | 'approve' | 'cancel', id: string) => void
   canReview: boolean
+  canCancel: boolean
 }) {
   return (
     <ReturnSection
@@ -403,6 +444,7 @@ export function PurchaseReturnPage(props: {
       onDraftQtyChange={props.onDraftQtyChange}
       draftRemark={props.purchaseReturnRemark}
       onDraftRemarkChange={props.onDraftRemarkChange}
+      canCreate={props.canCreate}
       onCreateDraft={props.onCreateDraft}
       returnItems={props.purchaseReturnDocs}
       selectedReturnId={props.selectedPurchaseReturnId}
@@ -443,7 +485,9 @@ export function PurchaseReturnPage(props: {
             onSubmit={() => props.onTakeReturnAction('purchase', 'submit', doc.id)}
             onApprove={() => props.onTakeReturnAction('purchase', 'approve', doc.id)}
             onCancel={() => props.onTakeReturnAction('purchase', 'cancel', doc.id)}
+            canSubmit={props.canSubmit}
             canReview={props.canReview}
+            canCancel={props.canCancel}
           />
         )
       }}
@@ -460,6 +504,9 @@ export function SalesPage(props: {
   salesRemark: string
   onSalesRemark: (value: string) => void
   onCreateSalesDraft: () => void
+  canCreate: boolean
+  canEditPrice: boolean
+  canSubmit: boolean
   salesDocs: SalesOutbound[]
   selectedSalesId: string
   selectedSales: SalesOutbound | null
@@ -468,23 +515,30 @@ export function SalesPage(props: {
   onGenerateReturn: (id: string) => void
   onTakeDocumentAction: (kind: 'sales', action: 'submit' | 'approve' | 'cancel', id: string) => void
   canReview: boolean
+  canCancel: boolean
 }) {
   return (
     <DocumentSection
       title="销售出库"
       subtitle="销售单审核完成后会真实扣减库存。"
       createLabel="新建销售单"
+      canCreate={props.canCreate}
       lines={props.salesLines}
       onAddLine={() => props.onSalesLines((items) => [...items, emptyPricedLine()])}
       onRemoveLine={(index) => props.onSalesLines((items) => items.filter((_, idx) => idx !== index || items.length === 1))}
       lineEditor={(line, index) => (
         <PricedLineEditor
           line={line}
+          unitPriceDisabled={!props.canEditPrice}
+          unitPricePlaceholder={props.canEditPrice ? '单价（元）' : '按默认售价'}
           onChange={(key, value) => props.updatePricedLine(props.onSalesLines as any, props.salesLines, index, key, value)}
         />
       )}
       form={
         <>
+          <Show when={!props.canEditPrice}>
+            <div class="rounded-xl border border-amber-400/20 bg-amber-500/10 px-3 py-2 text-xs text-amber-100">当前角色没有销售改价权限，保存时会按商品默认售价入单。</div>
+          </Show>
           <LabeledField label="客户">
             <input class="input" value={props.salesCustomer} onInput={(e) => props.onSalesCustomer(e.currentTarget.value)} />
           </LabeledField>
@@ -540,7 +594,9 @@ export function SalesPage(props: {
             onSubmit={() => props.onTakeDocumentAction('sales', 'submit', doc.id)}
             onApprove={() => props.onTakeDocumentAction('sales', 'approve', doc.id)}
             onCancel={() => props.onTakeDocumentAction('sales', 'cancel', doc.id)}
+            canSubmit={props.canSubmit}
             canReview={props.canReview}
+            canCancel={props.canCancel}
           />
         )
       }}
@@ -556,6 +612,8 @@ export function SalesReturnPage(props: {
   onDraftQtyChange: (lineId: string, value: string) => void
   salesReturnRemark: string
   onDraftRemarkChange: (value: string) => void
+  canCreate: boolean
+  canSubmit: boolean
   onCreateDraft: () => void
   salesReturnDocs: SalesReturn[]
   selectedSalesReturnId: string
@@ -564,6 +622,7 @@ export function SalesReturnPage(props: {
   onExportReturn: (id: string) => void
   onTakeReturnAction: (kind: 'sales', action: 'submit' | 'approve' | 'cancel', id: string) => void
   canReview: boolean
+  canCancel: boolean
 }) {
   return (
     <ReturnSection
@@ -577,6 +636,7 @@ export function SalesReturnPage(props: {
       onDraftQtyChange={props.onDraftQtyChange}
       draftRemark={props.salesReturnRemark}
       onDraftRemarkChange={props.onDraftRemarkChange}
+      canCreate={props.canCreate}
       onCreateDraft={props.onCreateDraft}
       returnItems={props.salesReturnDocs}
       selectedReturnId={props.selectedSalesReturnId}
@@ -617,7 +677,9 @@ export function SalesReturnPage(props: {
             onSubmit={() => props.onTakeReturnAction('sales', 'submit', doc.id)}
             onApprove={() => props.onTakeReturnAction('sales', 'approve', doc.id)}
             onCancel={() => props.onTakeReturnAction('sales', 'cancel', doc.id)}
+            canSubmit={props.canSubmit}
             canReview={props.canReview}
+            canCancel={props.canCancel}
           />
         )
       }}
@@ -632,6 +694,8 @@ export function CountPage(props: {
   countRemark: string
   onCountRemark: (value: string) => void
   onCreateCountDraft: () => void
+  canCreate: boolean
+  canSubmit: boolean
   countDocs: StockCount[]
   selectedCountId: string
   selectedCount: StockCount | null
@@ -639,12 +703,14 @@ export function CountPage(props: {
   onExportCount: (id: string) => void
   onTakeDocumentAction: (kind: 'count', action: 'submit' | 'approve' | 'cancel', id: string) => void
   canReview: boolean
+  canCancel: boolean
 }) {
   return (
     <DocumentSection
       title="盘点"
       subtitle="盘点单会把账面库存修正到实际数量。"
       createLabel="新建盘点单"
+      canCreate={props.canCreate}
       lines={props.countLines}
       onAddLine={() => props.onCountLines((items) => [...items, emptyCountLine()])}
       onRemoveLine={(index) => props.onCountLines((items) => items.filter((_, idx) => idx !== index || items.length === 1))}
@@ -687,7 +753,9 @@ export function CountPage(props: {
             onSubmit={() => props.onTakeDocumentAction('count', 'submit', doc.id)}
             onApprove={() => props.onTakeDocumentAction('count', 'approve', doc.id)}
             onCancel={() => props.onTakeDocumentAction('count', 'cancel', doc.id)}
+            canSubmit={props.canSubmit}
             canReview={props.canReview}
+            canCancel={props.canCancel}
           />
         )
       }}
@@ -704,6 +772,8 @@ export function AdjustPage(props: {
   adjustRemark: string
   onAdjustRemark: (value: string) => void
   onCreateAdjustDraft: () => void
+  canCreate: boolean
+  canSubmit: boolean
   adjustDocs: StockAdjust[]
   selectedAdjustId: string
   selectedAdjust: StockAdjust | null
@@ -711,12 +781,14 @@ export function AdjustPage(props: {
   onExportAdjust: (id: string) => void
   onTakeDocumentAction: (kind: 'adjust', action: 'submit' | 'approve' | 'cancel', id: string) => void
   canReview: boolean
+  canCancel: boolean
 }) {
   return (
     <DocumentSection
       title="调整"
       subtitle="用于处理报损、报溢和其他库存修正。"
       createLabel="新建调整单"
+      canCreate={props.canCreate}
       lines={props.adjustLines}
       onAddLine={() => props.onAdjustLines((items) => [...items, emptyAdjustLine()])}
       onRemoveLine={(index) => props.onAdjustLines((items) => items.filter((_, idx) => idx !== index || items.length === 1))}
@@ -763,7 +835,9 @@ export function AdjustPage(props: {
             onSubmit={() => props.onTakeDocumentAction('adjust', 'submit', doc.id)}
             onApprove={() => props.onTakeDocumentAction('adjust', 'approve', doc.id)}
             onCancel={() => props.onTakeDocumentAction('adjust', 'cancel', doc.id)}
+            canSubmit={props.canSubmit}
             canReview={props.canReview}
+            canCancel={props.canCancel}
           />
         )
       }}

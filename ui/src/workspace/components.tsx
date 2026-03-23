@@ -1,4 +1,4 @@
-import { For, Show, createMemo } from 'solid-js'
+import { For, Index, Show, createMemo } from 'solid-js'
 
 import type { CounterpartySummary, DashboardTrendPoint } from '../api'
 import { badgeColor, formatDate, formatMoney, statusLabel } from './helpers'
@@ -13,12 +13,23 @@ export function LabeledField(props: { label: string; children: any }) {
   )
 }
 
-export function PricedLineEditor(props: { line: PricedLineDraft; onChange: (key: keyof PricedLineDraft, value: string) => void }) {
+export function PricedLineEditor(props: {
+  line: PricedLineDraft
+  onChange: (key: keyof PricedLineDraft, value: string) => void
+  unitPriceDisabled?: boolean
+  unitPricePlaceholder?: string
+}) {
   return (
     <div class="grid gap-2 rounded-xl border border-white/10 bg-black/20 p-3 xl:grid-cols-3">
       <input class="input" placeholder="商品名称" value={props.line.product_name} onInput={(e) => props.onChange('product_name', e.currentTarget.value)} />
       <input class="input" placeholder="数量" value={props.line.qty} onInput={(e) => props.onChange('qty', e.currentTarget.value)} />
-      <input class="input" placeholder="单价（元）" value={props.line.unit_price} onInput={(e) => props.onChange('unit_price', e.currentTarget.value)} />
+      <input
+        class="input disabled:cursor-not-allowed disabled:opacity-60"
+        placeholder={props.unitPricePlaceholder || '单价（元）'}
+        value={props.line.unit_price}
+        disabled={props.unitPriceDisabled}
+        onInput={(e) => props.onChange('unit_price', e.currentTarget.value)}
+      />
     </div>
   )
 }
@@ -45,6 +56,7 @@ export function DocumentSection(props: {
   title: string
   subtitle: string
   createLabel: string
+  canCreate: boolean
   lines: any[]
   onAddLine: () => void
   onRemoveLine: (index: number) => void
@@ -67,26 +79,28 @@ export function DocumentSection(props: {
         <div class="space-y-3">
           {props.form}
           <div class="space-y-2">
-            <For each={props.lines}>
+            <Index each={props.lines}>
               {(line, index) => (
                 <div class="space-y-2">
-                  {props.lineEditor(line, index())}
+                  {props.lineEditor(line(), index)}
                   <Show when={props.lines.length > 1}>
-                    <button class="rounded-lg border border-white/10 bg-white/5 px-3 py-2 text-xs hover:bg-white/10" onClick={() => props.onRemoveLine(index())}>
+                    <button class="rounded-lg border border-white/10 bg-white/5 px-3 py-2 text-xs hover:bg-white/10" onClick={() => props.onRemoveLine(index)}>
                       删除这一行
                     </button>
                   </Show>
                 </div>
               )}
-            </For>
+            </Index>
           </div>
           <div class="flex flex-wrap gap-2">
             <button class="rounded-xl border border-white/10 bg-white/5 px-4 py-2 text-sm hover:bg-white/10" onClick={props.onAddLine}>
               再加一行
             </button>
-            <button class="rounded-xl bg-emerald-500 px-4 py-2 font-medium text-slate-950" onClick={props.onCreate}>
-              {props.createLabel}
-            </button>
+            <Show when={props.canCreate}>
+              <button class="rounded-xl bg-emerald-500 px-4 py-2 font-medium text-slate-950" onClick={props.onCreate}>
+                {props.createLabel}
+              </button>
+            </Show>
           </div>
         </div>
       </article>
@@ -140,15 +154,17 @@ export function DocumentDetail(props: {
   onSubmit: () => void
   onApprove: () => void
   onCancel: () => void
+  canSubmit: boolean
   canReview: boolean
+  canCancel: boolean
 }) {
   return (
     <div class="space-y-4">
       <div>
         <div class="text-lg font-semibold">{props.title}</div>
-        <div class="mt-1 flex items-center gap-2 text-sm text-white/60">
-          <span class={`rounded-full border px-2 py-1 text-xs ${badgeColor(props.status)}`}>{statusLabel(props.status)}</span>
-          <span>{props.summary}</span>
+        <div class="mt-1 flex flex-wrap items-center gap-2 text-sm text-white/60">
+          <span class={`shrink-0 whitespace-nowrap rounded-full border px-2 py-1 text-xs ${badgeColor(props.status)}`}>{statusLabel(props.status)}</span>
+          <span class="min-w-0 break-words">{props.summary}</span>
         </div>
       </div>
       <div class="space-y-2">
@@ -187,9 +203,11 @@ export function DocumentDetail(props: {
           </button>
         </Show>
         <Show when={props.status === 'DRAFT'}>
-          <button class="rounded-xl bg-sky-500 px-4 py-2 font-medium text-slate-950" onClick={props.onSubmit}>
-            提交审核
-          </button>
+          <Show when={props.canSubmit}>
+            <button class="rounded-xl bg-sky-500 px-4 py-2 font-medium text-slate-950" onClick={props.onSubmit}>
+              提交审核
+            </button>
+          </Show>
         </Show>
         <Show when={props.status === 'PENDING_REVIEW'}>
           <button class="rounded-xl bg-emerald-500 px-4 py-2 font-medium text-slate-950 disabled:opacity-50" disabled={!props.canReview} onClick={props.onApprove}>
@@ -197,9 +215,11 @@ export function DocumentDetail(props: {
           </button>
         </Show>
         <Show when={props.status !== 'COMPLETED' && props.status !== 'CANCELED'}>
-          <button class="rounded-xl border border-rose-400/30 bg-rose-500/10 px-4 py-2 text-rose-100" onClick={props.onCancel}>
-            作废
-          </button>
+          <Show when={props.canCancel}>
+            <button class="rounded-xl border border-rose-400/30 bg-rose-500/10 px-4 py-2 text-rose-100" onClick={props.onCancel}>
+              作废
+            </button>
+          </Show>
         </Show>
       </div>
     </div>
@@ -217,6 +237,7 @@ export function ReturnSection(props: {
   onDraftQtyChange: (lineId: string, value: string) => void
   draftRemark: string
   onDraftRemarkChange: (value: string) => void
+  canCreate: boolean
   onCreateDraft: () => void
   returnItems: Array<{ id: string; no: string; status: string }>
   selectedReturnId: string
@@ -261,17 +282,17 @@ export function ReturnSection(props: {
           <div class="mt-4 rounded-xl border border-white/10 bg-black/20 p-4">
             <div class="mb-3 text-sm font-medium text-white/70">退货明细</div>
             <div class="space-y-2">
-              <For each={props.draftLines}>
+              <Index each={props.draftLines}>
                 {(line) => (
                   <div class="grid gap-2 xl:grid-cols-[minmax(0,1fr)_120px]">
                     <div class="rounded-xl border border-white/10 bg-white/5 px-3 py-3 text-sm">
-                      {line.product_name}
-                      <div class="mt-1 text-xs text-white/45">最多可退 {line.max_qty}</div>
+                      {line().product_name}
+                      <div class="mt-1 text-xs text-white/45">最多可退 {line().max_qty}</div>
                     </div>
-                    <input class="input" value={line.qty} onInput={(e) => props.onDraftQtyChange(line.source_line_id, e.currentTarget.value)} />
+                    <input class="input" value={line().qty} onInput={(e) => props.onDraftQtyChange(line().source_line_id, e.currentTarget.value)} />
                   </div>
                 )}
-              </For>
+              </Index>
             </div>
             <div class="mt-3">
               <LabeledField label="备注">
@@ -279,9 +300,11 @@ export function ReturnSection(props: {
               </LabeledField>
             </div>
             <div class="mt-3">
-              <button class="rounded-xl bg-emerald-500 px-4 py-2 font-medium text-slate-950" onClick={props.onCreateDraft}>
-                生成退货单
-              </button>
+              <Show when={props.canCreate}>
+                <button class="rounded-xl bg-emerald-500 px-4 py-2 font-medium text-slate-950" onClick={props.onCreateDraft}>
+                  生成退货单
+                </button>
+              </Show>
             </div>
           </div>
         </Show>

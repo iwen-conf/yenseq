@@ -444,15 +444,24 @@ export function useDocumentsWorkspace(options: UseDocumentsWorkspaceOptions) {
   }
 
   function updatePricedLine(setter: (value: PricedLineDraft[]) => void, items: PricedLineDraft[], index: number, key: keyof PricedLineDraft, value: string) {
-    setter(items.map((item, idx) => (idx === index ? { ...item, [key]: value } : item)))
+    const next = items.slice()
+    if (!next[index]) return
+    next[index][key] = value
+    setter(next)
   }
 
   function updateCountLine(setter: (value: CountLineDraft[]) => void, items: CountLineDraft[], index: number, value: CountLineDraft) {
-    setter(items.map((item, idx) => (idx === index ? value : item)))
+    const next = items.slice()
+    if (!next[index]) return
+    Object.assign(next[index], value)
+    setter(next)
   }
 
   function updateAdjustLine(setter: (value: AdjustLineDraft[]) => void, items: AdjustLineDraft[], index: number, value: AdjustLineDraft) {
-    setter(items.map((item, idx) => (idx === index ? value : item)))
+    const next = items.slice()
+    if (!next[index]) return
+    Object.assign(next[index], value)
+    setter(next)
   }
 
   return {

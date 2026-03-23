@@ -164,11 +164,16 @@ export default function App() {
     setAuditLogs(await listAuditLogs())
   }
 
+  async function loadAuditLogsIfAllowed() {
+    if (!canViewAudit()) return
+    await loadAuditLogs()
+  }
+
   const settlement = useSettlementWorkspace({
     setPageBusy,
     setPageError,
     setPageNotice,
-    onAfterAuditSync: async () => loadAuditLogs(),
+    onAfterAuditSync: async () => loadAuditLogsIfAllowed(),
   })
 
   const masterData = useMasterDataWorkspace({
@@ -189,7 +194,7 @@ export default function App() {
     setPageNotice,
     navigateToTab,
     onAfterInventorySync: async () => loadInventoryView(),
-    onAfterAuditSync: async () => loadAuditLogs(),
+    onAfterAuditSync: async () => loadAuditLogsIfAllowed(),
     onAfterSettlementSync: async () =>
       Promise.all([settlement.loadReceivablesView(), settlement.loadPayablesView()]).then(() => undefined),
   })
@@ -220,7 +225,7 @@ export default function App() {
         navigateToTab('adjusts')
       }
       await loadInventoryView()
-      await loadAuditLogs()
+      await loadAuditLogsIfAllowed()
     },
   })
 
@@ -421,7 +426,32 @@ export default function App() {
     return settings.permissions[role] || defaultAdminConsoleSettings().permissions.warehouse_clerk
   })
   const canAccessConsole = createMemo(() => ['owner', 'admin'].includes(currentRole()))
-  const canReview = createMemo(() => ['owner', 'admin'].includes(currentRole()) && currentRolePermissions().review_documents)
+  const canReviewPurchaseInbound = createMemo(() => ['owner', 'admin'].includes(currentRole()) && currentRolePermissions().review_purchase_inbound)
+  const canCancelPurchaseInbound = createMemo(() => ['owner', 'admin'].includes(currentRole()) && currentRolePermissions().cancel_purchase_inbound)
+  const canReviewPurchaseReturn = createMemo(() => ['owner', 'admin'].includes(currentRole()) && currentRolePermissions().review_purchase_return)
+  const canCancelPurchaseReturn = createMemo(() => ['owner', 'admin'].includes(currentRole()) && currentRolePermissions().cancel_purchase_return)
+  const canReviewSalesOutbound = createMemo(() => ['owner', 'admin'].includes(currentRole()) && currentRolePermissions().review_sales_outbound)
+  const canCancelSalesOutbound = createMemo(() => ['owner', 'admin'].includes(currentRole()) && currentRolePermissions().cancel_sales_outbound)
+  const canReviewSalesReturn = createMemo(() => ['owner', 'admin'].includes(currentRole()) && currentRolePermissions().review_sales_return)
+  const canCancelSalesReturn = createMemo(() => ['owner', 'admin'].includes(currentRole()) && currentRolePermissions().cancel_sales_return)
+  const canReviewStockCount = createMemo(() => ['owner', 'admin'].includes(currentRole()) && currentRolePermissions().review_stock_count)
+  const canCancelStockCount = createMemo(() => ['owner', 'admin'].includes(currentRole()) && currentRolePermissions().cancel_stock_count)
+  const canReviewStockAdjust = createMemo(() => ['owner', 'admin'].includes(currentRole()) && currentRolePermissions().review_stock_adjust)
+  const canCancelStockAdjust = createMemo(() => ['owner', 'admin'].includes(currentRole()) && currentRolePermissions().cancel_stock_adjust)
+  const canEditPurchasePrice = createMemo(() => ['owner', 'admin', 'buyer', 'warehouse_clerk'].includes(currentRole()) && currentRolePermissions().edit_purchase_price)
+  const canEditSalesPrice = createMemo(() => ['owner', 'admin', 'seller'].includes(currentRole()) && currentRolePermissions().edit_sales_price)
+  const canCreatePurchaseInbound = createMemo(() => ['owner', 'admin', 'buyer', 'warehouse_clerk'].includes(currentRole()) && currentRolePermissions().create_purchase_inbound)
+  const canSubmitPurchaseInbound = createMemo(() => ['owner', 'admin', 'buyer', 'warehouse_clerk'].includes(currentRole()) && currentRolePermissions().submit_purchase_inbound)
+  const canCreatePurchaseReturn = createMemo(() => ['owner', 'admin', 'buyer', 'warehouse_clerk'].includes(currentRole()) && currentRolePermissions().create_purchase_return)
+  const canSubmitPurchaseReturn = createMemo(() => ['owner', 'admin', 'buyer', 'warehouse_clerk'].includes(currentRole()) && currentRolePermissions().submit_purchase_return)
+  const canCreateSalesOutbound = createMemo(() => ['owner', 'admin', 'seller'].includes(currentRole()) && currentRolePermissions().create_sales_outbound)
+  const canSubmitSalesOutbound = createMemo(() => ['owner', 'admin', 'seller'].includes(currentRole()) && currentRolePermissions().submit_sales_outbound)
+  const canCreateSalesReturn = createMemo(() => ['owner', 'admin', 'seller'].includes(currentRole()) && currentRolePermissions().create_sales_return)
+  const canSubmitSalesReturn = createMemo(() => ['owner', 'admin', 'seller'].includes(currentRole()) && currentRolePermissions().submit_sales_return)
+  const canCreateStockCount = createMemo(() => ['owner', 'admin', 'warehouse_clerk'].includes(currentRole()) && currentRolePermissions().create_stock_count)
+  const canSubmitStockCount = createMemo(() => ['owner', 'admin', 'warehouse_clerk'].includes(currentRole()) && currentRolePermissions().submit_stock_count)
+  const canCreateStockAdjust = createMemo(() => ['owner', 'admin', 'warehouse_clerk'].includes(currentRole()) && currentRolePermissions().create_stock_adjust)
+  const canSubmitStockAdjust = createMemo(() => ['owner', 'admin', 'warehouse_clerk'].includes(currentRole()) && currentRolePermissions().submit_stock_adjust)
   const canViewSettlement = createMemo(() => ['owner', 'admin', 'auditor'].includes(currentRole()) && currentRolePermissions().view_settlement)
   const canExportReports = createMemo(() => ['owner', 'admin', 'auditor'].includes(currentRole()) && currentRolePermissions().export_reports)
   const canManageSettlement = createMemo(() => ['owner', 'admin'].includes(currentRole()) && currentRolePermissions().manage_settlement)
@@ -452,6 +482,37 @@ export default function App() {
       { label: '应收未结', value: formatMoney(metrics?.receivable_outstanding_cents ?? 0), copy: '当前应收账款未结金额' },
       { label: '低库存预警', value: metrics?.low_stock_count ?? 0, copy: '已经触发库存预警的商品数' },
     ]
+  })
+
+  const canCommitConversation = createMemo(() => {
+    const summary = draftSummary()
+    if (!summary) return false
+    switch (summary.intent) {
+      case 'purchase_inbound.create':
+        return canCreatePurchaseInbound() && canSubmitPurchaseInbound()
+      case 'purchase_return.create':
+        return canCreatePurchaseReturn() && canSubmitPurchaseReturn()
+      case 'sales_outbound.create':
+        return canCreateSalesOutbound() && canSubmitSalesOutbound()
+      case 'sales_return.create':
+        return canCreateSalesReturn() && canSubmitSalesReturn()
+      case 'stock.count':
+        return canCreateStockCount() && canSubmitStockCount()
+      case 'stock.adjust':
+        return canCreateStockAdjust() && canSubmitStockAdjust()
+      default:
+        return false
+    }
+  })
+
+  createEffect(() => {
+    if (canEditPurchasePrice()) return
+    setPurchaseLines((items) => items.map((item) => (item.unit_price ? { ...item, unit_price: '' } : item)))
+  })
+
+  createEffect(() => {
+    if (canEditSalesPrice()) return
+    setSalesLines((items) => items.map((item) => (item.unit_price ? { ...item, unit_price: '' } : item)))
   })
 
   createEffect(() => {
@@ -797,6 +858,7 @@ export default function App() {
                 onChatInput={setChatInput}
                 onSend={() => void sendChatMessage()}
                 onCommit={() => void commitChat()}
+                canCommit={canCommitConversation()}
               />
             </Match>
 
@@ -810,6 +872,9 @@ export default function App() {
                 purchaseRemark={purchaseRemark()}
                 onPurchaseRemark={setPurchaseRemark}
                 onCreatePurchaseDraft={() => void createPurchaseDraft()}
+                canCreate={canCreatePurchaseInbound()}
+                canEditPrice={canEditPurchasePrice()}
+                canSubmit={canSubmitPurchaseInbound()}
                 purchaseDocs={purchaseDocs()}
                 selectedPurchaseId={selectedPurchaseId()}
                 selectedPurchase={selectedPurchase()}
@@ -820,7 +885,8 @@ export default function App() {
                 onExportPurchase={(id) => void exportDocumentDetail('purchase', id)}
                 onGenerateReturn={(id) => void generateReturn('purchase', id)}
                 onTakeDocumentAction={(kind, action, id) => void takeDocumentAction(kind, action, id)}
-                canReview={canReview()}
+                canReview={canReviewPurchaseInbound()}
+                canCancel={canCancelPurchaseInbound()}
               />
             </Match>
 
@@ -838,6 +904,8 @@ export default function App() {
                 purchaseReturnRemark={purchaseReturnRemark()}
                 onDraftRemarkChange={setPurchaseReturnRemark}
                 onCreateDraft={() => void createCustomReturn('purchase')}
+                canCreate={canCreatePurchaseReturn()}
+                canSubmit={canSubmitPurchaseReturn()}
                 purchaseReturnDocs={purchaseReturnDocs()}
                 selectedPurchaseReturnId={selectedPurchaseReturnId()}
                 selectedPurchaseReturn={selectedPurchaseReturn()}
@@ -847,7 +915,8 @@ export default function App() {
                 }}
                 onExportReturn={(id) => void exportDocumentDetail('purchaseReturn', id)}
                 onTakeReturnAction={(kind, action, id) => void takeReturnAction(kind, action, id)}
-                canReview={canReview()}
+                canReview={canReviewPurchaseReturn()}
+                canCancel={canCancelPurchaseReturn()}
               />
             </Match>
 
@@ -861,6 +930,9 @@ export default function App() {
                 salesRemark={salesRemark()}
                 onSalesRemark={setSalesRemark}
                 onCreateSalesDraft={() => void createSalesDraft()}
+                canCreate={canCreateSalesOutbound()}
+                canEditPrice={canEditSalesPrice()}
+                canSubmit={canSubmitSalesOutbound()}
                 salesDocs={salesDocs()}
                 selectedSalesId={selectedSalesId()}
                 selectedSales={selectedSales()}
@@ -871,7 +943,8 @@ export default function App() {
                 onExportSales={(id) => void exportDocumentDetail('sales', id)}
                 onGenerateReturn={(id) => void generateReturn('sales', id)}
                 onTakeDocumentAction={(kind, action, id) => void takeDocumentAction(kind, action, id)}
-                canReview={canReview()}
+                canReview={canReviewSalesOutbound()}
+                canCancel={canCancelSalesOutbound()}
               />
             </Match>
 
@@ -889,6 +962,8 @@ export default function App() {
                 salesReturnRemark={salesReturnRemark()}
                 onDraftRemarkChange={setSalesReturnRemark}
                 onCreateDraft={() => void createCustomReturn('sales')}
+                canCreate={canCreateSalesReturn()}
+                canSubmit={canSubmitSalesReturn()}
                 salesReturnDocs={salesReturnDocs()}
                 selectedSalesReturnId={selectedSalesReturnId()}
                 selectedSalesReturn={selectedSalesReturn()}
@@ -898,7 +973,8 @@ export default function App() {
                 }}
                 onExportReturn={(id) => void exportDocumentDetail('salesReturn', id)}
                 onTakeReturnAction={(kind, action, id) => void takeReturnAction(kind, action, id)}
-                canReview={canReview()}
+                canReview={canReviewSalesReturn()}
+                canCancel={canCancelSalesReturn()}
               />
             </Match>
 
@@ -910,6 +986,8 @@ export default function App() {
                 countRemark={countRemark()}
                 onCountRemark={setCountRemark}
                 onCreateCountDraft={() => void createCountDraft()}
+                canCreate={canCreateStockCount()}
+                canSubmit={canSubmitStockCount()}
                 countDocs={countDocs()}
                 selectedCountId={selectedCountId()}
                 selectedCount={selectedCount()}
@@ -919,7 +997,8 @@ export default function App() {
                 }}
                 onExportCount={(id) => void exportDocumentDetail('count', id)}
                 onTakeDocumentAction={(kind, action, id) => void takeDocumentAction(kind, action, id)}
-                canReview={canReview()}
+                canReview={canReviewStockCount()}
+                canCancel={canCancelStockCount()}
               />
             </Match>
 
@@ -933,6 +1012,8 @@ export default function App() {
                 adjustRemark={adjustRemark()}
                 onAdjustRemark={setAdjustRemark}
                 onCreateAdjustDraft={() => void createAdjustDraft()}
+                canCreate={canCreateStockAdjust()}
+                canSubmit={canSubmitStockAdjust()}
                 adjustDocs={adjustDocs()}
                 selectedAdjustId={selectedAdjustId()}
                 selectedAdjust={selectedAdjust()}
@@ -942,7 +1023,8 @@ export default function App() {
                 }}
                 onExportAdjust={(id) => void exportDocumentDetail('adjust', id)}
                 onTakeDocumentAction={(kind, action, id) => void takeDocumentAction(kind, action, id)}
-                canReview={canReview()}
+                canReview={canReviewStockAdjust()}
+                canCancel={canCancelStockAdjust()}
               />
             </Match>
 

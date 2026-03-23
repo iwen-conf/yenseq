@@ -16,8 +16,43 @@ export type User = {
 
 export type AdminConsolePermissionProfile = {
   review_documents: boolean
+  create_documents: boolean
+  submit_documents: boolean
+  create_purchase_documents: boolean
+  create_sales_documents: boolean
+  create_inventory_documents: boolean
+  submit_purchase_documents: boolean
+  submit_sales_documents: boolean
+  submit_inventory_documents: boolean
+  create_purchase_inbound: boolean
+  submit_purchase_inbound: boolean
+  create_purchase_return: boolean
+  submit_purchase_return: boolean
+  create_sales_outbound: boolean
+  submit_sales_outbound: boolean
+  create_sales_return: boolean
+  submit_sales_return: boolean
+  create_stock_count: boolean
+  submit_stock_count: boolean
+  create_stock_adjust: boolean
+  submit_stock_adjust: boolean
+  edit_purchase_price: boolean
+  edit_sales_price: boolean
+  review_purchase_inbound: boolean
+  cancel_purchase_inbound: boolean
+  review_purchase_return: boolean
+  cancel_purchase_return: boolean
+  review_sales_outbound: boolean
+  cancel_sales_outbound: boolean
+  review_sales_return: boolean
+  cancel_sales_return: boolean
+  review_stock_count: boolean
+  cancel_stock_count: boolean
+  review_stock_adjust: boolean
+  cancel_stock_adjust: boolean
   manage_master_data: boolean
   export_reports: boolean
+  cancel_documents: boolean
   view_settlement: boolean
   manage_settlement: boolean
   view_audit: boolean

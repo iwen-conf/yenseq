@@ -3,7 +3,8 @@ import { createSignal } from 'solid-js'
 import { describe, expect, it, vi } from 'vitest'
 
 import type { CounterpartySummary, DashboardOverview, DashboardTrendPoint, InventoryItem, StockMovement } from '../api'
-import { AdminConsolePage, AuditPage, ChatPage, DashboardPage, InventoryPage, MasterDataPage, SettlementPage, TeamPage } from './pages'
+import { AdminConsolePage, AuditPage, ChatPage, DashboardPage, InventoryPage, MasterDataPage, PurchasePage, PurchaseReturnPage, SettlementPage, TeamPage } from './pages'
+import { defaultAdminConsoleSettings } from './hooks/useAdminConsoleWorkspace'
 
 describe('workspace pages', () => {
   it('renders dashboard data and triggers refresh', async () => {
@@ -113,6 +114,7 @@ describe('workspace pages', () => {
         onChatInput={onChatInput}
         onSend={onSend}
         onCommit={onCommit}
+        canCommit
       />
     ))
 
@@ -568,27 +570,14 @@ describe('workspace pages', () => {
     const onAlertToggle = vi.fn()
     const onSave = vi.fn()
     const onReset = vi.fn()
+    const draft = defaultAdminConsoleSettings()
+    draft.updated_by = 'owner-1'
+    draft.updated_at = '2026-03-23T00:00:00Z'
+    draft.alerts.settlement_overdue_grace_days = 3
 
     render(() => (
       <AdminConsolePage
-        draft={{
-          permissions: {
-            owner: { review_documents: true, manage_master_data: true, export_reports: true, view_settlement: true, manage_settlement: true, view_audit: true, manage_users: true },
-            admin: { review_documents: true, manage_master_data: true, export_reports: true, view_settlement: true, manage_settlement: true, view_audit: true, manage_users: true },
-            buyer: { review_documents: false, manage_master_data: true, export_reports: false, view_settlement: false, manage_settlement: false, view_audit: false, manage_users: false },
-            seller: { review_documents: false, manage_master_data: true, export_reports: false, view_settlement: false, manage_settlement: false, view_audit: false, manage_users: false },
-            warehouse_clerk: { review_documents: false, manage_master_data: false, export_reports: false, view_settlement: false, manage_settlement: false, view_audit: false, manage_users: false },
-            auditor: { review_documents: false, manage_master_data: false, export_reports: true, view_settlement: true, manage_settlement: false, view_audit: true, manage_users: false },
-          },
-          alerts: {
-            low_stock_enabled: true,
-            pending_review_enabled: true,
-            settlement_overdue_enabled: true,
-            settlement_overdue_grace_days: 3,
-          },
-          updated_by: 'owner-1',
-          updated_at: '2026-03-23T00:00:00Z',
-        }}
+        draft={draft}
         onTogglePermission={onTogglePermission}
         onAlertToggle={onAlertToggle}
         onSave={onSave}
@@ -599,17 +588,237 @@ describe('workspace pages', () => {
     expect(screen.getByText('高级管理控制台')).toBeInTheDocument()
     expect(screen.getByText('角色权限矩阵')).toBeInTheDocument()
     expect(screen.getByDisplayValue('3')).toBeInTheDocument()
+    expect(screen.getByText('录采入')).toBeInTheDocument()
+    expect(screen.getByText('改采价')).toBeInTheDocument()
+    expect(screen.getByText('审销出')).toBeInTheDocument()
+    expect(screen.getByText('改售价')).toBeInTheDocument()
+    expect(screen.getByText('废调整')).toBeInTheDocument()
 
     await fireEvent.click(screen.getByLabelText('buyer-manage_master_data'))
+    await fireEvent.click(screen.getByLabelText('admin-cancel_purchase_inbound'))
+    await fireEvent.click(screen.getByLabelText('warehouse_clerk-create_stock_count'))
+    await fireEvent.click(screen.getByLabelText('seller-submit_sales_outbound'))
     await fireEvent.click(screen.getByLabelText('pending_review_enabled'))
     await fireEvent.input(screen.getByLabelText('settlement_overdue_grace_days'), { target: { value: '5' } })
     await fireEvent.click(screen.getByRole('button', { name: '保存控制台' }))
     await fireEvent.click(screen.getByRole('button', { name: '重置草稿' }))
 
     expect(onTogglePermission).toHaveBeenCalled()
+    expect(onTogglePermission).toHaveBeenCalledWith('admin', 'cancel_purchase_inbound', false)
+    expect(onTogglePermission).toHaveBeenCalledWith('warehouse_clerk', 'create_stock_count', false)
+    expect(onTogglePermission).toHaveBeenCalledWith('seller', 'submit_sales_outbound', false)
     expect(onAlertToggle).toHaveBeenCalledWith('pending_review_enabled', false)
     expect(onAlertToggle).toHaveBeenCalledWith('settlement_overdue_grace_days', 5)
     expect(onSave).toHaveBeenCalledTimes(1)
     expect(onReset).toHaveBeenCalledTimes(1)
   })
 })
+  it('hides cancel button when canCancel is false', () => {
+    render(() => (
+      <PurchasePage
+        purchaseLines={[{ product_name: '可乐', qty: '1', unit_price: '3.2' }]}
+        onPurchaseLines={vi.fn()}
+        updatePricedLine={vi.fn()}
+        purchaseSupplier="供应商"
+        onPurchaseSupplier={vi.fn()}
+        purchaseRemark=""
+        onPurchaseRemark={vi.fn()}
+        onCreatePurchaseDraft={vi.fn()}
+        canCreate
+        canEditPrice
+        canSubmit
+        purchaseDocs={[{
+          id: 'pi-1',
+          no: 'PI-001',
+          status: 'PENDING_REVIEW',
+          supplier_id: 'sup-1',
+          supplier_name: '供应商',
+          warehouse_id: 'wh-1',
+          warehouse_name: '默认仓',
+          amount_excl_tax_cents: 320,
+          amount_tax_cents: 41,
+          amount_total_cents: 361,
+          due_at: '2026-03-23T00:00:00Z',
+          occurred_at: '2026-03-23T00:00:00Z',
+          remark: '',
+          created_by: 'owner-1',
+          created_at: '2026-03-23T00:00:00Z',
+          submitted_by: 'owner-1',
+          submitted_at: '2026-03-23T00:00:00Z',
+          approved_by: '',
+          approved_at: '',
+          canceled_by: '',
+          canceled_at: '',
+          completed_at: '',
+          lines: [{ id: 'line-1', purchase_inbound_id: 'pi-1', product_id: 'p-1', product_name: '可乐', qty: 1, unit_price_cents: 320, tax_mode: 'EXCLUSIVE', tax_rate_bps: 1300, line_subtotal_cents: 320, line_tax_cents: 41, line_total_cents: 361, created_at: '2026-03-23T00:00:00Z' }],
+        }]}
+        selectedPurchaseId="pi-1"
+        selectedPurchase={{
+          id: 'pi-1',
+          no: 'PI-001',
+          status: 'PENDING_REVIEW',
+          supplier_id: 'sup-1',
+          supplier_name: '供应商',
+          warehouse_id: 'wh-1',
+          warehouse_name: '默认仓',
+          amount_excl_tax_cents: 320,
+          amount_tax_cents: 41,
+          amount_total_cents: 361,
+          due_at: '2026-03-23T00:00:00Z',
+          occurred_at: '2026-03-23T00:00:00Z',
+          remark: '',
+          created_by: 'owner-1',
+          created_at: '2026-03-23T00:00:00Z',
+          submitted_by: 'owner-1',
+          submitted_at: '2026-03-23T00:00:00Z',
+          approved_by: '',
+          approved_at: '',
+          canceled_by: '',
+          canceled_at: '',
+          completed_at: '',
+          lines: [{ id: 'line-1', purchase_inbound_id: 'pi-1', product_id: 'p-1', product_name: '可乐', qty: 1, unit_price_cents: 320, tax_mode: 'EXCLUSIVE', tax_rate_bps: 1300, line_subtotal_cents: 320, line_tax_cents: 41, line_total_cents: 361, created_at: '2026-03-23T00:00:00Z' }],
+        }}
+        onSelectPurchase={vi.fn()}
+        onExportPurchase={vi.fn()}
+        onGenerateReturn={vi.fn()}
+        onTakeDocumentAction={vi.fn()}
+        canReview
+        canCancel={false}
+      />
+    ))
+
+    expect(screen.queryByRole('button', { name: '作废' })).not.toBeInTheDocument()
+  })
+
+  it('disables purchase price input when price edit permission is missing', () => {
+    render(() => (
+      <PurchasePage
+        purchaseLines={[{ product_name: '可乐', qty: '1', unit_price: '' }]}
+        onPurchaseLines={vi.fn()}
+        updatePricedLine={vi.fn()}
+        purchaseSupplier="供应商"
+        onPurchaseSupplier={vi.fn()}
+        purchaseRemark=""
+        onPurchaseRemark={vi.fn()}
+        onCreatePurchaseDraft={vi.fn()}
+        canCreate
+        canEditPrice={false}
+        canSubmit
+        purchaseDocs={[]}
+        selectedPurchaseId=""
+        selectedPurchase={null}
+        onSelectPurchase={vi.fn()}
+        onExportPurchase={vi.fn()}
+        onGenerateReturn={vi.fn()}
+        onTakeDocumentAction={vi.fn()}
+        canReview={false}
+        canCancel={false}
+      />
+    ))
+
+    expect(screen.getByPlaceholderText('按默认采购价')).toBeDisabled()
+    expect(screen.getByText('当前角色没有采购改价权限，保存时会按商品默认采购价入单。')).toBeInTheDocument()
+  })
+
+  it('keeps purchase product input node stable while typing', async () => {
+    const view = render(() => {
+      const [purchaseLines, setPurchaseLines] = createSignal([{ product_name: '', qty: '', unit_price: '' }])
+      return (
+        <PurchasePage
+          purchaseLines={purchaseLines()}
+          onPurchaseLines={setPurchaseLines}
+          updatePricedLine={(setter, items, index, key, value) => {
+            const next = items.slice()
+            if (!next[index]) return
+            next[index][key] = value
+            setter(next)
+          }}
+          purchaseSupplier=""
+          onPurchaseSupplier={vi.fn()}
+          purchaseRemark=""
+          onPurchaseRemark={vi.fn()}
+          onCreatePurchaseDraft={vi.fn()}
+          canCreate
+          canEditPrice
+          canSubmit
+          purchaseDocs={[]}
+          selectedPurchaseId=""
+          selectedPurchase={null}
+          onSelectPurchase={vi.fn()}
+          onExportPurchase={vi.fn()}
+          onGenerateReturn={vi.fn()}
+          onTakeDocumentAction={vi.fn()}
+          canReview={false}
+          canCancel={false}
+        />
+      )
+    })
+
+    const productInput = view.container.querySelector('input[placeholder="商品名称"]') as HTMLInputElement
+    await fireEvent.input(productInput, { target: { value: '可' } })
+    const currentInput = view.container.querySelector('input[placeholder="商品名称"]') as HTMLInputElement
+
+    expect(currentInput).toBe(productInput)
+    expect(currentInput.value).toBe('可')
+  })
+
+  it('keeps purchase return qty input node stable while typing', async () => {
+    const view = render(() => {
+      const [draftLines, setDraftLines] = createSignal([{ source_line_id: 'line-1', product_name: '可乐', max_qty: 9, qty: '' }])
+      return (
+        <PurchaseReturnPage
+          purchaseDocs={[{
+            id: 'pi-1',
+            no: 'PI-001',
+            status: 'COMPLETED',
+            supplier_id: 'sup-1',
+            supplier_name: '供应商',
+            warehouse_id: 'wh-1',
+            warehouse_name: '默认仓',
+            amount_excl_tax_cents: 320,
+            amount_tax_cents: 0,
+            amount_total_cents: 320,
+            due_at: '2026-03-23T00:00:00Z',
+            occurred_at: '2026-03-23T00:00:00Z',
+            remark: '',
+            created_by: 'owner-1',
+            created_at: '2026-03-23T00:00:00Z',
+            submitted_by: 'owner-1',
+            submitted_at: '2026-03-23T00:00:00Z',
+            approved_by: 'owner-1',
+            approved_at: '2026-03-23T00:00:00Z',
+            canceled_by: '',
+            canceled_at: '',
+            completed_at: '2026-03-23T00:00:00Z',
+            lines: [],
+          }]}
+          selectedPurchaseId="pi-1"
+          onSelectSource={vi.fn()}
+          purchaseReturnLines={draftLines()}
+          onDraftQtyChange={(lineId, value) => {
+            setDraftLines((items) => items.map((item) => (item.source_line_id === lineId ? { ...item, qty: value } : item)))
+          }}
+          purchaseReturnRemark=""
+          onDraftRemarkChange={vi.fn()}
+          canCreate
+          canSubmit
+          onCreateDraft={vi.fn()}
+          purchaseReturnDocs={[]}
+          selectedPurchaseReturnId=""
+          selectedPurchaseReturn={null}
+          onSelectReturn={vi.fn()}
+          onExportReturn={vi.fn()}
+          onTakeReturnAction={vi.fn()}
+          canReview={false}
+          canCancel={false}
+        />
+      )
+    })
+
+    const qtyInput = view.container.querySelector('input.input') as HTMLInputElement
+    await fireEvent.input(qtyInput, { target: { value: '2' } })
+    const currentInput = view.container.querySelector('input.input') as HTMLInputElement
+
+    expect(currentInput).toBe(qtyInput)
+    expect(currentInput.value).toBe('2')
+  })
