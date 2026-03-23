@@ -19,6 +19,8 @@ npm-debug.log*
 pnpm-debug.log*
 yarn-debug.log*
 yarn-error.log*
+ui/test-results/
+ui/playwright-report/
 
 # IDE
 .vscode/
