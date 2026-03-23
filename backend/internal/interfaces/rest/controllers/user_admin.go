@@ -136,3 +136,35 @@ func (c *Controllers) UpdateUserStatus(ctx *gin.Context) {
 	}
 	responses.Success(ctx, user)
 }
+
+func (c *Controllers) ResetUserPassword(ctx *gin.Context) {
+	type body struct {
+		Password string `json:"password"`
+	}
+	var b body
+	if err := ctx.ShouldBindJSON(&b); err != nil {
+		responses.BadRequest(ctx, "INVALID_REQUEST_BODY", "请求体格式错误")
+		return
+	}
+	user, err := c.userAdminService.ResetUserPassword(
+		ctx,
+		ctx.GetString("user_id"),
+		ctx.GetString("user_role"),
+		ctx.Param("id"),
+		b.Password,
+	)
+	if err != nil {
+		switch err.Error() {
+		case "TARGET_REQUIRED", "PASSWORD_REQUIRED", "INVALID_PASSWORD":
+			responses.BadRequest(ctx, err.Error(), "密码参数不合法")
+		case "NOT_FOUND":
+			responses.NotFound(ctx, "NOT_FOUND", "用户不存在")
+		case "OWNER_PASSWORD_RESET_FORBIDDEN":
+			responses.Forbidden(ctx, err.Error(), "当前账号没有重置 owner 密码的权限")
+		default:
+			responses.InternalServerError(ctx, "INTERNAL_SERVER_ERROR", "服务器内部错误")
+		}
+		return
+	}
+	responses.Success(ctx, user)
+}

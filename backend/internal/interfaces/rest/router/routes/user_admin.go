@@ -18,4 +18,5 @@ func RegisterUserAdminRoutes(r *gin.RouterGroup, c *controllers.Controllers) {
 	writer.POST("", c.CreateUser)
 	writer.PATCH("/:id/role", c.UpdateUserRole)
 	writer.PATCH("/:id/status", c.UpdateUserStatus)
+	writer.PATCH("/:id/password", c.ResetUserPassword)
 }

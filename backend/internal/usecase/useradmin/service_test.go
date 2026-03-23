@@ -196,3 +196,36 @@ func TestUpdateUserStatusAllowsOwnerToggleOtherUser(t *testing.T) {
 		t.Fatalf("expected inactive, got %q", user.Status)
 	}
 }
+
+func TestResetUserPasswordAllowsOwnerResetMember(t *testing.T) {
+	t.Parallel()
+
+	repo := newFakeUserRepo(
+		&entities.User{ID: "u1", Email: "owner@example.com", Role: "owner", Status: "active"},
+		&entities.User{ID: "u2", Email: "staff@example.com", Role: "seller", Status: "active"},
+	)
+	service := NewService(repo)
+
+	user, err := service.ResetUserPassword(context.Background(), "u1", "owner", "u2", "password123")
+	if err != nil {
+		t.Fatalf("reset password: %v", err)
+	}
+	if user.PasswordHash == "" {
+		t.Fatalf("expected password hash to be updated")
+	}
+}
+
+func TestResetUserPasswordRejectsAdminResetOwner(t *testing.T) {
+	t.Parallel()
+
+	repo := newFakeUserRepo(
+		&entities.User{ID: "u1", Email: "owner@example.com", Role: "owner", Status: "active"},
+		&entities.User{ID: "u2", Email: "admin@example.com", Role: "admin", Status: "active"},
+	)
+	service := NewService(repo)
+
+	_, err := service.ResetUserPassword(context.Background(), "u2", "admin", "u1", "password123")
+	if err == nil || err.Error() != "OWNER_PASSWORD_RESET_FORBIDDEN" {
+		t.Fatalf("expected OWNER_PASSWORD_RESET_FORBIDDEN, got %v", err)
+	}
+}
