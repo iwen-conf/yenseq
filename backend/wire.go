@@ -9,6 +9,7 @@ import (
 	"os"
 	"os/signal"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"syscall"
 	"time"
@@ -36,19 +37,27 @@ import (
 )
 
 const (
-	envAddr      = "ADDR"
-	envSQLiteDSN = "SQLITE_DSN"
-	envJWTSecret = "JWT_SECRET"
+	envAddr            = "ADDR"
+	envSQLiteDSN       = "SQLITE_DSN"
+	envJWTSecret       = "JWT_SECRET"
+	envUploadDir       = "UPLOAD_DIR"
+	envUploadMaxBytes  = "UPLOAD_MAX_BYTES"
+	envUploadOrphanTTL = "UPLOAD_ORPHAN_TTL"
 
-	defaultAddr      = ":8115"
-	defaultSQLiteDSN = "cloudpsi.db"
-	defaultJWTSecret = "CloudPSI-Dev-Secret-ChangeMe-0123456789" // >=32字符；生产环境请勿使用
+	defaultAddr            = ":8115"
+	defaultSQLiteDSN       = "cloudpsi.db"
+	defaultJWTSecret       = "CloudPSI-Dev-Secret-ChangeMe-0123456789" // >=32字符；生产环境请勿使用
+	defaultUploadMaxBytes  = 200 << 20
+	defaultUploadOrphanTTL = 24 * time.Hour
 )
 
 type AppConfig struct {
 	Addr             string
 	DBPath           string
 	JWTSecret        string
+	UploadDir        string
+	UploadMaxBytes   int64
+	UploadOrphanTTL  time.Duration
 	FrontendBaseURL  string
 	OIDCIssuerURL    string
 	OIDCClientID     string
@@ -62,6 +71,9 @@ func loadConfig() *AppConfig {
 	dbFlag := flag.String("db", "./cloudpsi.db", "SQLite数据库文件路径")
 	addrFlag := flag.String("addr", "", "HTTP监听地址，例如 :8115")
 	jwtFlag := flag.String("jwt-secret", "", "用于签名Token的JWT密钥")
+	uploadDirFlag := flag.String("upload-dir", strings.TrimSpace(os.Getenv(envUploadDir)), "上传文件存储目录")
+	uploadMaxBytesFlag := flag.Int64("upload-max-bytes", parseInt64WithDefault(os.Getenv(envUploadMaxBytes), defaultUploadMaxBytes), "上传目录最大容量，单位字节")
+	uploadOrphanTTLFlag := flag.Duration("upload-orphan-ttl", parseDurationWithDefault(os.Getenv(envUploadOrphanTTL), defaultUploadOrphanTTL), "孤儿上传文件的清理宽限期")
 	frontendBaseURLFlag := flag.String("frontend-base-url", strings.TrimSpace(os.Getenv("FRONTEND_BASE_URL")), "前端地址，用于 OIDC 回调后的页面跳转")
 	oidcIssuerFlag := flag.String(
 		"oidc-issuer-url",
@@ -134,6 +146,9 @@ func loadConfig() *AppConfig {
 		Addr:             addr,
 		DBPath:           dbPath,
 		JWTSecret:        secret,
+		UploadDir:        resolveUploadDir(*uploadDirFlag, dbPath),
+		UploadMaxBytes:   maxInt64(*uploadMaxBytesFlag, defaultUploadMaxBytes),
+		UploadOrphanTTL:  maxDuration(*uploadOrphanTTLFlag, defaultUploadOrphanTTL),
 		FrontendBaseURL:  strings.TrimRight(strings.TrimSpace(*frontendBaseURLFlag), "/"),
 		OIDCIssuerURL:    strings.TrimSpace(*oidcIssuerFlag),
 		OIDCClientID:     strings.TrimSpace(*oidcClientIDFlag),
@@ -321,6 +336,9 @@ func BuildApplication() (*Application, error) {
 		tm,
 		oidcManager,
 		db,
+		cfg.UploadDir,
+		cfg.UploadMaxBytes,
+		cfg.UploadOrphanTTL,
 		controllers.Repos{
 			Users:            repos.Users,
 			Warehouses:       repos.Warehouses,
@@ -331,6 +349,9 @@ func BuildApplication() (*Application, error) {
 			StockMovements:   repos.StockMovements,
 		},
 	)
+	if err := ctrl.SweepSettlementAttachmentStorage(); err != nil {
+		log.Printf("警告：启动时清理结算凭证目录失败: %v", err)
+	}
 
 	engine := gin.New()
 	engine.RedirectTrailingSlash = false
@@ -411,4 +432,54 @@ func ensureJWTSecret(secret string) string {
 		return ""
 	}
 	return "CloudPSI!" + secret + "#A1"
+}
+
+func resolveUploadDir(raw, dbPath string) string {
+	raw = strings.TrimSpace(raw)
+	if raw != "" {
+		return raw
+	}
+	baseDir := filepath.Dir(strings.TrimSpace(dbPath))
+	if baseDir == "" || baseDir == "." {
+		baseDir = "."
+	}
+	return filepath.Join(baseDir, "cloudpsi-uploads")
+}
+
+func parseInt64WithDefault(raw string, fallback int64) int64 {
+	raw = strings.TrimSpace(raw)
+	if raw == "" {
+		return fallback
+	}
+	value, err := strconv.ParseInt(raw, 10, 64)
+	if err != nil || value <= 0 {
+		return fallback
+	}
+	return value
+}
+
+func parseDurationWithDefault(raw string, fallback time.Duration) time.Duration {
+	raw = strings.TrimSpace(raw)
+	if raw == "" {
+		return fallback
+	}
+	value, err := time.ParseDuration(raw)
+	if err != nil || value <= 0 {
+		return fallback
+	}
+	return value
+}
+
+func maxInt64(value, fallback int64) int64 {
+	if value <= 0 {
+		return fallback
+	}
+	return value
+}
+
+func maxDuration(value, fallback time.Duration) time.Duration {
+	if value <= 0 {
+		return fallback
+	}
+	return value
 }

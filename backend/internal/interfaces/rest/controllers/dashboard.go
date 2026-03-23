@@ -1,6 +1,7 @@
 package controllers
 
 import (
+	"context"
 	"fmt"
 	"time"
 
@@ -409,6 +410,10 @@ func (c *Controllers) loadDashboardRecentDocuments() ([]dashboardRecentDocument,
 
 func (c *Controllers) loadDashboardAlerts(limit int) ([]dashboardAlert, error) {
 	alerts := make([]dashboardAlert, 0, limit)
+	settings, err := c.loadAdminConsoleSettings(context.Background())
+	if err != nil {
+		return nil, err
+	}
 
 	type lowStockRow struct {
 		ProductID         string
@@ -418,7 +423,8 @@ func (c *Controllers) loadDashboardAlerts(limit int) ([]dashboardAlert, error) {
 		UpdatedAt         time.Time
 	}
 	var lowStock []lowStockRow
-	if err := c.db.Raw(`
+	if settings.Alerts.LowStockEnabled {
+		if err := c.db.Raw(`
 		SELECT
 			p.id AS product_id,
 			p.name AS product_name,
@@ -435,19 +441,20 @@ func (c *Controllers) loadDashboardAlerts(limit int) ([]dashboardAlert, error) {
 		  AND COALESCE(inventory.on_hand_qty, 0) <= p.low_stock_threshold
 		ORDER BY (p.low_stock_threshold - COALESCE(inventory.on_hand_qty, 0)) DESC, p.name ASC
 		LIMIT ?
-	`, limit).Scan(&lowStock).Error; err != nil {
-		return nil, err
-	}
-	for _, item := range lowStock {
-		alerts = append(alerts, dashboardAlert{
-			Type:       "LOW_STOCK",
-			Severity:   "warning",
-			Title:      fmt.Sprintf("%s 库存偏低", item.ProductName),
-			Message:    fmt.Sprintf("当前库存 %d，预警线 %d。", item.OnHandQty, item.LowStockThreshold),
-			EntityType: "Product",
-			EntityID:   item.ProductID,
-			OccurredAt: item.UpdatedAt,
-		})
+		`, limit).Scan(&lowStock).Error; err != nil {
+			return nil, err
+		}
+		for _, item := range lowStock {
+			alerts = append(alerts, dashboardAlert{
+				Type:       "LOW_STOCK",
+				Severity:   "warning",
+				Title:      fmt.Sprintf("%s 库存偏低", item.ProductName),
+				Message:    fmt.Sprintf("当前库存 %d，预警线 %d。", item.OnHandQty, item.LowStockThreshold),
+				EntityType: "Product",
+				EntityID:   item.ProductID,
+				OccurredAt: item.UpdatedAt,
+			})
+		}
 	}
 
 	type pendingRow struct {
@@ -459,7 +466,7 @@ func (c *Controllers) loadDashboardAlerts(limit int) ([]dashboardAlert, error) {
 	}
 	var pending []pendingRow
 	remaining := limit - len(alerts)
-	if remaining > 0 {
+	if remaining > 0 && settings.Alerts.SettlementOverdueEnabled {
 		type overdueRow struct {
 			ID               string
 			SourceDocNo      string
@@ -467,13 +474,14 @@ func (c *Controllers) loadDashboardAlerts(limit int) ([]dashboardAlert, error) {
 			DueAt            time.Time
 		}
 		var overdue []overdueRow
+		graceDays := settings.Alerts.SettlementOverdueGraceDays
 		if err := c.db.Raw(`
 			SELECT id, source_doc_no, counterparty_name, due_at
 			FROM settlement_ledgers
 			WHERE amount_outstanding_cents > 0 AND due_at < ?
 			ORDER BY due_at ASC
 			LIMIT ?
-		`, time.Now().UTC(), remaining).Scan(&overdue).Error; err != nil {
+		`, time.Now().UTC().AddDate(0, 0, -graceDays), remaining).Scan(&overdue).Error; err != nil {
 			return nil, err
 		}
 		for _, item := range overdue {
@@ -490,7 +498,7 @@ func (c *Controllers) loadDashboardAlerts(limit int) ([]dashboardAlert, error) {
 	}
 
 	remaining = limit - len(alerts)
-	if remaining > 0 {
+	if remaining > 0 && settings.Alerts.PendingReviewEnabled {
 		if err := c.db.Raw(`
 			SELECT *
 			FROM (

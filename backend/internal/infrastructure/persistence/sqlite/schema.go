@@ -41,6 +41,7 @@ func InitSchema(db *gorm.DB) error {
 		&entities.AuditLog{},
 		&entities.SettlementLedger{},
 		&entities.SettlementTransaction{},
+		&entities.SystemSetting{},
 	}
 
 	for _, model := range models {

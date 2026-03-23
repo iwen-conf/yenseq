@@ -61,4 +61,5 @@ func (rm *Manager) registerAPI(prefix string) {
 	routes.RegisterAuditLogRoutes(authed, rm.controllers)
 	routes.RegisterSettlementRoutes(authed.Group("/settlements"), rm.controllers)
 	routes.RegisterUserAdminRoutes(authed, rm.controllers)
+	routes.RegisterAdminConsoleRoutes(authed, rm.controllers)
 }

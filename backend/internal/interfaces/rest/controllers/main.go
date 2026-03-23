@@ -15,6 +15,7 @@ import (
 	useradminUC "cloudpsi-backend/internal/usecase/useradmin"
 	jwt "github.com/iwen-conf/utils-pkg/jwt"
 	"gorm.io/gorm"
+	"time"
 )
 
 type Controllers struct {
@@ -32,6 +33,9 @@ type Controllers struct {
 	tokenManager      *jwt.TokenManager
 	oidcManager       *authUC.Manager
 	db                *gorm.DB
+	uploadDir         string
+	uploadMaxBytes    int64
+	uploadOrphanTTL   time.Duration
 	repos             Repos
 }
 
@@ -60,6 +64,9 @@ func NewControllers(
 	tm *jwt.TokenManager,
 	oidcManager *authUC.Manager,
 	db *gorm.DB,
+	uploadDir string,
+	uploadMaxBytes int64,
+	uploadOrphanTTL time.Duration,
 	repos Repos,
 ) *Controllers {
 	return &Controllers{
@@ -77,6 +84,9 @@ func NewControllers(
 		tokenManager:      tm,
 		oidcManager:       oidcManager,
 		db:                db,
+		uploadDir:         uploadDir,
+		uploadMaxBytes:    uploadMaxBytes,
+		uploadOrphanTTL:   uploadOrphanTTL,
 		repos:             repos,
 	}
 }
