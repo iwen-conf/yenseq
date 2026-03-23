@@ -1,7 +1,7 @@
 lzc-sdk-version: 0.1
 name: cloudpsi
 package: cloud.lazycat.app.cloudpsi
-version: 0.4.0
+version: 0.5.0
 description: 基础进销存管理系统，支持交互式录单、单据审核、库存流水与应收应付台账
 license: https://choosealicense.com/licenses/mit/
 homepage: https://gitea.ezer.heiyu.space/iwen-conf/cloudpsi

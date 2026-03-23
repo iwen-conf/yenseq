@@ -9,16 +9,18 @@ import (
 	"cloudpsi-backend/internal/interfaces/rest/router/routes"
 	"github.com/gin-gonic/gin"
 	jwt "github.com/iwen-conf/utils-pkg/jwt"
+	"gorm.io/gorm"
 )
 
 type Manager struct {
 	controllers  *controllers.Controllers
 	tokenManager *jwt.TokenManager
 	userRepo     repositories.UserRepository
+	db           *gorm.DB
 	engine       *gin.Engine
 }
 
-func NewManager(ctrl *controllers.Controllers, tm *jwt.TokenManager, userRepo repositories.UserRepository, engine *gin.Engine) *Manager {
+func NewManager(ctrl *controllers.Controllers, tm *jwt.TokenManager, userRepo repositories.UserRepository, db *gorm.DB, engine *gin.Engine) *Manager {
 	var r *gin.Engine
 	if engine != nil {
 		r = engine
@@ -27,7 +29,7 @@ func NewManager(ctrl *controllers.Controllers, tm *jwt.TokenManager, userRepo re
 		r.RedirectTrailingSlash = false
 		r.Use(gin.Recovery(), gin.Logger())
 	}
-	return &Manager{controllers: ctrl, tokenManager: tm, userRepo: userRepo, engine: r}
+	return &Manager{controllers: ctrl, tokenManager: tm, userRepo: userRepo, db: db, engine: r}
 }
 
 func (rm *Manager) SetupRoutes() *gin.Engine {
@@ -49,17 +51,17 @@ func (rm *Manager) registerAPI(prefix string) {
 	authed := api.Group("")
 	authed.Use(middlewares.RequireAuth(), middlewares.LoadCurrentUser(rm.userRepo))
 	routes.RegisterConversationRoutes(authed.Group("/conversations"), rm.controllers)
-	routes.RegisterDashboardRoutes(authed, rm.controllers)
-	routes.RegisterMasterDataRoutes(authed, rm.controllers)
-	routes.RegisterPurchaseInboundRoutes(authed.Group("/purchase-inbounds"), rm.controllers)
-	routes.RegisterPurchaseReturnRoutes(authed.Group("/purchase-returns"), rm.controllers)
-	routes.RegisterSalesOutboundRoutes(authed.Group("/sales-outbounds"), rm.controllers)
-	routes.RegisterSalesReturnRoutes(authed.Group("/sales-returns"), rm.controllers)
-	routes.RegisterStockCountRoutes(authed.Group("/stock-counts"), rm.controllers)
-	routes.RegisterStockAdjustRoutes(authed.Group("/stock-adjusts"), rm.controllers)
-	routes.RegisterInventoryRoutes(authed, rm.controllers)
-	routes.RegisterAuditLogRoutes(authed, rm.controllers)
-	routes.RegisterSettlementRoutes(authed.Group("/settlements"), rm.controllers)
-	routes.RegisterUserAdminRoutes(authed, rm.controllers)
+	routes.RegisterDashboardRoutes(authed, rm.controllers, rm.db)
+	routes.RegisterMasterDataRoutes(authed, rm.controllers, rm.db)
+	routes.RegisterPurchaseInboundRoutes(authed.Group("/purchase-inbounds"), rm.controllers, rm.db)
+	routes.RegisterPurchaseReturnRoutes(authed.Group("/purchase-returns"), rm.controllers, rm.db)
+	routes.RegisterSalesOutboundRoutes(authed.Group("/sales-outbounds"), rm.controllers, rm.db)
+	routes.RegisterSalesReturnRoutes(authed.Group("/sales-returns"), rm.controllers, rm.db)
+	routes.RegisterStockCountRoutes(authed.Group("/stock-counts"), rm.controllers, rm.db)
+	routes.RegisterStockAdjustRoutes(authed.Group("/stock-adjusts"), rm.controllers, rm.db)
+	routes.RegisterInventoryRoutes(authed, rm.controllers, rm.db)
+	routes.RegisterAuditLogRoutes(authed, rm.controllers, rm.db)
+	routes.RegisterSettlementRoutes(authed.Group("/settlements"), rm.controllers, rm.db)
+	routes.RegisterUserAdminRoutes(authed, rm.controllers, rm.db)
 	routes.RegisterAdminConsoleRoutes(authed, rm.controllers)
 }

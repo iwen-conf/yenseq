@@ -357,7 +357,7 @@ func BuildApplication() (*Application, error) {
 	engine.RedirectTrailingSlash = false
 	engine.Use(gin.Recovery(), gin.Logger())
 
-	rm := appRouter.NewManager(ctrl, tm, repos.Users, engine)
+	rm := appRouter.NewManager(ctrl, tm, repos.Users, db, engine)
 	r := rm.SetupRoutes()
 
 	srv := &http.Server{

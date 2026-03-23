@@ -20,11 +20,11 @@ ui-build:
 
 ui-e2e:
 	@echo "运行前端 E2E..."
-	cd ui && npx playwright install chromium && npm run test:e2e
+	cd ui && ./node_modules/.bin/playwright install chromium && npm run test:e2e
 
 capture-screenshots:
 	@echo "生成提审截图..."
-	cd ui && npx playwright install chromium && npm run capture:screenshots
+	cd ui && ./node_modules/.bin/playwright install chromium && npm run capture:screenshots
 
 verify: backend-test ui-test ui-build ui-e2e
 	@echo "验证全部通过"
