@@ -71,7 +71,7 @@ func TestApproveCreatesCustomerPayable(t *testing.T) {
 	if _, err := purchaseSvc.Submit(context.Background(), inbound.ID, "owner-1"); err != nil {
 		t.Fatalf("submit inbound: %v", err)
 	}
-	if _, err := purchaseSvc.Approve(context.Background(), inbound.ID, "owner-1"); err != nil {
+	if _, err := purchaseSvc.Approve(context.Background(), inbound.ID, "owner-1", "owner"); err != nil {
 		t.Fatalf("approve inbound: %v", err)
 	}
 
@@ -88,7 +88,7 @@ func TestApproveCreatesCustomerPayable(t *testing.T) {
 	if _, err := salesSvc.Submit(context.Background(), outbound.ID, "owner-1"); err != nil {
 		t.Fatalf("submit outbound: %v", err)
 	}
-	if _, err := salesSvc.Approve(context.Background(), outbound.ID, "owner-1"); err != nil {
+	if _, err := salesSvc.Approve(context.Background(), outbound.ID, "owner-1", "owner"); err != nil {
 		t.Fatalf("approve outbound: %v", err)
 	}
 
@@ -103,7 +103,7 @@ func TestApproveCreatesCustomerPayable(t *testing.T) {
 	if _, err := returnSvc.Submit(context.Background(), doc.ID, "owner-1"); err != nil {
 		t.Fatalf("submit return: %v", err)
 	}
-	if _, err := returnSvc.Approve(context.Background(), doc.ID, "owner-1"); err != nil {
+	if _, err := returnSvc.Approve(context.Background(), doc.ID, "owner-1", "owner"); err != nil {
 		t.Fatalf("approve return: %v", err)
 	}
 

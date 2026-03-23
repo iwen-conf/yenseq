@@ -2,9 +2,14 @@ package useradmin
 
 import (
 	"context"
+	"encoding/json"
 	"testing"
+	"time"
 
 	"cloudpsi-backend/internal/domain/entities"
+	sqlite "cloudpsi-backend/internal/infrastructure/persistence/sqlite"
+	"cloudpsi-backend/internal/usecase/shared"
+	"gorm.io/gorm"
 )
 
 type fakeUserRepo struct {
@@ -147,6 +152,41 @@ func TestCreateUserAllowsOwnerCreateMember(t *testing.T) {
 	}
 }
 
+func TestCreateUserRejectsByDynamicPermission(t *testing.T) {
+	t.Parallel()
+
+	repo := newFakeUserRepo(&entities.User{ID: "admin-1", Email: "admin@example.com", Role: "admin", Status: "active"})
+	service := &Service{users: repo}
+	db := openUserAdminTestDB(t)
+	service.WithDB(db)
+
+	settings := shared.DefaultAdminConsoleSettings()
+	settings.Permissions.Admin.ManageUsers = false
+	settings.UpdatedAt = time.Now().UTC()
+	raw, err := json.Marshal(settings)
+	if err != nil {
+		t.Fatalf("marshal settings: %v", err)
+	}
+	if err := db.Create(&entities.SystemSetting{
+		Key:       shared.AdminConsoleSettingKey,
+		ValueJSON: string(raw),
+		UpdatedBy: "owner-1",
+		UpdatedAt: settings.UpdatedAt,
+	}).Error; err != nil {
+		t.Fatalf("seed settings: %v", err)
+	}
+
+	_, err = service.CreateUser(context.Background(), "admin-1", "admin", CreateUserParams{
+		Email:    "staff@example.com",
+		Nickname: "新成员",
+		Password: "password123",
+		Role:     "seller",
+	})
+	if err == nil || err.Error() != "FORBIDDEN" {
+		t.Fatalf("expected FORBIDDEN, got %v", err)
+	}
+}
+
 func TestUpdateUserStatusRejectsSelfDeactivate(t *testing.T) {
 	t.Parallel()
 
@@ -228,4 +268,17 @@ func TestResetUserPasswordRejectsAdminResetOwner(t *testing.T) {
 	if err == nil || err.Error() != "OWNER_PASSWORD_RESET_FORBIDDEN" {
 		t.Fatalf("expected OWNER_PASSWORD_RESET_FORBIDDEN, got %v", err)
 	}
+}
+
+func openUserAdminTestDB(t *testing.T) *gorm.DB {
+	t.Helper()
+
+	db, err := sqlite.OpenDB("file:" + t.Name() + "?mode=memory&cache=shared")
+	if err != nil {
+		t.Fatalf("open db: %v", err)
+	}
+	if err := sqlite.InitSchema(db); err != nil {
+		t.Fatalf("init schema: %v", err)
+	}
+	return db
 }

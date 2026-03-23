@@ -3,6 +3,7 @@ package controllers
 import (
 	"cloudpsi-backend/internal/interfaces/rest/dto/responses"
 	soUC "cloudpsi-backend/internal/usecase/salesoutbound"
+	"cloudpsi-backend/internal/usecase/shared"
 	"github.com/gin-gonic/gin"
 	"time"
 )
@@ -32,7 +33,7 @@ func (c *Controllers) CreateSalesOutbound(ctx *gin.Context) {
 			UnitPriceCents: ln.UnitPriceCents,
 		})
 	}
-	doc, err := c.soService.CreateDraft(ctx, soUC.CreateDraftParams{
+	doc, err := c.soService.CreateDraft(shared.WithActorRole(ctx.Request.Context(), ctx.GetString("user_role")), soUC.CreateDraftParams{
 		CreatedBy:    ctx.GetString("user_id"),
 		CustomerName: b.CustomerName,
 		Remark:       b.Remark,
@@ -43,6 +44,8 @@ func (c *Controllers) CreateSalesOutbound(ctx *gin.Context) {
 		switch err.Error() {
 		case "CUSTOMER_REQUIRED", "LINES_REQUIRED", "PRODUCT_REQUIRED", "INVALID_QTY", "INVALID_UNIT_PRICE":
 			responses.BadRequest(ctx, err.Error(), "参数不合法")
+		case "FORBIDDEN", "ROLE_REQUIRED":
+			responses.Forbidden(ctx, err.Error(), "当前账号没有执行该操作的权限")
 		default:
 			responses.InternalServerError(ctx, "INTERNAL_SERVER_ERROR", "服务器内部错误")
 		}
@@ -74,7 +77,7 @@ func (c *Controllers) GetSalesOutbound(ctx *gin.Context) {
 }
 
 func (c *Controllers) SubmitSalesOutbound(ctx *gin.Context) {
-	doc, err := c.soService.Submit(ctx, ctx.Param("id"), ctx.GetString("user_id"))
+	doc, err := c.soService.Submit(shared.WithActorRole(ctx.Request.Context(), ctx.GetString("user_role")), ctx.Param("id"), ctx.GetString("user_id"))
 	if err != nil {
 		handleDocumentActionError(ctx, err)
 		return
@@ -83,7 +86,7 @@ func (c *Controllers) SubmitSalesOutbound(ctx *gin.Context) {
 }
 
 func (c *Controllers) ApproveSalesOutbound(ctx *gin.Context) {
-	doc, err := c.soService.Approve(ctx, ctx.Param("id"), ctx.GetString("user_id"))
+	doc, err := c.soService.Approve(ctx, ctx.Param("id"), ctx.GetString("user_id"), ctx.GetString("user_role"))
 	if err != nil {
 		handleDocumentActionError(ctx, err)
 		return
@@ -92,7 +95,7 @@ func (c *Controllers) ApproveSalesOutbound(ctx *gin.Context) {
 }
 
 func (c *Controllers) CancelSalesOutbound(ctx *gin.Context) {
-	doc, err := c.soService.Cancel(ctx, ctx.Param("id"), ctx.GetString("user_id"))
+	doc, err := c.soService.Cancel(ctx, ctx.Param("id"), ctx.GetString("user_id"), ctx.GetString("user_role"))
 	if err != nil {
 		handleDocumentActionError(ctx, err)
 		return

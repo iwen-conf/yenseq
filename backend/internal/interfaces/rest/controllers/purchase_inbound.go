@@ -5,6 +5,7 @@ import (
 
 	"cloudpsi-backend/internal/interfaces/rest/dto/responses"
 	piUC "cloudpsi-backend/internal/usecase/purchaseinbound"
+	"cloudpsi-backend/internal/usecase/shared"
 	"github.com/gin-gonic/gin"
 )
 
@@ -34,7 +35,7 @@ func (c *Controllers) CreatePurchaseInbound(ctx *gin.Context) {
 			UnitPriceCents: ln.UnitPriceCents,
 		})
 	}
-	doc, err := c.piService.CreateDraft(ctx, piUC.CreateDraftParams{
+	doc, err := c.piService.CreateDraft(shared.WithActorRole(ctx.Request.Context(), ctx.GetString("user_role")), piUC.CreateDraftParams{
 		CreatedBy:    ctx.GetString("user_id"),
 		SupplierName: b.SupplierName,
 		Remark:       b.Remark,
@@ -45,6 +46,8 @@ func (c *Controllers) CreatePurchaseInbound(ctx *gin.Context) {
 		switch err.Error() {
 		case "SUPPLIER_REQUIRED", "LINES_REQUIRED", "PRODUCT_REQUIRED", "INVALID_QTY", "INVALID_UNIT_PRICE":
 			responses.BadRequest(ctx, err.Error(), "参数不合法")
+		case "FORBIDDEN", "ROLE_REQUIRED":
+			responses.Forbidden(ctx, err.Error(), "当前账号没有执行该操作的权限")
 		default:
 			responses.InternalServerError(ctx, "INTERNAL_SERVER_ERROR", "服务器内部错误")
 		}
@@ -76,7 +79,7 @@ func (c *Controllers) GetPurchaseInbound(ctx *gin.Context) {
 }
 
 func (c *Controllers) SubmitPurchaseInbound(ctx *gin.Context) {
-	doc, err := c.piService.Submit(ctx, ctx.Param("id"), ctx.GetString("user_id"))
+	doc, err := c.piService.Submit(shared.WithActorRole(ctx.Request.Context(), ctx.GetString("user_role")), ctx.Param("id"), ctx.GetString("user_id"))
 	if err != nil {
 		handleDocumentActionError(ctx, err)
 		return
@@ -85,7 +88,7 @@ func (c *Controllers) SubmitPurchaseInbound(ctx *gin.Context) {
 }
 
 func (c *Controllers) ApprovePurchaseInbound(ctx *gin.Context) {
-	doc, err := c.piService.Approve(ctx, ctx.Param("id"), ctx.GetString("user_id"))
+	doc, err := c.piService.Approve(ctx, ctx.Param("id"), ctx.GetString("user_id"), ctx.GetString("user_role"))
 	if err != nil {
 		handleDocumentActionError(ctx, err)
 		return
@@ -94,7 +97,7 @@ func (c *Controllers) ApprovePurchaseInbound(ctx *gin.Context) {
 }
 
 func (c *Controllers) CancelPurchaseInbound(ctx *gin.Context) {
-	doc, err := c.piService.Cancel(ctx, ctx.Param("id"), ctx.GetString("user_id"))
+	doc, err := c.piService.Cancel(ctx, ctx.Param("id"), ctx.GetString("user_id"), ctx.GetString("user_role"))
 	if err != nil {
 		handleDocumentActionError(ctx, err)
 		return

@@ -30,6 +30,8 @@ func (c *Controllers) ListAuditLogs(ctx *gin.Context) {
 
 func handleDocumentActionError(ctx *gin.Context, err error) {
 	switch err.Error() {
+	case "FORBIDDEN", "ROLE_REQUIRED":
+		responses.Forbidden(ctx, err.Error(), "当前账号没有执行该操作的权限")
 	case "NOT_FOUND":
 		responses.NotFound(ctx, "NOT_FOUND", "单据不存在")
 	case "INVALID_STATUS":

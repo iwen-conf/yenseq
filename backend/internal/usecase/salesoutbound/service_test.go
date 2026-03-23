@@ -2,6 +2,7 @@ package salesoutbound
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"testing"
 	"time"
@@ -68,7 +69,7 @@ func TestApproveCreatesReceivableLedger(t *testing.T) {
 	if _, err := purchaseService.Submit(context.Background(), inbound.ID, "owner-1"); err != nil {
 		t.Fatalf("submit inbound: %v", err)
 	}
-	if _, err := purchaseService.Approve(context.Background(), inbound.ID, "owner-1"); err != nil {
+	if _, err := purchaseService.Approve(context.Background(), inbound.ID, "owner-1", "owner"); err != nil {
 		t.Fatalf("approve inbound: %v", err)
 	}
 
@@ -85,7 +86,7 @@ func TestApproveCreatesReceivableLedger(t *testing.T) {
 	if _, err := salesService.Submit(context.Background(), outbound.ID, "owner-1"); err != nil {
 		t.Fatalf("submit outbound: %v", err)
 	}
-	if _, err := salesService.Approve(context.Background(), outbound.ID, "owner-1"); err != nil {
+	if _, err := salesService.Approve(context.Background(), outbound.ID, "owner-1", "owner"); err != nil {
 		t.Fatalf("approve outbound: %v", err)
 	}
 
@@ -115,5 +116,122 @@ func TestApproveCreatesReceivableLedger(t *testing.T) {
 	line := detailed.Lines[0]
 	if line.UnitCostCents != 500 || line.LineCostCents != 2000 || line.LineGrossProfitCents != 1200 {
 		t.Fatalf("unexpected sales cost fields: unit=%d cost=%d profit=%d", line.UnitCostCents, line.LineCostCents, line.LineGrossProfitCents)
+	}
+}
+
+func TestCreateDraftFallsBackToDefaultSalesPriceWithoutEditPermission(t *testing.T) {
+	t.Parallel()
+
+	db := openSalesTestDB(t)
+	service := &Service{db: db}
+	now := time.Now().UTC()
+	if err := db.Create(&entities.Customer{
+		ID:              "customer-2",
+		Status:          "active",
+		Name:            "默认价客户",
+		PaymentTermDays: 7,
+		CreatedAt:       now,
+		UpdatedAt:       now,
+	}).Error; err != nil {
+		t.Fatalf("seed customer: %v", err)
+	}
+	if err := db.Create(&entities.Product{
+		ID:                    "product-2",
+		Status:                "active",
+		Name:                  "默认价销售商品",
+		DefaultSalePriceCents: 680,
+		DefaultTaxRateBps:     600,
+		TaxMode:               "EXCLUSIVE",
+		CreatedAt:             now,
+		UpdatedAt:             now,
+	}).Error; err != nil {
+		t.Fatalf("seed product: %v", err)
+	}
+
+	settings := shared.DefaultAdminConsoleSettings()
+	settings.Permissions.Seller.EditSalesPrice = false
+	settings.UpdatedAt = now
+	raw, err := json.Marshal(settings)
+	if err != nil {
+		t.Fatalf("marshal settings: %v", err)
+	}
+	if err := db.Create(&entities.SystemSetting{
+		Key:       shared.AdminConsoleSettingKey,
+		ValueJSON: string(raw),
+		UpdatedBy: "owner-1",
+		UpdatedAt: now,
+	}).Error; err != nil {
+		t.Fatalf("seed settings: %v", err)
+	}
+
+	doc, err := service.CreateDraft(shared.WithActorRole(context.Background(), "seller"), CreateDraftParams{
+		CreatedBy:    "seller-1",
+		CustomerName: "默认价客户",
+		Lines: []LineParam{
+			{ProductName: "默认价销售商品", Qty: 2, UnitPriceCents: 0},
+		},
+	})
+	if err != nil {
+		t.Fatalf("create draft: %v", err)
+	}
+	if len(doc.Lines) != 1 || doc.Lines[0].UnitPriceCents != 680 {
+		t.Fatalf("expected default sales price 680, got %+v", doc.Lines)
+	}
+}
+
+func TestCreateDraftRejectsNonDefaultSalesPriceWithoutEditPermission(t *testing.T) {
+	t.Parallel()
+
+	db := openSalesTestDB(t)
+	service := &Service{db: db}
+	now := time.Now().UTC()
+	if err := db.Create(&entities.Customer{
+		ID:              "customer-3",
+		Status:          "active",
+		Name:            "限制价客户",
+		PaymentTermDays: 7,
+		CreatedAt:       now,
+		UpdatedAt:       now,
+	}).Error; err != nil {
+		t.Fatalf("seed customer: %v", err)
+	}
+	if err := db.Create(&entities.Product{
+		ID:                    "product-3",
+		Status:                "active",
+		Name:                  "限制价销售商品",
+		DefaultSalePriceCents: 680,
+		DefaultTaxRateBps:     600,
+		TaxMode:               "EXCLUSIVE",
+		CreatedAt:             now,
+		UpdatedAt:             now,
+	}).Error; err != nil {
+		t.Fatalf("seed product: %v", err)
+	}
+
+	settings := shared.DefaultAdminConsoleSettings()
+	settings.Permissions.Seller.EditSalesPrice = false
+	settings.UpdatedAt = now
+	raw, err := json.Marshal(settings)
+	if err != nil {
+		t.Fatalf("marshal settings: %v", err)
+	}
+	if err := db.Create(&entities.SystemSetting{
+		Key:       shared.AdminConsoleSettingKey,
+		ValueJSON: string(raw),
+		UpdatedBy: "owner-1",
+		UpdatedAt: now,
+	}).Error; err != nil {
+		t.Fatalf("seed settings: %v", err)
+	}
+
+	_, err = service.CreateDraft(shared.WithActorRole(context.Background(), "seller"), CreateDraftParams{
+		CreatedBy:    "seller-1",
+		CustomerName: "限制价客户",
+		Lines: []LineParam{
+			{ProductName: "限制价销售商品", Qty: 2, UnitPriceCents: 1000},
+		},
+	})
+	if err == nil || err.Error() != "FORBIDDEN" {
+		t.Fatalf("expected FORBIDDEN, got %v", err)
 	}
 }

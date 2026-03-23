@@ -69,7 +69,7 @@ func TestApproveCreatesSupplierReceivable(t *testing.T) {
 	if _, err := purchaseSvc.Submit(context.Background(), inbound.ID, "owner-1"); err != nil {
 		t.Fatalf("submit inbound: %v", err)
 	}
-	if _, err := purchaseSvc.Approve(context.Background(), inbound.ID, "owner-1"); err != nil {
+	if _, err := purchaseSvc.Approve(context.Background(), inbound.ID, "owner-1", "owner"); err != nil {
 		t.Fatalf("approve inbound: %v", err)
 	}
 
@@ -84,7 +84,7 @@ func TestApproveCreatesSupplierReceivable(t *testing.T) {
 	if _, err := returnSvc.Submit(context.Background(), doc.ID, "owner-1"); err != nil {
 		t.Fatalf("submit return: %v", err)
 	}
-	if _, err := returnSvc.Approve(context.Background(), doc.ID, "owner-1"); err != nil {
+	if _, err := returnSvc.Approve(context.Background(), doc.ID, "owner-1", "owner"); err != nil {
 		t.Fatalf("approve return: %v", err)
 	}
 

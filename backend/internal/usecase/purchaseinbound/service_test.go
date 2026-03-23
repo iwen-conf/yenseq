@@ -2,6 +2,7 @@ package purchaseinbound
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"testing"
 	"time"
@@ -66,7 +67,7 @@ func TestApproveCreatesPayableLedger(t *testing.T) {
 	if _, err := service.Submit(context.Background(), doc.ID, "owner-1"); err != nil {
 		t.Fatalf("submit: %v", err)
 	}
-	if _, err := service.Approve(context.Background(), doc.ID, "owner-1"); err != nil {
+	if _, err := service.Approve(context.Background(), doc.ID, "owner-1", "owner"); err != nil {
 		t.Fatalf("approve: %v", err)
 	}
 
@@ -85,5 +86,184 @@ func TestApproveCreatesPayableLedger(t *testing.T) {
 	}
 	if doc.DueAt.Sub(doc.OccurredAt) < 14*24*time.Hour-time.Minute || doc.DueAt.Sub(doc.OccurredAt) > 14*24*time.Hour+time.Minute {
 		t.Fatalf("unexpected due at: occurred=%s due=%s", doc.OccurredAt, doc.DueAt)
+	}
+}
+
+func TestApproveRejectsByDynamicReviewPermission(t *testing.T) {
+	t.Parallel()
+
+	db := openPurchaseTestDB(t)
+	service := &Service{db: db}
+	now := time.Now().UTC()
+	if err := db.Create(&entities.Supplier{
+		ID:              "supplier-2",
+		Status:          "active",
+		Name:            "被限制供应商",
+		PaymentTermDays: 14,
+		CreatedAt:       now,
+		UpdatedAt:       now,
+	}).Error; err != nil {
+		t.Fatalf("seed supplier: %v", err)
+	}
+	if err := db.Create(&entities.Product{
+		ID:                "product-2",
+		Status:            "active",
+		Name:              "被限制可乐",
+		DefaultTaxRateBps: 1300,
+		TaxMode:           "EXCLUSIVE",
+		CreatedAt:         now,
+		UpdatedAt:         now,
+	}).Error; err != nil {
+		t.Fatalf("seed product: %v", err)
+	}
+
+	settings := shared.DefaultAdminConsoleSettings()
+	settings.Permissions.Admin.ReviewPurchaseInbound = false
+	settings.UpdatedAt = now
+	raw, err := json.Marshal(settings)
+	if err != nil {
+		t.Fatalf("marshal settings: %v", err)
+	}
+	if err := db.Create(&entities.SystemSetting{
+		Key:       shared.AdminConsoleSettingKey,
+		ValueJSON: string(raw),
+		UpdatedBy: "owner-1",
+		UpdatedAt: now,
+	}).Error; err != nil {
+		t.Fatalf("seed settings: %v", err)
+	}
+
+	doc, err := service.CreateDraft(context.Background(), CreateDraftParams{
+		CreatedBy:    "owner-1",
+		SupplierName: "被限制供应商",
+		Lines: []LineParam{
+			{ProductName: "被限制可乐", Qty: 5, UnitPriceCents: 320},
+		},
+	})
+	if err != nil {
+		t.Fatalf("create draft: %v", err)
+	}
+	if _, err := service.Submit(context.Background(), doc.ID, "owner-1"); err != nil {
+		t.Fatalf("submit: %v", err)
+	}
+	if _, err := service.Approve(context.Background(), doc.ID, "admin-1", "admin"); err == nil || err.Error() != "FORBIDDEN" {
+		t.Fatalf("expected FORBIDDEN, got %v", err)
+	}
+}
+
+func TestCreateDraftFallsBackToDefaultPurchasePriceWithoutEditPermission(t *testing.T) {
+	t.Parallel()
+
+	db := openPurchaseTestDB(t)
+	service := &Service{db: db}
+	now := time.Now().UTC()
+	if err := db.Create(&entities.Supplier{
+		ID:              "supplier-3",
+		Status:          "active",
+		Name:            "默认价供应商",
+		PaymentTermDays: 7,
+		CreatedAt:       now,
+		UpdatedAt:       now,
+	}).Error; err != nil {
+		t.Fatalf("seed supplier: %v", err)
+	}
+	if err := db.Create(&entities.Product{
+		ID:                        "product-3",
+		Status:                    "active",
+		Name:                      "默认价采购商品",
+		DefaultPurchasePriceCents: 320,
+		DefaultTaxRateBps:         1300,
+		TaxMode:                   "EXCLUSIVE",
+		CreatedAt:                 now,
+		UpdatedAt:                 now,
+	}).Error; err != nil {
+		t.Fatalf("seed product: %v", err)
+	}
+
+	settings := shared.DefaultAdminConsoleSettings()
+	settings.Permissions.Buyer.EditPurchasePrice = false
+	settings.UpdatedAt = now
+	raw, err := json.Marshal(settings)
+	if err != nil {
+		t.Fatalf("marshal settings: %v", err)
+	}
+	if err := db.Create(&entities.SystemSetting{
+		Key:       shared.AdminConsoleSettingKey,
+		ValueJSON: string(raw),
+		UpdatedBy: "owner-1",
+		UpdatedAt: now,
+	}).Error; err != nil {
+		t.Fatalf("seed settings: %v", err)
+	}
+
+	doc, err := service.CreateDraft(shared.WithActorRole(context.Background(), "buyer"), CreateDraftParams{
+		CreatedBy:    "buyer-1",
+		SupplierName: "默认价供应商",
+		Lines: []LineParam{
+			{ProductName: "默认价采购商品", Qty: 2, UnitPriceCents: 0},
+		},
+	})
+	if err != nil {
+		t.Fatalf("create draft: %v", err)
+	}
+	if len(doc.Lines) != 1 || doc.Lines[0].UnitPriceCents != 320 {
+		t.Fatalf("expected default purchase price 320, got %+v", doc.Lines)
+	}
+}
+
+func TestCreateDraftRejectsNonDefaultPurchasePriceWithoutEditPermission(t *testing.T) {
+	t.Parallel()
+
+	db := openPurchaseTestDB(t)
+	service := &Service{db: db}
+	now := time.Now().UTC()
+	if err := db.Create(&entities.Supplier{
+		ID:              "supplier-4",
+		Status:          "active",
+		Name:            "限制价供应商",
+		PaymentTermDays: 7,
+		CreatedAt:       now,
+		UpdatedAt:       now,
+	}).Error; err != nil {
+		t.Fatalf("seed supplier: %v", err)
+	}
+	if err := db.Create(&entities.Product{
+		ID:                        "product-4",
+		Status:                    "active",
+		Name:                      "限制价采购商品",
+		DefaultPurchasePriceCents: 320,
+		DefaultTaxRateBps:         1300,
+		TaxMode:                   "EXCLUSIVE",
+		CreatedAt:                 now,
+		UpdatedAt:                 now,
+	}).Error; err != nil {
+		t.Fatalf("seed product: %v", err)
+	}
+
+	settings := shared.DefaultAdminConsoleSettings()
+	settings.Permissions.Buyer.EditPurchasePrice = false
+	settings.UpdatedAt = now
+	raw, err := json.Marshal(settings)
+	if err != nil {
+		t.Fatalf("marshal settings: %v", err)
+	}
+	if err := db.Create(&entities.SystemSetting{
+		Key:       shared.AdminConsoleSettingKey,
+		ValueJSON: string(raw),
+		UpdatedBy: "owner-1",
+		UpdatedAt: now,
+	}).Error; err != nil {
+		t.Fatalf("seed settings: %v", err)
+	}
+
+	_, err = service.CreateDraft(shared.WithActorRole(context.Background(), "buyer"), CreateDraftParams{
+		CreatedBy:    "buyer-1",
+		SupplierName: "限制价供应商",
+		Lines: []LineParam{
+			{ProductName: "限制价采购商品", Qty: 2, UnitPriceCents: 500},
+		},
+	})
+	if err == nil || err.Error() != "FORBIDDEN" {
+		t.Fatalf("expected FORBIDDEN, got %v", err)
 	}
 }

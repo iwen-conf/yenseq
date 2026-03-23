@@ -2,9 +2,11 @@ package conversation
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"strings"
 	"testing"
+	"time"
 
 	"cloudpsi-backend/internal/domain/entities"
 	sqlite "cloudpsi-backend/internal/infrastructure/persistence/sqlite"
@@ -61,6 +63,27 @@ func createCommittedDraft(t *testing.T, service Contract, userID string, message
 		t.Fatalf("commit conversation: %v", err)
 	}
 	return result
+}
+
+func seedConversationAdminConsoleSettings(t *testing.T, db *gorm.DB, mutate func(*shared.AdminConsoleSettings)) {
+	t.Helper()
+	settings := shared.DefaultAdminConsoleSettings()
+	if mutate != nil {
+		mutate(&settings)
+	}
+	settings.UpdatedAt = time.Now().UTC()
+	raw, err := json.Marshal(settings)
+	if err != nil {
+		t.Fatalf("marshal settings: %v", err)
+	}
+	if err := db.Create(&entities.SystemSetting{
+		Key:       shared.AdminConsoleSettingKey,
+		ValueJSON: string(raw),
+		UpdatedBy: "owner-1",
+		UpdatedAt: settings.UpdatedAt,
+	}).Error; err != nil {
+		t.Fatalf("seed settings: %v", err)
+	}
 }
 
 func TestCommitPurchaseInboundStopsAtPendingReview(t *testing.T) {
@@ -121,7 +144,7 @@ func TestCommitSalesOutboundStopsAtPendingReview(t *testing.T) {
 	if _, err := purchaseService.Submit(context.Background(), inbound.ID, "owner-1"); err != nil {
 		t.Fatalf("submit inbound: %v", err)
 	}
-	if _, err := purchaseService.Approve(context.Background(), inbound.ID, "owner-1"); err != nil {
+	if _, err := purchaseService.Approve(context.Background(), inbound.ID, "owner-1", "owner"); err != nil {
 		t.Fatalf("approve inbound: %v", err)
 	}
 
@@ -247,7 +270,7 @@ func TestCommitPurchaseReturnStopsAtPendingReview(t *testing.T) {
 	if _, err := purchaseService.Submit(context.Background(), inbound.ID, "owner-1"); err != nil {
 		t.Fatalf("submit inbound: %v", err)
 	}
-	if _, err := purchaseService.Approve(context.Background(), inbound.ID, "owner-1"); err != nil {
+	if _, err := purchaseService.Approve(context.Background(), inbound.ID, "owner-1", "owner"); err != nil {
 		t.Fatalf("approve inbound: %v", err)
 	}
 
@@ -286,7 +309,7 @@ func TestCommitSalesReturnStopsAtPendingReview(t *testing.T) {
 	if _, err := purchaseService.Submit(context.Background(), inbound.ID, "owner-1"); err != nil {
 		t.Fatalf("submit inbound: %v", err)
 	}
-	if _, err := purchaseService.Approve(context.Background(), inbound.ID, "owner-1"); err != nil {
+	if _, err := purchaseService.Approve(context.Background(), inbound.ID, "owner-1", "owner"); err != nil {
 		t.Fatalf("approve inbound: %v", err)
 	}
 	salesService := soUC.NewService(db)
@@ -301,7 +324,7 @@ func TestCommitSalesReturnStopsAtPendingReview(t *testing.T) {
 	if _, err := salesService.Submit(context.Background(), outbound.ID, "owner-1"); err != nil {
 		t.Fatalf("submit outbound: %v", err)
 	}
-	if _, err := salesService.Approve(context.Background(), outbound.ID, "owner-1"); err != nil {
+	if _, err := salesService.Approve(context.Background(), outbound.ID, "owner-1", "owner"); err != nil {
 		t.Fatalf("approve outbound: %v", err)
 	}
 
@@ -340,7 +363,7 @@ func TestCommitPurchaseReturnAfterQuantityEdit(t *testing.T) {
 	if _, err := purchaseService.Submit(context.Background(), inbound.ID, "owner-1"); err != nil {
 		t.Fatalf("submit inbound: %v", err)
 	}
-	if _, err := purchaseService.Approve(context.Background(), inbound.ID, "owner-1"); err != nil {
+	if _, err := purchaseService.Approve(context.Background(), inbound.ID, "owner-1", "owner"); err != nil {
 		t.Fatalf("approve inbound: %v", err)
 	}
 
@@ -390,7 +413,7 @@ func TestCommitSalesReturnAfterSourceSwitch(t *testing.T) {
 		if _, err := purchaseService.Submit(context.Background(), inbound.ID, "owner-1"); err != nil {
 			t.Fatalf("submit inbound: %v", err)
 		}
-		if _, err := purchaseService.Approve(context.Background(), inbound.ID, "owner-1"); err != nil {
+		if _, err := purchaseService.Approve(context.Background(), inbound.ID, "owner-1", "owner"); err != nil {
 			t.Fatalf("approve inbound: %v", err)
 		}
 	}
@@ -406,7 +429,7 @@ func TestCommitSalesReturnAfterSourceSwitch(t *testing.T) {
 	if _, err := salesService.Submit(context.Background(), first.ID, "owner-1"); err != nil {
 		t.Fatalf("submit first outbound: %v", err)
 	}
-	if _, err := salesService.Approve(context.Background(), first.ID, "owner-1"); err != nil {
+	if _, err := salesService.Approve(context.Background(), first.ID, "owner-1", "owner"); err != nil {
 		t.Fatalf("approve first outbound: %v", err)
 	}
 	second, err := salesService.CreateDraft(context.Background(), soUC.CreateDraftParams{
@@ -420,7 +443,7 @@ func TestCommitSalesReturnAfterSourceSwitch(t *testing.T) {
 	if _, err := salesService.Submit(context.Background(), second.ID, "owner-1"); err != nil {
 		t.Fatalf("submit second outbound: %v", err)
 	}
-	if _, err := salesService.Approve(context.Background(), second.ID, "owner-1"); err != nil {
+	if _, err := salesService.Approve(context.Background(), second.ID, "owner-1", "owner"); err != nil {
 		t.Fatalf("approve second outbound: %v", err)
 	}
 
@@ -469,7 +492,7 @@ func TestQueryInventoryConversation(t *testing.T) {
 	if _, err := purchaseService.Submit(context.Background(), doc.ID, "owner-1"); err != nil {
 		t.Fatalf("submit inbound: %v", err)
 	}
-	if _, err := purchaseService.Approve(context.Background(), doc.ID, "owner-1"); err != nil {
+	if _, err := purchaseService.Approve(context.Background(), doc.ID, "owner-1", "owner"); err != nil {
 		t.Fatalf("approve inbound: %v", err)
 	}
 
@@ -586,6 +609,118 @@ func TestCommitPurchaseInboundAfterDraftEdits(t *testing.T) {
 	}
 }
 
+func TestConversationNormalizesPurchasePriceWithoutEditPermission(t *testing.T) {
+	t.Parallel()
+
+	db := openConversationTestDB(t)
+	if err := db.Create(&entities.Product{
+		ID:                        "product-chat-purchase",
+		Status:                    "active",
+		Name:                      "默认价可乐",
+		DefaultPurchasePriceCents: 320,
+		DefaultTaxRateBps:         1300,
+		TaxMode:                   "EXCLUSIVE",
+		CreatedAt:                 time.Now().UTC(),
+		UpdatedAt:                 time.Now().UTC(),
+	}).Error; err != nil {
+		t.Fatalf("seed product: %v", err)
+	}
+	seedConversationAdminConsoleSettings(t, db, func(settings *shared.AdminConsoleSettings) {
+		settings.Permissions.Buyer.EditPurchasePrice = false
+	})
+
+	service := newConversationTestService(t, db)
+	ctx := shared.WithActorRole(context.Background(), "buyer")
+	conv, err := service.CreateConversation(ctx, "buyer-1")
+	if err != nil {
+		t.Fatalf("create conversation: %v", err)
+	}
+	if _, _, err := service.SendMessage(ctx, "buyer-1", conv.ID, "入库"); err != nil {
+		t.Fatalf("start conversation: %v", err)
+	}
+	reply, draft, err := service.SendMessage(ctx, "buyer-1", conv.ID, "默认价可乐 5 4.5")
+	if err != nil {
+		t.Fatalf("send line: %v", err)
+	}
+	if !strings.Contains(reply.Text, "当前角色没有采购改价权限") {
+		t.Fatalf("expected permission note, got %+v", reply)
+	}
+	if got, _ := intValue(draft.Lines[0]["unit_price_cents"]); got != 320 {
+		t.Fatalf("expected normalized purchase price 320, got %+v", draft.Lines[0])
+	}
+	if _, _, err := service.SendMessage(ctx, "buyer-1", conv.ID, "杭州供应商"); err != nil {
+		t.Fatalf("send supplier: %v", err)
+	}
+	result, err := service.Commit(ctx, "buyer-1", conv.ID)
+	if err != nil {
+		t.Fatalf("commit conversation: %v", err)
+	}
+
+	var doc entities.PurchaseInbound
+	if err := db.Preload("Lines").First(&doc, "id = ?", result.DocID).Error; err != nil {
+		t.Fatalf("load purchase doc: %v", err)
+	}
+	if len(doc.Lines) != 1 || doc.Lines[0].UnitPriceCents != 320 {
+		t.Fatalf("unexpected purchase lines after conversation commit: %+v", doc.Lines)
+	}
+}
+
+func TestConversationNormalizesSalesPriceWithoutEditPermission(t *testing.T) {
+	t.Parallel()
+
+	db := openConversationTestDB(t)
+	if err := db.Create(&entities.Product{
+		ID:                    "product-chat-sales",
+		Status:                "active",
+		Name:                  "默认价纸巾",
+		DefaultSalePriceCents: 680,
+		DefaultTaxRateBps:     600,
+		TaxMode:               "EXCLUSIVE",
+		CreatedAt:             time.Now().UTC(),
+		UpdatedAt:             time.Now().UTC(),
+	}).Error; err != nil {
+		t.Fatalf("seed product: %v", err)
+	}
+	seedConversationAdminConsoleSettings(t, db, func(settings *shared.AdminConsoleSettings) {
+		settings.Permissions.Seller.EditSalesPrice = false
+	})
+
+	service := newConversationTestService(t, db)
+	ctx := shared.WithActorRole(context.Background(), "seller")
+	conv, err := service.CreateConversation(ctx, "seller-1")
+	if err != nil {
+		t.Fatalf("create conversation: %v", err)
+	}
+	if _, _, err := service.SendMessage(ctx, "seller-1", conv.ID, "出库"); err != nil {
+		t.Fatalf("start conversation: %v", err)
+	}
+	reply, draft, err := service.SendMessage(ctx, "seller-1", conv.ID, "默认价纸巾 2 10")
+	if err != nil {
+		t.Fatalf("send line: %v", err)
+	}
+	if !strings.Contains(reply.Text, "当前角色没有销售改价权限") {
+		t.Fatalf("expected permission note, got %+v", reply)
+	}
+	if got, _ := intValue(draft.Lines[0]["unit_price_cents"]); got != 680 {
+		t.Fatalf("expected normalized sales price 680, got %+v", draft.Lines[0])
+	}
+	if _, _, err := service.SendMessage(ctx, "seller-1", conv.ID, "零售客户"); err != nil {
+		t.Fatalf("send customer: %v", err)
+	}
+	result, err := service.Commit(ctx, "seller-1", conv.ID)
+	if err != nil {
+		t.Fatalf("commit conversation: %v", err)
+	}
+
+	var doc entities.SalesOutbound
+	if err := db.Preload("Lines").First(&doc, "id = ?", result.DocID).Error; err != nil {
+		t.Fatalf("load sales doc: %v", err)
+	}
+	if len(doc.Lines) != 1 || doc.Lines[0].UnitPriceCents != 680 {
+		t.Fatalf("unexpected sales lines after conversation commit: %+v", doc.Lines)
+	}
+}
+
 func TestDeleteAndAppendDraftLineBeforeCommit(t *testing.T) {
 	t.Parallel()
 
@@ -602,7 +737,7 @@ func TestDeleteAndAppendDraftLineBeforeCommit(t *testing.T) {
 	if _, err := purchaseService.Submit(context.Background(), inbound.ID, "owner-1"); err != nil {
 		t.Fatalf("submit inbound: %v", err)
 	}
-	if _, err := purchaseService.Approve(context.Background(), inbound.ID, "owner-1"); err != nil {
+	if _, err := purchaseService.Approve(context.Background(), inbound.ID, "owner-1", "owner"); err != nil {
 		t.Fatalf("approve inbound: %v", err)
 	}
 

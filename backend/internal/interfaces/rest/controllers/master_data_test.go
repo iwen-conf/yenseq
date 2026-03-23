@@ -130,7 +130,7 @@ func TestDashboardOverviewAndAlerts(t *testing.T) {
 	if _, err := purchaseSvc.Submit(context.Background(), purchaseDoc.ID, "owner-1"); err != nil {
 		t.Fatalf("submit purchase: %v", err)
 	}
-	if _, err := purchaseSvc.Approve(context.Background(), purchaseDoc.ID, "owner-1"); err != nil {
+	if _, err := purchaseSvc.Approve(context.Background(), purchaseDoc.ID, "owner-1", "owner"); err != nil {
 		t.Fatalf("approve purchase: %v", err)
 	}
 
@@ -147,7 +147,7 @@ func TestDashboardOverviewAndAlerts(t *testing.T) {
 	if _, err := salesSvc.Submit(context.Background(), salesDoc.ID, "owner-1"); err != nil {
 		t.Fatalf("submit sales: %v", err)
 	}
-	if _, err := salesSvc.Approve(context.Background(), salesDoc.ID, "owner-1"); err != nil {
+	if _, err := salesSvc.Approve(context.Background(), salesDoc.ID, "owner-1", "owner"); err != nil {
 		t.Fatalf("approve sales: %v", err)
 	}
 

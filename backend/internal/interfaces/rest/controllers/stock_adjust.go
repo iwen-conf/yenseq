@@ -2,6 +2,7 @@ package controllers
 
 import (
 	"cloudpsi-backend/internal/interfaces/rest/dto/responses"
+	"cloudpsi-backend/internal/usecase/shared"
 	saUC "cloudpsi-backend/internal/usecase/stockadjust"
 	"github.com/gin-gonic/gin"
 	"time"
@@ -27,7 +28,7 @@ func (c *Controllers) CreateStockAdjust(ctx *gin.Context) {
 	for _, ln := range b.Lines {
 		lines = append(lines, saUC.LineParam{ProductName: ln.ProductName, QtyDelta: ln.QtyDelta})
 	}
-	doc, err := c.saService.CreateDraft(ctx, saUC.CreateDraftParams{
+	doc, err := c.saService.CreateDraft(shared.WithActorRole(ctx.Request.Context(), ctx.GetString("user_role")), saUC.CreateDraftParams{
 		CreatedBy:  ctx.GetString("user_id"),
 		Reason:     b.Reason,
 		Remark:     b.Remark,
@@ -38,6 +39,8 @@ func (c *Controllers) CreateStockAdjust(ctx *gin.Context) {
 		switch err.Error() {
 		case "LINES_REQUIRED", "PRODUCT_REQUIRED", "INVALID_QTY", "REASON_REQUIRED":
 			responses.BadRequest(ctx, err.Error(), "参数不合法")
+		case "FORBIDDEN", "ROLE_REQUIRED":
+			responses.Forbidden(ctx, err.Error(), "当前账号没有执行该操作的权限")
 		default:
 			responses.InternalServerError(ctx, "INTERNAL_SERVER_ERROR", "服务器内部错误")
 		}
@@ -69,7 +72,7 @@ func (c *Controllers) GetStockAdjust(ctx *gin.Context) {
 }
 
 func (c *Controllers) SubmitStockAdjust(ctx *gin.Context) {
-	doc, err := c.saService.Submit(ctx, ctx.Param("id"), ctx.GetString("user_id"))
+	doc, err := c.saService.Submit(shared.WithActorRole(ctx.Request.Context(), ctx.GetString("user_role")), ctx.Param("id"), ctx.GetString("user_id"))
 	if err != nil {
 		handleDocumentActionError(ctx, err)
 		return
@@ -78,7 +81,7 @@ func (c *Controllers) SubmitStockAdjust(ctx *gin.Context) {
 }
 
 func (c *Controllers) ApproveStockAdjust(ctx *gin.Context) {
-	doc, err := c.saService.Approve(ctx, ctx.Param("id"), ctx.GetString("user_id"))
+	doc, err := c.saService.Approve(ctx, ctx.Param("id"), ctx.GetString("user_id"), ctx.GetString("user_role"))
 	if err != nil {
 		handleDocumentActionError(ctx, err)
 		return
@@ -87,7 +90,7 @@ func (c *Controllers) ApproveStockAdjust(ctx *gin.Context) {
 }
 
 func (c *Controllers) CancelStockAdjust(ctx *gin.Context) {
-	doc, err := c.saService.Cancel(ctx, ctx.Param("id"), ctx.GetString("user_id"))
+	doc, err := c.saService.Cancel(ctx, ctx.Param("id"), ctx.GetString("user_id"), ctx.GetString("user_role"))
 	if err != nil {
 		handleDocumentActionError(ctx, err)
 		return

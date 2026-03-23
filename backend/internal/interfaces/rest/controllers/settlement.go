@@ -118,10 +118,13 @@ func registerSettlementTx(ctx *gin.Context, fn func(context.Context, setUC.Regis
 		Remark:         b.Remark,
 		Attachments:    b.Attachments,
 		CreatedBy:      userID,
+		ActorRole:      ctx.GetString("user_role"),
 		IdempotencyKey: strings.TrimSpace(ctx.GetHeader("Idempotency-Key")),
 	})
 	if err != nil {
 		switch err.Error() {
+		case "FORBIDDEN", "ROLE_REQUIRED":
+			responses.Forbidden(ctx, err.Error(), "当前账号没有执行该操作的权限")
 		case "IDEMPOTENCY_KEY_REQUIRED":
 			responses.BadRequest(ctx, "IDEMPOTENCY_KEY_REQUIRED", "请求缺少必要信息，请刷新后再试")
 		case "INVALID_AMOUNT":

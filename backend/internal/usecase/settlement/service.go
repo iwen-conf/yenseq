@@ -92,6 +92,9 @@ func (s *Service) registerTx(ctx context.Context, direction, auditAction string,
 	if s.db == nil {
 		return nil, errors.New("nil db")
 	}
+	if err := shared.EnsureAdminConsolePermission(ctx, s.db, p.ActorRole, shared.PermissionManageSettlement, "owner", "admin"); err != nil {
+		return nil, err
+	}
 	var ledger *entities.SettlementLedger
 	var txRecord *entities.SettlementTransaction
 	err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {

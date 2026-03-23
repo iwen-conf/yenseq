@@ -5,6 +5,7 @@ import (
 
 	"cloudpsi-backend/internal/interfaces/rest/dto/responses"
 	srUC "cloudpsi-backend/internal/usecase/salesreturn"
+	"cloudpsi-backend/internal/usecase/shared"
 	"github.com/gin-gonic/gin"
 )
 
@@ -28,7 +29,7 @@ func (c *Controllers) CreateSalesReturn(ctx *gin.Context) {
 	for _, item := range b.Lines {
 		lines = append(lines, srUC.LineParam{SourceLineID: item.SourceLineID, Qty: item.Qty})
 	}
-	doc, err := c.srService.CreateDraft(ctx, srUC.CreateDraftParams{
+	doc, err := c.srService.CreateDraft(shared.WithActorRole(ctx.Request.Context(), ctx.GetString("user_role")), srUC.CreateDraftParams{
 		CreatedBy:   ctx.GetString("user_id"),
 		SourceDocID: b.SourceDocID,
 		Remark:      b.Remark,
@@ -36,6 +37,10 @@ func (c *Controllers) CreateSalesReturn(ctx *gin.Context) {
 		Lines:       lines,
 	})
 	if err != nil {
+		if err.Error() == "FORBIDDEN" || err.Error() == "ROLE_REQUIRED" {
+			responses.Forbidden(ctx, err.Error(), "当前账号没有执行该操作的权限")
+			return
+		}
 		handleReturnCreateError(ctx, err)
 		return
 	}
@@ -65,7 +70,7 @@ func (c *Controllers) GetSalesReturn(ctx *gin.Context) {
 }
 
 func (c *Controllers) SubmitSalesReturn(ctx *gin.Context) {
-	doc, err := c.srService.Submit(ctx, ctx.Param("id"), ctx.GetString("user_id"))
+	doc, err := c.srService.Submit(shared.WithActorRole(ctx.Request.Context(), ctx.GetString("user_role")), ctx.Param("id"), ctx.GetString("user_id"))
 	if err != nil {
 		handleDocumentActionError(ctx, err)
 		return
@@ -74,7 +79,7 @@ func (c *Controllers) SubmitSalesReturn(ctx *gin.Context) {
 }
 
 func (c *Controllers) ApproveSalesReturn(ctx *gin.Context) {
-	doc, err := c.srService.Approve(ctx, ctx.Param("id"), ctx.GetString("user_id"))
+	doc, err := c.srService.Approve(ctx, ctx.Param("id"), ctx.GetString("user_id"), ctx.GetString("user_role"))
 	if err != nil {
 		handleDocumentActionError(ctx, err)
 		return
@@ -83,7 +88,7 @@ func (c *Controllers) ApproveSalesReturn(ctx *gin.Context) {
 }
 
 func (c *Controllers) CancelSalesReturn(ctx *gin.Context) {
-	doc, err := c.srService.Cancel(ctx, ctx.Param("id"), ctx.GetString("user_id"))
+	doc, err := c.srService.Cancel(ctx, ctx.Param("id"), ctx.GetString("user_id"), ctx.GetString("user_role"))
 	if err != nil {
 		handleDocumentActionError(ctx, err)
 		return

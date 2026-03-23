@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"cloudpsi-backend/internal/interfaces/rest/dto/responses"
+	"cloudpsi-backend/internal/usecase/shared"
 	"github.com/gin-gonic/gin"
 )
 
@@ -410,7 +411,7 @@ func (c *Controllers) loadDashboardRecentDocuments() ([]dashboardRecentDocument,
 
 func (c *Controllers) loadDashboardAlerts(limit int) ([]dashboardAlert, error) {
 	alerts := make([]dashboardAlert, 0, limit)
-	settings, err := c.loadAdminConsoleSettings(context.Background())
+	settings, err := shared.LoadAdminConsoleSettings(context.Background(), c.db)
 	if err != nil {
 		return nil, err
 	}

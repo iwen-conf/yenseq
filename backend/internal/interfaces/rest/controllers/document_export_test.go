@@ -47,7 +47,7 @@ func approveCountForExport(t *testing.T, db *gorm.DB, productName string, countQ
 	if _, err := service.Submit(context.Background(), doc.ID, "owner-1"); err != nil {
 		t.Fatalf("submit count draft: %v", err)
 	}
-	if _, err := service.Approve(context.Background(), doc.ID, "owner-1"); err != nil {
+	if _, err := service.Approve(context.Background(), doc.ID, "owner-1", "owner"); err != nil {
 		t.Fatalf("approve count draft: %v", err)
 	}
 	return doc.ID

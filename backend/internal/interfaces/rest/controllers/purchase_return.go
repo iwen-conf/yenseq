@@ -5,6 +5,7 @@ import (
 
 	"cloudpsi-backend/internal/interfaces/rest/dto/responses"
 	prUC "cloudpsi-backend/internal/usecase/purchasereturn"
+	"cloudpsi-backend/internal/usecase/shared"
 	"github.com/gin-gonic/gin"
 )
 
@@ -28,7 +29,7 @@ func (c *Controllers) CreatePurchaseReturn(ctx *gin.Context) {
 	for _, item := range b.Lines {
 		lines = append(lines, prUC.LineParam{SourceLineID: item.SourceLineID, Qty: item.Qty})
 	}
-	doc, err := c.prService.CreateDraft(ctx, prUC.CreateDraftParams{
+	doc, err := c.prService.CreateDraft(shared.WithActorRole(ctx.Request.Context(), ctx.GetString("user_role")), prUC.CreateDraftParams{
 		CreatedBy:   ctx.GetString("user_id"),
 		SourceDocID: b.SourceDocID,
 		Remark:      b.Remark,
@@ -36,6 +37,10 @@ func (c *Controllers) CreatePurchaseReturn(ctx *gin.Context) {
 		Lines:       lines,
 	})
 	if err != nil {
+		if err.Error() == "FORBIDDEN" || err.Error() == "ROLE_REQUIRED" {
+			responses.Forbidden(ctx, err.Error(), "当前账号没有执行该操作的权限")
+			return
+		}
 		handleReturnCreateError(ctx, err)
 		return
 	}
@@ -65,7 +70,7 @@ func (c *Controllers) GetPurchaseReturn(ctx *gin.Context) {
 }
 
 func (c *Controllers) SubmitPurchaseReturn(ctx *gin.Context) {
-	doc, err := c.prService.Submit(ctx, ctx.Param("id"), ctx.GetString("user_id"))
+	doc, err := c.prService.Submit(shared.WithActorRole(ctx.Request.Context(), ctx.GetString("user_role")), ctx.Param("id"), ctx.GetString("user_id"))
 	if err != nil {
 		handleDocumentActionError(ctx, err)
 		return
@@ -74,7 +79,7 @@ func (c *Controllers) SubmitPurchaseReturn(ctx *gin.Context) {
 }
 
 func (c *Controllers) ApprovePurchaseReturn(ctx *gin.Context) {
-	doc, err := c.prService.Approve(ctx, ctx.Param("id"), ctx.GetString("user_id"))
+	doc, err := c.prService.Approve(ctx, ctx.Param("id"), ctx.GetString("user_id"), ctx.GetString("user_role"))
 	if err != nil {
 		handleDocumentActionError(ctx, err)
 		return
@@ -83,7 +88,7 @@ func (c *Controllers) ApprovePurchaseReturn(ctx *gin.Context) {
 }
 
 func (c *Controllers) CancelPurchaseReturn(ctx *gin.Context) {
-	doc, err := c.prService.Cancel(ctx, ctx.Param("id"), ctx.GetString("user_id"))
+	doc, err := c.prService.Cancel(ctx, ctx.Param("id"), ctx.GetString("user_id"), ctx.GetString("user_role"))
 	if err != nil {
 		handleDocumentActionError(ctx, err)
 		return

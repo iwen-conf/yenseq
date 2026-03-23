@@ -27,9 +27,14 @@ func (c *Controllers) GetCurrentUser(ctx *gin.Context) {
 }
 
 func (c *Controllers) ListUsers(ctx *gin.Context) {
-	items, err := c.userAdminService.ListUsers(ctx, parsePositiveInt(ctx.Query("limit"), 100, 500), strings.TrimSpace(ctx.Query("keyword")))
+	items, err := c.userAdminService.ListUsers(ctx, ctx.GetString("user_role"), parsePositiveInt(ctx.Query("limit"), 100, 500), strings.TrimSpace(ctx.Query("keyword")))
 	if err != nil {
-		responses.InternalServerError(ctx, "INTERNAL_SERVER_ERROR", "服务器内部错误")
+		switch err.Error() {
+		case "FORBIDDEN", "ROLE_REQUIRED":
+			responses.Forbidden(ctx, err.Error(), "当前账号没有执行该操作的权限")
+		default:
+			responses.InternalServerError(ctx, "INTERNAL_SERVER_ERROR", "服务器内部错误")
+		}
 		return
 	}
 	responses.Success(ctx, gin.H{"items": items})
@@ -59,7 +64,7 @@ func (c *Controllers) CreateUser(ctx *gin.Context) {
 			responses.BadRequest(ctx, err.Error(), "成员参数不合法")
 		case "EMAIL_EXISTS":
 			responses.Conflict(ctx, "EMAIL_EXISTS", "这个邮箱已经存在，不能重复创建")
-		case "OWNER_ASSIGNMENT_FORBIDDEN":
+		case "OWNER_ASSIGNMENT_FORBIDDEN", "FORBIDDEN":
 			responses.Forbidden(ctx, err.Error(), "当前账号没有创建 owner 的权限")
 		default:
 			responses.InternalServerError(ctx, "INTERNAL_SERVER_ERROR", "服务器内部错误")
@@ -91,7 +96,7 @@ func (c *Controllers) UpdateUserRole(ctx *gin.Context) {
 			responses.BadRequest(ctx, err.Error(), "角色参数不合法")
 		case "NOT_FOUND":
 			responses.NotFound(ctx, "NOT_FOUND", "用户不存在")
-		case "SELF_ROLE_CHANGE_FORBIDDEN", "OWNER_ASSIGNMENT_FORBIDDEN":
+		case "SELF_ROLE_CHANGE_FORBIDDEN", "OWNER_ASSIGNMENT_FORBIDDEN", "FORBIDDEN":
 			responses.Forbidden(ctx, err.Error(), "当前账号没有执行该角色变更的权限")
 		case "LAST_OWNER":
 			responses.Conflict(ctx, "LAST_OWNER", "系统至少需要保留一个 owner 账号")
@@ -125,7 +130,7 @@ func (c *Controllers) UpdateUserStatus(ctx *gin.Context) {
 			responses.BadRequest(ctx, err.Error(), "状态参数不合法")
 		case "NOT_FOUND":
 			responses.NotFound(ctx, "NOT_FOUND", "用户不存在")
-		case "SELF_STATUS_CHANGE_FORBIDDEN", "OWNER_STATUS_CHANGE_FORBIDDEN":
+		case "SELF_STATUS_CHANGE_FORBIDDEN", "OWNER_STATUS_CHANGE_FORBIDDEN", "FORBIDDEN":
 			responses.Forbidden(ctx, err.Error(), "当前账号没有执行该状态变更的权限")
 		case "LAST_ACTIVE_OWNER":
 			responses.Conflict(ctx, "LAST_ACTIVE_OWNER", "系统至少需要保留一个启用中的 owner 账号")
@@ -159,7 +164,7 @@ func (c *Controllers) ResetUserPassword(ctx *gin.Context) {
 			responses.BadRequest(ctx, err.Error(), "密码参数不合法")
 		case "NOT_FOUND":
 			responses.NotFound(ctx, "NOT_FOUND", "用户不存在")
-		case "OWNER_PASSWORD_RESET_FORBIDDEN":
+		case "OWNER_PASSWORD_RESET_FORBIDDEN", "FORBIDDEN":
 			responses.Forbidden(ctx, err.Error(), "当前账号没有重置 owner 密码的权限")
 		default:
 			responses.InternalServerError(ctx, "INTERNAL_SERVER_ERROR", "服务器内部错误")

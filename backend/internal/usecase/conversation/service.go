@@ -466,12 +466,20 @@ func (s *Service) advanceDraft(ctx context.Context, d Draft, text string) (*Repl
 	switch d.Intent {
 	case "purchase_inbound.create":
 		reply, updated := advancePurchaseInbound(d, text)
-		return reply, updated, nil
+		note, err := s.syncDraftPricePermission(ctx, &updated)
+		if err != nil {
+			return nil, updated, err
+		}
+		return appendReplyNote(reply, note), updated, nil
 	case "purchase_return.create":
 		return s.advancePurchaseReturn(ctx, d, text)
 	case "sales_outbound.create":
 		reply, updated := advanceSalesOutbound(d, text)
-		return reply, updated, nil
+		note, err := s.syncDraftPricePermission(ctx, &updated)
+		if err != nil {
+			return nil, updated, err
+		}
+		return appendReplyNote(reply, note), updated, nil
 	case "sales_return.create":
 		return s.advanceSalesReturn(ctx, d, text)
 	case "stock.count":
@@ -739,6 +747,100 @@ func salesReturnProgressReply(d Draft) *Reply {
 		return &Reply{Type: "INFO", Text: "这张销售单当前没有可退明细。"}
 	}
 	return confirmReply("销售退货", d)
+}
+
+func (s *Service) syncDraftPricePermission(ctx context.Context, d *Draft) (string, error) {
+	if d == nil || s.db == nil {
+		return "", nil
+	}
+	role := shared.ActorRoleFromContext(ctx)
+	if role == "" {
+		return "", nil
+	}
+	initDraft(d)
+
+	var (
+		capability   string
+		noteText     string
+		missingText  string
+		defaultPrice func(product entities.Product) int64
+	)
+	switch d.Intent {
+	case "purchase_inbound.create":
+		capability = shared.PermissionEditPurchasePrice
+		noteText = "当前角色没有采购改价权限，草稿单价已按商品默认采购价回写。"
+		missingText = "当前角色没有采购改价权限，未维护默认采购价的商品暂不展示单价，提交会按默认值处理。"
+		defaultPrice = func(product entities.Product) int64 { return product.DefaultPurchasePriceCents }
+	case "sales_outbound.create":
+		capability = shared.PermissionEditSalesPrice
+		noteText = "当前角色没有销售改价权限，草稿单价已按商品默认售价回写。"
+		missingText = "当前角色没有销售改价权限，未维护默认售价的商品暂不展示单价，提交会按默认值处理。"
+		defaultPrice = func(product entities.Product) int64 { return product.DefaultSalePriceCents }
+	default:
+		return "", nil
+	}
+
+	settings, err := shared.LoadAdminConsoleSettings(ctx, s.db)
+	if err != nil {
+		return "", err
+	}
+	if shared.HasAdminConsolePermission(settings, role, capability) {
+		return "", nil
+	}
+
+	changed := false
+	missingDefault := false
+	for _, line := range d.Lines {
+		productName, _ := line["product_name"].(string)
+		productName = strings.TrimSpace(productName)
+		if productName == "" {
+			continue
+		}
+
+		var product entities.Product
+		if err := s.db.WithContext(ctx).First(&product, "name = ?", productName).Error; err != nil {
+			if errors.Is(err, gorm.ErrRecordNotFound) {
+				if _, hasPrice := line["unit_price_cents"]; hasPrice {
+					delete(line, "unit_price_cents")
+					changed = true
+				}
+				missingDefault = true
+				continue
+			}
+			return "", err
+		}
+
+		targetPrice := defaultPrice(product)
+		currentPrice, hasPrice := intValue(line["unit_price_cents"])
+		if targetPrice <= 0 {
+			if hasPrice {
+				delete(line, "unit_price_cents")
+				changed = true
+			}
+			missingDefault = true
+			continue
+		}
+		if !hasPrice || currentPrice != targetPrice {
+			line["unit_price_cents"] = targetPrice
+			changed = true
+		}
+	}
+
+	if missingDefault {
+		return missingText, nil
+	}
+	if changed {
+		return noteText, nil
+	}
+	return "", nil
+}
+
+func appendReplyNote(reply *Reply, note string) *Reply {
+	if reply == nil || strings.TrimSpace(note) == "" {
+		return reply
+	}
+	reply.Text = strings.TrimSpace(reply.Text + "\n" + note)
+	return reply
 }
 
 func finalizeDraftReply(d Draft) (*Reply, Draft) {

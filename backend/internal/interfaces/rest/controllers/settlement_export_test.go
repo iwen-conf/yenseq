@@ -41,7 +41,7 @@ func approvePurchaseForExport(t *testing.T, db *gorm.DB, supplierName, productNa
 	if _, err := service.Submit(context.Background(), doc.ID, "owner-1"); err != nil {
 		t.Fatalf("submit purchase draft: %v", err)
 	}
-	if _, err := service.Approve(context.Background(), doc.ID, "owner-1"); err != nil {
+	if _, err := service.Approve(context.Background(), doc.ID, "owner-1", "owner"); err != nil {
 		t.Fatalf("approve purchase draft: %v", err)
 	}
 	return doc.ID
@@ -64,7 +64,7 @@ func approveSaleForExport(t *testing.T, db *gorm.DB, customerName, productName s
 	if _, err := service.Submit(context.Background(), doc.ID, "owner-1"); err != nil {
 		t.Fatalf("submit sales draft: %v", err)
 	}
-	if _, err := service.Approve(context.Background(), doc.ID, "owner-1"); err != nil {
+	if _, err := service.Approve(context.Background(), doc.ID, "owner-1", "owner"); err != nil {
 		t.Fatalf("approve sales draft: %v", err)
 	}
 	return doc.ID
@@ -84,7 +84,7 @@ func approveSalesReturnForExport(t *testing.T, db *gorm.DB, sourceDocID string) 
 	if _, err := service.Submit(context.Background(), doc.ID, "owner-1"); err != nil {
 		t.Fatalf("submit sales return draft: %v", err)
 	}
-	if _, err := service.Approve(context.Background(), doc.ID, "owner-1"); err != nil {
+	if _, err := service.Approve(context.Background(), doc.ID, "owner-1", "owner"); err != nil {
 		t.Fatalf("approve sales return draft: %v", err)
 	}
 }
@@ -103,7 +103,7 @@ func approvePurchaseReturnForExport(t *testing.T, db *gorm.DB, sourceDocID strin
 	if _, err := service.Submit(context.Background(), doc.ID, "owner-1"); err != nil {
 		t.Fatalf("submit purchase return draft: %v", err)
 	}
-	if _, err := service.Approve(context.Background(), doc.ID, "owner-1"); err != nil {
+	if _, err := service.Approve(context.Background(), doc.ID, "owner-1", "owner"); err != nil {
 		t.Fatalf("approve purchase return draft: %v", err)
 	}
 }

@@ -2,6 +2,7 @@ package controllers
 
 import (
 	"cloudpsi-backend/internal/interfaces/rest/dto/responses"
+	"cloudpsi-backend/internal/usecase/shared"
 	"github.com/gin-gonic/gin"
 )
 
@@ -31,7 +32,7 @@ func (c *Controllers) SendMessage(ctx *gin.Context) {
 	}
 	userID := ctx.GetString("user_id")
 	convID := ctx.Param("id")
-	reply, draft, err := c.convService.SendMessage(ctx, userID, convID, b.Text)
+	reply, draft, err := c.convService.SendMessage(shared.WithActorRole(ctx.Request.Context(), ctx.GetString("user_role")), userID, convID, b.Text)
 	if err != nil {
 		switch err.Error() {
 		case "MISSING_CONVERSATION_ID":
@@ -51,7 +52,7 @@ func (c *Controllers) SendMessage(ctx *gin.Context) {
 func (c *Controllers) CommitConversation(ctx *gin.Context) {
 	userID := ctx.GetString("user_id")
 	convID := ctx.Param("id")
-	res, err := c.convService.Commit(ctx, userID, convID)
+	res, err := c.convService.Commit(shared.WithActorRole(ctx.Request.Context(), ctx.GetString("user_role")), userID, convID)
 	if err != nil {
 		switch err.Error() {
 		case "CONVERSATION_NOT_FOUND":
@@ -82,6 +83,8 @@ func (c *Controllers) CommitConversation(ctx *gin.Context) {
 			responses.Conflict(ctx, "INSUFFICIENT_STOCK", "库存不足，无法完成提交")
 		case "PRODUCT_REQUIRED", "INVALID_QTY", "INVALID_UNIT_PRICE":
 			responses.BadRequest(ctx, err.Error(), "参数不合法")
+		case "FORBIDDEN", "ROLE_REQUIRED":
+			responses.Forbidden(ctx, err.Error(), "当前账号没有执行该操作的权限")
 		case "PURCHASE_INBOUND_DISABLED":
 			responses.InternalServerError(ctx, "PURCHASE_INBOUND_DISABLED", "服务未启用采购入库")
 		default:
