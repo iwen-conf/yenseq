@@ -1,0 +1,745 @@
+import fs from 'node:fs/promises'
+
+import { expect, test } from '@playwright/test'
+
+const ownerEmail = 'owner@example.com'
+const ownerPassword = 'password123'
+const ownerNickname = 'E2E 账号'
+const backendBaseUrl = 'http://127.0.0.1:8115/api/v1'
+
+async function ensureOwner(page: import('@playwright/test').Page) {
+  await page.goto('/')
+  await page.getByLabel('邮箱').fill(ownerEmail)
+  await page.getByLabel('密码').fill(ownerPassword)
+  await page.getByRole('button', { name: '登录' }).click()
+  try {
+    await expect(page.getByRole('button', { name: '总览' })).toBeVisible({ timeout: 3000 })
+  } catch {
+    await page.goto('/')
+    await page.getByRole('button', { name: '没有账号？去注册' }).click()
+    await page.getByLabel('邮箱').fill(ownerEmail)
+    await page.getByLabel('密码').fill(ownerPassword)
+    await page.getByLabel('昵称').fill(ownerNickname)
+    await page.getByRole('button', { name: '注册并进入' }).click()
+  }
+  await expect(page.getByRole('button', { name: '总览' })).toBeVisible()
+  await expect(page.getByText(`${ownerNickname} · 所有者`)).toBeVisible()
+}
+
+async function getAccessToken(page: import('@playwright/test').Page) {
+  const token = await page.evaluate(() => localStorage.getItem('cloudpsi_access_token') || '')
+  expect(token).not.toBe('')
+  return token
+}
+
+async function apiRegisterLocalUser(
+  request: import('@playwright/test').APIRequestContext,
+  params: {
+    email: string
+    password: string
+    nickname: string
+  },
+) {
+  const response = await request.post(`${backendBaseUrl}/auth/register`, {
+    data: {
+      email: params.email,
+      password: params.password,
+      nickname: params.nickname,
+    },
+  })
+  expect(response.ok()).toBeTruthy()
+}
+
+async function apiCreateAndApprovePurchase(
+  request: import('@playwright/test').APIRequestContext,
+  token: string,
+  params: {
+    supplier: string
+    product: string
+    qty: number
+    unitPriceCents: number
+  },
+) {
+  const createResponse = await request.post(`${backendBaseUrl}/purchase-inbounds`, {
+    headers: { Authorization: `Bearer ${token}` },
+    data: {
+      supplier_name: params.supplier,
+      lines: [{ product_name: params.product, qty: params.qty, unit_price_cents: params.unitPriceCents }],
+    },
+  })
+  expect(createResponse.ok()).toBeTruthy()
+  const created = await createResponse.json()
+  const docId = created.data.id as string
+  const docNo = created.data.no as string
+
+  const submitResponse = await request.post(`${backendBaseUrl}/purchase-inbounds/${docId}/submit`, {
+    headers: { Authorization: `Bearer ${token}` },
+  })
+  expect(submitResponse.ok()).toBeTruthy()
+
+  const approveResponse = await request.post(`${backendBaseUrl}/purchase-inbounds/${docId}/approve`, {
+    headers: { Authorization: `Bearer ${token}` },
+  })
+  expect(approveResponse.ok()).toBeTruthy()
+  return { docId, docNo }
+}
+
+async function apiCreateAndApproveSales(
+  request: import('@playwright/test').APIRequestContext,
+  token: string,
+  params: {
+    customer: string
+    product: string
+    qty: number
+    unitPriceCents: number
+  },
+) {
+  const createResponse = await request.post(`${backendBaseUrl}/sales-outbounds`, {
+    headers: { Authorization: `Bearer ${token}` },
+    data: {
+      customer_name: params.customer,
+      lines: [{ product_name: params.product, qty: params.qty, unit_price_cents: params.unitPriceCents }],
+    },
+  })
+  expect(createResponse.ok()).toBeTruthy()
+  const created = await createResponse.json()
+  const docId = created.data.id as string
+  const docNo = created.data.no as string
+
+  const submitResponse = await request.post(`${backendBaseUrl}/sales-outbounds/${docId}/submit`, {
+    headers: { Authorization: `Bearer ${token}` },
+  })
+  expect(submitResponse.ok()).toBeTruthy()
+
+  const approveResponse = await request.post(`${backendBaseUrl}/sales-outbounds/${docId}/approve`, {
+    headers: { Authorization: `Bearer ${token}` },
+  })
+  expect(approveResponse.ok()).toBeTruthy()
+  return { docId, docNo }
+}
+
+async function apiSubmitAndApproveSalesReturnForSource(
+  request: import('@playwright/test').APIRequestContext,
+  token: string,
+  sourceDocId: string,
+) {
+  const createResponse = await request.post(`${backendBaseUrl}/sales-returns`, {
+    headers: { Authorization: `Bearer ${token}` },
+    data: { source_doc_id: sourceDocId },
+  })
+  expect(createResponse.ok()).toBeTruthy()
+  const created = await createResponse.json()
+  const itemId = created.data.id as string
+
+  const submitResponse = await request.post(`${backendBaseUrl}/sales-returns/${itemId}/submit`, {
+    headers: { Authorization: `Bearer ${token}` },
+  })
+  expect(submitResponse.ok()).toBeTruthy()
+
+  const approveResponse = await request.post(`${backendBaseUrl}/sales-returns/${itemId}/approve`, {
+    headers: { Authorization: `Bearer ${token}` },
+  })
+  expect(approveResponse.ok()).toBeTruthy()
+}
+
+async function apiCreateAndSubmitPurchase(
+  request: import('@playwright/test').APIRequestContext,
+  token: string,
+  params: {
+    supplier: string
+    product: string
+    qty: number
+    unitPriceCents: number
+  },
+) {
+  const createResponse = await request.post(`${backendBaseUrl}/purchase-inbounds`, {
+    headers: { Authorization: `Bearer ${token}` },
+    data: {
+      supplier_name: params.supplier,
+      lines: [{ product_name: params.product, qty: params.qty, unit_price_cents: params.unitPriceCents }],
+    },
+  })
+  expect(createResponse.ok()).toBeTruthy()
+  const created = await createResponse.json()
+  const docId = created.data.id as string
+  const docNo = created.data.no as string
+
+  const submitResponse = await request.post(`${backendBaseUrl}/purchase-inbounds/${docId}/submit`, {
+    headers: { Authorization: `Bearer ${token}` },
+  })
+  expect(submitResponse.ok()).toBeTruthy()
+  return { docId, docNo }
+}
+
+async function apiSubmitAndApprovePurchaseReturnForSource(
+  request: import('@playwright/test').APIRequestContext,
+  token: string,
+  sourceDocId: string,
+) {
+  const createResponse = await request.post(`${backendBaseUrl}/purchase-returns`, {
+    headers: { Authorization: `Bearer ${token}` },
+    data: { source_doc_id: sourceDocId },
+  })
+  expect(createResponse.ok()).toBeTruthy()
+  const created = await createResponse.json()
+  const itemId = created.data.id as string
+
+  const submitResponse = await request.post(`${backendBaseUrl}/purchase-returns/${itemId}/submit`, {
+    headers: { Authorization: `Bearer ${token}` },
+  })
+  expect(submitResponse.ok()).toBeTruthy()
+
+  const approveResponse = await request.post(`${backendBaseUrl}/purchase-returns/${itemId}/approve`, {
+    headers: { Authorization: `Bearer ${token}` },
+  })
+  expect(approveResponse.ok()).toBeTruthy()
+}
+
+async function createPurchaseAndApprove(page: import('@playwright/test').Page, params: {
+  supplier: string
+  product: string
+  qty: string
+  price: string
+}) {
+  await page.getByRole('button', { name: '问答录单' }).click()
+  await page.getByPlaceholder('例如：采购退货 PI-20260323-ABCD、查库存 可乐、建商品 燕麦奶').fill('入库')
+  await page.getByRole('button', { name: '发送' }).click()
+  await page.getByPlaceholder('例如：采购退货 PI-20260323-ABCD、查库存 可乐、建商品 燕麦奶').fill(`${params.product} ${params.qty} ${params.price}`)
+  await page.getByRole('button', { name: '发送' }).click()
+  await page.getByPlaceholder('例如：采购退货 PI-20260323-ABCD、查库存 可乐、建商品 燕麦奶').fill(params.supplier)
+  await page.getByRole('button', { name: '发送' }).click()
+  await page.getByRole('button', { name: '确认提交' }).click()
+  await page.getByRole('button', { name: '采购入库' }).click()
+  await page.getByRole('button', { name: '审核通过' }).click()
+  await expect(page.getByText('已完成').first()).toBeVisible()
+}
+
+async function readMoneyCard(page: import('@playwright/test').Page, label: string) {
+  const card = page.locator('article').filter({ hasText: label }).first()
+  const text = await card.innerText()
+  const match = text.match(/¥([0-9]+(?:\.[0-9]{2})?)/)
+  expect(match).toBeTruthy()
+  return Number(match![1])
+}
+
+test('register, create purchase via chat, approve, and view payable ledger', async ({ page }) => {
+  await ensureOwner(page)
+
+  await page.getByRole('button', { name: '问答录单' }).click()
+  await page.getByPlaceholder('例如：采购退货 PI-20260323-ABCD、查库存 可乐、建商品 燕麦奶').fill('入库')
+  await page.getByRole('button', { name: '发送' }).click()
+  await expect(page.getByText('要入库哪些商品？')).toBeVisible()
+
+  await page.getByPlaceholder('例如：采购退货 PI-20260323-ABCD、查库存 可乐、建商品 燕麦奶').fill('可乐 5 3.2')
+  await page.getByRole('button', { name: '发送' }).click()
+  await expect(page.getByText('供应商是谁？')).toBeVisible()
+
+  await page.getByPlaceholder('例如：采购退货 PI-20260323-ABCD、查库存 可乐、建商品 燕麦奶').fill('杭州供应商')
+  await page.getByRole('button', { name: '发送' }).click()
+  await expect(page.getByText('采购入库信息已齐')).toBeVisible()
+
+  await page.getByRole('button', { name: '确认提交' }).click()
+  await expect(page.getByRole('button', { name: '采购入库' })).toBeVisible()
+  await expect(page.locator('span').filter({ hasText: '待审核' }).first()).toBeVisible()
+
+  await page.getByRole('button', { name: '审核通过' }).click()
+  await expect(page.getByText('已完成').first()).toBeVisible()
+
+  await page.getByRole('button', { name: '结算' }).click()
+  await expect(page.getByText('应付账款')).toBeVisible()
+  await expect(page.getByText('杭州供应商')).toBeVisible()
+  await expect(page.getByText('¥16.00')).toBeVisible()
+})
+
+test('chat draft edits change purchase document before approval', async ({ page }) => {
+  const suffix = Date.now().toString().slice(-6)
+  const supplier = `改稿供应商${suffix}`
+
+  await ensureOwner(page)
+  await page.getByRole('button', { name: '问答录单' }).click()
+  const chatInput = page.getByPlaceholder('例如：采购退货 PI-20260323-ABCD、查库存 可乐、建商品 燕麦奶')
+
+  await chatInput.fill('入库')
+  await page.getByRole('button', { name: '发送' }).click()
+  await expect(page.getByText('要入库哪些商品？')).toBeVisible()
+  await chatInput.fill('可乐 5 3.2')
+  await page.getByRole('button', { name: '发送' }).click()
+  await expect(page.getByText('供应商是谁？')).toBeVisible()
+  await chatInput.fill(supplier)
+  await page.getByRole('button', { name: '发送' }).click()
+  await expect(page.getByText('采购入库信息已齐')).toBeVisible()
+  await chatInput.fill('改数量 8')
+  await page.getByRole('button', { name: '发送' }).click()
+  await expect(page.getByText('数量：8')).toBeVisible()
+  await chatInput.fill('改单价 4.5')
+  await page.getByRole('button', { name: '发送' }).click()
+  await expect(page.getByText('单价：¥4.50')).toBeVisible()
+  await chatInput.fill('加备注 急单')
+  await page.getByRole('button', { name: '发送' }).click()
+  await expect(page.getByText('急单')).toBeVisible()
+  await page.getByRole('button', { name: '确认提交' }).click()
+  await page.getByRole('button', { name: '采购入库' }).click()
+  await expect(page.getByText(supplier)).toBeVisible()
+  await expect(page.getByText('数量：8 · 单价：¥4.50')).toBeVisible()
+  await expect(page.getByText('含税合计 ¥36.00')).toBeVisible()
+})
+
+test('create sales outbound and register receipt', async ({ page, request }) => {
+  const suffix = Date.now().toString().slice(-6)
+  const product = `纸巾${suffix}`
+  const supplier = `销售供应商${suffix}`
+  const customer = `零售客户${suffix}`
+
+  await ensureOwner(page)
+  const token = await getAccessToken(page)
+  await apiCreateAndApprovePurchase(request, token, {
+    supplier,
+    product,
+    qty: 10,
+    unitPriceCents: 500,
+  })
+  await apiCreateAndApproveSales(request, token, {
+    customer,
+    product,
+    qty: 3,
+    unitPriceCents: 800,
+  })
+
+  await page.getByRole('button', { name: '结算' }).click()
+  await expect(page.getByText('应收账款')).toBeVisible()
+  await page.getByRole('button', { name: new RegExp(customer) }).click()
+  await page.getByLabel('金额（元）').fill('10')
+  await page.getByLabel('备注').fill('部分收款')
+  await page.getByRole('button', { name: '登记收款' }).click()
+
+  await expect(page.getByText('收款 · ¥10.00')).toBeVisible()
+  await expect(page.getByText('部分收款')).toBeVisible()
+})
+
+test('create sales return and view payable ledger', async ({ page, request }) => {
+  const suffix = Date.now().toString().slice(-6)
+  const product = `可颂${suffix}`
+  const supplier = `退货供应商${suffix}`
+  const customer = `退货客户${suffix}`
+
+  await ensureOwner(page)
+  const token = await getAccessToken(page)
+  await apiCreateAndApprovePurchase(request, token, {
+    supplier,
+    product,
+    qty: 8,
+    unitPriceCents: 400,
+  })
+  const sale = await apiCreateAndApproveSales(request, token, {
+    customer,
+    product,
+    qty: 2,
+    unitPriceCents: 750,
+  })
+
+  await apiSubmitAndApproveSalesReturnForSource(request, token, sale.docId)
+
+  await page.getByRole('button', { name: '结算' }).click()
+  await expect(page.getByText('应付账款')).toBeVisible()
+  await expect(page.getByRole('button', { name: new RegExp(`${customer}.*SR-`) }).first()).toBeVisible()
+})
+
+test('create purchase return and view supplier receivable ledger', async ({ page, request }) => {
+  const suffix = Date.now().toString().slice(-6)
+  const product = `牛奶${suffix}`
+  const supplier = `供货商${suffix}`
+
+  await ensureOwner(page)
+  const token = await getAccessToken(page)
+  const purchase = await apiCreateAndApprovePurchase(request, token, {
+    supplier,
+    product,
+    qty: 6,
+    unitPriceCents: 420,
+  })
+
+  await apiSubmitAndApprovePurchaseReturnForSource(request, token, purchase.docId)
+
+  await page.getByRole('button', { name: '结算' }).click()
+  await expect(page.getByText('应收账款')).toBeVisible()
+  await expect(page.getByRole('button', { name: new RegExp(`${supplier}.*PR-`) }).first()).toBeVisible()
+})
+
+test('register payable payment for supplier ledger', async ({ page, request }) => {
+  const suffix = Date.now().toString().slice(-6)
+  const product = `咖啡豆${suffix}`
+  const supplier = `付款供应商${suffix}`
+
+  await ensureOwner(page)
+  const token = await getAccessToken(page)
+  await apiCreateAndApprovePurchase(request, token, {
+    supplier,
+    product,
+    qty: 5,
+    unitPriceCents: 600,
+  })
+
+  await page.getByRole('button', { name: '结算' }).click()
+  await expect(page.getByText('应付账款')).toBeVisible()
+  await page.getByRole('button', { name: new RegExp(supplier) }).click()
+  await page.getByLabel('金额（元）').fill('12')
+  await page.getByLabel('备注').fill('部分付款')
+  await page.getByRole('button', { name: '登记付款' }).click()
+
+  await expect(page.getByText('付款 · ¥12.00')).toBeVisible()
+  await expect(page.getByText('部分付款')).toBeVisible()
+})
+
+test('settlement reconciliation exports download workbook files', async ({ page, request }, testInfo) => {
+  const suffix = Date.now().toString().slice(-6)
+  const product = `导出可乐${suffix}`
+  const supplier = `导出供应商${suffix}`
+  const customer = `导出客户${suffix}`
+
+  await ensureOwner(page)
+  const token = await getAccessToken(page)
+  await apiCreateAndApprovePurchase(request, token, {
+    supplier,
+    product,
+    qty: 8,
+    unitPriceCents: 320,
+  })
+  await apiCreateAndApproveSales(request, token, {
+    customer,
+    product,
+    qty: 4,
+    unitPriceCents: 680,
+  })
+
+  await page.getByRole('button', { name: '结算' }).click()
+  await expect(page.getByText('对账摘要')).toBeVisible()
+
+  const customerDownloadPromise = page.waitForEvent('download')
+  await page.getByRole('button', { name: '导出客户对账单' }).click()
+  const customerDownload = await customerDownloadPromise
+  const customerPath = testInfo.outputPath(customerDownload.suggestedFilename())
+  await customerDownload.saveAs(customerPath)
+  const customerStat = await fs.stat(customerPath)
+  expect(customerDownload.suggestedFilename()).toMatch(/^cloudpsi-customers-reconciliation-.*\.xlsx$/)
+  expect(customerStat.size).toBeGreaterThan(0)
+
+  const supplierDownloadPromise = page.waitForEvent('download')
+  await page.getByRole('button', { name: '导出供应商对账单' }).click()
+  const supplierDownload = await supplierDownloadPromise
+  const supplierPath = testInfo.outputPath(supplierDownload.suggestedFilename())
+  await supplierDownload.saveAs(supplierPath)
+  const supplierStat = await fs.stat(supplierPath)
+  expect(supplierDownload.suggestedFilename()).toMatch(/^cloudpsi-suppliers-reconciliation-.*\.xlsx$/)
+  expect(supplierStat.size).toBeGreaterThan(0)
+})
+
+test('dashboard operations report export downloads workbook file', async ({ page, request }, testInfo) => {
+  const suffix = Date.now().toString().slice(-6)
+  const product = `报表可乐${suffix}`
+  const supplier = `报表供应商${suffix}`
+  const customer = `报表客户${suffix}`
+
+  await ensureOwner(page)
+  const token = await getAccessToken(page)
+  await apiCreateAndApprovePurchase(request, token, {
+    supplier,
+    product,
+    qty: 9,
+    unitPriceCents: 300,
+  })
+  await apiCreateAndApproveSales(request, token, {
+    customer,
+    product,
+    qty: 4,
+    unitPriceCents: 650,
+  })
+
+  await page.getByRole('button', { name: '总览' }).click()
+  await expect(page.getByText('经营趋势')).toBeVisible()
+
+  const downloadPromise = page.waitForEvent('download')
+  await page.getByRole('button', { name: '导出经营报表' }).click()
+  const download = await downloadPromise
+  const reportPath = testInfo.outputPath(download.suggestedFilename())
+  await download.saveAs(reportPath)
+  const stat = await fs.stat(reportPath)
+
+  expect(download.suggestedFilename()).toMatch(/^cloudpsi-dashboard-operations-report-.*\.xlsx$/)
+  expect(stat.size).toBeGreaterThan(0)
+})
+
+test('purchase document print preview opens popup', async ({ page, request }) => {
+  const suffix = Date.now().toString().slice(-6)
+  const product = `打印可乐${suffix}`
+  const supplier = `打印供应商${suffix}`
+
+  await ensureOwner(page)
+  const token = await getAccessToken(page)
+  const purchase = await apiCreateAndApprovePurchase(request, token, {
+    supplier,
+    product,
+    qty: 6,
+    unitPriceCents: 320,
+  })
+
+  await page.getByRole('button', { name: '采购入库' }).click()
+  await page.getByRole('button', { name: new RegExp(purchase.docNo) }).click()
+  await expect(page.getByText(purchase.docNo).first()).toBeVisible()
+
+  const popupPromise = page.waitForEvent('popup')
+  await page.getByRole('button', { name: '打印采购单' }).click()
+  const popup = await popupPromise
+  await expect(popup.getByText('CloudPSI Print Preview')).toBeVisible()
+  await expect(popup.getByText('采购入库单')).toBeVisible()
+  await expect(popup.getByText(purchase.docNo)).toBeVisible()
+  await expect(popup.getByRole('button', { name: '打印此单' })).toBeVisible()
+})
+
+test('purchase document detail export downloads workbook file', async ({ page, request }, testInfo) => {
+  const suffix = Date.now().toString().slice(-6)
+  const product = `导出详情可乐${suffix}`
+  const supplier = `导出详情供应商${suffix}`
+
+  await ensureOwner(page)
+  const token = await getAccessToken(page)
+  const purchase = await apiCreateAndApprovePurchase(request, token, {
+    supplier,
+    product,
+    qty: 5,
+    unitPriceCents: 320,
+  })
+
+  await page.getByRole('button', { name: '采购入库' }).click()
+  await page.getByRole('button', { name: new RegExp(purchase.docNo) }).click()
+  await expect(page.getByText(purchase.docNo).first()).toBeVisible()
+
+  const downloadPromise = page.waitForEvent('download')
+  await page.getByRole('button', { name: '导出采购明细' }).click()
+  const download = await downloadPromise
+  const workbookPath = testInfo.outputPath(download.suggestedFilename())
+  await download.saveAs(workbookPath)
+  const stat = await fs.stat(workbookPath)
+
+  expect(download.suggestedFilename()).toMatch(/^cloudpsi-purchase-inbound-PI-.*\.xlsx$/)
+  expect(stat.size).toBeGreaterThan(0)
+})
+
+test('inventory exports download workbook files', async ({ page, request }, testInfo) => {
+  const suffix = Date.now().toString().slice(-6)
+  const product = `库存导出可乐${suffix}`
+  const supplier = `库存导出供应商${suffix}`
+
+  await ensureOwner(page)
+  const token = await getAccessToken(page)
+  await apiCreateAndApprovePurchase(request, token, {
+    supplier,
+    product,
+    qty: 7,
+    unitPriceCents: 320,
+  })
+
+  await page.getByRole('button', { name: '库存' }).click()
+  await expect(page.getByText('库存流水', { exact: true })).toBeVisible()
+
+  const inventoryDownloadPromise = page.waitForEvent('download')
+  await page.getByRole('button', { name: '导出库存汇总' }).click()
+  const inventoryDownload = await inventoryDownloadPromise
+  const inventoryPath = testInfo.outputPath(inventoryDownload.suggestedFilename())
+  await inventoryDownload.saveAs(inventoryPath)
+  const inventoryStat = await fs.stat(inventoryPath)
+  expect(inventoryDownload.suggestedFilename()).toMatch(/^cloudpsi-inventory-summary-.*\.xlsx$/)
+  expect(inventoryStat.size).toBeGreaterThan(0)
+
+  const movementDownloadPromise = page.waitForEvent('download')
+  await page.getByRole('button', { name: '导出库存流水' }).click()
+  const movementDownload = await movementDownloadPromise
+  const movementPath = testInfo.outputPath(movementDownload.suggestedFilename())
+  await movementDownload.saveAs(movementPath)
+  const movementStat = await fs.stat(movementPath)
+  expect(movementDownload.suggestedFilename()).toMatch(/^cloudpsi-stock-movements-.*\.xlsx$/)
+  expect(movementStat.size).toBeGreaterThan(0)
+})
+
+test('product import uploads csv and refreshes master data list', async ({ page }, testInfo) => {
+  const suffix = Date.now().toString().slice(-6)
+  const productName = `导入燕麦奶${suffix}`
+  const skuCode = `OAT-${suffix}`
+  const csvPath = testInfo.outputPath('products-import.csv')
+
+  await fs.writeFile(
+    csvPath,
+    `商品名称,SKU,分类,单位,默认采购价,默认销售价,默认税率,低库存阈值,状态\n${productName},${skuCode},饮料,盒,5.6,8.8,13,4,active\n`,
+    'utf8',
+  )
+
+  await ensureOwner(page)
+  await page.getByRole('button', { name: '主数据' }).click()
+  await expect(page.getByText('商品主数据')).toBeVisible()
+
+  await page.getByLabel('导入商品文件').setInputFiles(csvPath)
+  await expect(page.getByText(productName)).toBeVisible()
+  await expect(page.getByText(new RegExp(`${skuCode}.*饮料`)).first()).toBeVisible()
+})
+
+test('supplier import uploads csv and refreshes supplier list', async ({ page }, testInfo) => {
+  const suffix = Date.now().toString().slice(-6)
+  const supplierName = `导入供应商${suffix}`
+  const supplierPath = testInfo.outputPath('suppliers-import.csv')
+
+  await fs.writeFile(
+    supplierPath,
+    `名称,联系人,电话,邮箱,地址,税号,账期,状态\n${supplierName},老王,13300000000,test@example.com,杭州,TAX-${suffix},30,active\n`,
+    'utf8',
+  )
+
+  await ensureOwner(page)
+  await page.getByRole('button', { name: '主数据' }).click()
+  await page.getByRole('button', { name: '供应商' }).click()
+  await expect(page.getByText('供应商主数据')).toBeVisible()
+
+  await page.getByLabel('导入供应商文件').setInputFiles(supplierPath)
+  await expect(page.getByText(supplierName)).toBeVisible()
+  await expect(page.getByText(/账期 30 天/).first()).toBeVisible()
+})
+
+test('owner can deactivate member and inactive account cannot log in', async ({ page, request }) => {
+  const suffix = Date.now().toString().slice(-6)
+  const memberEmail = `inactive-${suffix}@example.com`
+  const memberPassword = 'password123'
+  const memberNickname = `停用成员${suffix}`
+
+  await apiRegisterLocalUser(request, {
+    email: memberEmail,
+    password: memberPassword,
+    nickname: memberNickname,
+  })
+
+  await ensureOwner(page)
+  await page.getByRole('button', { name: '成员' }).click()
+  await expect(page.getByText('成员与权限')).toBeVisible()
+
+  const userCard = page.locator('div').filter({ hasText: memberEmail }).first()
+  await expect(userCard).toBeVisible()
+  await page.getByLabel(`${memberEmail} 停用账号`).click()
+  await expect(userCard.getByText('已停用')).toBeVisible()
+
+  await page.getByRole('button', { name: '退出' }).click()
+  await page.getByLabel('邮箱').fill(memberEmail)
+  await page.getByLabel('密码').fill(memberPassword)
+  await page.getByRole('button', { name: '登录' }).click()
+  await expect(page.getByText('当前账号已停用')).toBeVisible()
+})
+
+test('chat can create master data and query stock/documents', async ({ page, request }) => {
+  const suffix = Date.now().toString().slice(-6)
+  const product = `燕麦奶${suffix}`
+  const supplier = `聊天供应商${suffix}`
+
+  await ensureOwner(page)
+  const token = await getAccessToken(page)
+  const pendingPurchase = await apiCreateAndSubmitPurchase(request, token, {
+    supplier,
+    product,
+    qty: 4,
+    unitPriceCents: 520,
+  })
+  await apiCreateAndApprovePurchase(request, token, {
+    supplier,
+    product,
+    qty: 7,
+    unitPriceCents: 520,
+  })
+
+  await page.getByRole('button', { name: '问答录单' }).click()
+  const chatInput = page.getByPlaceholder('例如：采购退货 PI-20260323-ABCD、查库存 可乐、建商品 燕麦奶')
+
+  await chatInput.fill(`建商品 ${product}建档`)
+  await page.getByRole('button', { name: '发送' }).click()
+  await expect(page.getByText(`已准备商品档案：${product}建档。`)).toBeVisible()
+
+  await page.getByRole('button', { name: '结束会话' }).click()
+  await page.getByRole('button', { name: '新建会话' }).click()
+  await chatInput.fill(`查库存 ${product}`)
+  await page.getByRole('button', { name: '发送' }).click()
+  await expect(page.getByText(new RegExp(`和“${product}”相关的库存：${product}：7`))).toBeVisible()
+
+  await page.getByRole('button', { name: '结束会话' }).click()
+  await page.getByRole('button', { name: '新建会话' }).click()
+  await chatInput.fill('查单据 采购 待审核')
+  await page.getByRole('button', { name: '发送' }).click()
+  await expect(page.getByText(new RegExp(pendingPurchase.docNo))).toBeVisible()
+
+  await page.getByRole('button', { name: '主数据' }).click()
+  await expect(page.getByText(`${product}建档`)).toBeVisible()
+})
+
+test('chat purchase return can adjust quantity before commit', async ({ page, request }) => {
+  const suffix = Date.now().toString().slice(-6)
+  const product = `退货奶${suffix}`
+  const supplier = `聊天退货供应商${suffix}`
+
+  await ensureOwner(page)
+  const token = await getAccessToken(page)
+  const purchase = await apiCreateAndApprovePurchase(request, token, {
+    supplier,
+    product,
+    qty: 6,
+    unitPriceCents: 430,
+  })
+
+  await page.getByRole('button', { name: '问答录单' }).click()
+  const chatInput = page.getByPlaceholder('例如：采购退货 PI-20260323-ABCD、查库存 可乐、建商品 燕麦奶')
+
+  await chatInput.fill('采购退货')
+  await page.getByRole('button', { name: '发送' }).click()
+  await expect(page.getByText('要退哪张采购单？')).toBeVisible()
+
+  await chatInput.fill(purchase.docNo)
+  await page.getByRole('button', { name: '发送' }).click()
+  await expect(page.getByText('采购退货信息已齐')).toBeVisible()
+  await expect(page.getByText(product)).toBeVisible()
+
+  await chatInput.fill('改数量 2')
+  await page.getByRole('button', { name: '发送' }).click()
+  await expect(page.getByText('数量：2')).toBeVisible()
+
+  await page.getByRole('button', { name: '确认提交' }).click()
+  await page.getByRole('button', { name: '采购退货' }).click()
+  await expect(page.getByText(new RegExp(`${supplier}.*原单`)).first()).toBeVisible()
+  await expect(page.getByText('数量：2 · 单价：¥4.30')).toBeVisible()
+  await expect(page.getByText('合计 ¥8.60')).toBeVisible()
+})
+
+test('dashboard shows latest seeded business activity', async ({ page, request }) => {
+  const suffix = Date.now().toString().slice(-6)
+  const product = `看板可乐${suffix}`
+  const supplier = `看板供应商${suffix}`
+  const customer = `看板客户${suffix}`
+
+  await ensureOwner(page)
+  await page.getByRole('button', { name: '总览' }).click()
+  const purchaseBefore = await readMoneyCard(page, '近30天采购')
+  const salesBefore = await readMoneyCard(page, '近30天销售')
+  const profitBefore = await readMoneyCard(page, '近30天毛利')
+
+  const token = await getAccessToken(page)
+  await apiCreateAndApprovePurchase(request, token, {
+    supplier,
+    product,
+    qty: 9,
+    unitPriceCents: 300,
+  })
+  await apiCreateAndApproveSales(request, token, {
+    customer,
+    product,
+    qty: 4,
+    unitPriceCents: 650,
+  })
+
+  await page.getByRole('button', { name: '总览' }).click()
+  await expect(page.getByText('经营趋势')).toBeVisible()
+  await page.getByRole('button', { name: '刷新' }).click()
+  await expect.poll(() => readMoneyCard(page, '近30天采购')).toBeCloseTo(purchaseBefore + 27, 2)
+  await expect.poll(() => readMoneyCard(page, '近30天销售')).toBeCloseTo(salesBefore + 26, 2)
+  await expect.poll(() => readMoneyCard(page, '近30天毛利')).toBeCloseTo(profitBefore + 14, 2)
+})

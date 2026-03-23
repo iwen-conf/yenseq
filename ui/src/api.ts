@@ -14,6 +14,101 @@ export type User = {
   created_at: string
 }
 
+export type ProductRecord = {
+  id: string
+  status: string
+  name: string
+  sku_code: string
+  barcode: string
+  category_name: string
+  unit_name: string
+  default_purchase_price_cents: number
+  default_sale_price_cents: number
+  default_tax_rate_bps: number
+  tax_mode: string
+  low_stock_threshold: number
+  created_at: string
+  updated_at: string
+}
+
+export type PartyRecord = {
+  id: string
+  status: string
+  name: string
+  contact_name: string
+  phone: string
+  email: string
+  address: string
+  tax_no: string
+  payment_term_days: number
+  created_at: string
+  updated_at: string
+}
+
+export type WarehouseRecord = {
+  id: string
+  status: string
+  name: string
+  remark: string
+  created_at: string
+  updated_at: string
+}
+
+export type DashboardMetrics = {
+  pending_review_count: number
+  completed_document_count: number
+  inventory_sku_count: number
+  inventory_qty_total: number
+  purchase_amount_30d_cents: number
+  sales_amount_30d_cents: number
+  gross_profit_30d_cents: number
+  receivable_outstanding_cents: number
+  payable_outstanding_cents: number
+  low_stock_count: number
+}
+
+export type DashboardHotProduct = {
+  product_id: string
+  product_name: string
+  sold_qty: number
+  sales_amount_cents: number
+  gross_profit_cents: number
+}
+
+export type DashboardRecentDocument = {
+  doc_type: string
+  doc_id: string
+  doc_no: string
+  status: string
+  counterparty_name: string
+  occurred_at: string
+}
+
+export type DashboardOverview = {
+  metrics: DashboardMetrics
+  hot_products: DashboardHotProduct[]
+  recent_documents: DashboardRecentDocument[]
+}
+
+export type DashboardTrendPoint = {
+  date: string
+  purchase_amount_cents: number
+  sales_amount_cents: number
+  gross_profit_cents: number
+  purchase_doc_count: number
+  sales_doc_count: number
+}
+
+export type DashboardAlert = {
+  type: string
+  severity: string
+  title: string
+  message: string
+  entity_type: string
+  entity_id: string
+  occurred_at: string
+}
+
 export type Reply = {
   type: string
   text: string
@@ -63,6 +158,11 @@ export type PurchaseInboundLine = {
   product_name: string
   qty: number
   unit_price_cents: number
+  tax_mode: string
+  tax_rate_bps: number
+  line_subtotal_cents: number
+  line_tax_cents: number
+  line_total_cents: number
   created_at: string
 }
 
@@ -74,6 +174,10 @@ export type PurchaseInbound = {
   supplier_name: string
   warehouse_id: string
   warehouse_name: string
+  amount_excl_tax_cents: number
+  amount_tax_cents: number
+  amount_total_cents: number
+  due_at: string
   occurred_at: string
   remark: string
   created_by: string
@@ -95,6 +199,14 @@ export type SalesOutboundLine = {
   product_name: string
   qty: number
   unit_price_cents: number
+  unit_cost_cents: number
+  tax_mode: string
+  tax_rate_bps: number
+  line_subtotal_cents: number
+  line_tax_cents: number
+  line_total_cents: number
+  line_cost_cents: number
+  line_gross_profit_cents: number
   created_at: string
 }
 
@@ -106,6 +218,10 @@ export type SalesOutbound = {
   customer_name: string
   warehouse_id: string
   warehouse_name: string
+  amount_excl_tax_cents: number
+  amount_tax_cents: number
+  amount_total_cents: number
+  due_at: string
   occurred_at: string
   remark: string
   created_by: string
@@ -118,6 +234,98 @@ export type SalesOutbound = {
   canceled_at: string
   completed_at: string
   lines?: SalesOutboundLine[]
+}
+
+export type PurchaseReturnLine = {
+  id: string
+  purchase_return_id: string
+  source_line_id: string
+  product_id: string
+  product_name: string
+  qty: number
+  unit_price_cents: number
+  tax_mode: string
+  tax_rate_bps: number
+  line_subtotal_cents: number
+  line_tax_cents: number
+  line_total_cents: number
+  created_at: string
+}
+
+export type PurchaseReturn = {
+  id: string
+  no: string
+  status: string
+  source_doc_type: string
+  source_doc_id: string
+  source_doc_no: string
+  supplier_id: string
+  supplier_name: string
+  warehouse_id: string
+  warehouse_name: string
+  amount_excl_tax_cents: number
+  amount_tax_cents: number
+  amount_total_cents: number
+  due_at: string
+  occurred_at: string
+  remark: string
+  created_by: string
+  created_at: string
+  submitted_by: string
+  submitted_at: string
+  approved_by: string
+  approved_at: string
+  canceled_by: string
+  canceled_at: string
+  completed_at: string
+  lines?: PurchaseReturnLine[]
+}
+
+export type SalesReturnLine = {
+  id: string
+  sales_return_id: string
+  source_line_id: string
+  product_id: string
+  product_name: string
+  qty: number
+  unit_price_cents: number
+  unit_cost_cents: number
+  tax_mode: string
+  tax_rate_bps: number
+  line_subtotal_cents: number
+  line_tax_cents: number
+  line_total_cents: number
+  line_cost_cents: number
+  created_at: string
+}
+
+export type SalesReturn = {
+  id: string
+  no: string
+  status: string
+  source_doc_type: string
+  source_doc_id: string
+  source_doc_no: string
+  customer_id: string
+  customer_name: string
+  warehouse_id: string
+  warehouse_name: string
+  amount_excl_tax_cents: number
+  amount_tax_cents: number
+  amount_total_cents: number
+  due_at: string
+  occurred_at: string
+  remark: string
+  created_by: string
+  created_at: string
+  submitted_by: string
+  submitted_at: string
+  approved_by: string
+  approved_at: string
+  canceled_by: string
+  canceled_at: string
+  completed_at: string
+  lines?: SalesReturnLine[]
 }
 
 export type StockCountLine = {
@@ -206,6 +414,7 @@ export type SettlementLedger = {
   amount_settled_cents: number
   amount_outstanding_cents: number
   status: string
+  due_at: string
   occurred_at: string
   last_settled_at: string
   created_by: string
@@ -229,9 +438,18 @@ export type CounterpartySummary = {
   counterparty_id: string
   counterparty_name: string
   open_ledger_count: number
+  receivable_open_ledger_count: number
+  payable_open_ledger_count: number
   amount_due_cents: number
   amount_settled_cents: number
   amount_outstanding_cents: number
+  receivable_due_cents: number
+  receivable_settled_cents: number
+  receivable_outstanding_cents: number
+  payable_due_cents: number
+  payable_settled_cents: number
+  payable_outstanding_cents: number
+  net_outstanding_cents: number
 }
 
 type Envelope<T> = {
@@ -432,6 +650,176 @@ export async function getMe() {
   return unwrap(res.data)
 }
 
+export async function getDashboardOverview() {
+  const res = await api.get<Envelope<DashboardOverview>>('/dashboard/overview')
+  return unwrap(res.data)
+}
+
+export async function getDashboardTrends(days = 14) {
+  const res = await api.get<Envelope<{ items: DashboardTrendPoint[] }>>('/dashboard/trends', {
+    params: { days },
+  })
+  return unwrap(res.data).items
+}
+
+export async function getDashboardAlerts(limit = 12) {
+  const res = await api.get<Envelope<{ items: DashboardAlert[] }>>('/dashboard/alerts', {
+    params: { limit },
+  })
+  return unwrap(res.data).items
+}
+
+export async function exportDashboardOperationsReport(days = 30) {
+  await downloadWorkbookFile('/dashboard/reports/operations/export', {
+    days,
+  }, `cloudpsi-dashboard-operations-report-${days}d.xlsx`)
+}
+
+export async function listWarehouses(keyword = '') {
+  const res = await api.get<Envelope<{ items: WarehouseRecord[] }>>('/warehouses', {
+    params: { keyword: keyword || undefined },
+  })
+  return unwrap(res.data).items
+}
+
+export async function listProducts(keyword = '') {
+  const res = await api.get<Envelope<{ items: ProductRecord[] }>>('/products', {
+    params: { keyword: keyword || undefined },
+  })
+  return unwrap(res.data).items
+}
+
+export async function createProduct(payload: {
+  name: string
+  sku_code?: string
+  barcode?: string
+  category_name?: string
+  unit_name?: string
+  default_purchase_price_cents?: number
+  default_sale_price_cents?: number
+  default_tax_rate_bps?: number
+  tax_mode?: string
+  low_stock_threshold?: number
+  status?: string
+}) {
+  const res = await api.post<Envelope<ProductRecord>>('/products', payload)
+  return unwrap(res.data)
+}
+
+export async function importProducts(file: File) {
+  const formData = new FormData()
+  formData.append('file', file)
+  const res = await api.post<Envelope<{ created_count: number; updated_count: number; skipped_count: number; total_rows: number }>>('/products/import', formData, {
+    headers: { 'Content-Type': 'multipart/form-data' },
+  })
+  return unwrap(res.data)
+}
+
+export async function updateProduct(id: string, payload: {
+  name: string
+  sku_code?: string
+  barcode?: string
+  category_name?: string
+  unit_name?: string
+  default_purchase_price_cents?: number
+  default_sale_price_cents?: number
+  default_tax_rate_bps?: number
+  tax_mode?: string
+  low_stock_threshold?: number
+  status?: string
+}) {
+  const res = await api.patch<Envelope<ProductRecord>>(`/products/${id}`, payload)
+  return unwrap(res.data)
+}
+
+export async function listSuppliers(keyword = '') {
+  const res = await api.get<Envelope<{ items: PartyRecord[] }>>('/suppliers', {
+    params: { keyword: keyword || undefined },
+  })
+  return unwrap(res.data).items
+}
+
+export async function createSupplier(payload: {
+  name: string
+  contact_name?: string
+  phone?: string
+  email?: string
+  address?: string
+  tax_no?: string
+  payment_term_days?: number
+  status?: string
+}) {
+  const res = await api.post<Envelope<PartyRecord>>('/suppliers', payload)
+  return unwrap(res.data)
+}
+
+export async function importSuppliers(file: File) {
+  const formData = new FormData()
+  formData.append('file', file)
+  const res = await api.post<Envelope<{ created_count: number; updated_count: number; skipped_count: number; total_rows: number }>>('/suppliers/import', formData, {
+    headers: { 'Content-Type': 'multipart/form-data' },
+  })
+  return unwrap(res.data)
+}
+
+export async function updateSupplier(id: string, payload: {
+  name: string
+  contact_name?: string
+  phone?: string
+  email?: string
+  address?: string
+  tax_no?: string
+  payment_term_days?: number
+  status?: string
+}) {
+  const res = await api.patch<Envelope<PartyRecord>>(`/suppliers/${id}`, payload)
+  return unwrap(res.data)
+}
+
+export async function listCustomers(keyword = '') {
+  const res = await api.get<Envelope<{ items: PartyRecord[] }>>('/customers', {
+    params: { keyword: keyword || undefined },
+  })
+  return unwrap(res.data).items
+}
+
+export async function createCustomer(payload: {
+  name: string
+  contact_name?: string
+  phone?: string
+  email?: string
+  address?: string
+  tax_no?: string
+  payment_term_days?: number
+  status?: string
+}) {
+  const res = await api.post<Envelope<PartyRecord>>('/customers', payload)
+  return unwrap(res.data)
+}
+
+export async function importCustomers(file: File) {
+  const formData = new FormData()
+  formData.append('file', file)
+  const res = await api.post<Envelope<{ created_count: number; updated_count: number; skipped_count: number; total_rows: number }>>('/customers/import', formData, {
+    headers: { 'Content-Type': 'multipart/form-data' },
+  })
+  return unwrap(res.data)
+}
+
+export async function updateCustomer(id: string, payload: {
+  name: string
+  contact_name?: string
+  phone?: string
+  email?: string
+  address?: string
+  tax_no?: string
+  payment_term_days?: number
+  status?: string
+}) {
+  const res = await api.patch<Envelope<PartyRecord>>(`/customers/${id}`, payload)
+  return unwrap(res.data)
+}
+
 export async function listUsers(keyword = '') {
   const res = await api.get<Envelope<{ items: User[] }>>('/users', { params: { keyword } })
   return unwrap(res.data).items
@@ -439,6 +827,11 @@ export async function listUsers(keyword = '') {
 
 export async function updateUserRole(id: string, role: string) {
   const res = await api.patch<Envelope<User>>(`/users/${id}/role`, { role })
+  return unwrap(res.data)
+}
+
+export async function updateUserStatus(id: string, status: string) {
+  const res = await api.patch<Envelope<User>>(`/users/${id}/status`, { status })
   return unwrap(res.data)
 }
 
@@ -476,6 +869,19 @@ export async function getStockMovements(limit = 100, productId = '') {
   return unwrap(res.data).items
 }
 
+export async function exportInventorySummary(keyword = '') {
+  await downloadWorkbookFile('/inventory/export', {
+    keyword: keyword || undefined,
+  }, 'cloudpsi-inventory-summary.xlsx')
+}
+
+export async function exportStockMovementWorkbook(limit = 1000, productId = '') {
+  await downloadWorkbookFile('/stock-movements/export', {
+    limit,
+    product_id: productId || undefined,
+  }, 'cloudpsi-stock-movements.xlsx')
+}
+
 export async function listPurchaseInbounds(status = '') {
   const res = await api.get<Envelope<{ items: PurchaseInbound[] }>>('/purchase-inbounds', {
     params: { status: status || undefined },
@@ -485,6 +891,51 @@ export async function listPurchaseInbounds(status = '') {
 
 export async function getPurchaseInbound(id: string) {
   const res = await api.get<Envelope<PurchaseInbound>>(`/purchase-inbounds/${id}`)
+  return unwrap(res.data)
+}
+
+export async function exportPurchaseInbound(id: string) {
+  await downloadWorkbookFile(`/purchase-inbounds/${id}/export`, {}, `cloudpsi-purchase-inbound-${id}.xlsx`)
+}
+
+export async function listPurchaseReturns(status = '') {
+  const res = await api.get<Envelope<{ items: PurchaseReturn[] }>>('/purchase-returns', {
+    params: { status: status || undefined },
+  })
+  return unwrap(res.data).items
+}
+
+export async function getPurchaseReturn(id: string) {
+  const res = await api.get<Envelope<PurchaseReturn>>(`/purchase-returns/${id}`)
+  return unwrap(res.data)
+}
+
+export async function exportPurchaseReturn(id: string) {
+  await downloadWorkbookFile(`/purchase-returns/${id}/export`, {}, `cloudpsi-purchase-return-${id}.xlsx`)
+}
+
+export async function createPurchaseReturn(payload: {
+  source_doc_id: string
+  remark?: string
+  occurred_at?: string
+  lines?: Array<{ source_line_id: string; qty: number }>
+}) {
+  const res = await api.post<Envelope<PurchaseReturn>>('/purchase-returns', payload)
+  return unwrap(res.data)
+}
+
+export async function submitPurchaseReturn(id: string) {
+  const res = await api.post<Envelope<PurchaseReturn>>(`/purchase-returns/${id}/submit`, {})
+  return unwrap(res.data)
+}
+
+export async function approvePurchaseReturn(id: string) {
+  const res = await api.post<Envelope<PurchaseReturn>>(`/purchase-returns/${id}/approve`, {})
+  return unwrap(res.data)
+}
+
+export async function cancelPurchaseReturn(id: string) {
+  const res = await api.post<Envelope<PurchaseReturn>>(`/purchase-returns/${id}/cancel`, {})
   return unwrap(res.data)
 }
 
@@ -525,6 +976,51 @@ export async function getSalesOutbound(id: string) {
   return unwrap(res.data)
 }
 
+export async function exportSalesOutbound(id: string) {
+  await downloadWorkbookFile(`/sales-outbounds/${id}/export`, {}, `cloudpsi-sales-outbound-${id}.xlsx`)
+}
+
+export async function listSalesReturns(status = '') {
+  const res = await api.get<Envelope<{ items: SalesReturn[] }>>('/sales-returns', {
+    params: { status: status || undefined },
+  })
+  return unwrap(res.data).items
+}
+
+export async function getSalesReturn(id: string) {
+  const res = await api.get<Envelope<SalesReturn>>(`/sales-returns/${id}`)
+  return unwrap(res.data)
+}
+
+export async function exportSalesReturn(id: string) {
+  await downloadWorkbookFile(`/sales-returns/${id}/export`, {}, `cloudpsi-sales-return-${id}.xlsx`)
+}
+
+export async function createSalesReturn(payload: {
+  source_doc_id: string
+  remark?: string
+  occurred_at?: string
+  lines?: Array<{ source_line_id: string; qty: number }>
+}) {
+  const res = await api.post<Envelope<SalesReturn>>('/sales-returns', payload)
+  return unwrap(res.data)
+}
+
+export async function submitSalesReturn(id: string) {
+  const res = await api.post<Envelope<SalesReturn>>(`/sales-returns/${id}/submit`, {})
+  return unwrap(res.data)
+}
+
+export async function approveSalesReturn(id: string) {
+  const res = await api.post<Envelope<SalesReturn>>(`/sales-returns/${id}/approve`, {})
+  return unwrap(res.data)
+}
+
+export async function cancelSalesReturn(id: string) {
+  const res = await api.post<Envelope<SalesReturn>>(`/sales-returns/${id}/cancel`, {})
+  return unwrap(res.data)
+}
+
 export async function createSalesOutbound(payload: {
   customer_name: string
   remark?: string
@@ -562,6 +1058,10 @@ export async function getStockCount(id: string) {
   return unwrap(res.data)
 }
 
+export async function exportStockCount(id: string) {
+  await downloadWorkbookFile(`/stock-counts/${id}/export`, {}, `cloudpsi-stock-count-${id}.xlsx`)
+}
+
 export async function createStockCount(payload: {
   remark?: string
   occurred_at?: string
@@ -596,6 +1096,10 @@ export async function listStockAdjusts(status = '') {
 export async function getStockAdjust(id: string) {
   const res = await api.get<Envelope<StockAdjust>>(`/stock-adjusts/${id}`)
   return unwrap(res.data)
+}
+
+export async function exportStockAdjust(id: string) {
+  await downloadWorkbookFile(`/stock-adjusts/${id}/export`, {}, `cloudpsi-stock-adjust-${id}.xlsx`)
 }
 
 export async function createStockAdjust(payload: {
@@ -681,4 +1185,55 @@ export async function listSupplierReconciliation(keyword = '') {
     params: { keyword: keyword || undefined },
   })
   return unwrap(res.data).items
+}
+
+function parseDownloadFilename(contentDisposition?: string) {
+  if (!contentDisposition) return ''
+  const utf8Match = contentDisposition.match(/filename\*=UTF-8''([^;]+)/i)
+  if (utf8Match?.[1]) {
+    return decodeURIComponent(utf8Match[1])
+  }
+  const basicMatch = contentDisposition.match(/filename="?([^"]+)"?/i)
+  return basicMatch?.[1] || ''
+}
+
+function triggerFileDownload(blob: Blob, filename: string) {
+  const objectUrl = window.URL.createObjectURL(blob)
+  const anchor = document.createElement('a')
+  anchor.href = objectUrl
+  anchor.download = filename
+  document.body.append(anchor)
+  anchor.click()
+  anchor.remove()
+  window.URL.revokeObjectURL(objectUrl)
+}
+
+async function downloadWorkbookFile(
+  url: string,
+  params: Record<string, string | number | boolean | undefined>,
+  fallbackName: string,
+) {
+  const response = await api.get<Blob>(url, {
+    params,
+    responseType: 'blob',
+  })
+  const filename = parseDownloadFilename(response.headers['content-disposition']) || fallbackName
+  const blob = response.data instanceof Blob
+    ? response.data
+    : new Blob([response.data], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' })
+  triggerFileDownload(blob, filename)
+}
+
+async function downloadReconciliationWorkbook(kind: 'customers' | 'suppliers', keyword = '') {
+  await downloadWorkbookFile(`/settlements/reconciliations/${kind}/export`, {
+    keyword: keyword || undefined,
+  }, `cloudpsi-${kind}-reconciliation.xlsx`)
+}
+
+export async function exportCustomerReconciliation(keyword = '') {
+  await downloadReconciliationWorkbook('customers', keyword)
+}
+
+export async function exportSupplierReconciliation(keyword = '') {
+  await downloadReconciliationWorkbook('suppliers', keyword)
 }
