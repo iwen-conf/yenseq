@@ -1,0 +1,3 @@
+feat(masterdata): import suppliers and customers from csv and xlsx
+test(masterdata): cover supplier import upload flow
+docs(release-prep): note supplier and customer import in reviewer materials

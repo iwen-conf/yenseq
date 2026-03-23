@@ -11,10 +11,13 @@ func RegisterMasterDataRoutes(r *gin.RouterGroup, c *controllers.Controllers) {
 	reader.GET("/warehouses", c.ListWarehouses)
 	reader.GET("/products", c.ListProducts)
 	reader.GET("/products/:id", c.GetProduct)
+	reader.GET("/products/import-template", c.DownloadProductImportTemplate)
 	reader.GET("/suppliers", c.ListSuppliers)
 	reader.GET("/suppliers/:id", c.GetSupplier)
+	reader.GET("/suppliers/import-template", c.DownloadSupplierImportTemplate)
 	reader.GET("/customers", c.ListCustomers)
 	reader.GET("/customers/:id", c.GetCustomer)
+	reader.GET("/customers/import-template", c.DownloadCustomerImportTemplate)
 
 	writer := r.Group("")
 	writer.Use(middlewares.RequireRoles("owner", "admin", "buyer", "seller"))
