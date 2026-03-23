@@ -1,0 +1,2 @@
+feat(console): add persisted admin console with permission matrix
+test(console): cover dashboard alert policy updates end to end

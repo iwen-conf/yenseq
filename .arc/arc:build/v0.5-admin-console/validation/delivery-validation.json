@@ -1,0 +1,22 @@
+{
+  "status": "pass",
+  "mode": "standard",
+  "checked_at": "2026-03-23T14:48:00+08:00",
+  "case_dir": "/Users/iluwen/Documents/Code/Lazycat/Projects/cloudpsi/.arc/arc:build/v0.5-admin-console",
+  "items": [
+    {
+      "severity": "pass",
+      "rule": "tests",
+      "file": "tasks/todo.md",
+      "line": 1,
+      "message": "`make verify` 通过，控制台与 Dashboard 策略链路已覆盖"
+    },
+    {
+      "severity": "pass",
+      "rule": "scope",
+      "file": "ui/src/workspace/hooks/useAdminConsoleWorkspace.ts",
+      "line": 1,
+      "message": "变更集中在控制台配置、前端能力收敛和 Dashboard 策略读取"
+    }
+  ]
+}

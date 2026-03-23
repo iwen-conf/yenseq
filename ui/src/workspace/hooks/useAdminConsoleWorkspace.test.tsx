@@ -46,6 +46,9 @@ describe('useAdminConsoleWorkspace', () => {
   it('updates draft and saves settings', async () => {
     const saved = defaultAdminConsoleSettings()
     saved.permissions.auditor.export_reports = false
+    saved.permissions.admin.cancel_documents = false
+    saved.permissions.warehouse_clerk.create_stock_count = false
+    saved.permissions.seller.edit_sales_price = false
     adminConsoleApiMocks.updateAdminConsoleSettings.mockResolvedValue(saved)
 
     const setPageBusy = vi.fn()
@@ -62,13 +65,19 @@ describe('useAdminConsoleWorkspace', () => {
     })
 
     workspace.updatePermission('auditor', 'export_reports', false)
+    workspace.updatePermission('admin', 'cancel_documents', false)
+    workspace.updatePermission('warehouse_clerk', 'create_stock_count', false)
+    workspace.updatePermission('seller', 'edit_sales_price', false)
     workspace.updateAlert('settlement_overdue_grace_days', 5)
     await workspace.saveAdminConsoleSettings()
 
     expect(adminConsoleApiMocks.updateAdminConsoleSettings).toHaveBeenCalledWith(expect.objectContaining({
       alerts: expect.objectContaining({ settlement_overdue_grace_days: 5 }),
       permissions: expect.objectContaining({
+        admin: expect.objectContaining({ cancel_documents: false }),
+        warehouse_clerk: expect.objectContaining({ create_stock_count: false }),
         auditor: expect.objectContaining({ export_reports: false }),
+        seller: expect.objectContaining({ edit_sales_price: false }),
       }),
     }))
     expect(setPageBusy).toHaveBeenCalledWith(true)
