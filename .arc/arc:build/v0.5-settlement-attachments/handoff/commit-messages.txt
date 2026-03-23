@@ -1,0 +1,2 @@
+feat(settlement): add voucher attachments for receipt and payment
+test(settlement): cover attachment flow in unit and e2e checks

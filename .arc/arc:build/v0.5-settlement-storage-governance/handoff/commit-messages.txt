@@ -1,0 +1,2 @@
+feat(settlement): add local voucher cleanup and capacity limits
+test(settlement): cover orphan cleanup and storage limit checks

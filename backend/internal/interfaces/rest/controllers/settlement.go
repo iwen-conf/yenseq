@@ -104,6 +104,7 @@ func registerSettlementTx(ctx *gin.Context, fn func(context.Context, setUC.Regis
 		AmountCents int64      `json:"amount_cents"`
 		OccurredAt  *time.Time `json:"occurred_at"`
 		Remark      string     `json:"remark"`
+		Attachments []string   `json:"attachments"`
 	}
 	var b body
 	if err := ctx.ShouldBindJSON(&b); err != nil {
@@ -115,6 +116,7 @@ func registerSettlementTx(ctx *gin.Context, fn func(context.Context, setUC.Regis
 		AmountCents:    b.AmountCents,
 		OccurredAt:     b.OccurredAt,
 		Remark:         b.Remark,
+		Attachments:    b.Attachments,
 		CreatedBy:      userID,
 		IdempotencyKey: strings.TrimSpace(ctx.GetHeader("Idempotency-Key")),
 	})

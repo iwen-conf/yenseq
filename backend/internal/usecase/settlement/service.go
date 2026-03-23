@@ -102,6 +102,7 @@ func (s *Service) registerTx(ctx context.Context, direction, auditAction string,
 			AmountCents:    p.AmountCents,
 			OccurredAt:     p.OccurredAt,
 			Remark:         p.Remark,
+			Attachments:    p.Attachments,
 			CreatedBy:      p.CreatedBy,
 			IdempotencyKey: p.IdempotencyKey,
 		})
@@ -114,6 +115,7 @@ func (s *Service) registerTx(ctx context.Context, direction, auditAction string,
 			"transaction_direction":    txRecord.Direction,
 			"amount_cents":             txRecord.AmountCents,
 			"amount_outstanding_cents": ledger.AmountOutstandingCents,
+			"attachment_count":         len(txRecord.Attachments),
 			"status":                   ledger.Status,
 		})
 	})

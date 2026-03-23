@@ -100,6 +100,7 @@ type ApplyTransactionParams struct {
 	AmountCents    int64
 	OccurredAt     *time.Time
 	Remark         string
+	Attachments    []string
 	CreatedBy      string
 	IdempotencyKey string
 }
@@ -144,7 +145,9 @@ func ApplyTransaction(tx *gorm.DB, p ApplyTransactionParams) (*entities.Settleme
 		idempotencyKey,
 	).First(&existingTx).Error
 	if err == nil {
-		if existingTx.AmountCents != p.AmountCents || strings.TrimSpace(existingTx.Remark) != strings.TrimSpace(p.Remark) {
+		if existingTx.AmountCents != p.AmountCents ||
+			strings.TrimSpace(existingTx.Remark) != strings.TrimSpace(p.Remark) ||
+			!attachmentRefsEqual(existingTx.Attachments, p.Attachments) {
 			return nil, nil, errors.New("IDEMPOTENCY_KEY_REUSED")
 		}
 		return &ledger, &existingTx, nil
@@ -163,6 +166,7 @@ func ApplyTransaction(tx *gorm.DB, p ApplyTransactionParams) (*entities.Settleme
 	if p.OccurredAt != nil && !p.OccurredAt.IsZero() {
 		occurredAt = p.OccurredAt.UTC()
 	}
+	attachments := normalizeAttachmentRefs(p.Attachments)
 	txRecord := &entities.SettlementTransaction{
 		ID:             uuid.NewString(),
 		LedgerID:       ledger.ID,
@@ -171,6 +175,7 @@ func ApplyTransaction(tx *gorm.DB, p ApplyTransactionParams) (*entities.Settleme
 		AmountCents:    p.AmountCents,
 		OccurredAt:     occurredAt,
 		Remark:         strings.TrimSpace(p.Remark),
+		Attachments:    attachments,
 		CreatedBy:      strings.TrimSpace(p.CreatedBy),
 		CreatedAt:      time.Now().UTC(),
 	}
@@ -183,7 +188,9 @@ func ApplyTransaction(tx *gorm.DB, p ApplyTransactionParams) (*entities.Settleme
 				expectedTxDirection,
 				idempotencyKey,
 			).First(&duplicated).Error; lookupErr == nil {
-				if duplicated.AmountCents != p.AmountCents || strings.TrimSpace(duplicated.Remark) != strings.TrimSpace(p.Remark) {
+				if duplicated.AmountCents != p.AmountCents ||
+					strings.TrimSpace(duplicated.Remark) != strings.TrimSpace(p.Remark) ||
+					!attachmentRefsEqual(duplicated.Attachments, p.Attachments) {
 					return nil, nil, errors.New("IDEMPOTENCY_KEY_REUSED")
 				}
 				return &ledger, &duplicated, nil
@@ -217,6 +224,43 @@ func stringPtr(value string) *string {
 	}
 	v := value
 	return &v
+}
+
+func normalizeAttachmentRefs(items []string) entities.StringList {
+	if len(items) == 0 {
+		return nil
+	}
+	result := make(entities.StringList, 0, len(items))
+	seen := make(map[string]struct{}, len(items))
+	for _, item := range items {
+		trimmed := strings.TrimSpace(item)
+		if trimmed == "" {
+			continue
+		}
+		if _, ok := seen[trimmed]; ok {
+			continue
+		}
+		seen[trimmed] = struct{}{}
+		result = append(result, trimmed)
+	}
+	if len(result) == 0 {
+		return nil
+	}
+	return result
+}
+
+func attachmentRefsEqual(current entities.StringList, incoming []string) bool {
+	left := normalizeAttachmentRefs([]string(current))
+	right := normalizeAttachmentRefs(incoming)
+	if len(left) != len(right) {
+		return false
+	}
+	for i := range left {
+		if left[i] != right[i] {
+			return false
+		}
+	}
+	return true
 }
 
 func isUniqueConstraintError(err error) bool {

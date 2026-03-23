@@ -34,6 +34,7 @@ type RegisterTxParams struct {
 	AmountCents    int64
 	OccurredAt     *time.Time
 	Remark         string
+	Attachments    []string
 	CreatedBy      string
 	IdempotencyKey string
 }

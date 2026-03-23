@@ -13,6 +13,7 @@ func RegisterSettlementRoutes(r *gin.RouterGroup, c *controllers.Controllers) {
 	reader.GET("/payables", c.ListPayables)
 	reader.GET("/ledgers/:id", c.GetSettlementLedger)
 	reader.GET("/transactions", c.ListSettlementTransactions)
+	reader.GET("/attachments/:file_name", c.DownloadSettlementAttachment)
 	reader.GET("/reconciliations/customers", c.ListCustomerReconciliation)
 	reader.GET("/reconciliations/customers/export", c.ExportCustomerReconciliation)
 	reader.GET("/reconciliations/suppliers", c.ListSupplierReconciliation)
@@ -20,6 +21,7 @@ func RegisterSettlementRoutes(r *gin.RouterGroup, c *controllers.Controllers) {
 
 	writer := r.Group("")
 	writer.Use(middlewares.RequireRoles("owner", "admin"))
+	writer.POST("/attachments", c.UploadSettlementAttachment)
 	writer.POST("/receivables/:id/receipts", c.RegisterReceipt)
 	writer.POST("/payables/:id/payments", c.RegisterPayment)
 }

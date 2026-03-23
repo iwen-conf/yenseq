@@ -64,6 +64,7 @@ func TestApplyTransactionIsIdempotent(t *testing.T) {
 		Direction:      SettlementTxDirectionReceipt,
 		AmountCents:    3000,
 		Remark:         "first receipt",
+		Attachments:    []string{"回单A", "https://example.com/receipt-a"},
 		CreatedBy:      "admin",
 		IdempotencyKey: "receipt-001",
 	})
@@ -75,6 +76,7 @@ func TestApplyTransactionIsIdempotent(t *testing.T) {
 		Direction:      SettlementTxDirectionReceipt,
 		AmountCents:    3000,
 		Remark:         "first receipt",
+		Attachments:    []string{"回单A", "https://example.com/receipt-a"},
 		CreatedBy:      "admin",
 		IdempotencyKey: "receipt-001",
 	})
@@ -87,6 +89,9 @@ func TestApplyTransactionIsIdempotent(t *testing.T) {
 	}
 	if firstLedger.AmountOutstandingCents != 7000 || secondLedger.AmountOutstandingCents != 7000 {
 		t.Fatalf("expected outstanding 7000, got %d and %d", firstLedger.AmountOutstandingCents, secondLedger.AmountOutstandingCents)
+	}
+	if len(firstTx.Attachments) != 2 || firstTx.Attachments[0] != "回单A" {
+		t.Fatalf("expected attachments to persist, got %+v", firstTx.Attachments)
 	}
 
 	var count int64
@@ -122,6 +127,38 @@ func TestApplyTransactionRejectsIdempotencyReuseWithDifferentPayload(t *testing.
 		Remark:         "changed amount",
 		CreatedBy:      "admin",
 		IdempotencyKey: "receipt-002",
+	})
+	if err == nil || err.Error() != "IDEMPOTENCY_KEY_REUSED" {
+		t.Fatalf("expected IDEMPOTENCY_KEY_REUSED, got %v", err)
+	}
+}
+
+func TestApplyTransactionRejectsIdempotencyReuseWithDifferentAttachments(t *testing.T) {
+	t.Parallel()
+
+	db := openSettlementTestDB(t)
+	ledger := createTestLedger(t, db, 10000)
+
+	if _, _, err := ApplyTransaction(db, ApplyTransactionParams{
+		LedgerID:       ledger.ID,
+		Direction:      SettlementTxDirectionReceipt,
+		AmountCents:    3000,
+		Remark:         "first receipt",
+		Attachments:    []string{"回单A"},
+		CreatedBy:      "admin",
+		IdempotencyKey: "receipt-004",
+	}); err != nil {
+		t.Fatalf("seed apply: %v", err)
+	}
+
+	_, _, err := ApplyTransaction(db, ApplyTransactionParams{
+		LedgerID:       ledger.ID,
+		Direction:      SettlementTxDirectionReceipt,
+		AmountCents:    3000,
+		Remark:         "first receipt",
+		Attachments:    []string{"回单B"},
+		CreatedBy:      "admin",
+		IdempotencyKey: "receipt-004",
 	})
 	if err == nil || err.Error() != "IDEMPOTENCY_KEY_REUSED" {
 		t.Fatalf("expected IDEMPOTENCY_KEY_REUSED, got %v", err)

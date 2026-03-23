@@ -1,0 +1,213 @@
+package controllers
+
+import (
+	"bytes"
+	"encoding/json"
+	"mime/multipart"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/gin-gonic/gin"
+	"gorm.io/gorm"
+)
+
+func newSettlementAttachmentController(db *gorm.DB, uploadDir string) *Controllers {
+	ctrl := newSettlementController(db)
+	ctrl.uploadDir = uploadDir
+	return ctrl
+}
+
+func TestUploadAndDownloadSettlementAttachment(t *testing.T) {
+	t.Parallel()
+
+	gin.SetMode(gin.TestMode)
+	db := openControllerTestDB(t)
+	ctrl := newSettlementAttachmentController(db, t.TempDir())
+
+	var body bytes.Buffer
+	writer := multipart.NewWriter(&body)
+	part, err := writer.CreateFormFile("file", "receipt-proof.pdf")
+	if err != nil {
+		t.Fatalf("create form file: %v", err)
+	}
+	if _, err := part.Write([]byte("fake-pdf-content")); err != nil {
+		t.Fatalf("write file content: %v", err)
+	}
+	if err := writer.Close(); err != nil {
+		t.Fatalf("close writer: %v", err)
+	}
+
+	router := gin.New()
+	router.POST("/api/v1/settlements/attachments", ctrl.UploadSettlementAttachment)
+	router.GET("/api/v1/settlements/attachments/:file_name", ctrl.DownloadSettlementAttachment)
+
+	uploadReq := httptest.NewRequest(http.MethodPost, "/api/v1/settlements/attachments", &body)
+	uploadReq.Header.Set("Content-Type", writer.FormDataContentType())
+	uploadResp := httptest.NewRecorder()
+	router.ServeHTTP(uploadResp, uploadReq)
+
+	if uploadResp.Code != http.StatusOK {
+		t.Fatalf("expected 200, got %d, body=%s", uploadResp.Code, uploadResp.Body.String())
+	}
+
+	var payload struct {
+		Data struct {
+			URL  string `json:"url"`
+			Name string `json:"name"`
+			Size int64  `json:"size"`
+		} `json:"data"`
+	}
+	if err := json.Unmarshal(uploadResp.Body.Bytes(), &payload); err != nil {
+		t.Fatalf("decode upload response: %v", err)
+	}
+	if payload.Data.Name != "receipt-proof.pdf" || !strings.Contains(payload.Data.URL, "/api/v1/settlements/attachments/") {
+		t.Fatalf("unexpected upload payload: %+v", payload.Data)
+	}
+
+	downloadReq := httptest.NewRequest(http.MethodGet, payload.Data.URL, nil)
+	downloadResp := httptest.NewRecorder()
+	router.ServeHTTP(downloadResp, downloadReq)
+
+	if downloadResp.Code != http.StatusOK {
+		t.Fatalf("expected 200, got %d, body=%s", downloadResp.Code, downloadResp.Body.String())
+	}
+	if got := downloadResp.Header().Get("Content-Disposition"); !strings.Contains(got, "receipt-proof.pdf") {
+		t.Fatalf("unexpected content disposition: %s", got)
+	}
+	if got := downloadResp.Body.String(); got != "fake-pdf-content" {
+		t.Fatalf("unexpected download body: %s", got)
+	}
+}
+
+func TestUploadSettlementAttachmentRejectsUnsupportedType(t *testing.T) {
+	t.Parallel()
+
+	gin.SetMode(gin.TestMode)
+	db := openControllerTestDB(t)
+	ctrl := newSettlementAttachmentController(db, t.TempDir())
+
+	var body bytes.Buffer
+	writer := multipart.NewWriter(&body)
+	part, err := writer.CreateFormFile("file", "proof.exe")
+	if err != nil {
+		t.Fatalf("create form file: %v", err)
+	}
+	if _, err := part.Write([]byte("fake")); err != nil {
+		t.Fatalf("write file content: %v", err)
+	}
+	if err := writer.Close(); err != nil {
+		t.Fatalf("close writer: %v", err)
+	}
+
+	router := gin.New()
+	router.POST("/api/v1/settlements/attachments", ctrl.UploadSettlementAttachment)
+
+	req := httptest.NewRequest(http.MethodPost, "/api/v1/settlements/attachments", &body)
+	req.Header.Set("Content-Type", writer.FormDataContentType())
+	resp := httptest.NewRecorder()
+	router.ServeHTTP(resp, req)
+
+	if resp.Code != http.StatusBadRequest {
+		t.Fatalf("expected 400, got %d, body=%s", resp.Code, resp.Body.String())
+	}
+}
+
+func TestUploadSettlementAttachmentCleansExpiredOrphansBeforeCapacityCheck(t *testing.T) {
+	t.Parallel()
+
+	gin.SetMode(gin.TestMode)
+	db := openControllerTestDB(t)
+	ctrl := newSettlementAttachmentController(db, t.TempDir())
+	ctrl.uploadMaxBytes = 20
+	ctrl.uploadOrphanTTL = time.Hour
+
+	targetDir := ctrl.settlementAttachmentDir()
+	if err := os.MkdirAll(targetDir, 0o755); err != nil {
+		t.Fatalf("mkdir target dir: %v", err)
+	}
+	orphanPath := filepath.Join(targetDir, "voucher-orphan.pdf")
+	if err := os.WriteFile(orphanPath, []byte("old-orphan-file"), 0o644); err != nil {
+		t.Fatalf("write orphan file: %v", err)
+	}
+	oldTime := time.Now().Add(-2 * time.Hour)
+	if err := os.Chtimes(orphanPath, oldTime, oldTime); err != nil {
+		t.Fatalf("set orphan time: %v", err)
+	}
+
+	var body bytes.Buffer
+	writer := multipart.NewWriter(&body)
+	part, err := writer.CreateFormFile("file", "fresh-proof.pdf")
+	if err != nil {
+		t.Fatalf("create form file: %v", err)
+	}
+	if _, err := part.Write([]byte("fresh-proof-file")); err != nil {
+		t.Fatalf("write file content: %v", err)
+	}
+	if err := writer.Close(); err != nil {
+		t.Fatalf("close writer: %v", err)
+	}
+
+	router := gin.New()
+	router.POST("/api/v1/settlements/attachments", ctrl.UploadSettlementAttachment)
+
+	req := httptest.NewRequest(http.MethodPost, "/api/v1/settlements/attachments", &body)
+	req.Header.Set("Content-Type", writer.FormDataContentType())
+	resp := httptest.NewRecorder()
+	router.ServeHTTP(resp, req)
+
+	if resp.Code != http.StatusOK {
+		t.Fatalf("expected 200, got %d, body=%s", resp.Code, resp.Body.String())
+	}
+	if _, err := os.Stat(orphanPath); !os.IsNotExist(err) {
+		t.Fatalf("expected orphan file removed, stat err=%v", err)
+	}
+}
+
+func TestUploadSettlementAttachmentRejectsWhenStorageLimitExceeded(t *testing.T) {
+	t.Parallel()
+
+	gin.SetMode(gin.TestMode)
+	db := openControllerTestDB(t)
+	ctrl := newSettlementAttachmentController(db, t.TempDir())
+	ctrl.uploadMaxBytes = 20
+	ctrl.uploadOrphanTTL = 24 * time.Hour
+
+	targetDir := ctrl.settlementAttachmentDir()
+	if err := os.MkdirAll(targetDir, 0o755); err != nil {
+		t.Fatalf("mkdir target dir: %v", err)
+	}
+	recentPath := filepath.Join(targetDir, "voucher-recent.pdf")
+	if err := os.WriteFile(recentPath, []byte("recent-proof-file"), 0o644); err != nil {
+		t.Fatalf("write recent file: %v", err)
+	}
+
+	var body bytes.Buffer
+	writer := multipart.NewWriter(&body)
+	part, err := writer.CreateFormFile("file", "next-proof.pdf")
+	if err != nil {
+		t.Fatalf("create form file: %v", err)
+	}
+	if _, err := part.Write([]byte("next-proof-file")); err != nil {
+		t.Fatalf("write file content: %v", err)
+	}
+	if err := writer.Close(); err != nil {
+		t.Fatalf("close writer: %v", err)
+	}
+
+	router := gin.New()
+	router.POST("/api/v1/settlements/attachments", ctrl.UploadSettlementAttachment)
+
+	req := httptest.NewRequest(http.MethodPost, "/api/v1/settlements/attachments", &body)
+	req.Header.Set("Content-Type", writer.FormDataContentType())
+	resp := httptest.NewRecorder()
+	router.ServeHTTP(resp, req)
+
+	if resp.Code != http.StatusConflict {
+		t.Fatalf("expected 409, got %d, body=%s", resp.Code, resp.Body.String())
+	}
+}
