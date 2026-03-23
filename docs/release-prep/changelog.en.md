@@ -9,7 +9,10 @@
 - Added Excel detail export for purchase, sales, return, count, and adjustment documents
 - Added browser print-preview templates for purchase, sales, returns, counts, and adjustments
 - Added product, supplier, and customer import from `.csv` and `.xlsx` files in master data
+- Added downloadable import templates for product, supplier, and customer master data
+- Added member invite form for creating local accounts with temporary passwords
 - Added account activate / deactivate controls in team management, blocking inactive logins
+- Added audit coverage for member creation, role changes, and account status changes
 - Added reverse inventory and reverse ledger handling for return documents
 - Upgraded inventory pages to show both stock summary and movement history
 - Added a dashboard with business trends, alerts, hot products, and recent documents
