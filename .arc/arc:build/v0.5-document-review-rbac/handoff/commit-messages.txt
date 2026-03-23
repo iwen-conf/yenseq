@@ -1,0 +1,2 @@
+feat(auth): enforce dynamic review permissions in document services
+test(auth): cover forbidden approval beyond route middleware

@@ -7,7 +7,7 @@ import (
 )
 
 type Contract interface {
-	ListUsers(ctx context.Context, limit int, keyword string) ([]entities.User, error)
+	ListUsers(ctx context.Context, actorRole string, limit int, keyword string) ([]entities.User, error)
 	CreateUser(ctx context.Context, actorID, actorRole string, p CreateUserParams) (*entities.User, error)
 	UpdateUserRole(ctx context.Context, actorID, actorRole, targetID, nextRole string) (*entities.User, error)
 	UpdateUserStatus(ctx context.Context, actorID, actorRole, targetID, nextStatus string) (*entities.User, error)

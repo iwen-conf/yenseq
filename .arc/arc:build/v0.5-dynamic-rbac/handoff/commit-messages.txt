@@ -1,0 +1,2 @@
+feat(auth): enforce admin console permissions on backend routes
+test(auth): cover dynamic export denial for auditor role

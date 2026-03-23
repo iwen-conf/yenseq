@@ -1,0 +1,10 @@
+{
+  "status": "pass",
+  "verified_at": "2026-03-23T17:56:00+08:00",
+  "checks": [
+    "shared-permission-model",
+    "purchase-sales-default-price-fallback",
+    "frontend-console-and-form-lock",
+    "targeted-tests-and-make-verify"
+  ]
+}

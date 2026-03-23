@@ -1,0 +1,2 @@
+feat(auth): split create submit permissions by business domain
+test(auth): cover purchase sales inventory permission domains end to end

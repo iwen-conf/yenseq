@@ -1,0 +1,1 @@
+feat(rbac): add purchase and sales price edit permissions

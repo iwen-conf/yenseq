@@ -26,11 +26,23 @@ func (s *Service) CreateDraft(ctx context.Context, p CreateDraftParams) (*entiti
 	if s.db == nil {
 		return nil, errors.New("nil db")
 	}
+	if err := shared.EnsureContextAdminConsolePermission(ctx, s.db, shared.PermissionCreateSalesOutbound, "owner", "admin", "seller"); err != nil {
+		return nil, err
+	}
 	if strings.TrimSpace(p.CustomerName) == "" {
 		return nil, errors.New("CUSTOMER_REQUIRED")
 	}
 	if len(p.Lines) == 0 {
 		return nil, errors.New("LINES_REQUIRED")
+	}
+	role := shared.ActorRoleFromContext(ctx)
+	var settings *shared.AdminConsoleSettings
+	if role != "" {
+		loaded, err := shared.LoadAdminConsoleSettings(ctx, s.db)
+		if err != nil {
+			return nil, err
+		}
+		settings = loaded
 	}
 	for _, ln := range p.Lines {
 		if strings.TrimSpace(ln.ProductName) == "" {
@@ -83,7 +95,11 @@ func (s *Service) CreateDraft(ctx context.Context, p CreateDraftParams) (*entiti
 			if err != nil {
 				return err
 			}
-			tax := shared.CalculateTaxSummary(ln.Qty, ln.UnitPriceCents, product.TaxMode, product.DefaultTaxRateBps)
+			unitPriceCents, err := shared.ResolveDocumentUnitPrice(settings, role, shared.PermissionEditSalesPrice, ln.UnitPriceCents, product.DefaultSalePriceCents)
+			if err != nil {
+				return err
+			}
+			tax := shared.CalculateTaxSummary(ln.Qty, unitPriceCents, product.TaxMode, product.DefaultTaxRateBps)
 			amountExclTaxCents += tax.LineSubtotalCents
 			amountTaxCents += tax.LineTaxCents
 			lines = append(lines, entities.SalesOutboundLine{
@@ -92,7 +108,7 @@ func (s *Service) CreateDraft(ctx context.Context, p CreateDraftParams) (*entiti
 				ProductID:            product.ID,
 				ProductName:          product.Name,
 				Qty:                  ln.Qty,
-				UnitPriceCents:       ln.UnitPriceCents,
+				UnitPriceCents:       unitPriceCents,
 				UnitCostCents:        0,
 				TaxMode:              tax.TaxMode,
 				TaxRateBps:           tax.TaxRateBps,
@@ -127,15 +143,21 @@ func (s *Service) CreateDraft(ctx context.Context, p CreateDraftParams) (*entiti
 }
 
 func (s *Service) Submit(ctx context.Context, documentID, actorID string) (*entities.SalesOutbound, error) {
+	if err := shared.EnsureContextAdminConsolePermission(ctx, s.db, shared.PermissionSubmitSalesOutbound, "owner", "admin", "seller"); err != nil {
+		return nil, err
+	}
 	return s.transition(ctx, documentID, actorID, shared.DocStatusDraft, shared.DocStatusPendingReview, "sales_outbound.submitted", func(doc *entities.SalesOutbound) {
 		doc.SubmittedBy = actorID
 		doc.SubmittedAt = time.Now().UTC()
 	})
 }
 
-func (s *Service) Approve(ctx context.Context, documentID, actorID string) (*entities.SalesOutbound, error) {
+func (s *Service) Approve(ctx context.Context, documentID, actorID, actorRole string) (*entities.SalesOutbound, error) {
 	if s.db == nil {
 		return nil, errors.New("nil db")
+	}
+	if err := shared.EnsureAdminConsolePermission(ctx, s.db, actorRole, shared.PermissionReviewSalesOutbound, "owner", "admin"); err != nil {
+		return nil, err
 	}
 	var doc entities.SalesOutbound
 	err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
@@ -234,9 +256,12 @@ func (s *Service) Approve(ctx context.Context, documentID, actorID string) (*ent
 	return &doc, nil
 }
 
-func (s *Service) Cancel(ctx context.Context, documentID, actorID string) (*entities.SalesOutbound, error) {
+func (s *Service) Cancel(ctx context.Context, documentID, actorID, actorRole string) (*entities.SalesOutbound, error) {
 	if s.db == nil {
 		return nil, errors.New("nil db")
+	}
+	if err := shared.EnsureAdminConsolePermission(ctx, s.db, actorRole, shared.PermissionCancelSalesOutbound, "owner", "admin"); err != nil {
+		return nil, err
 	}
 	var doc entities.SalesOutbound
 	err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {

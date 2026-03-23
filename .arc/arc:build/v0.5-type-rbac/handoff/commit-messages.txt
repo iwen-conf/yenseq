@@ -1,0 +1,2 @@
+feat(auth): split create submit permissions by document type
+test(auth): cover type-level permission compatibility and ui gating

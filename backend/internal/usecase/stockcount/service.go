@@ -21,6 +21,9 @@ type Service struct {
 func NewService(db *gorm.DB) Contract { return &Service{db: db} }
 
 func (s *Service) CreateDraft(ctx context.Context, p CreateDraftParams) (*entities.StockCount, error) {
+	if err := shared.EnsureContextAdminConsolePermission(ctx, s.db, shared.PermissionCreateStockCount, "owner", "admin", "warehouse_clerk"); err != nil {
+		return nil, err
+	}
 	if len(p.Lines) == 0 {
 		return nil, errors.New("LINES_REQUIRED")
 	}
@@ -86,13 +89,19 @@ func (s *Service) CreateDraft(ctx context.Context, p CreateDraftParams) (*entiti
 }
 
 func (s *Service) Submit(ctx context.Context, documentID, actorID string) (*entities.StockCount, error) {
+	if err := shared.EnsureContextAdminConsolePermission(ctx, s.db, shared.PermissionSubmitStockCount, "owner", "admin", "warehouse_clerk"); err != nil {
+		return nil, err
+	}
 	return s.transition(ctx, documentID, actorID, shared.DocStatusDraft, shared.DocStatusPendingReview, "stock_count.submitted", func(doc *entities.StockCount) {
 		doc.SubmittedBy = actorID
 		doc.SubmittedAt = time.Now().UTC()
 	})
 }
 
-func (s *Service) Approve(ctx context.Context, documentID, actorID string) (*entities.StockCount, error) {
+func (s *Service) Approve(ctx context.Context, documentID, actorID, actorRole string) (*entities.StockCount, error) {
+	if err := shared.EnsureAdminConsolePermission(ctx, s.db, actorRole, shared.PermissionReviewStockCount, "owner", "admin"); err != nil {
+		return nil, err
+	}
 	var doc entities.StockCount
 	err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		if err := tx.Preload("Lines").First(&doc, "id = ?", documentID).Error; err != nil {
@@ -155,9 +164,12 @@ func (s *Service) Approve(ctx context.Context, documentID, actorID string) (*ent
 	return &doc, nil
 }
 
-func (s *Service) Cancel(ctx context.Context, documentID, actorID string) (*entities.StockCount, error) {
+func (s *Service) Cancel(ctx context.Context, documentID, actorID, actorRole string) (*entities.StockCount, error) {
 	if s.db == nil {
 		return nil, errors.New("nil db")
+	}
+	if err := shared.EnsureAdminConsolePermission(ctx, s.db, actorRole, shared.PermissionCancelStockCount, "owner", "admin"); err != nil {
+		return nil, err
 	}
 	var doc entities.StockCount
 	err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {

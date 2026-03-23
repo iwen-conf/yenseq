@@ -3,21 +3,29 @@ package routes
 import (
 	"cloudpsi-backend/internal/interfaces/rest/controllers"
 	"cloudpsi-backend/internal/interfaces/rest/middlewares"
+	"cloudpsi-backend/internal/usecase/shared"
 	"github.com/gin-gonic/gin"
+	"gorm.io/gorm"
 )
 
-func RegisterPurchaseReturnRoutes(r *gin.RouterGroup, c *controllers.Controllers) {
+func RegisterPurchaseReturnRoutes(r *gin.RouterGroup, c *controllers.Controllers, db *gorm.DB) {
 	writer := r.Group("")
-	writer.Use(middlewares.RequireRoles("owner", "admin", "buyer", "warehouse_clerk"))
+	writer.Use(middlewares.RequireConsolePermission(db, shared.PermissionCreatePurchaseReturn, "owner", "admin", "buyer", "warehouse_clerk"))
 	writer.POST("", c.CreatePurchaseReturn)
-	writer.POST("/:id/submit", c.SubmitPurchaseReturn)
+
+	submitter := r.Group("")
+	submitter.Use(middlewares.RequireConsolePermission(db, shared.PermissionSubmitPurchaseReturn, "owner", "admin", "buyer", "warehouse_clerk"))
+	submitter.POST("/:id/submit", c.SubmitPurchaseReturn)
 
 	reviewer := r.Group("")
-	reviewer.Use(middlewares.RequireRoles("owner", "admin"))
+	reviewer.Use(middlewares.RequireConsolePermission(db, shared.PermissionReviewPurchaseReturn, "owner", "admin"))
 	reviewer.POST("/:id/approve", c.ApprovePurchaseReturn)
-	reviewer.POST("/:id/cancel", c.CancelPurchaseReturn)
+
+	canceler := r.Group("")
+	canceler.Use(middlewares.RequireConsolePermission(db, shared.PermissionCancelPurchaseReturn, "owner", "admin"))
+	canceler.POST("/:id/cancel", c.CancelPurchaseReturn)
 
 	r.GET("", c.ListPurchaseReturns)
 	r.GET("/:id", c.GetPurchaseReturn)
-	r.GET("/:id/export", c.ExportPurchaseReturn)
+	r.GET("/:id/export", middlewares.RequireConsolePermission(db, shared.PermissionExportReports, "owner", "admin", "auditor"), c.ExportPurchaseReturn)
 }

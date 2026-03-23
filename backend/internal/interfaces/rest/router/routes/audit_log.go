@@ -3,11 +3,13 @@ package routes
 import (
 	"cloudpsi-backend/internal/interfaces/rest/controllers"
 	"cloudpsi-backend/internal/interfaces/rest/middlewares"
+	"cloudpsi-backend/internal/usecase/shared"
 	"github.com/gin-gonic/gin"
+	"gorm.io/gorm"
 )
 
-func RegisterAuditLogRoutes(r *gin.RouterGroup, c *controllers.Controllers) {
+func RegisterAuditLogRoutes(r *gin.RouterGroup, c *controllers.Controllers, db *gorm.DB) {
 	readable := r.Group("")
-	readable.Use(middlewares.RequireRoles("owner", "admin", "auditor"))
+	readable.Use(middlewares.RequireConsolePermission(db, shared.PermissionViewAudit, "owner", "admin", "auditor"))
 	readable.GET("/audit-logs", c.ListAuditLogs)
 }

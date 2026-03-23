@@ -42,9 +42,14 @@ func (s *Service) WithDB(db *gorm.DB) *Service {
 	return s
 }
 
-func (s *Service) ListUsers(ctx context.Context, limit int, keyword string) ([]entities.User, error) {
+func (s *Service) ListUsers(ctx context.Context, actorRole string, limit int, keyword string) ([]entities.User, error) {
 	if s.users == nil {
 		return nil, errors.New("nil users repo")
+	}
+	if s.db != nil {
+		if err := shared.EnsureAdminConsolePermission(ctx, s.db, actorRole, shared.PermissionManageUsers, "owner", "admin"); err != nil {
+			return nil, err
+		}
 	}
 	return s.users.List(ctx, limit, keyword)
 }
@@ -52,6 +57,11 @@ func (s *Service) ListUsers(ctx context.Context, limit int, keyword string) ([]e
 func (s *Service) CreateUser(ctx context.Context, actorID, actorRole string, p CreateUserParams) (*entities.User, error) {
 	if s.users == nil {
 		return nil, errors.New("nil users repo")
+	}
+	if s.db != nil {
+		if err := shared.EnsureAdminConsolePermission(ctx, s.db, actorRole, shared.PermissionManageUsers, "owner", "admin"); err != nil {
+			return nil, err
+		}
 	}
 	email := normalizeUserEmail(p.Email)
 	nickname := strings.TrimSpace(p.Nickname)
@@ -130,6 +140,11 @@ func (s *Service) UpdateUserRole(ctx context.Context, actorID, actorRole, target
 	if s.users == nil {
 		return nil, errors.New("nil users repo")
 	}
+	if s.db != nil {
+		if err := shared.EnsureAdminConsolePermission(ctx, s.db, actorRole, shared.PermissionManageUsers, "owner", "admin"); err != nil {
+			return nil, err
+		}
+	}
 	actorID = strings.TrimSpace(actorID)
 	actorRole = strings.TrimSpace(actorRole)
 	targetID = strings.TrimSpace(targetID)
@@ -202,6 +217,11 @@ func (s *Service) UpdateUserRole(ctx context.Context, actorID, actorRole, target
 func (s *Service) UpdateUserStatus(ctx context.Context, actorID, actorRole, targetID, nextStatus string) (*entities.User, error) {
 	if s.users == nil {
 		return nil, errors.New("nil users repo")
+	}
+	if s.db != nil {
+		if err := shared.EnsureAdminConsolePermission(ctx, s.db, actorRole, shared.PermissionManageUsers, "owner", "admin"); err != nil {
+			return nil, err
+		}
 	}
 	actorID = strings.TrimSpace(actorID)
 	actorRole = strings.TrimSpace(actorRole)
@@ -276,6 +296,11 @@ func (s *Service) UpdateUserStatus(ctx context.Context, actorID, actorRole, targ
 func (s *Service) ResetUserPassword(ctx context.Context, actorID, actorRole, targetID, nextPassword string) (*entities.User, error) {
 	if s.users == nil {
 		return nil, errors.New("nil users repo")
+	}
+	if s.db != nil {
+		if err := shared.EnsureAdminConsolePermission(ctx, s.db, actorRole, shared.PermissionManageUsers, "owner", "admin"); err != nil {
+			return nil, err
+		}
 	}
 	targetID = strings.TrimSpace(targetID)
 	actorRole = strings.TrimSpace(actorRole)

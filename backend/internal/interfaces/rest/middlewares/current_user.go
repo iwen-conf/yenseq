@@ -5,7 +5,9 @@ import (
 
 	"cloudpsi-backend/internal/domain/repositories"
 	"cloudpsi-backend/internal/interfaces/rest/dto/responses"
+	"cloudpsi-backend/internal/usecase/shared"
 	"github.com/gin-gonic/gin"
+	"gorm.io/gorm"
 )
 
 func LoadCurrentUser(users repositories.UserRepository) gin.HandlerFunc {
@@ -56,6 +58,23 @@ func RequireRoles(roles ...string) gin.HandlerFunc {
 		}
 		if _, ok := allowed[role]; !ok {
 			responses.Forbidden(c, "FORBIDDEN", "当前账号没有执行该操作的权限")
+			c.Abort()
+			return
+		}
+		c.Next()
+	}
+}
+
+func RequireConsolePermission(db *gorm.DB, capability string, roles ...string) gin.HandlerFunc {
+	return func(c *gin.Context) {
+		role := strings.TrimSpace(c.GetString("user_role"))
+		if err := shared.EnsureAdminConsolePermission(c.Request.Context(), db, role, capability, roles...); err != nil {
+			if err.Error() == "ROLE_REQUIRED" || err.Error() == "FORBIDDEN" {
+				responses.Forbidden(c, err.Error(), "当前账号没有执行该操作的权限")
+				c.Abort()
+				return
+			}
+			responses.InternalServerError(c, "INTERNAL_SERVER_ERROR", "服务器内部错误")
 			c.Abort()
 			return
 		}

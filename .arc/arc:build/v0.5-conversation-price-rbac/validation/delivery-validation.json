@@ -1,0 +1,10 @@
+{
+  "status": "pass",
+  "verified_at": "2026-03-23T18:15:00+08:00",
+  "checks": [
+    "conversation-sendmessage-role-context",
+    "chat-draft-price-normalization",
+    "chat-success-without-audit-forbidden-noise",
+    "make-verify"
+  ]
+}

@@ -1,0 +1,2 @@
+feat(auth): split review cancel permissions by document type
+test(auth): verify type-level lifecycle permission compatibility

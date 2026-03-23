@@ -10,8 +10,8 @@ import (
 type Contract interface {
 	CreateDraft(ctx context.Context, p CreateDraftParams) (*entities.PurchaseReturn, error)
 	Submit(ctx context.Context, documentID, actorID string) (*entities.PurchaseReturn, error)
-	Approve(ctx context.Context, documentID, actorID string) (*entities.PurchaseReturn, error)
-	Cancel(ctx context.Context, documentID, actorID string) (*entities.PurchaseReturn, error)
+	Approve(ctx context.Context, documentID, actorID, actorRole string) (*entities.PurchaseReturn, error)
+	Cancel(ctx context.Context, documentID, actorID, actorRole string) (*entities.PurchaseReturn, error)
 	Get(ctx context.Context, id string) (*entities.PurchaseReturn, error)
 	List(ctx context.Context, status string, limit int) ([]entities.PurchaseReturn, error)
 }

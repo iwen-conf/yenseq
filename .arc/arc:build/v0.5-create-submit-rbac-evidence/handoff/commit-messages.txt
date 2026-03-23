@@ -1,0 +1,2 @@
+test(auth): add end-to-end evidence for create submit cancel separation
+docs(rbac): record permission split proof coverage

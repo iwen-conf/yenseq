@@ -1,0 +1,2 @@
+feat(auth): enforce dynamic permissions in critical services
+test(auth): cover forbidden service calls beyond route middleware

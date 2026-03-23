@@ -3,18 +3,20 @@ package routes
 import (
 	"cloudpsi-backend/internal/interfaces/rest/controllers"
 	"cloudpsi-backend/internal/interfaces/rest/middlewares"
+	"cloudpsi-backend/internal/usecase/shared"
 	"github.com/gin-gonic/gin"
+	"gorm.io/gorm"
 )
 
-func RegisterUserAdminRoutes(r *gin.RouterGroup, c *controllers.Controllers) {
+func RegisterUserAdminRoutes(r *gin.RouterGroup, c *controllers.Controllers, db *gorm.DB) {
 	r.GET("/me", c.GetCurrentUser)
 
 	reader := r.Group("/users")
-	reader.Use(middlewares.RequireRoles("owner", "admin"))
+	reader.Use(middlewares.RequireConsolePermission(db, shared.PermissionManageUsers, "owner", "admin"))
 	reader.GET("", c.ListUsers)
 
 	writer := r.Group("/users")
-	writer.Use(middlewares.RequireRoles("owner", "admin"))
+	writer.Use(middlewares.RequireConsolePermission(db, shared.PermissionManageUsers, "owner", "admin"))
 	writer.POST("", c.CreateUser)
 	writer.PATCH("/:id/role", c.UpdateUserRole)
 	writer.PATCH("/:id/status", c.UpdateUserStatus)

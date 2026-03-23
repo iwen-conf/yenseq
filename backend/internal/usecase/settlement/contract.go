@@ -36,6 +36,7 @@ type RegisterTxParams struct {
 	Remark         string
 	Attachments    []string
 	CreatedBy      string
+	ActorRole      string
 	IdempotencyKey string
 }
 
