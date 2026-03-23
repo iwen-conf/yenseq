@@ -4,9 +4,14 @@ import (
 	"context"
 	"errors"
 	"strings"
+	"time"
 
 	"cloudpsi-backend/internal/domain/entities"
 	"cloudpsi-backend/internal/domain/repositories"
+	"cloudpsi-backend/internal/usecase/shared"
+	"github.com/google/uuid"
+	"golang.org/x/crypto/bcrypt"
+	"gorm.io/gorm"
 )
 
 var allowedRoles = map[string]struct{}{
@@ -25,10 +30,16 @@ var allowedStatuses = map[string]struct{}{
 
 type Service struct {
 	users repositories.UserRepository
+	db    *gorm.DB
 }
 
 func NewService(users repositories.UserRepository) Contract {
 	return &Service{users: users}
+}
+
+func (s *Service) WithDB(db *gorm.DB) *Service {
+	s.db = db
+	return s
 }
 
 func (s *Service) ListUsers(ctx context.Context, limit int, keyword string) ([]entities.User, error) {
@@ -36,6 +47,83 @@ func (s *Service) ListUsers(ctx context.Context, limit int, keyword string) ([]e
 		return nil, errors.New("nil users repo")
 	}
 	return s.users.List(ctx, limit, keyword)
+}
+
+func (s *Service) CreateUser(ctx context.Context, actorID, actorRole string, p CreateUserParams) (*entities.User, error) {
+	if s.users == nil {
+		return nil, errors.New("nil users repo")
+	}
+	email := normalizeUserEmail(p.Email)
+	nickname := strings.TrimSpace(p.Nickname)
+	password := strings.TrimSpace(p.Password)
+	role := strings.TrimSpace(p.Role)
+	if email == "" {
+		return nil, errors.New("EMAIL_REQUIRED")
+	}
+	if !strings.Contains(email, "@") {
+		return nil, errors.New("INVALID_EMAIL")
+	}
+	if password == "" {
+		return nil, errors.New("PASSWORD_REQUIRED")
+	}
+	if len(password) < 8 {
+		return nil, errors.New("INVALID_PASSWORD")
+	}
+	if role == "" {
+		return nil, errors.New("ROLE_REQUIRED")
+	}
+	if _, ok := allowedRoles[role]; !ok {
+		return nil, errors.New("INVALID_ROLE")
+	}
+	if role == "owner" && strings.TrimSpace(actorRole) != "owner" {
+		return nil, errors.New("OWNER_ASSIGNMENT_FORBIDDEN")
+	}
+	if nickname == "" {
+		nickname = defaultUserNickname(email)
+	}
+	existing, err := s.users.GetByEmail(ctx, email)
+	if err != nil {
+		return nil, err
+	}
+	if existing != nil {
+		return nil, errors.New("EMAIL_EXISTS")
+	}
+	hash, err := bcrypt.GenerateFromPassword([]byte(password), bcrypt.DefaultCost)
+	if err != nil {
+		return nil, err
+	}
+	now := time.Now().UTC()
+	user := &entities.User{
+		ID:           uuid.NewString(),
+		Status:       "active",
+		Email:        email,
+		Nickname:     nickname,
+		Role:         role,
+		AuthProvider: "local",
+		PasswordHash: string(hash),
+		CreatedAt:    now,
+	}
+	if s.db != nil {
+		err = s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+			if err := tx.Create(user).Error; err != nil {
+				return err
+			}
+			return shared.WriteAuditLog(tx, "user.created", "User", user.ID, user.Email, actorID, map[string]any{
+				"email":    user.Email,
+				"nickname": user.Nickname,
+				"role":     user.Role,
+				"status":   user.Status,
+			})
+		})
+		if err != nil {
+			return nil, err
+		}
+		return user, nil
+	}
+	if err := s.users.Create(ctx, user); err != nil {
+		return nil, err
+	}
+	return user, nil
 }
 
 func (s *Service) UpdateUserRole(ctx context.Context, actorID, actorRole, targetID, nextRole string) (*entities.User, error) {
@@ -85,6 +173,23 @@ func (s *Service) UpdateUserRole(ctx context.Context, actorID, actorRole, target
 		}
 	}
 	if target.Role == nextRole {
+		return target, nil
+	}
+	if s.db != nil {
+		prevRole := target.Role
+		err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+			if err := tx.Model(&entities.User{}).Where("id = ?", target.ID).Update("role", nextRole).Error; err != nil {
+				return err
+			}
+			return shared.WriteAuditLog(tx, "user.role_updated", "User", target.ID, target.Email, actorID, map[string]any{
+				"from_role": prevRole,
+				"to_role":   nextRole,
+			})
+		})
+		if err != nil {
+			return nil, err
+		}
+		target.Role = nextRole
 		return target, nil
 	}
 	if err := s.users.UpdateRole(ctx, target.ID, nextRole); err != nil {
@@ -144,10 +249,81 @@ func (s *Service) UpdateUserStatus(ctx context.Context, actorID, actorRole, targ
 			return nil, errors.New("LAST_ACTIVE_OWNER")
 		}
 	}
+	if s.db != nil {
+		prevStatus := currentStatus(target.Status)
+		err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+			if err := tx.Model(&entities.User{}).Where("id = ?", target.ID).Update("status", nextStatus).Error; err != nil {
+				return err
+			}
+			return shared.WriteAuditLog(tx, "user.status_updated", "User", target.ID, target.Email, actorID, map[string]any{
+				"from_status": prevStatus,
+				"to_status":   nextStatus,
+			})
+		})
+		if err != nil {
+			return nil, err
+		}
+		target.Status = nextStatus
+		return target, nil
+	}
 	if err := s.users.UpdateStatus(ctx, target.ID, nextStatus); err != nil {
 		return nil, err
 	}
 	target.Status = nextStatus
+	return target, nil
+}
+
+func (s *Service) ResetUserPassword(ctx context.Context, actorID, actorRole, targetID, nextPassword string) (*entities.User, error) {
+	if s.users == nil {
+		return nil, errors.New("nil users repo")
+	}
+	targetID = strings.TrimSpace(targetID)
+	actorRole = strings.TrimSpace(actorRole)
+	nextPassword = strings.TrimSpace(nextPassword)
+	if targetID == "" {
+		return nil, errors.New("TARGET_REQUIRED")
+	}
+	if nextPassword == "" {
+		return nil, errors.New("PASSWORD_REQUIRED")
+	}
+	if len(nextPassword) < 8 {
+		return nil, errors.New("INVALID_PASSWORD")
+	}
+
+	target, err := s.users.GetByID(ctx, targetID)
+	if err != nil {
+		return nil, err
+	}
+	if target == nil {
+		return nil, errors.New("NOT_FOUND")
+	}
+	if strings.TrimSpace(target.Role) == "owner" && actorRole != "owner" {
+		return nil, errors.New("OWNER_PASSWORD_RESET_FORBIDDEN")
+	}
+	hash, err := bcrypt.GenerateFromPassword([]byte(nextPassword), bcrypt.DefaultCost)
+	if err != nil {
+		return nil, err
+	}
+	if s.db != nil {
+		err = s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+			if err := tx.Model(&entities.User{}).Where("id = ?", target.ID).Update("password_hash", string(hash)).Error; err != nil {
+				return err
+			}
+			return shared.WriteAuditLog(tx, "user.password_reset", "User", target.ID, target.Email, actorID, map[string]any{
+				"status": target.Status,
+				"role":   target.Role,
+			})
+		})
+		if err != nil {
+			return nil, err
+		}
+		target.PasswordHash = string(hash)
+		return target, nil
+	}
+	if err := s.users.UpdatePassword(ctx, target.ID, string(hash)); err != nil {
+		return nil, err
+	}
+	target.PasswordHash = string(hash)
 	return target, nil
 }
 
@@ -156,4 +332,16 @@ func currentStatus(status string) string {
 		return "active"
 	}
 	return strings.TrimSpace(status)
+}
+
+func normalizeUserEmail(raw string) string {
+	return strings.TrimSpace(strings.ToLower(raw))
+}
+
+func defaultUserNickname(email string) string {
+	prefix := strings.TrimSpace(strings.SplitN(email, "@", 2)[0])
+	if prefix == "" {
+		return "user"
+	}
+	return prefix
 }

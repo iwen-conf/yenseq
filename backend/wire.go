@@ -301,6 +301,9 @@ func BuildApplication() (*Application, error) {
 	auditSvc := auditUC.NewService(db)
 	settlementSvc := setUC.NewService(db)
 	userAdminSvc := useradminUC.NewService(repos.Users)
+	if srv, ok := userAdminSvc.(*useradminUC.Service); ok {
+		srv.WithDB(db)
+	}
 	convSvc := convUC.NewService(db, piSvc, prSvc, soSvc, srSvc, scSvc, saSvc)
 
 	ctrl := controllers.NewControllers(

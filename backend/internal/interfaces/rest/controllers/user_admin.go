@@ -4,6 +4,7 @@ import (
 	"strings"
 
 	"cloudpsi-backend/internal/interfaces/rest/dto/responses"
+	useradminUC "cloudpsi-backend/internal/usecase/useradmin"
 	"github.com/gin-gonic/gin"
 )
 
@@ -32,6 +33,40 @@ func (c *Controllers) ListUsers(ctx *gin.Context) {
 		return
 	}
 	responses.Success(ctx, gin.H{"items": items})
+}
+
+func (c *Controllers) CreateUser(ctx *gin.Context) {
+	type body struct {
+		Email    string `json:"email"`
+		Nickname string `json:"nickname"`
+		Password string `json:"password"`
+		Role     string `json:"role"`
+	}
+	var b body
+	if err := ctx.ShouldBindJSON(&b); err != nil {
+		responses.BadRequest(ctx, "INVALID_REQUEST_BODY", "请求体格式错误")
+		return
+	}
+	user, err := c.userAdminService.CreateUser(ctx, ctx.GetString("user_id"), ctx.GetString("user_role"), useradminUC.CreateUserParams{
+		Email:    b.Email,
+		Nickname: b.Nickname,
+		Password: b.Password,
+		Role:     b.Role,
+	})
+	if err != nil {
+		switch err.Error() {
+		case "EMAIL_REQUIRED", "PASSWORD_REQUIRED", "ROLE_REQUIRED", "INVALID_EMAIL", "INVALID_PASSWORD", "INVALID_ROLE":
+			responses.BadRequest(ctx, err.Error(), "成员参数不合法")
+		case "EMAIL_EXISTS":
+			responses.Conflict(ctx, "EMAIL_EXISTS", "这个邮箱已经存在，不能重复创建")
+		case "OWNER_ASSIGNMENT_FORBIDDEN":
+			responses.Forbidden(ctx, err.Error(), "当前账号没有创建 owner 的权限")
+		default:
+			responses.InternalServerError(ctx, "INTERNAL_SERVER_ERROR", "服务器内部错误")
+		}
+		return
+	}
+	responses.SuccessCreated(ctx, user)
 }
 
 func (c *Controllers) UpdateUserRole(ctx *gin.Context) {

@@ -31,7 +31,14 @@ func (r *fakeUserRepo) List(_ context.Context, _ int, _ string) ([]entities.User
 func (r *fakeUserRepo) GetByID(_ context.Context, id string) (*entities.User, error) {
 	return r.users[id], nil
 }
-func (r *fakeUserRepo) GetByEmail(context.Context, string) (*entities.User, error) { return nil, nil }
+func (r *fakeUserRepo) GetByEmail(_ context.Context, email string) (*entities.User, error) {
+	for _, user := range r.users {
+		if user.Email == email {
+			return user, nil
+		}
+	}
+	return nil, nil
+}
 func (r *fakeUserRepo) GetByOIDCSubject(context.Context, string) (*entities.User, error) {
 	return nil, nil
 }
@@ -97,6 +104,46 @@ func TestUpdateUserRoleAllowsOwnerAssignmentByOwner(t *testing.T) {
 	}
 	if user.Role != "owner" {
 		t.Fatalf("expected owner, got %q", user.Role)
+	}
+}
+
+func TestCreateUserRejectsDuplicateEmail(t *testing.T) {
+	t.Parallel()
+
+	repo := newFakeUserRepo(&entities.User{ID: "u1", Email: "staff@example.com", Role: "seller", Status: "active"})
+	service := NewService(repo)
+
+	_, err := service.CreateUser(context.Background(), "owner-1", "owner", CreateUserParams{
+		Email:    "staff@example.com",
+		Nickname: "成员",
+		Password: "password123",
+		Role:     "seller",
+	})
+	if err == nil || err.Error() != "EMAIL_EXISTS" {
+		t.Fatalf("expected EMAIL_EXISTS, got %v", err)
+	}
+}
+
+func TestCreateUserAllowsOwnerCreateMember(t *testing.T) {
+	t.Parallel()
+
+	repo := newFakeUserRepo(&entities.User{ID: "owner-1", Email: "owner@example.com", Role: "owner", Status: "active"})
+	service := NewService(repo)
+
+	user, err := service.CreateUser(context.Background(), "owner-1", "owner", CreateUserParams{
+		Email:    "staff@example.com",
+		Nickname: "新成员",
+		Password: "password123",
+		Role:     "seller",
+	})
+	if err != nil {
+		t.Fatalf("create user: %v", err)
+	}
+	if user.Email != "staff@example.com" || user.Role != "seller" || user.Status != "active" {
+		t.Fatalf("unexpected created user: %+v", user)
+	}
+	if user.PasswordHash == "" {
+		t.Fatalf("expected password hash to be set")
 	}
 }
 
