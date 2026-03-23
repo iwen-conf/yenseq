@@ -56,6 +56,7 @@ describe('useMasterDataWorkspace', () => {
       workspace = useMasterDataWorkspace({
         setPageBusy: vi.fn(),
         setPageError: vi.fn(),
+        setPageNotice: vi.fn(),
       })
       return null
     })
@@ -82,6 +83,7 @@ describe('useMasterDataWorkspace', () => {
       workspace = useMasterDataWorkspace({
         setPageBusy,
         setPageError,
+        setPageNotice: vi.fn(),
       })
       return null
     })
@@ -132,6 +134,7 @@ describe('useMasterDataWorkspace', () => {
       workspace = useMasterDataWorkspace({
         setPageBusy: vi.fn(),
         setPageError: vi.fn(),
+        setPageNotice: vi.fn(),
       })
       return null
     })
@@ -170,6 +173,7 @@ describe('useMasterDataWorkspace', () => {
       workspace = useMasterDataWorkspace({
         setPageBusy: vi.fn(),
         setPageError,
+        setPageNotice: vi.fn(),
       })
       return null
     })
@@ -194,7 +198,18 @@ describe('useMasterDataWorkspace', () => {
   })
 
   it('imports product workbook and refreshes list', async () => {
-    masterDataApiMocks.importProducts.mockResolvedValue({ created_count: 1, updated_count: 1, skipped_count: 0, total_rows: 2 })
+    masterDataApiMocks.importProducts.mockResolvedValue({
+      created_count: 1,
+      updated_count: 1,
+      failed_count: 1,
+      skipped_count: 0,
+      total_rows: 3,
+      items: [
+        { row_no: 2, action: 'CREATED', name: '导入燕麦奶', message: '新增成功' },
+        { row_no: 3, action: 'UPDATED', name: '经典可乐', message: '按 SKU 更新' },
+        { row_no: 4, action: 'FAILED', name: '坏数据', message: '默认采购价格式错误' },
+      ],
+    })
     masterDataApiMocks.listWarehouses.mockResolvedValue([])
     masterDataApiMocks.listProducts.mockResolvedValue([{ id: 'p-2', name: '导入燕麦奶' }])
     masterDataApiMocks.listSuppliers.mockResolvedValue([])
@@ -202,11 +217,13 @@ describe('useMasterDataWorkspace', () => {
 
     const setPageBusy = vi.fn()
     const setPageError = vi.fn()
+    const setPageNotice = vi.fn()
     let workspace!: ReturnType<typeof useMasterDataWorkspace>
     render(() => {
       workspace = useMasterDataWorkspace({
         setPageBusy,
         setPageError,
+        setPageNotice,
       })
       return null
     })
@@ -216,13 +233,25 @@ describe('useMasterDataWorkspace', () => {
 
     expect(masterDataApiMocks.importProducts).toHaveBeenCalledWith(file)
     expect(workspace.products()).toEqual([{ id: 'p-2', name: '导入燕麦奶' }])
+    expect(workspace.latestImportReport()?.kind).toBe('products')
+    expect(workspace.latestImportReport()?.mode).toBe('initial')
+    expect(workspace.latestImportReport()?.summary.failed_count).toBe(1)
+    expect(workspace.latestImportReport()?.summary.items).toHaveLength(3)
+    expect(setPageNotice).toHaveBeenCalledWith('商品导入完成：新增 1 条，更新 1 条，失败 1 条')
     expect(setPageBusy).toHaveBeenCalledWith(true)
     expect(setPageBusy).toHaveBeenLastCalledWith(false)
     expect(setPageError).not.toHaveBeenCalled()
   })
 
   it('imports supplier workbook and refreshes list', async () => {
-    masterDataApiMocks.importSuppliers.mockResolvedValue({ created_count: 1, updated_count: 0, skipped_count: 0, total_rows: 1 })
+    masterDataApiMocks.importSuppliers.mockResolvedValue({
+      created_count: 1,
+      updated_count: 0,
+      failed_count: 0,
+      skipped_count: 0,
+      total_rows: 1,
+      items: [{ row_no: 2, action: 'CREATED', name: '导入供应商', message: '新增成功' }],
+    })
     masterDataApiMocks.listWarehouses.mockResolvedValue([])
     masterDataApiMocks.listProducts.mockResolvedValue([])
     masterDataApiMocks.listSuppliers.mockResolvedValue([{ id: 's-2', name: '导入供应商' }])
@@ -235,6 +264,7 @@ describe('useMasterDataWorkspace', () => {
       workspace = useMasterDataWorkspace({
         setPageBusy,
         setPageError,
+        setPageNotice: vi.fn(),
       })
       return null
     })
@@ -244,8 +274,117 @@ describe('useMasterDataWorkspace', () => {
 
     expect(masterDataApiMocks.importSuppliers).toHaveBeenCalledWith(file)
     expect(workspace.suppliers()).toEqual([{ id: 's-2', name: '导入供应商' }])
+    expect(workspace.latestImportReport()?.kind).toBe('suppliers')
+    expect(workspace.latestImportReport()?.mode).toBe('initial')
+    expect(workspace.latestImportReport()?.summary.items[0]?.message).toBe('新增成功')
     expect(setPageBusy).toHaveBeenCalledWith(true)
     expect(setPageBusy).toHaveBeenLastCalledWith(false)
     expect(setPageError).not.toHaveBeenCalled()
+  })
+
+  it('detects repair import and reports repair round', async () => {
+    masterDataApiMocks.importProducts
+      .mockResolvedValueOnce({
+        created_count: 1,
+        updated_count: 0,
+        failed_count: 1,
+        skipped_count: 0,
+        total_rows: 2,
+        items: [
+          { row_no: 2, action: 'CREATED', name: '导入燕麦奶', message: '新增成功' },
+          { row_no: 3, action: 'FAILED', name: '坏数据', message: '默认采购价格式错误' },
+        ],
+      })
+      .mockResolvedValueOnce({
+        created_count: 0,
+        updated_count: 1,
+        failed_count: 0,
+        skipped_count: 0,
+        total_rows: 1,
+        items: [{ row_no: 2, action: 'UPDATED', name: '坏数据', message: '按 SKU 更新' }],
+      })
+    masterDataApiMocks.listWarehouses.mockResolvedValue([])
+    masterDataApiMocks.listProducts.mockResolvedValue([])
+    masterDataApiMocks.listSuppliers.mockResolvedValue([])
+    masterDataApiMocks.listCustomers.mockResolvedValue([])
+
+    const setPageNotice = vi.fn()
+    let workspace!: ReturnType<typeof useMasterDataWorkspace>
+    render(() => {
+      workspace = useMasterDataWorkspace({
+        setPageBusy: vi.fn(),
+        setPageError: vi.fn(),
+        setPageNotice,
+      })
+      return null
+    })
+
+    await workspace.importProductsFile(new File(['name,sku_code\n导入燕麦奶,OAT-001\n'], 'products.csv', { type: 'text/csv' }))
+    const repairFile = new File(
+      ['\uFEFF"# cloudpsi-repair-template","kind=products","generated_at=2026-03-23T00:00:00Z"\n"商品名称","SKU","错误说明"\n"坏数据","BAD-001","默认采购价格式错误"\n'],
+      'fixed.csv',
+      { type: 'text/csv' },
+    )
+    await workspace.importProductsFile(repairFile)
+
+    expect(workspace.latestImportReport()?.mode).toBe('repair')
+    expect(workspace.latestImportReport()?.repairRound).toBe(1)
+    expect(workspace.latestImportReport()?.previousFailedCount).toBe(1)
+    expect(setPageNotice).toHaveBeenLastCalledWith('商品修复导入完成：上一轮失败 1 条，本轮已全部处理')
+  })
+
+  it('downloads failed import rows from latest report', async () => {
+    masterDataApiMocks.importProducts.mockResolvedValue({
+      created_count: 1,
+      updated_count: 0,
+      failed_count: 1,
+      skipped_count: 0,
+      total_rows: 2,
+      items: [
+        { row_no: 2, action: 'CREATED', name: '导入燕麦奶', message: '新增成功' },
+        { row_no: 3, action: 'FAILED', name: '坏数据', message: '默认采购价格式错误' },
+      ],
+    })
+    masterDataApiMocks.listWarehouses.mockResolvedValue([])
+    masterDataApiMocks.listProducts.mockResolvedValue([])
+    masterDataApiMocks.listSuppliers.mockResolvedValue([])
+    masterDataApiMocks.listCustomers.mockResolvedValue([])
+
+    const createObjectURL = vi.fn(() => 'blob:report')
+    const revokeObjectURL = vi.fn()
+    const click = vi.fn()
+    const append = vi.spyOn(document.body, 'append')
+    const remove = vi.fn()
+    const originalCreateElement = document.createElement.bind(document)
+    vi.spyOn(document, 'createElement').mockImplementation((tagName: string) => {
+      const element = originalCreateElement(tagName)
+      if (tagName === 'a') {
+        Object.defineProperty(element, 'click', { value: click })
+        Object.defineProperty(element, 'remove', { value: remove })
+      }
+      return element
+    })
+    Object.defineProperty(window, 'URL', {
+      configurable: true,
+      value: { createObjectURL, revokeObjectURL },
+    })
+
+    let workspace!: ReturnType<typeof useMasterDataWorkspace>
+    render(() => {
+      workspace = useMasterDataWorkspace({
+        setPageBusy: vi.fn(),
+        setPageError: vi.fn(),
+        setPageNotice: vi.fn(),
+      })
+      return null
+    })
+
+    await workspace.importProductsFile(new File(['content'], 'products.csv', { type: 'text/csv' }))
+    workspace.downloadFailedImportRows()
+
+    expect(createObjectURL).toHaveBeenCalledTimes(1)
+    expect(click).toHaveBeenCalledTimes(1)
+    expect(revokeObjectURL).toHaveBeenCalledTimes(1)
+    append.mockRestore()
   })
 })

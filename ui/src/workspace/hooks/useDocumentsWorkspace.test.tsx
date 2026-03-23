@@ -177,11 +177,13 @@ describe('useDocumentsWorkspace', () => {
     const onAfterInventorySync = vi.fn().mockResolvedValue(undefined)
     const onAfterAuditSync = vi.fn().mockResolvedValue(undefined)
     const onAfterSettlementSync = vi.fn().mockResolvedValue(undefined)
+    const setPageNotice = vi.fn()
     let workspace!: ReturnType<typeof useDocumentsWorkspace>
     render(() => {
       workspace = useDocumentsWorkspace({
         setPageBusy: vi.fn(),
         setPageError: vi.fn(),
+        setPageNotice,
         navigateToTab: vi.fn(),
         onAfterInventorySync,
         onAfterAuditSync,
@@ -197,6 +199,7 @@ describe('useDocumentsWorkspace', () => {
     expect(onAfterAuditSync).toHaveBeenCalledTimes(1)
     expect(onAfterSettlementSync).toHaveBeenCalledTimes(1)
     expect(workspace.purchaseDocs()).toHaveLength(1)
+    expect(setPageNotice).toHaveBeenCalledWith('采购单已提交审核')
   })
 
   it('blocks custom return creation when no line quantity is set', async () => {

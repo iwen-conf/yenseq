@@ -15,6 +15,7 @@ type ChatItem = { role: 'user' | 'assistant'; text: string }
 type UseConversationWorkspaceOptions = {
   setPageBusy: (value: boolean) => void
   setPageError: (value: string) => void
+  setPageNotice?: (value: string) => void
   onCommitted: (result: ConversationCommitResult) => Promise<void>
   formatCommitStatus: (status: string) => string
 }
@@ -62,6 +63,7 @@ export function useConversationWorkspace(options: UseConversationWorkspaceOption
         { role: 'assistant', text: `已提交：${result.doc_no}（${options.formatCommitStatus(result.status)}）` },
       ])
       await options.onCommitted(result)
+      options.setPageNotice?.(`问答录单已提交：${result.doc_no}`)
     } catch (error) {
       options.setPageError(getErrorMessage(error, '暂时无法提交当前会话'))
     } finally {

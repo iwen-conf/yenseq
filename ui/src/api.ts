@@ -14,6 +14,39 @@ export type User = {
   created_at: string
 }
 
+export type AdminConsolePermissionProfile = {
+  review_documents: boolean
+  manage_master_data: boolean
+  export_reports: boolean
+  view_settlement: boolean
+  manage_settlement: boolean
+  view_audit: boolean
+  manage_users: boolean
+}
+
+export type AdminConsolePermissionMatrix = {
+  owner: AdminConsolePermissionProfile
+  admin: AdminConsolePermissionProfile
+  buyer: AdminConsolePermissionProfile
+  seller: AdminConsolePermissionProfile
+  warehouse_clerk: AdminConsolePermissionProfile
+  auditor: AdminConsolePermissionProfile
+}
+
+export type AdminConsoleAlertPolicy = {
+  low_stock_enabled: boolean
+  pending_review_enabled: boolean
+  settlement_overdue_enabled: boolean
+  settlement_overdue_grace_days: number
+}
+
+export type AdminConsoleSettings = {
+  permissions: AdminConsolePermissionMatrix
+  alerts: AdminConsoleAlertPolicy
+  updated_by: string
+  updated_at: string
+}
+
 export type ProductRecord = {
   id: string
   status: string
@@ -43,6 +76,23 @@ export type PartyRecord = {
   payment_term_days: number
   created_at: string
   updated_at: string
+}
+
+export type ImportResultItem = {
+  row_no: number
+  action: string
+  name?: string
+  message: string
+  cells?: Record<string, string>
+}
+
+export type ImportSummary = {
+  created_count: number
+  updated_count: number
+  failed_count: number
+  skipped_count: number
+  total_rows: number
+  items: ImportResultItem[]
 }
 
 export type WarehouseRecord = {
@@ -430,8 +480,15 @@ export type SettlementTransaction = {
   amount_cents: number
   occurred_at: string
   remark: string
+  attachments?: string[]
   created_by: string
   created_at: string
+}
+
+export type SettlementAttachmentUploadResult = {
+  url: string
+  name: string
+  size: number
 }
 
 export type CounterpartySummary = {
@@ -709,7 +766,7 @@ export async function createProduct(payload: {
 export async function importProducts(file: File) {
   const formData = new FormData()
   formData.append('file', file)
-  const res = await api.post<Envelope<{ created_count: number; updated_count: number; skipped_count: number; total_rows: number }>>('/products/import', formData, {
+  const res = await api.post<Envelope<ImportSummary>>('/products/import', formData, {
     headers: { 'Content-Type': 'multipart/form-data' },
   })
   return unwrap(res.data)
@@ -760,7 +817,7 @@ export async function createSupplier(payload: {
 export async function importSuppliers(file: File) {
   const formData = new FormData()
   formData.append('file', file)
-  const res = await api.post<Envelope<{ created_count: number; updated_count: number; skipped_count: number; total_rows: number }>>('/suppliers/import', formData, {
+  const res = await api.post<Envelope<ImportSummary>>('/suppliers/import', formData, {
     headers: { 'Content-Type': 'multipart/form-data' },
   })
   return unwrap(res.data)
@@ -808,7 +865,7 @@ export async function createCustomer(payload: {
 export async function importCustomers(file: File) {
   const formData = new FormData()
   formData.append('file', file)
-  const res = await api.post<Envelope<{ created_count: number; updated_count: number; skipped_count: number; total_rows: number }>>('/customers/import', formData, {
+  const res = await api.post<Envelope<ImportSummary>>('/customers/import', formData, {
     headers: { 'Content-Type': 'multipart/form-data' },
   })
   return unwrap(res.data)
@@ -854,6 +911,11 @@ export async function updateUserRole(id: string, role: string) {
 
 export async function updateUserStatus(id: string, status: string) {
   const res = await api.patch<Envelope<User>>(`/users/${id}/status`, { status })
+  return unwrap(res.data)
+}
+
+export async function resetUserPassword(id: string, password: string) {
+  const res = await api.patch<Envelope<User>>(`/users/${id}/password`, { password })
   return unwrap(res.data)
 }
 
@@ -1177,19 +1239,28 @@ export async function listSettlementTransactions(ledgerId: string) {
   return unwrap(res.data).items
 }
 
-export async function registerReceipt(ledgerId: string, amountCents: number, remark: string) {
+export async function uploadSettlementAttachment(file: File) {
+  const formData = new FormData()
+  formData.append('file', file)
+  const res = await api.post<Envelope<SettlementAttachmentUploadResult>>('/settlements/attachments', formData, {
+    headers: { 'Content-Type': 'multipart/form-data' },
+  })
+  return unwrap(res.data)
+}
+
+export async function registerReceipt(ledgerId: string, amountCents: number, remark: string, attachments: string[] = []) {
   const res = await api.post<Envelope<{ ledger: SettlementLedger; transaction: SettlementTransaction }>>(
     `/settlements/receivables/${ledgerId}/receipts`,
-    { amount_cents: amountCents, remark },
+    { amount_cents: amountCents, remark, attachments },
     { headers: { 'Idempotency-Key': crypto.randomUUID() } },
   )
   return unwrap(res.data)
 }
 
-export async function registerPayment(ledgerId: string, amountCents: number, remark: string) {
+export async function registerPayment(ledgerId: string, amountCents: number, remark: string, attachments: string[] = []) {
   const res = await api.post<Envelope<{ ledger: SettlementLedger; transaction: SettlementTransaction }>>(
     `/settlements/payables/${ledgerId}/payments`,
-    { amount_cents: amountCents, remark },
+    { amount_cents: amountCents, remark, attachments },
     { headers: { 'Idempotency-Key': crypto.randomUUID() } },
   )
   return unwrap(res.data)
@@ -1207,6 +1278,16 @@ export async function listSupplierReconciliation(keyword = '') {
     params: { keyword: keyword || undefined },
   })
   return unwrap(res.data).items
+}
+
+export async function getAdminConsoleSettings() {
+  const res = await api.get<Envelope<AdminConsoleSettings>>('/admin-console')
+  return unwrap(res.data)
+}
+
+export async function updateAdminConsoleSettings(settings: AdminConsoleSettings) {
+  const res = await api.patch<Envelope<AdminConsoleSettings>>('/admin-console', settings)
+  return unwrap(res.data)
 }
 
 function parseDownloadFilename(contentDisposition?: string) {
@@ -1246,6 +1327,28 @@ async function downloadWorkbookFile(
   triggerFileDownload(blob, filename)
 }
 
+export async function openSettlementAttachment(attachment: string) {
+  if (/^https?:\/\//i.test(attachment)) {
+    window.open(attachment, '_blank', 'noopener,noreferrer')
+    return
+  }
+
+  const response = await api.get<Blob>(attachment, {
+    responseType: 'blob',
+  })
+  const filename = parseDownloadFilename(response.headers['content-disposition']) || parseAttachmentName(attachment) || 'voucher'
+  const blob = response.data instanceof Blob
+    ? response.data
+    : new Blob([response.data], { type: response.headers['content-type'] || 'application/octet-stream' })
+  const objectUrl = window.URL.createObjectURL(blob)
+  const preview = window.open(objectUrl, '_blank', 'noopener,noreferrer')
+  if (!preview) {
+    triggerFileDownload(blob, filename)
+    return
+  }
+  window.setTimeout(() => window.URL.revokeObjectURL(objectUrl), 60_000)
+}
+
 async function downloadReconciliationWorkbook(kind: 'customers' | 'suppliers', keyword = '') {
   await downloadWorkbookFile(`/settlements/reconciliations/${kind}/export`, {
     keyword: keyword || undefined,
@@ -1258,4 +1361,14 @@ export async function exportCustomerReconciliation(keyword = '') {
 
 export async function exportSupplierReconciliation(keyword = '') {
   await downloadReconciliationWorkbook('suppliers', keyword)
+}
+
+function parseAttachmentName(raw: string) {
+  try {
+    const target = raw.startsWith('http') ? raw : `http://cloudpsi.local${raw}`
+    const parsed = new URL(target)
+    return parsed.searchParams.get('name') || ''
+  } catch {
+    return ''
+  }
 }

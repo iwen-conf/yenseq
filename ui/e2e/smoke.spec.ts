@@ -58,12 +58,14 @@ async function apiCreateAndApprovePurchase(
     product: string
     qty: number
     unitPriceCents: number
+    occurredAt?: string
   },
 ) {
   const createResponse = await request.post(`${backendBaseUrl}/purchase-inbounds`, {
     headers: { Authorization: `Bearer ${token}` },
     data: {
       supplier_name: params.supplier,
+      occurred_at: params.occurredAt,
       lines: [{ product_name: params.product, qty: params.qty, unit_price_cents: params.unitPriceCents }],
     },
   })
@@ -92,12 +94,14 @@ async function apiCreateAndApproveSales(
     product: string
     qty: number
     unitPriceCents: number
+    occurredAt?: string
   },
 ) {
   const createResponse = await request.post(`${backendBaseUrl}/sales-outbounds`, {
     headers: { Authorization: `Bearer ${token}` },
     data: {
       customer_name: params.customer,
+      occurred_at: params.occurredAt,
       lines: [{ product_name: params.product, qty: params.qty, unit_price_cents: params.unitPriceCents }],
     },
   })
@@ -150,12 +154,14 @@ async function apiCreateAndSubmitPurchase(
     product: string
     qty: number
     unitPriceCents: number
+    occurredAt?: string
   },
 ) {
   const createResponse = await request.post(`${backendBaseUrl}/purchase-inbounds`, {
     headers: { Authorization: `Bearer ${token}` },
     data: {
       supplier_name: params.supplier,
+      occurred_at: params.occurredAt,
       lines: [{ product_name: params.product, qty: params.qty, unit_price_cents: params.unitPriceCents }],
     },
   })
@@ -284,11 +290,14 @@ test('chat draft edits change purchase document before approval', async ({ page 
   await expect(page.getByText('含税合计 ¥36.00')).toBeVisible()
 })
 
-test('create sales outbound and register receipt', async ({ page, request }) => {
+test('create sales outbound and register receipt', async ({ page, request }, testInfo) => {
   const suffix = Date.now().toString().slice(-6)
   const product = `纸巾${suffix}`
   const supplier = `销售供应商${suffix}`
   const customer = `零售客户${suffix}`
+  const receiptProofPath = testInfo.outputPath('receipt-proof.pdf')
+
+  await fs.writeFile(receiptProofPath, '%PDF-1.4\nreceipt proof\n', 'utf8')
 
   await ensureOwner(page)
   const token = await getAccessToken(page)
@@ -310,10 +319,15 @@ test('create sales outbound and register receipt', async ({ page, request }) => 
   await page.getByRole('button', { name: new RegExp(customer) }).click()
   await page.getByLabel('金额（元）').fill('10')
   await page.getByLabel('备注').fill('部分收款')
+  await page.getByLabel('凭证附件').fill('微信回单 20260323')
+  await page.getByLabel('上传凭证文件').setInputFiles(receiptProofPath)
+  await expect(page.getByText('凭证已上传：receipt-proof.pdf')).toBeVisible()
   await page.getByRole('button', { name: '登记收款' }).click()
 
   await expect(page.getByText('收款 · ¥10.00')).toBeVisible()
   await expect(page.getByText('部分收款')).toBeVisible()
+  await expect(page.getByText('微信回单 20260323', { exact: true })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'receipt-proof.pdf' })).toBeVisible()
 })
 
 test('create sales return and view payable ledger', async ({ page, request }) => {
@@ -365,10 +379,13 @@ test('create purchase return and view supplier receivable ledger', async ({ page
   await expect(page.getByRole('button', { name: new RegExp(`${supplier}.*PR-`) }).first()).toBeVisible()
 })
 
-test('register payable payment for supplier ledger', async ({ page, request }) => {
+test('register payable payment for supplier ledger', async ({ page, request }, testInfo) => {
   const suffix = Date.now().toString().slice(-6)
   const product = `咖啡豆${suffix}`
   const supplier = `付款供应商${suffix}`
+  const paymentProofPath = testInfo.outputPath('payment-proof.pdf')
+
+  await fs.writeFile(paymentProofPath, '%PDF-1.4\npayment proof\n', 'utf8')
 
   await ensureOwner(page)
   const token = await getAccessToken(page)
@@ -384,10 +401,16 @@ test('register payable payment for supplier ledger', async ({ page, request }) =
   await page.getByRole('button', { name: new RegExp(supplier) }).click()
   await page.getByLabel('金额（元）').fill('12')
   await page.getByLabel('备注').fill('部分付款')
+  await page.getByLabel('凭证附件').fill('付款回单 20260323')
+  await page.getByLabel('上传凭证文件').setInputFiles(paymentProofPath)
+  await expect(page.getByText('凭证已上传：payment-proof.pdf')).toBeVisible()
   await page.getByRole('button', { name: '登记付款' }).click()
 
+  await expect(page.getByText('付款已登记，已记录 2 条凭证')).toBeVisible()
   await expect(page.getByText('付款 · ¥12.00')).toBeVisible()
   await expect(page.getByText('部分付款')).toBeVisible()
+  await expect(page.getByText('付款回单 20260323')).toBeVisible()
+  await expect(page.getByRole('button', { name: 'payment-proof.pdf' })).toBeVisible()
 })
 
 test('settlement reconciliation exports download workbook files', async ({ page, request }, testInfo) => {
@@ -568,7 +591,7 @@ test('product import uploads csv and refreshes master data list', async ({ page 
 
   await fs.writeFile(
     csvPath,
-    `商品名称,SKU,分类,单位,默认采购价,默认销售价,默认税率,低库存阈值,状态\n${productName},${skuCode},饮料,盒,5.6,8.8,13,4,active\n`,
+    `商品名称,SKU,分类,单位,默认采购价,默认销售价,默认税率,低库存阈值,状态\n${productName},${skuCode},饮料,盒,5.6,8.8,13,4,active\n坏数据,BAD-${suffix},饮料,盒,abc,8.8,13,4,active\n`,
     'utf8',
   )
 
@@ -577,8 +600,34 @@ test('product import uploads csv and refreshes master data list', async ({ page 
   await expect(page.getByText('商品主数据')).toBeVisible()
 
   await page.getByLabel('导入商品文件').setInputFiles(csvPath)
-  await expect(page.getByText(productName)).toBeVisible()
+  await expect(page.getByText('商品导入完成：新增 1 条，更新 0 条，失败 1 条')).toBeVisible()
+  await expect(page.getByText(productName, { exact: true })).toBeVisible()
   await expect(page.getByText(new RegExp(`${skuCode}.*饮料`)).first()).toBeVisible()
+  await expect(page.getByText('最近导入结果')).toBeVisible()
+  await expect(page.getByText(new RegExp(`第 2 行 · 新增 · ${productName}`))).toBeVisible()
+  await expect(page.getByText('第 3 行 · 失败 · 坏数据')).toBeVisible()
+  await expect(page.getByRole('button', { name: '重新导入修复文件' })).toBeVisible()
+
+  const downloadPromise = page.waitForEvent('download')
+  await page.getByRole('button', { name: '下载修复模板' }).click()
+  const download = await downloadPromise
+  const reportPath = testInfo.outputPath(download.suggestedFilename())
+  await download.saveAs(reportPath)
+  const reportStat = await fs.stat(reportPath)
+  expect(download.suggestedFilename()).toMatch(/^cloudpsi-products-import-failures\.csv$/)
+  expect(reportStat.size).toBeGreaterThan(0)
+
+  const repairedPath = testInfo.outputPath('products-import-repaired.csv')
+  const repairedCsv = (await fs.readFile(reportPath, 'utf8')).replace('abc', '5.2')
+  await fs.writeFile(repairedPath, repairedCsv, 'utf8')
+  await page.getByLabel('重新导入修复文件').setInputFiles(repairedPath)
+
+  await expect(page.getByText('商品修复导入完成：上一轮失败 1 条，本轮已全部处理')).toBeVisible()
+  await expect(page.getByText('修复导入助手')).toBeVisible()
+  await expect(page.getByText('第 1 轮修复导入 · 来源 products-import-repaired.csv')).toBeVisible()
+  await expect(page.getByText('上一轮失败 1 条，本轮仍失败 0 条。')).toBeVisible()
+  await expect(page.getByText('新增 1 条 · 更新 0 条 · 失败 0 条 · 跳过 0 条')).toBeVisible()
+  await expect(page.getByText('第 2 行 · 新增 · 坏数据')).toBeVisible()
 })
 
 test('supplier import uploads csv and refreshes supplier list', async ({ page }, testInfo) => {
@@ -598,7 +647,7 @@ test('supplier import uploads csv and refreshes supplier list', async ({ page },
   await expect(page.getByText('供应商主数据')).toBeVisible()
 
   await page.getByLabel('导入供应商文件').setInputFiles(supplierPath)
-  await expect(page.getByText(supplierName)).toBeVisible()
+  await expect(page.getByText(supplierName, { exact: true })).toBeVisible()
   await expect(page.getByText(/账期 30 天/).first()).toBeVisible()
 })
 
@@ -631,7 +680,7 @@ test('owner can invite member and invited account can log in', async ({ page }) 
   await page.getByLabel('邮箱').fill(memberEmail)
   await page.getByLabel('昵称').fill(memberNickname)
   await page.getByLabel('临时密码').fill(memberPassword)
-  await page.getByLabel('角色').selectOption('seller')
+  await page.getByLabel('邀请角色').selectOption('seller')
   await page.getByRole('button', { name: '邀请成员' }).click()
   await expect(page.getByText(memberNickname)).toBeVisible()
 
@@ -661,13 +710,42 @@ test('owner can deactivate member and inactive account cannot log in', async ({ 
   const userCard = page.locator('div').filter({ hasText: memberEmail }).first()
   await expect(userCard).toBeVisible()
   await page.getByLabel(`${memberEmail} 停用账号`).click()
-  await expect(userCard.getByText('已停用')).toBeVisible()
+  await expect(userCard.getByText('已停用', { exact: true })).toBeVisible()
 
   await page.getByRole('button', { name: '退出' }).click()
   await page.getByLabel('邮箱').fill(memberEmail)
   await page.getByLabel('密码').fill(memberPassword)
   await page.getByRole('button', { name: '登录' }).click()
   await expect(page.getByText('当前账号已停用')).toBeVisible()
+})
+
+test('owner can reset member password and new password can log in', async ({ page, request }) => {
+  const suffix = Date.now().toString().slice(-6)
+  const memberEmail = `reset-${suffix}@example.com`
+  const oldPassword = 'password123'
+  const newPassword = 'password456'
+  const memberNickname = `重置成员${suffix}`
+
+  await apiRegisterLocalUser(request, {
+    email: memberEmail,
+    password: oldPassword,
+    nickname: memberNickname,
+  })
+
+  await ensureOwner(page)
+  await page.getByRole('button', { name: '成员' }).click()
+  await page.getByLabel(`${memberEmail} 新密码`).fill(newPassword)
+  await page.getByLabel(`${memberEmail} 重置密码`).click()
+  await page.getByRole('button', { name: '退出' }).click()
+
+  await page.getByLabel('邮箱').fill(memberEmail)
+  await page.getByLabel('密码').fill(oldPassword)
+  await page.getByRole('button', { name: '登录' }).click()
+  await expect(page.getByText('邮箱或密码不对，请重新输入')).toBeVisible()
+
+  await page.getByLabel('密码').fill(newPassword)
+  await page.getByRole('button', { name: '登录' }).click()
+  await expect(page.getByText(`${memberNickname} · 仓库`)).toBeVisible()
 })
 
 test('audit log shows member invite and status changes', async ({ page }) => {
@@ -681,14 +759,14 @@ test('audit log shows member invite and status changes', async ({ page }) => {
   await page.getByLabel('邮箱').fill(memberEmail)
   await page.getByLabel('昵称').fill(memberNickname)
   await page.getByLabel('临时密码').fill(memberPassword)
-  await page.getByLabel('角色').selectOption('buyer')
+  await page.getByLabel('邀请角色').selectOption('buyer')
   await page.getByRole('button', { name: '邀请成员' }).click()
   await page.getByLabel(`${memberEmail} 停用账号`).click()
 
   await page.getByRole('button', { name: '记录' }).click()
-  await expect(page.getByText('user.created').first()).toBeVisible()
-  await expect(page.getByText('user.status_updated').first()).toBeVisible()
-  await expect(page.getByText(`User · ${memberEmail}`).first()).toBeVisible()
+  await expect(page.getByText('创建成员').first()).toBeVisible()
+  await expect(page.getByText('修改账号状态').first()).toBeVisible()
+  await expect(page.getByText(`成员账号 · ${memberEmail}`).first()).toBeVisible()
 })
 
 test('chat can create master data and query stock/documents', async ({ page, request }) => {
@@ -803,4 +881,66 @@ test('dashboard shows latest seeded business activity', async ({ page, request }
   await expect.poll(() => readMoneyCard(page, '近30天采购')).toBeCloseTo(purchaseBefore + 27, 2)
   await expect.poll(() => readMoneyCard(page, '近30天销售')).toBeCloseTo(salesBefore + 26, 2)
   await expect.poll(() => readMoneyCard(page, '近30天毛利')).toBeCloseTo(profitBefore + 14, 2)
+})
+
+test('admin console updates dashboard alert policies', async ({ page, request }) => {
+  const suffix = Date.now().toString().slice(-6)
+  const product = `控制台商品${suffix}`
+  const supplier = `控制台供应商${suffix}`
+  const customer = `控制台客户${suffix}`
+  const oldOccurredAt = new Date(Date.now() - 3 * 24 * 60 * 60 * 1000).toISOString()
+
+  await ensureOwner(page)
+  const token = await getAccessToken(page)
+  await apiCreateAndApprovePurchase(request, token, {
+    supplier,
+    product,
+    qty: 5,
+    unitPriceCents: 300,
+    occurredAt: oldOccurredAt,
+  })
+  const overdueSale = await apiCreateAndApproveSales(request, token, {
+    customer,
+    product,
+    qty: 2,
+    unitPriceCents: 680,
+    occurredAt: oldOccurredAt,
+  })
+  const pendingPurchase = await apiCreateAndSubmitPurchase(request, token, {
+    supplier: `${supplier}-待审核`,
+    product: `${product}-待审核`,
+    qty: 1,
+    unitPriceCents: 100,
+    occurredAt: oldOccurredAt,
+  })
+
+  const alertsBeforeResponse = await request.get(`${backendBaseUrl}/dashboard/alerts?limit=50`, {
+    headers: { Authorization: `Bearer ${token}` },
+  })
+  expect(alertsBeforeResponse.ok()).toBeTruthy()
+  const alertsBefore = await alertsBeforeResponse.json()
+  expect(JSON.stringify(alertsBefore)).toContain(overdueSale.docNo)
+  expect(JSON.stringify(alertsBefore)).toContain(pendingPurchase.docNo)
+
+  await page.getByRole('button', { name: '总览' }).click()
+  await page.getByRole('button', { name: '刷新' }).click()
+  await expect(page.getByText(`${overdueSale.docNo} 已逾期`).first()).toBeVisible()
+
+  await page.getByRole('button', { name: '控制台' }).click()
+  await expect(page.getByText('高级管理控制台')).toBeVisible()
+  await page.getByLabel('pending_review_enabled').uncheck()
+  await page.getByLabel('settlement_overdue_grace_days').fill('5')
+  await page.getByRole('button', { name: '保存控制台' }).click()
+  await expect(page.getByText('控制台配置已保存')).toBeVisible()
+
+  const alertsAfterResponse = await request.get(`${backendBaseUrl}/dashboard/alerts?limit=50`, {
+    headers: { Authorization: `Bearer ${token}` },
+  })
+  expect(alertsAfterResponse.ok()).toBeTruthy()
+  const alertsAfter = await alertsAfterResponse.json()
+  expect(JSON.stringify(alertsAfter)).not.toContain(pendingPurchase.docNo)
+
+  await page.getByRole('button', { name: '总览' }).click()
+  await page.getByRole('button', { name: '刷新' }).click()
+  await expect(page.getByText(`${overdueSale.docNo} 已逾期`)).toHaveCount(0)
 })

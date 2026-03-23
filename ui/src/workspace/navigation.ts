@@ -12,6 +12,7 @@ export const tabs: Array<{ key: TabKey; label: string }> = [
   { key: 'inventory', label: '库存' },
   { key: 'masterdata', label: '主数据' },
   { key: 'settlement', label: '结算' },
+  { key: 'console', label: '控制台' },
   { key: 'team', label: '成员' },
   { key: 'audit', label: '记录' },
 ]
@@ -28,6 +29,7 @@ export const workspacePathByTab: Record<TabKey, string> = {
   inventory: '/workspace/inventory',
   masterdata: '/workspace/masterdata',
   settlement: '/workspace/settlement',
+  console: '/workspace/console',
   team: '/workspace/team',
   audit: '/workspace/audit',
 }
@@ -55,6 +57,8 @@ export function tabFromPath(pathname: string): TabKey {
       return 'masterdata'
     case '/workspace/settlement':
       return 'settlement'
+    case '/workspace/console':
+      return 'console'
     case '/workspace/team':
       return 'team'
     case '/workspace/audit':

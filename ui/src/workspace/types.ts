@@ -1,3 +1,5 @@
+import type { ImportSummary } from '../api'
+
 export type TabKey =
   | 'dashboard'
   | 'chat'
@@ -10,10 +12,21 @@ export type TabKey =
   | 'inventory'
   | 'masterdata'
   | 'settlement'
+  | 'console'
   | 'team'
   | 'audit'
 
 export type MasterTabKey = 'products' | 'suppliers' | 'customers'
+export type ImportTriggerSource = 'standard' | 'repair-input'
+export type ImportFlowMode = 'initial' | 'repair'
+export type LatestImportReport = {
+  kind: MasterTabKey
+  summary: ImportSummary
+  mode: ImportFlowMode
+  sourceFileName: string
+  previousFailedCount: number
+  repairRound: number
+}
 
 export type PricedLineDraft = { product_name: string; qty: string; unit_price: string }
 export type CountLineDraft = { product_name: string; count_qty: string }

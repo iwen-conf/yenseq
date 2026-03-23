@@ -8,6 +8,7 @@ import {
   type InventoryItem,
   type StockMovement,
   type User,
+  type AdminConsoleSettings,
   createUser,
   downloadCustomerImportTemplate,
   downloadProductImportTemplate,
@@ -35,6 +36,7 @@ import {
   getStockMovements,
   listAuditLogs,
   listUsers,
+  resetUserPassword,
   updateUserRole,
   updateUserStatus,
 } from './api'
@@ -47,12 +49,13 @@ import {
   statusLabel,
 } from './workspace/helpers'
 import { useAuthWorkspace } from './workspace/hooks/useAuthWorkspace'
+import { defaultAdminConsoleSettings, useAdminConsoleWorkspace } from './workspace/hooks/useAdminConsoleWorkspace'
 import { useConversationWorkspace } from './workspace/hooks/useConversationWorkspace'
 import { useDocumentsWorkspace } from './workspace/hooks/useDocumentsWorkspace'
 import { useMasterDataWorkspace } from './workspace/hooks/useMasterDataWorkspace'
 import { useSettlementWorkspace } from './workspace/hooks/useSettlementWorkspace'
 import { tabs, tabFromPath, workspacePathByTab } from './workspace/navigation'
-import { AdjustPage, AuditPage, ChatPage, CountPage, DashboardPage, InventoryPage, MasterDataPage, PurchasePage, PurchaseReturnPage, SalesPage, SalesReturnPage, SettlementPage, TeamPage } from './workspace/pages'
+import { AdminConsolePage, AdjustPage, AuditPage, ChatPage, CountPage, DashboardPage, InventoryPage, MasterDataPage, PurchasePage, PurchaseReturnPage, SalesPage, SalesReturnPage, SettlementPage, TeamPage } from './workspace/pages'
 import type { TabKey } from './workspace/types'
 
 function normalizeClientPath(raw: string) {
@@ -71,6 +74,7 @@ export default function App() {
   const location = useLocation()
   const navigate = useNavigate()
   const [pageError, setPageError] = createSignal('')
+  const [pageNotice, setPageNotice] = createSignal('')
   const [pageBusy, setPageBusy] = createSignal(false)
 
   const [inventory, setInventory] = createSignal<InventoryItem[]>([])
@@ -85,6 +89,7 @@ export default function App() {
   const [inviteNickname, setInviteNickname] = createSignal('')
   const [invitePassword, setInvitePassword] = createSignal('')
   const [inviteRole, setInviteRole] = createSignal('warehouse_clerk')
+  const [passwordDrafts, setPasswordDrafts] = createSignal<Record<string, string>>({})
 
   function navigateToTab(tab: TabKey, replace = false) {
     void navigate(workspacePathByTab[tab], { replace })
@@ -162,17 +167,26 @@ export default function App() {
   const settlement = useSettlementWorkspace({
     setPageBusy,
     setPageError,
+    setPageNotice,
     onAfterAuditSync: async () => loadAuditLogs(),
   })
 
   const masterData = useMasterDataWorkspace({
     setPageBusy,
     setPageError,
+    setPageNotice,
+  })
+
+  const adminConsole = useAdminConsoleWorkspace({
+    setPageBusy,
+    setPageError,
+    setPageNotice,
   })
 
   const documents = useDocumentsWorkspace({
     setPageBusy,
     setPageError,
+    setPageNotice,
     navigateToTab,
     onAfterInventorySync: async () => loadInventoryView(),
     onAfterAuditSync: async () => loadAuditLogs(),
@@ -183,6 +197,7 @@ export default function App() {
   const conversation = useConversationWorkspace({
     setPageBusy,
     setPageError,
+    setPageNotice,
     formatCommitStatus: statusLabel,
     onCommitted: async (result) => {
       if (result.doc_type === 'purchase_inbound') {
@@ -219,6 +234,16 @@ export default function App() {
     onAfterLogin: async () => loadForTab('dashboard'),
     onLogoutReset: conversation.resetConversation,
   })
+
+  const {
+    consoleSettings,
+    consoleDraft,
+    loadAdminConsoleSettings,
+    updatePermission,
+    updateAlert,
+    resetAdminConsoleDraft,
+    saveAdminConsoleSettings,
+  } = adminConsole
 
   const {
     purchaseDocs,
@@ -313,6 +338,10 @@ export default function App() {
     setSettlementAmount,
     settlementRemark,
     setSettlementRemark,
+    settlementAttachments,
+    setSettlementAttachments,
+    uploadedSettlementAttachments,
+    settlementAttachmentUploading,
     selectedLedger,
     loadReceivablesView,
     loadPayablesView,
@@ -320,6 +349,9 @@ export default function App() {
     loadLedgerTransactions,
     saveSettlement,
     exportReconciliation,
+    uploadSettlementVoucher,
+    removeUploadedSettlementVoucher,
+    openSettlementVoucher,
   } = settlement
 
   const {
@@ -335,6 +367,7 @@ export default function App() {
     setSupplierForm,
     customerForm,
     setCustomerForm,
+    latestImportReport,
     loadMasterDataView,
     editProduct,
     editParty,
@@ -342,6 +375,7 @@ export default function App() {
     saveParty,
     importProductsFile,
     importPartyFile,
+    downloadFailedImportRows,
   } = masterData
 
   const {
@@ -381,17 +415,24 @@ export default function App() {
 
   const tokenReady = createMemo(() => Boolean(currentUser()))
   const currentRole = createMemo(() => currentUser()?.role || '')
-  const canReview = createMemo(() => ['owner', 'admin'].includes(currentRole()))
-  const canViewSettlement = createMemo(() => ['owner', 'admin', 'auditor'].includes(currentRole()))
-  const canExportReports = createMemo(() => ['owner', 'admin', 'auditor'].includes(currentRole()))
-  const canManageSettlement = createMemo(() => ['owner', 'admin'].includes(currentRole()))
-  const canManageUsers = createMemo(() => ['owner', 'admin'].includes(currentRole()))
-  const canViewAudit = createMemo(() => ['owner', 'admin', 'auditor'].includes(currentRole()))
-  const canManageMasterData = createMemo(() => ['owner', 'admin', 'buyer', 'seller'].includes(currentRole()))
+  const currentRolePermissions = createMemo(() => {
+    const role = currentRole() as keyof AdminConsoleSettings['permissions']
+    const settings = consoleSettings() || defaultAdminConsoleSettings()
+    return settings.permissions[role] || defaultAdminConsoleSettings().permissions.warehouse_clerk
+  })
+  const canAccessConsole = createMemo(() => ['owner', 'admin'].includes(currentRole()))
+  const canReview = createMemo(() => ['owner', 'admin'].includes(currentRole()) && currentRolePermissions().review_documents)
+  const canViewSettlement = createMemo(() => ['owner', 'admin', 'auditor'].includes(currentRole()) && currentRolePermissions().view_settlement)
+  const canExportReports = createMemo(() => ['owner', 'admin', 'auditor'].includes(currentRole()) && currentRolePermissions().export_reports)
+  const canManageSettlement = createMemo(() => ['owner', 'admin'].includes(currentRole()) && currentRolePermissions().manage_settlement)
+  const canManageUsers = createMemo(() => ['owner', 'admin'].includes(currentRole()) && currentRolePermissions().manage_users)
+  const canViewAudit = createMemo(() => ['owner', 'admin', 'auditor'].includes(currentRole()) && currentRolePermissions().view_audit)
+  const canManageMasterData = createMemo(() => ['owner', 'admin', 'buyer', 'seller'].includes(currentRole()) && currentRolePermissions().manage_master_data)
 
   const visibleTabs = createMemo(() =>
     tabs.filter((tab) => {
       if (tab.key === 'settlement') return canViewSettlement()
+      if (tab.key === 'console') return canAccessConsole()
       if (tab.key === 'team') return canManageUsers()
       if (tab.key === 'audit') return canViewAudit()
       return true
@@ -415,12 +456,14 @@ export default function App() {
 
   createEffect(() => {
     if (!tokenReady()) return
+    void loadAdminConsoleSettings().catch(() => undefined)
     void loadForTab(activeTab())
   })
 
   async function loadForTab(tab: TabKey) {
     setPageBusy(true)
     setPageError('')
+    setPageNotice('')
     try {
       switch (tab) {
         case 'dashboard':
@@ -455,6 +498,9 @@ export default function App() {
           if (selectedLedgerId()) {
             await loadLedgerTransactions(selectedLedgerId())
           }
+          break
+        case 'console':
+          await loadAdminConsoleSettings()
           break
         case 'team':
           await loadUsers()
@@ -499,6 +545,7 @@ export default function App() {
     try {
       await updateUserRole(userId, role)
       await loadUsers()
+      setPageNotice('成员角色已更新')
     } catch (error) {
       setPageError(getErrorMessage(error, '暂时无法更新角色'))
     } finally {
@@ -511,8 +558,31 @@ export default function App() {
     try {
       await updateUserStatus(userId, status)
       await loadUsers()
+      setPageNotice(status === 'inactive' ? '成员账号已停用' : '成员账号已启用')
     } catch (error) {
       setPageError(getErrorMessage(error, '暂时无法更新账号状态'))
+    } finally {
+      setPageBusy(false)
+    }
+  }
+
+  async function resetPassword(userId: string) {
+    const nextPassword = (passwordDrafts()[userId] || '').trim()
+    if (!nextPassword) {
+      setPageError('请填写新密码')
+      return
+    }
+    setPageBusy(true)
+    try {
+      await resetUserPassword(userId, nextPassword)
+      setPasswordDrafts((items) => {
+        const next = { ...items }
+        delete next[userId]
+        return next
+      })
+      setPageNotice('成员密码已重置，新密码立即生效')
+    } catch (error) {
+      setPageError(getErrorMessage(error, '暂时无法重置密码'))
     } finally {
       setPageBusy(false)
     }
@@ -535,11 +605,13 @@ export default function App() {
         password: invitePassword(),
         role: inviteRole(),
       })
+      const invitedEmail = inviteEmail().trim()
       setInviteEmail('')
       setInviteNickname('')
       setInvitePassword('')
       setInviteRole('warehouse_clerk')
       await loadUsers()
+      setPageNotice(`成员已创建：${invitedEmail}`)
     } catch (error) {
       setPageError(getErrorMessage(error, '暂时无法邀请成员'))
     } finally {
@@ -552,10 +624,13 @@ export default function App() {
     try {
       if (kind === 'product') {
         await downloadProductImportTemplate()
+        setPageNotice('商品导入模板已下载')
       } else if (kind === 'supplier') {
         await downloadSupplierImportTemplate()
+        setPageNotice('供应商导入模板已下载')
       } else {
         await downloadCustomerImportTemplate()
+        setPageNotice('客户导入模板已下载')
       }
     } catch (error) {
       setPageError(getErrorMessage(error, '暂时无法下载导入模板'))
@@ -672,6 +747,9 @@ export default function App() {
         >
           <Show when={pageError()}>
             <div class="rounded-xl border border-amber-400/20 bg-amber-500/10 px-4 py-3 text-sm text-amber-100">{pageError()}</div>
+          </Show>
+          <Show when={pageNotice()}>
+            <div class="rounded-xl border border-emerald-400/20 bg-emerald-500/10 px-4 py-3 text-sm text-emerald-100">{pageNotice()}</div>
           </Show>
 
           <nav class="flex flex-wrap gap-2">
@@ -887,25 +965,27 @@ export default function App() {
                 products={products()}
                 suppliers={suppliers()}
                 customers={customers()}
+                latestImportReport={latestImportReport()}
+                onDownloadImportFailures={() => downloadFailedImportRows()}
                 canManageMasterData={canManageMasterData()}
                 productForm={productForm()}
                 onProductForm={setProductForm}
                 onSaveProduct={() => void saveProduct()}
-                onImportProducts={(file) => void importProductsFile(file)}
+                onImportProducts={(file, source) => void importProductsFile(file, source)}
                 onDownloadProductTemplate={() => void downloadMasterDataTemplate('product')}
                 onResetProduct={() => setProductForm(emptyProductForm())}
                 onEditProduct={editProduct}
                 supplierForm={supplierForm()}
                 onSupplierForm={setSupplierForm}
                 onSaveSupplier={() => void saveParty('supplier')}
-                onImportSuppliers={(file) => void importPartyFile('supplier', file)}
+                onImportSuppliers={(file, source) => void importPartyFile('supplier', file, source)}
                 onDownloadSupplierTemplate={() => void downloadMasterDataTemplate('supplier')}
                 onResetSupplier={() => setSupplierForm(emptyPartyForm())}
                 onEditSupplier={(item) => editParty('supplier', item)}
                 customerForm={customerForm()}
                 onCustomerForm={setCustomerForm}
                 onSaveCustomer={() => void saveParty('customer')}
-                onImportCustomers={(file) => void importPartyFile('customer', file)}
+                onImportCustomers={(file, source) => void importPartyFile('customer', file, source)}
                 onDownloadCustomerTemplate={() => void downloadMasterDataTemplate('customer')}
                 onResetCustomer={() => setCustomerForm(emptyPartyForm())}
                 onEditCustomer={(item) => editParty('customer', item)}
@@ -921,14 +1001,31 @@ export default function App() {
                 selectedLedger={selectedLedger()}
                 settlementAmount={settlementAmount()}
                 settlementRemark={settlementRemark()}
+                settlementAttachments={settlementAttachments()}
+                uploadedSettlementAttachments={uploadedSettlementAttachments()}
+                settlementAttachmentUploading={settlementAttachmentUploading()}
                 onSettlementAmount={setSettlementAmount}
                 onSettlementRemark={setSettlementRemark}
+                onSettlementAttachments={setSettlementAttachments}
+                onUploadSettlementAttachment={(file) => void uploadSettlementVoucher(file)}
+                onRemoveUploadedSettlementAttachment={removeUploadedSettlementVoucher}
+                onOpenSettlementAttachment={(attachment) => void openSettlementVoucher(attachment)}
                 canManageSettlement={canManageSettlement()}
                 onSaveSettlement={(kind) => void saveSettlement(kind)}
                 onExportReconciliation={(kind) => void exportReconciliation(kind)}
                 ledgerTransactions={ledgerTransactions()}
                 customerSummary={customerSummary()}
                 supplierSummary={supplierSummary()}
+              />
+            </Match>
+
+            <Match when={activeTab() === 'console'}>
+              <AdminConsolePage
+                draft={consoleDraft()}
+                onTogglePermission={(role, key, value) => updatePermission(role as any, key as any, value)}
+                onAlertToggle={(key, value) => updateAlert(key as any, value as any)}
+                onSave={() => void saveAdminConsoleSettings()}
+                onReset={resetAdminConsoleDraft}
               />
             </Match>
 
@@ -946,9 +1043,12 @@ export default function App() {
                 onInvitePassword={setInvitePassword}
                 onInviteRole={setInviteRole}
                 onInviteUser={() => void inviteUser()}
+                passwordDrafts={passwordDrafts()}
+                onPasswordDraft={(userId, value) => setPasswordDrafts((items) => ({ ...items, [userId]: value }))}
                 onRefresh={() => void loadUsers()}
                 onSaveUserRole={(userId, role) => void saveUserRole(userId, role)}
                 onSaveUserStatus={(userId, status) => void saveUserStatus(userId, status)}
+                onResetUserPassword={(userId) => void resetPassword(userId)}
               />
             </Match>
 

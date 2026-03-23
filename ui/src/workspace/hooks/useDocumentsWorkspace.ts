@@ -51,10 +51,39 @@ import type { AdjustLineDraft, CountLineDraft, PricedLineDraft, ReturnLineDraft 
 type UseDocumentsWorkspaceOptions = {
   setPageBusy: (value: boolean) => void
   setPageError: (value: string) => void
+  setPageNotice?: (value: string) => void
   navigateToTab: (tab: 'purchase' | 'purchaseReturns' | 'sales' | 'salesReturns' | 'counts' | 'adjusts') => void
   onAfterInventorySync: () => Promise<void>
   onAfterAuditSync: () => Promise<void>
   onAfterSettlementSync: () => Promise<void>
+}
+
+function documentKindLabel(kind: 'purchase' | 'sales' | 'count' | 'adjust') {
+  switch (kind) {
+    case 'purchase':
+      return '采购单'
+    case 'sales':
+      return '销售单'
+    case 'count':
+      return '盘点单'
+    case 'adjust':
+      return '调整单'
+  }
+}
+
+function returnKindLabel(kind: 'purchase' | 'sales') {
+  return kind === 'purchase' ? '采购退货单' : '销售退货单'
+}
+
+function actionNotice(action: 'submit' | 'approve' | 'cancel') {
+  switch (action) {
+    case 'submit':
+      return '已提交审核'
+    case 'approve':
+      return '已审核通过'
+    case 'cancel':
+      return '已作废'
+  }
 }
 
 export function useDocumentsWorkspace(options: UseDocumentsWorkspaceOptions) {
@@ -191,6 +220,7 @@ export function useDocumentsWorkspace(options: UseDocumentsWorkspaceOptions) {
       setPurchaseRemark('')
       setPurchaseLines([emptyPricedLine()])
       await loadPurchaseDocs()
+      options.setPageNotice?.('采购单已创建')
     } catch (error) {
       options.setPageError(getErrorMessage(error, '暂时无法创建采购入库单'))
     } finally {
@@ -217,6 +247,7 @@ export function useDocumentsWorkspace(options: UseDocumentsWorkspaceOptions) {
       setSalesRemark('')
       setSalesLines([emptyPricedLine()])
       await loadSalesDocs()
+      options.setPageNotice?.('销售单已创建')
     } catch (error) {
       options.setPageError(getErrorMessage(error, '暂时无法创建销售出库单'))
     } finally {
@@ -237,6 +268,7 @@ export function useDocumentsWorkspace(options: UseDocumentsWorkspaceOptions) {
       setCountRemark('')
       setCountLines([emptyCountLine()])
       await loadCountDocs()
+      options.setPageNotice?.('盘点单已创建')
     } catch (error) {
       options.setPageError(getErrorMessage(error, '暂时无法创建盘点单'))
     } finally {
@@ -262,6 +294,7 @@ export function useDocumentsWorkspace(options: UseDocumentsWorkspaceOptions) {
       setAdjustRemark('')
       setAdjustLines([emptyAdjustLine()])
       await loadAdjustDocs()
+      options.setPageNotice?.('调整单已创建')
     } catch (error) {
       options.setPageError(getErrorMessage(error, '暂时无法创建调整单'))
     } finally {
@@ -299,6 +332,7 @@ export function useDocumentsWorkspace(options: UseDocumentsWorkspaceOptions) {
       await options.onAfterInventorySync()
       await options.onAfterAuditSync()
       await options.onAfterSettlementSync()
+      options.setPageNotice?.(`${documentKindLabel(kind)}${actionNotice(action)}`)
     } catch (error) {
       options.setPageError(getErrorMessage(error, '暂时无法更新单据状态'))
     } finally {
@@ -315,12 +349,14 @@ export function useDocumentsWorkspace(options: UseDocumentsWorkspaceOptions) {
         setSelectedPurchaseReturn(doc)
         await loadPurchaseReturnDocs()
         options.navigateToTab('purchaseReturns')
+        options.setPageNotice?.('采购退货单已生成')
       } else {
         const doc = await createSalesReturn({ source_doc_id: sourceDocId })
         setSelectedSalesReturnId(doc.id)
         setSelectedSalesReturn(doc)
         await loadSalesReturnDocs()
         options.navigateToTab('salesReturns')
+        options.setPageNotice?.('销售退货单已生成')
       }
       await options.onAfterAuditSync()
     } catch (error) {
@@ -352,6 +388,7 @@ export function useDocumentsWorkspace(options: UseDocumentsWorkspaceOptions) {
         setSelectedPurchaseReturnId(doc.id)
         setSelectedPurchaseReturn(doc)
         await loadPurchaseReturnDocs()
+        options.setPageNotice?.('采购退货单已创建')
       } else {
         const sourceDocId = selectedSalesId()
         const lines = salesReturnLines()
@@ -371,6 +408,7 @@ export function useDocumentsWorkspace(options: UseDocumentsWorkspaceOptions) {
         setSelectedSalesReturnId(doc.id)
         setSelectedSalesReturn(doc)
         await loadSalesReturnDocs()
+        options.setPageNotice?.('销售退货单已创建')
       }
       await options.onAfterAuditSync()
     } catch (error) {
@@ -397,6 +435,7 @@ export function useDocumentsWorkspace(options: UseDocumentsWorkspaceOptions) {
       await options.onAfterInventorySync()
       await options.onAfterSettlementSync()
       await options.onAfterAuditSync()
+      options.setPageNotice?.(`${returnKindLabel(kind)}${actionNotice(action)}`)
     } catch (error) {
       options.setPageError(getErrorMessage(error, '暂时无法更新退货单状态'))
     } finally {

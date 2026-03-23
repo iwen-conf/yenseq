@@ -3,7 +3,7 @@ import { createSignal } from 'solid-js'
 import { describe, expect, it, vi } from 'vitest'
 
 import type { CounterpartySummary, DashboardOverview, DashboardTrendPoint, InventoryItem, StockMovement } from '../api'
-import { ChatPage, DashboardPage, InventoryPage, MasterDataPage, SettlementPage, TeamPage } from './pages'
+import { AdminConsolePage, AuditPage, ChatPage, DashboardPage, InventoryPage, MasterDataPage, SettlementPage, TeamPage } from './pages'
 
 describe('workspace pages', () => {
   it('renders dashboard data and triggers refresh', async () => {
@@ -135,6 +135,7 @@ describe('workspace pages', () => {
 
   it('renders settlement exports and triggers callbacks', async () => {
     const onExportReconciliation = vi.fn()
+    const onOpenSettlementAttachment = vi.fn()
     const customerSummary: CounterpartySummary[] = [
       {
         counterparty_id: 'cust-1',
@@ -157,19 +158,78 @@ describe('workspace pages', () => {
 
     render(() => (
       <SettlementPage
-        receivables={[]}
+        receivables={[{
+          id: 'ledger-1',
+          direction: 'RECEIVABLE',
+          counterparty_type: 'CUSTOMER',
+          counterparty_id: 'cust-1',
+          counterparty_name: '零售客户',
+          source_doc_type: 'SalesOutbound',
+          source_doc_id: 'so-1',
+          source_doc_no: 'SO-001',
+          currency: 'CNY',
+          amount_due_cents: 10000,
+          amount_settled_cents: 3000,
+          amount_outstanding_cents: 7000,
+          status: 'PARTIAL',
+          due_at: '2026-03-23T00:00:00Z',
+          occurred_at: '2026-03-23T00:00:00Z',
+          last_settled_at: '2026-03-23T00:00:00Z',
+          created_by: 'owner-1',
+          created_at: '2026-03-23T00:00:00Z',
+          updated_at: '2026-03-23T00:00:00Z',
+        }]}
         payables={[]}
-        selectedLedgerId=""
+        selectedLedgerId="ledger-1"
         onSelectLedger={vi.fn()}
-        selectedLedger={null}
+        selectedLedger={{
+          id: 'ledger-1',
+          direction: 'RECEIVABLE',
+          counterparty_type: 'CUSTOMER',
+          counterparty_id: 'cust-1',
+          counterparty_name: '零售客户',
+          source_doc_type: 'SalesOutbound',
+          source_doc_id: 'so-1',
+          source_doc_no: 'SO-001',
+          currency: 'CNY',
+          amount_due_cents: 10000,
+          amount_settled_cents: 3000,
+          amount_outstanding_cents: 7000,
+          status: 'PARTIAL',
+          due_at: '2026-03-23T00:00:00Z',
+          occurred_at: '2026-03-23T00:00:00Z',
+          last_settled_at: '2026-03-23T00:00:00Z',
+          created_by: 'owner-1',
+          created_at: '2026-03-23T00:00:00Z',
+          updated_at: '2026-03-23T00:00:00Z',
+        }}
         settlementAmount=""
         settlementRemark=""
+        settlementAttachments=""
+        uploadedSettlementAttachments={[]}
+        settlementAttachmentUploading={false}
         onSettlementAmount={vi.fn()}
         onSettlementRemark={vi.fn()}
+        onSettlementAttachments={vi.fn()}
+        onUploadSettlementAttachment={vi.fn()}
+        onRemoveUploadedSettlementAttachment={vi.fn()}
+        onOpenSettlementAttachment={onOpenSettlementAttachment}
         canManageSettlement
         onSaveSettlement={vi.fn()}
         onExportReconciliation={onExportReconciliation}
-        ledgerTransactions={[]}
+        ledgerTransactions={[
+          {
+            id: 'tx-1',
+            ledger_id: 'ledger-1',
+            direction: 'RECEIPT',
+            amount_cents: 1200,
+            occurred_at: '2026-03-23T00:00:00Z',
+            remark: '首笔收款',
+            attachments: ['/api/v1/settlements/attachments/voucher-1.pdf?name=proof.pdf'],
+            created_by: 'owner-1',
+            created_at: '2026-03-23T00:00:00Z',
+          },
+        ]}
         customerSummary={customerSummary}
         supplierSummary={[]}
       />
@@ -177,12 +237,16 @@ describe('workspace pages', () => {
 
     expect(screen.getByText('应收未结 ¥60.00 · 应付未结 ¥10.00')).toBeInTheDocument()
     expect(screen.getByText('净未结 ¥50.00 · 待处理 2 笔 · 已结 ¥30.00')).toBeInTheDocument()
+    expect(screen.getByText('导出客户对账单')).toBeInTheDocument()
+    expect(screen.getByText('proof.pdf')).toBeInTheDocument()
 
     await fireEvent.click(screen.getByRole('button', { name: '导出客户对账单' }))
     await fireEvent.click(screen.getByRole('button', { name: '导出供应商对账单' }))
+    await fireEvent.click(screen.getByRole('button', { name: 'proof.pdf' }))
 
     expect(onExportReconciliation).toHaveBeenNthCalledWith(1, 'customers')
     expect(onExportReconciliation).toHaveBeenNthCalledWith(2, 'suppliers')
+    expect(onOpenSettlementAttachment).toHaveBeenCalledWith('/api/v1/settlements/attachments/voucher-1.pdf?name=proof.pdf')
   })
 
   it('renders inventory exports and triggers callbacks', async () => {
@@ -241,6 +305,7 @@ describe('workspace pages', () => {
     const onDownloadProductTemplate = vi.fn()
     const onDownloadSupplierTemplate = vi.fn()
     const onDownloadCustomerTemplate = vi.fn()
+    const repairedFile = new File(['fixed'], 'repaired.csv', { type: 'text/csv' })
     const file = new File(['name,sku_code\n燕麦奶,OAT-001\n'], 'products.csv', { type: 'text/csv' })
     const supplierFile = new File(['name,contact_name\n杭州供应商,老王\n'], 'suppliers.csv', { type: 'text/csv' })
     const customerFile = new File(['name,contact_name\n零售客户,小李\n'], 'customers.csv', { type: 'text/csv' })
@@ -255,6 +320,26 @@ describe('workspace pages', () => {
           products={[]}
           suppliers={[]}
           customers={[]}
+          latestImportReport={{
+            kind: 'products',
+            mode: 'initial',
+            sourceFileName: 'products.csv',
+            previousFailedCount: 0,
+            repairRound: 0,
+            summary: {
+              created_count: 1,
+              updated_count: 1,
+              failed_count: 1,
+              skipped_count: 0,
+              total_rows: 3,
+              items: [
+                { row_no: 2, action: 'CREATED', name: '燕麦奶', message: '新增成功' },
+                { row_no: 3, action: 'UPDATED', name: '经典可乐', message: '按 SKU 更新' },
+                { row_no: 4, action: 'FAILED', name: '坏数据', message: '默认采购价格式错误' },
+              ],
+            },
+          }}
+          onDownloadImportFailures={vi.fn()}
           canManageMasterData
           productForm={{
             id: '',
@@ -296,6 +381,14 @@ describe('workspace pages', () => {
     const productInput = screen.getByLabelText('导入商品文件') as HTMLInputElement
     await fireEvent.change(productInput, { target: { files: [file] } })
     await fireEvent.click(screen.getByRole('button', { name: '下载商品模板' }))
+    expect(screen.getByText('最近导入结果')).toBeInTheDocument()
+    expect(screen.getByText('下载修复模板后，可直接从这里继续导入，系统会自动识别修复轮次。')).toBeInTheDocument()
+    expect(screen.getByText('新增 1 条 · 更新 1 条 · 失败 1 条 · 跳过 0 条')).toBeInTheDocument()
+    expect(screen.getByText('第 2 行 · 新增 · 燕麦奶')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: '下载修复模板' })).toBeInTheDocument()
+    expect(screen.getByText('第 4 行 · 失败 · 坏数据')).toBeInTheDocument()
+    const repairInput = screen.getByLabelText('重新导入修复文件') as HTMLInputElement
+    await fireEvent.change(repairInput, { target: { files: [repairedFile] } })
     await fireEvent.click(screen.getByRole('button', { name: '供应商' }))
     const supplierInput = screen.getByLabelText('导入供应商文件') as HTMLInputElement
     await fireEvent.change(supplierInput, { target: { files: [supplierFile] } })
@@ -305,21 +398,90 @@ describe('workspace pages', () => {
     await fireEvent.change(customerInput, { target: { files: [customerFile] } })
     await fireEvent.click(screen.getByRole('button', { name: '下载客户模板' }))
 
-    expect(onImportProducts).toHaveBeenCalledTimes(1)
-    expect(onImportProducts).toHaveBeenCalledWith(file)
+    expect(onImportProducts).toHaveBeenCalledTimes(2)
+    expect(onImportProducts).toHaveBeenCalledWith(file, 'standard')
     expect(onDownloadProductTemplate).toHaveBeenCalledTimes(1)
     expect(onImportSuppliers).toHaveBeenCalledTimes(1)
-    expect(onImportSuppliers).toHaveBeenCalledWith(supplierFile)
+    expect(onImportSuppliers).toHaveBeenCalledWith(supplierFile, 'standard')
     expect(onDownloadSupplierTemplate).toHaveBeenCalledTimes(1)
     expect(onImportCustomers).toHaveBeenCalledTimes(1)
-    expect(onImportCustomers).toHaveBeenCalledWith(customerFile)
+    expect(onImportCustomers).toHaveBeenCalledWith(customerFile, 'standard')
     expect(onDownloadCustomerTemplate).toHaveBeenCalledTimes(1)
+    expect(onImportProducts).toHaveBeenNthCalledWith(2, repairedFile, 'repair-input')
+  })
+
+  it('renders repair import assistant context', () => {
+    render(() => (
+      <MasterDataPage
+        masterTab="products"
+        onMasterTab={vi.fn()}
+        warehouses={[]}
+        products={[]}
+        suppliers={[]}
+        customers={[]}
+        latestImportReport={{
+          kind: 'products',
+          mode: 'repair',
+          sourceFileName: 'cloudpsi-products-import-failures.csv',
+          previousFailedCount: 2,
+          repairRound: 1,
+          summary: {
+            created_count: 0,
+            updated_count: 1,
+            failed_count: 1,
+            skipped_count: 0,
+            total_rows: 1,
+            items: [{ row_no: 2, action: 'FAILED', name: '坏数据', message: '默认采购价格式错误' }],
+          },
+        }}
+        onDownloadImportFailures={vi.fn()}
+        canManageMasterData
+        productForm={{
+          id: '',
+          name: '',
+          sku_code: '',
+          barcode: '',
+          category_name: '',
+          unit_name: '件',
+          default_purchase_price: '',
+          default_sale_price: '',
+          default_tax_rate: '0',
+          low_stock_threshold: '',
+          status: 'active',
+        }}
+        onProductForm={vi.fn()}
+        onSaveProduct={vi.fn()}
+        onImportProducts={vi.fn()}
+        onDownloadProductTemplate={vi.fn()}
+        onResetProduct={vi.fn()}
+        onEditProduct={vi.fn()}
+        supplierForm={{ id: '', name: '', contact_name: '', phone: '', email: '', address: '', tax_no: '', payment_term_days: '0', status: 'active' }}
+        onSupplierForm={vi.fn()}
+        onSaveSupplier={vi.fn()}
+        onImportSuppliers={vi.fn()}
+        onDownloadSupplierTemplate={vi.fn()}
+        onResetSupplier={vi.fn()}
+        onEditSupplier={vi.fn()}
+        customerForm={{ id: '', name: '', contact_name: '', phone: '', email: '', address: '', tax_no: '', payment_term_days: '0', status: 'active' }}
+        onCustomerForm={vi.fn()}
+        onSaveCustomer={vi.fn()}
+        onImportCustomers={vi.fn()}
+        onDownloadCustomerTemplate={vi.fn()}
+        onResetCustomer={vi.fn()}
+        onEditCustomer={vi.fn()}
+      />
+    ))
+
+    expect(screen.getByText('修复导入助手')).toBeInTheDocument()
+    expect(screen.getByText('第 1 轮修复导入 · 来源 cloudpsi-products-import-failures.csv')).toBeInTheDocument()
+    expect(screen.getByText('上一轮失败 2 条，本轮仍失败 1 条。')).toBeInTheDocument()
   })
 
   it('renders team status action and triggers callbacks', async () => {
     const onSaveUserRole = vi.fn()
     const onSaveUserStatus = vi.fn()
     const onInviteUser = vi.fn()
+    const onResetUserPassword = vi.fn()
 
     render(() => (
       <TeamPage
@@ -338,9 +500,12 @@ describe('workspace pages', () => {
         onInvitePassword={vi.fn()}
         onInviteRole={vi.fn()}
         onInviteUser={onInviteUser}
+        passwordDrafts={{ 'u-2': 'nextpass123' }}
+        onPasswordDraft={vi.fn()}
         onRefresh={vi.fn()}
         onSaveUserRole={onSaveUserRole}
         onSaveUserStatus={onSaveUserStatus}
+        onResetUserPassword={onResetUserPassword}
       />
     ))
 
@@ -349,13 +514,102 @@ describe('workspace pages', () => {
     expect(screen.getByLabelText('owner@example.com 停用账号')).toBeDisabled()
     expect(screen.getByDisplayValue('new@example.com')).toBeInTheDocument()
     expect(screen.getByDisplayValue('新成员')).toBeInTheDocument()
+    expect(screen.getByDisplayValue('nextpass123')).toBeInTheDocument()
 
     await fireEvent.click(screen.getByRole('button', { name: '邀请成员' }))
     await fireEvent.change(screen.getByLabelText('staff@example.com 角色'), { target: { value: 'buyer' } })
+    await fireEvent.click(screen.getByLabelText('staff@example.com 重置密码'))
     await fireEvent.click(screen.getByLabelText('staff@example.com 启用账号'))
 
     expect(onInviteUser).toHaveBeenCalledTimes(1)
     expect(onSaveUserRole).toHaveBeenCalledWith('u-2', 'buyer')
+    expect(onResetUserPassword).toHaveBeenCalledWith('u-2')
     expect(onSaveUserStatus).toHaveBeenCalledWith('u-2', 'active')
+  })
+
+  it('renders audit logs with human-readable labels', () => {
+    render(() => (
+      <AuditPage
+        auditLogs={[
+          {
+            id: 'log-1',
+            action: 'user.created',
+            doc_type: 'User',
+            doc_id: 'user-1',
+            doc_no: 'member@example.com',
+            actor_id: 'owner-1',
+            detail_json: '{"email":"member@example.com","role":"seller","status":"active"}',
+            created_at: '2026-03-23T00:00:00Z',
+          },
+          {
+            id: 'log-2',
+            action: 'settlement.receipt_registered',
+            doc_type: 'SettlementLedger',
+            doc_id: 'ledger-1',
+            doc_no: 'SO-001',
+            actor_id: 'owner-1',
+            detail_json: '{"amount_cents":1000,"amount_outstanding_cents":500,"status":"PARTIAL"}',
+            created_at: '2026-03-23T00:00:00Z',
+          },
+        ]}
+        onRefresh={vi.fn()}
+      />
+    ))
+
+    expect(screen.getByText('创建成员')).toBeInTheDocument()
+    expect(screen.getByText('成员账号 · member@example.com')).toBeInTheDocument()
+    expect(screen.getByText('member@example.com · 角色 销售 · 状态 启用中')).toBeInTheDocument()
+    expect(screen.getAllByText('登记收款').length).toBeGreaterThan(0)
+    expect(screen.getByText('金额 ¥10.00 · 未结 ¥5.00 · 状态 部分结清')).toBeInTheDocument()
+  })
+
+  it('renders admin console and triggers permission updates', async () => {
+    const onTogglePermission = vi.fn()
+    const onAlertToggle = vi.fn()
+    const onSave = vi.fn()
+    const onReset = vi.fn()
+
+    render(() => (
+      <AdminConsolePage
+        draft={{
+          permissions: {
+            owner: { review_documents: true, manage_master_data: true, export_reports: true, view_settlement: true, manage_settlement: true, view_audit: true, manage_users: true },
+            admin: { review_documents: true, manage_master_data: true, export_reports: true, view_settlement: true, manage_settlement: true, view_audit: true, manage_users: true },
+            buyer: { review_documents: false, manage_master_data: true, export_reports: false, view_settlement: false, manage_settlement: false, view_audit: false, manage_users: false },
+            seller: { review_documents: false, manage_master_data: true, export_reports: false, view_settlement: false, manage_settlement: false, view_audit: false, manage_users: false },
+            warehouse_clerk: { review_documents: false, manage_master_data: false, export_reports: false, view_settlement: false, manage_settlement: false, view_audit: false, manage_users: false },
+            auditor: { review_documents: false, manage_master_data: false, export_reports: true, view_settlement: true, manage_settlement: false, view_audit: true, manage_users: false },
+          },
+          alerts: {
+            low_stock_enabled: true,
+            pending_review_enabled: true,
+            settlement_overdue_enabled: true,
+            settlement_overdue_grace_days: 3,
+          },
+          updated_by: 'owner-1',
+          updated_at: '2026-03-23T00:00:00Z',
+        }}
+        onTogglePermission={onTogglePermission}
+        onAlertToggle={onAlertToggle}
+        onSave={onSave}
+        onReset={onReset}
+      />
+    ))
+
+    expect(screen.getByText('高级管理控制台')).toBeInTheDocument()
+    expect(screen.getByText('角色权限矩阵')).toBeInTheDocument()
+    expect(screen.getByDisplayValue('3')).toBeInTheDocument()
+
+    await fireEvent.click(screen.getByLabelText('buyer-manage_master_data'))
+    await fireEvent.click(screen.getByLabelText('pending_review_enabled'))
+    await fireEvent.input(screen.getByLabelText('settlement_overdue_grace_days'), { target: { value: '5' } })
+    await fireEvent.click(screen.getByRole('button', { name: '保存控制台' }))
+    await fireEvent.click(screen.getByRole('button', { name: '重置草稿' }))
+
+    expect(onTogglePermission).toHaveBeenCalled()
+    expect(onAlertToggle).toHaveBeenCalledWith('pending_review_enabled', false)
+    expect(onAlertToggle).toHaveBeenCalledWith('settlement_overdue_grace_days', 5)
+    expect(onSave).toHaveBeenCalledTimes(1)
+    expect(onReset).toHaveBeenCalledTimes(1)
   })
 })

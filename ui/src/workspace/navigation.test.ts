@@ -9,6 +9,7 @@ describe('workspace navigation', () => {
     expect(tabFromPath('/workspace/purchase-returns')).toBe('purchaseReturns')
     expect(tabFromPath('/workspace/sales-returns')).toBe('salesReturns')
     expect(tabFromPath('/workspace/masterdata')).toBe('masterdata')
+    expect(tabFromPath('/workspace/console')).toBe('console')
   })
 
   it('falls back to dashboard for unknown paths', () => {
@@ -20,5 +21,6 @@ describe('workspace navigation', () => {
     expect(workspacePathByTab.dashboard).toBe('/workspace/dashboard')
     expect(workspacePathByTab.chat).toBe('/workspace/chat')
     expect(workspacePathByTab.settlement).toBe('/workspace/settlement')
+    expect(workspacePathByTab.console).toBe('/workspace/console')
   })
 })

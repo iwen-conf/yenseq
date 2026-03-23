@@ -89,6 +89,7 @@ describe('useConversationWorkspace', () => {
 
     const setPageBusy = vi.fn()
     const setPageError = vi.fn()
+    const setPageNotice = vi.fn()
     const onCommitted = vi.fn().mockResolvedValue(undefined)
     let workspace!: ReturnType<typeof useConversationWorkspace>
 
@@ -96,6 +97,7 @@ describe('useConversationWorkspace', () => {
       workspace = useConversationWorkspace({
         setPageBusy,
         setPageError,
+        setPageNotice,
         onCommitted,
         formatCommitStatus: (status) => `状态:${status}`,
       })
@@ -117,6 +119,7 @@ describe('useConversationWorkspace', () => {
       role: 'assistant',
       text: '已提交：PI-001（状态:PENDING_REVIEW）',
     })
+    expect(setPageNotice).toHaveBeenCalledWith('问答录单已提交：PI-001')
 
     await workspace.cancelChatConversation()
     expect(conversationApiMocks.cancelConversation).toHaveBeenCalledWith('conv-2')

@@ -18,6 +18,7 @@ import type {
   DashboardOverview,
   DashboardTrendPoint,
   AuditLog,
+  AdminConsoleSettings,
   InventoryItem,
   PartyRecord,
   ProductRecord,
@@ -28,9 +29,19 @@ import type {
   WarehouseRecord,
 } from '../api'
 import { AdjustLineEditor, CountLineEditor, DocumentDetail, DocumentSection, LabeledField, MasterDataPanel, PartyFormFields, PricedLineEditor, ReturnSection, SummaryList, TrendBars } from './components'
-import { accountStatusBadgeColor, accountStatusLabel, badgeColor, emptyAdjustLine, emptyCountLine, emptyPricedLine, formatDate, formatMoney, formatPercentFromBps, roleOptions, statusLabel } from './helpers'
+import { accountStatusBadgeColor, accountStatusLabel, auditActionLabel, auditSummary, auditTargetLabel, badgeColor, emptyAdjustLine, emptyCountLine, emptyPricedLine, formatDate, formatMoney, formatPercentFromBps, isInternalSettlementAttachment, roleOptions, settlementAttachmentLabel, statusLabel } from './helpers'
 import { openDocumentPrintPreview } from './print'
-import type { AdjustLineDraft, CountLineDraft, MasterTabKey, PartyForm, PricedLineDraft, ProductForm, ReturnLineDraft } from './types'
+import type { AdjustLineDraft, CountLineDraft, ImportTriggerSource, LatestImportReport, MasterTabKey, PartyForm, PricedLineDraft, ProductForm, ReturnLineDraft } from './types'
+
+const consolePermissionColumns = [
+  { key: 'review_documents', label: '审核' },
+  { key: 'manage_master_data', label: '主数据' },
+  { key: 'export_reports', label: '导出' },
+  { key: 'view_settlement', label: '看结算' },
+  { key: 'manage_settlement', label: '管结算' },
+  { key: 'view_audit', label: '看审计' },
+  { key: 'manage_users', label: '管成员' },
+] as const
 
 export function DashboardPage(props: {
   stats: Array<{ label: string; value: string | number; copy: string }>
@@ -768,8 +779,15 @@ export function SettlementPage(props: {
   selectedLedger: SettlementLedger | null
   settlementAmount: string
   settlementRemark: string
+  settlementAttachments: string
+  uploadedSettlementAttachments: Array<{ url: string; name: string; size: number }>
+  settlementAttachmentUploading: boolean
   onSettlementAmount: (value: string) => void
   onSettlementRemark: (value: string) => void
+  onSettlementAttachments: (value: string) => void
+  onUploadSettlementAttachment: (file: File) => void
+  onRemoveUploadedSettlementAttachment: (url: string) => void
+  onOpenSettlementAttachment: (attachment: string) => void
   canManageSettlement: boolean
   onSaveSettlement: (kind: 'receipt' | 'payment') => void
   onExportReconciliation: (kind: 'customers' | 'suppliers') => void
@@ -777,6 +795,7 @@ export function SettlementPage(props: {
   customerSummary: CounterpartySummary[]
   supplierSummary: CounterpartySummary[]
 }) {
+  let settlementUploadInput!: HTMLInputElement
   return (
     <section class="grid gap-4 xl:grid-cols-[minmax(0,1.2fr)_420px]">
       <div class="space-y-4">
@@ -850,6 +869,53 @@ export function SettlementPage(props: {
                 <LabeledField label="备注">
                   <input class="input" value={props.settlementRemark} onInput={(e) => props.onSettlementRemark(e.currentTarget.value)} />
                 </LabeledField>
+                <LabeledField label="凭证附件">
+                  <textarea
+                    class="input min-h-[96px]"
+                    value={props.settlementAttachments}
+                    onInput={(e) => props.onSettlementAttachments(e.currentTarget.value)}
+                    placeholder="每行一条，可填回单号、文件名或链接"
+                  />
+                </LabeledField>
+                <input
+                  ref={settlementUploadInput}
+                  class="hidden"
+                  type="file"
+                  accept=".pdf,.jpg,.jpeg,.png,.webp"
+                  aria-label="上传凭证文件"
+                  onChange={(e) => {
+                    const file = e.currentTarget.files?.[0]
+                    if (!file) return
+                    props.onUploadSettlementAttachment(file)
+                    e.currentTarget.value = ''
+                  }}
+                />
+                <div class="flex flex-wrap items-center gap-2">
+                  <button class="rounded-lg border border-white/10 bg-white/5 px-3 py-2 text-sm hover:bg-white/10 disabled:opacity-50" disabled={!props.canManageSettlement || props.settlementAttachmentUploading} onClick={() => settlementUploadInput.click()}>
+                    {props.settlementAttachmentUploading ? '上传中...' : '上传图片 / PDF'}
+                  </button>
+                  <div class="text-xs text-white/45">支持 JPG、PNG、WEBP 和 PDF，单文件不超过 10 MB。</div>
+                </div>
+                <Show when={props.uploadedSettlementAttachments.length}>
+                  <div class="rounded-xl border border-white/10 bg-black/20 p-3">
+                    <div class="mb-2 text-sm font-medium">待提交凭证</div>
+                    <div class="flex flex-wrap gap-2">
+                      <For each={props.uploadedSettlementAttachments}>
+                        {(attachment) => (
+                          <div class="flex items-center gap-2 rounded-full border border-cyan-400/20 bg-cyan-500/10 px-3 py-1 text-xs text-cyan-50">
+                            <button class="hover:underline" onClick={() => props.onOpenSettlementAttachment(attachment.url)}>
+                              {attachment.name}
+                            </button>
+                            <button class="text-cyan-100/70 hover:text-cyan-50" aria-label={`移除 ${attachment.name}`} onClick={() => props.onRemoveUploadedSettlementAttachment(attachment.url)}>
+                              移除
+                            </button>
+                          </div>
+                        )}
+                      </For>
+                    </div>
+                  </div>
+                </Show>
+                <div class="text-xs leading-5 text-white/45">示例：微信回单 20260323 或 https://example.com/receipt</div>
                 <div class="flex gap-2">
                   <button class="rounded-xl bg-emerald-500 px-4 py-2 font-medium text-slate-950 disabled:opacity-50" disabled={!props.canManageSettlement || ledger().direction !== 'RECEIVABLE'} onClick={() => props.onSaveSettlement('receipt')}>
                     登记收款
@@ -865,6 +931,31 @@ export function SettlementPage(props: {
                       <div class="rounded-xl border border-white/10 bg-black/20 p-3 text-sm">
                         <div>{item.direction === 'RECEIPT' ? '收款' : '付款'} · {formatMoney(item.amount_cents)}</div>
                         <div class="mt-1 text-white/60">{formatDate(item.occurred_at)} · {item.remark || '无备注'}</div>
+                        <Show when={(item.attachments || []).length}>
+                          <div class="mt-2 flex flex-wrap gap-2">
+                            <For each={item.attachments || []}>
+                              {(attachment) => (
+                                <Show
+                                  when={isInternalSettlementAttachment(attachment)}
+                                  fallback={
+                                    <Show
+                                      when={/^https?:\/\//i.test(attachment)}
+                                      fallback={<span class="rounded-full border border-white/10 bg-white/5 px-2 py-1 text-xs text-white/75">{attachment}</span>}
+                                    >
+                                      <a class="rounded-full border border-cyan-400/30 bg-cyan-500/10 px-2 py-1 text-xs text-cyan-100 hover:bg-cyan-500/20" href={attachment} target="_blank" rel="noreferrer">
+                                        打开凭证
+                                      </a>
+                                    </Show>
+                                  }
+                                >
+                                  <button class="rounded-full border border-cyan-400/30 bg-cyan-500/10 px-2 py-1 text-xs text-cyan-100 hover:bg-cyan-500/20" onClick={() => props.onOpenSettlementAttachment(attachment)}>
+                                    {settlementAttachmentLabel(attachment)}
+                                  </button>
+                                </Show>
+                              )}
+                            </For>
+                          </div>
+                        </Show>
                       </div>
                     )}
                   </For>
@@ -892,6 +983,131 @@ export function SettlementPage(props: {
           </div>
         </article>
       </div>
+    </section>
+  )
+}
+
+export function AdminConsolePage(props: {
+  draft: AdminConsoleSettings
+  onTogglePermission: (
+    role: keyof AdminConsoleSettings['permissions'],
+    key: keyof AdminConsoleSettings['permissions']['owner'],
+    value: boolean,
+  ) => void
+  onAlertToggle: (key: keyof AdminConsoleSettings['alerts'], value: boolean | number) => void
+  onSave: () => void
+  onReset: () => void
+}) {
+  return (
+    <section class="space-y-4">
+      <article class="rounded-2xl border border-white/10 bg-white/5 p-4">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <div class="text-lg font-semibold">高级管理控制台</div>
+            <div class="text-sm text-white/60">集中管理角色能力边界和预警策略，控制台配置会即时影响工作台权限与 Dashboard 预警。</div>
+          </div>
+          <div class="flex gap-2">
+            <button class="rounded-lg border border-white/10 bg-white/5 px-3 py-2 text-sm hover:bg-white/10" onClick={props.onReset}>
+              重置草稿
+            </button>
+            <button class="rounded-lg bg-emerald-500 px-3 py-2 text-sm font-medium text-slate-950" onClick={props.onSave}>
+              保存控制台
+            </button>
+          </div>
+        </div>
+        <div class="mt-3 text-xs text-white/45">
+          最近更新：{props.draft.updated_at ? `${formatDate(props.draft.updated_at)} · ${props.draft.updated_by || '系统'}` : '尚未保存过'}
+        </div>
+      </article>
+
+      <article class="rounded-2xl border border-white/10 bg-white/5 p-4">
+        <div class="mb-3 text-lg font-semibold">角色权限矩阵</div>
+        <div class="overflow-x-auto">
+          <table class="min-w-full border-separate border-spacing-y-2 text-sm">
+            <thead>
+              <tr class="text-left text-white/50">
+                <th class="px-3 py-2">角色</th>
+                <For each={consolePermissionColumns}>
+                  {(column) => <th class="px-3 py-2 text-center">{column.label}</th>}
+                </For>
+              </tr>
+            </thead>
+            <tbody>
+              <For each={roleOptions}>
+                {(role) => (
+                  <tr class="rounded-xl border border-white/10 bg-black/20">
+                    <td class="px-3 py-3 font-medium">{role.label}</td>
+                    <For each={consolePermissionColumns}>
+                      {(column) => (
+                        <td class="px-3 py-3 text-center">
+                          <input
+                            aria-label={`${role.value}-${column.key}`}
+                            type="checkbox"
+                            checked={props.draft.permissions[role.value as keyof AdminConsoleSettings['permissions']][column.key]}
+                            onChange={(e) => props.onTogglePermission(role.value as keyof AdminConsoleSettings['permissions'], column.key, e.currentTarget.checked)}
+                          />
+                        </td>
+                      )}
+                    </For>
+                  </tr>
+                )}
+              </For>
+            </tbody>
+          </table>
+        </div>
+      </article>
+
+      <article class="rounded-2xl border border-white/10 bg-white/5 p-4">
+        <div class="mb-3 text-lg font-semibold">预警策略</div>
+        <div class="grid gap-4 xl:grid-cols-2">
+          <label class="rounded-xl border border-white/10 bg-black/20 p-4 text-sm">
+            <div class="flex items-center justify-between gap-2">
+              <span>低库存预警</span>
+              <input
+                aria-label="low_stock_enabled"
+                type="checkbox"
+                checked={props.draft.alerts.low_stock_enabled}
+                onChange={(e) => props.onAlertToggle('low_stock_enabled', e.currentTarget.checked)}
+              />
+            </div>
+            <div class="mt-2 text-xs text-white/50">关闭后，总览页不再展示低库存预警卡片。</div>
+          </label>
+          <label class="rounded-xl border border-white/10 bg-black/20 p-4 text-sm">
+            <div class="flex items-center justify-between gap-2">
+              <span>待审核提醒</span>
+              <input
+                aria-label="pending_review_enabled"
+                type="checkbox"
+                checked={props.draft.alerts.pending_review_enabled}
+                onChange={(e) => props.onAlertToggle('pending_review_enabled', e.currentTarget.checked)}
+              />
+            </div>
+            <div class="mt-2 text-xs text-white/50">关闭后，总览页不再提示待审核单据。</div>
+          </label>
+          <label class="rounded-xl border border-white/10 bg-black/20 p-4 text-sm">
+            <div class="flex items-center justify-between gap-2">
+              <span>超期未结算提醒</span>
+              <input
+                aria-label="settlement_overdue_enabled"
+                type="checkbox"
+                checked={props.draft.alerts.settlement_overdue_enabled}
+                onChange={(e) => props.onAlertToggle('settlement_overdue_enabled', e.currentTarget.checked)}
+              />
+            </div>
+            <div class="mt-2 text-xs text-white/50">关闭后，总览页不再提示逾期账款。</div>
+          </label>
+          <label class="rounded-xl border border-white/10 bg-black/20 p-4 text-sm">
+            <div class="mb-2">超期宽限天数</div>
+            <input
+              aria-label="settlement_overdue_grace_days"
+              class="input"
+              value={String(props.draft.alerts.settlement_overdue_grace_days)}
+              onInput={(e) => props.onAlertToggle('settlement_overdue_grace_days', Number(e.currentTarget.value || '0'))}
+            />
+            <div class="mt-2 text-xs text-white/50">设置为 0 表示到期当天起提醒，设置为 5 表示超期 5 天后才提醒。</div>
+          </label>
+        </div>
+      </article>
     </section>
   )
 }
@@ -980,25 +1196,27 @@ export function MasterDataPage(props: {
   products: ProductRecord[]
   suppliers: PartyRecord[]
   customers: PartyRecord[]
+  latestImportReport: LatestImportReport | null
+  onDownloadImportFailures: () => void
   canManageMasterData: boolean
   productForm: ProductForm
   onProductForm: (updater: (value: ProductForm) => ProductForm) => void
   onSaveProduct: () => void
-  onImportProducts: (file: File) => void
+  onImportProducts: (file: File, source?: ImportTriggerSource) => void
   onDownloadProductTemplate: () => void
   onResetProduct: () => void
   onEditProduct: (item: ProductRecord) => void
   supplierForm: PartyForm
   onSupplierForm: (value: PartyForm) => void
   onSaveSupplier: () => void
-  onImportSuppliers: (file: File) => void
+  onImportSuppliers: (file: File, source?: ImportTriggerSource) => void
   onDownloadSupplierTemplate: () => void
   onResetSupplier: () => void
   onEditSupplier: (item: PartyRecord) => void
   customerForm: PartyForm
   onCustomerForm: (value: PartyForm) => void
   onSaveCustomer: () => void
-  onImportCustomers: (file: File) => void
+  onImportCustomers: (file: File, source?: ImportTriggerSource) => void
   onDownloadCustomerTemplate: () => void
   onResetCustomer: () => void
   onEditCustomer: (item: PartyRecord) => void
@@ -1006,6 +1224,8 @@ export function MasterDataPage(props: {
   let productImportInput!: HTMLInputElement
   let supplierImportInput!: HTMLInputElement
   let customerImportInput!: HTMLInputElement
+  let repairImportInput!: HTMLInputElement
+  const visibleImportReport = () => (props.latestImportReport?.kind === props.masterTab ? props.latestImportReport : null)
 
   return (
     <section class="space-y-4">
@@ -1037,6 +1257,82 @@ export function MasterDataPage(props: {
           <div class="rounded-xl border border-white/10 bg-black/20 p-3">客户 / 供应商：{props.customers.length} / {props.suppliers.length}</div>
         </div>
       </article>
+
+      <Show when={visibleImportReport()}>
+        {(report) => (
+          <article class="rounded-2xl border border-white/10 bg-white/5 p-4">
+            <Show when={report().mode === 'repair'}>
+              <div class="mb-3 rounded-xl border border-cyan-400/20 bg-cyan-500/10 p-3 text-sm text-cyan-50">
+                <div class="font-medium">修复导入助手</div>
+                <div class="mt-1">第 {report().repairRound} 轮修复导入 · 来源 {report().sourceFileName || '修复模板'}</div>
+                <Show when={report().previousFailedCount > 0}>
+                  <div class="mt-1 text-xs text-cyan-100/75">上一轮失败 {report().previousFailedCount} 条，本轮仍失败 {report().summary.failed_count} 条。</div>
+                </Show>
+              </div>
+            </Show>
+            <Show when={report().mode === 'initial' && report().summary.failed_count > 0}>
+              <div class="mb-3 rounded-xl border border-amber-400/20 bg-amber-500/10 p-3 text-sm text-amber-100">
+                下载修复模板后，可直接从这里继续导入，系统会自动识别修复轮次。
+              </div>
+            </Show>
+            <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <div class="text-lg font-semibold">最近导入结果</div>
+                <div class="text-sm text-white/60">
+                  新增 {report().summary.created_count} 条 · 更新 {report().summary.updated_count} 条 · 失败 {report().summary.failed_count} 条 · 跳过 {report().summary.skipped_count} 条
+                </div>
+              </div>
+              <div class="flex flex-wrap items-center gap-2">
+                <Show when={report().summary.failed_count > 0}>
+                  <>
+                    <input
+                      ref={repairImportInput}
+                      class="hidden"
+                      type="file"
+                      accept=".csv,.xlsx"
+                      aria-label="重新导入修复文件"
+                      onChange={(e) => {
+                        const file = e.currentTarget.files?.[0]
+                        if (!file) return
+                        if (report().kind === 'products') {
+                          props.onImportProducts(file, 'repair-input')
+                        } else if (report().kind === 'suppliers') {
+                          props.onImportSuppliers(file, 'repair-input')
+                        } else {
+                          props.onImportCustomers(file, 'repair-input')
+                        }
+                        e.currentTarget.value = ''
+                      }}
+                    />
+                    <button class="rounded-lg border border-white/10 bg-white/5 px-3 py-2 text-sm hover:bg-white/10" onClick={props.onDownloadImportFailures}>
+                      下载修复模板
+                    </button>
+                    <button class="rounded-lg border border-white/10 bg-white/5 px-3 py-2 text-sm hover:bg-white/10" onClick={() => repairImportInput.click()}>
+                      重新导入修复文件
+                    </button>
+                  </>
+                </Show>
+                <div class="text-sm text-white/50">共 {report().summary.total_rows} 行</div>
+              </div>
+            </div>
+            <div class="space-y-2">
+              <For each={report().summary.items}>
+                {(item) => (
+                  <div class="rounded-xl border border-white/10 bg-black/20 p-3 text-sm">
+                    <div class="font-medium">
+                      第 {item.row_no} 行 · {item.action === 'CREATED' ? '新增' : item.action === 'UPDATED' ? '更新' : item.action === 'FAILED' ? '失败' : '跳过'}
+                      <Show when={item.name}>
+                        <> · {item.name}</>
+                      </Show>
+                    </div>
+                    <div class="mt-1 text-white/60">{item.message}</div>
+                  </div>
+                )}
+              </For>
+            </div>
+          </article>
+        )}
+      </Show>
 
       <Show when={props.masterTab === 'products'}>
         <MasterDataPanel
@@ -1092,7 +1388,7 @@ export function MasterDataPage(props: {
                 onChange={(e) => {
                   const file = e.currentTarget.files?.[0]
                   if (file) {
-                    props.onImportProducts(file)
+                    props.onImportProducts(file, 'standard')
                     e.currentTarget.value = ''
                   }
                 }}
@@ -1134,7 +1430,7 @@ export function MasterDataPage(props: {
                 onChange={(e) => {
                   const file = e.currentTarget.files?.[0]
                   if (file) {
-                    props.onImportSuppliers(file)
+                    props.onImportSuppliers(file, 'standard')
                     e.currentTarget.value = ''
                   }
                 }}
@@ -1176,7 +1472,7 @@ export function MasterDataPage(props: {
                 onChange={(e) => {
                   const file = e.currentTarget.files?.[0]
                   if (file) {
-                    props.onImportCustomers(file)
+                    props.onImportCustomers(file, 'standard')
                     e.currentTarget.value = ''
                   }
                 }}
@@ -1216,9 +1512,12 @@ export function TeamPage(props: {
   onInvitePassword: (value: string) => void
   onInviteRole: (value: string) => void
   onInviteUser: () => void
+  passwordDrafts: Record<string, string>
+  onPasswordDraft: (userId: string, value: string) => void
   onRefresh: () => void
   onSaveUserRole: (userId: string, role: string) => void
   onSaveUserStatus: (userId: string, status: string) => void
+  onResetUserPassword: (userId: string) => void
 }) {
   return (
     <section class="rounded-2xl border border-white/10 bg-white/5 p-4">
@@ -1244,7 +1543,7 @@ export function TeamPage(props: {
             <input class="input" type="password" value={props.invitePassword} onInput={(e) => props.onInvitePassword(e.currentTarget.value)} />
           </LabeledField>
           <LabeledField label="角色">
-            <select class="input" value={props.inviteRole} onChange={(e) => props.onInviteRole(e.currentTarget.value)}>
+            <select aria-label="邀请角色" class="input" value={props.inviteRole} onChange={(e) => props.onInviteRole(e.currentTarget.value)}>
               <For each={roleOptions}>
                 {(option) => <option value={option.value}>{option.label}</option>}
               </For>
@@ -1270,6 +1569,13 @@ export function TeamPage(props: {
               </div>
               <div class="text-sm text-white/60">{formatDate(user.created_at)}</div>
               <div class="flex flex-wrap items-center gap-2">
+                <input
+                  class="rounded-xl border border-white/10 bg-[#0b1220] px-3 py-2 text-sm"
+                  aria-label={`${user.email} 新密码`}
+                  type="password"
+                  value={props.passwordDrafts[user.id] || ''}
+                  onInput={(e) => props.onPasswordDraft(user.id, e.currentTarget.value)}
+                />
                 <select
                   class="rounded-xl border border-white/10 bg-[#0b1220] px-3 py-2"
                   aria-label={`${user.email} 角色`}
@@ -1281,6 +1587,14 @@ export function TeamPage(props: {
                     {(option) => <option value={option.value}>{option.label}</option>}
                   </For>
                 </select>
+                <button
+                  class="rounded-xl border border-white/10 bg-white/5 px-3 py-2 text-sm hover:bg-white/10 disabled:opacity-50"
+                  aria-label={`${user.email} 重置密码`}
+                  disabled={!props.canManageUsers}
+                  onClick={() => props.onResetUserPassword(user.id)}
+                >
+                  重置密码
+                </button>
                 <button
                   class="rounded-xl border border-white/10 bg-white/5 px-3 py-2 text-sm hover:bg-white/10 disabled:opacity-50"
                   aria-label={`${user.email} ${user.status === 'inactive' ? '启用账号' : '停用账号'}`}
@@ -1315,11 +1629,14 @@ export function AuditPage(props: { auditLogs: AuditLog[]; onRefresh: () => void 
           {(log) => (
             <div class="rounded-xl border border-white/10 bg-black/20 p-4">
               <div class="flex flex-wrap items-center justify-between gap-2">
-                <div class="font-medium">{log.action}</div>
+                <div class="font-medium">{auditActionLabel(log.action)}</div>
                 <div class="text-sm text-white/60">{formatDate(log.created_at)}</div>
               </div>
               <div class="mt-1 text-sm text-white/60">
-                {log.doc_type} · {log.doc_no || log.doc_id}
+                {auditTargetLabel(log)}
+              </div>
+              <div class="mt-2 text-sm text-white/45">
+                {auditSummary(log)}
               </div>
             </div>
           )}
