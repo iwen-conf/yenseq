@@ -30,3 +30,5 @@ ui/playwright-report/
 .env
 
 .ace-tool/
+node-compile-cache/
+playwright-transform-cache-501/
