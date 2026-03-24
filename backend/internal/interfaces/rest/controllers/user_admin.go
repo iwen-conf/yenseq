@@ -71,6 +71,7 @@ func (c *Controllers) CreateUser(ctx *gin.Context) {
 		}
 		return
 	}
+	c.publishLiveSync(scopeTeam, scopeAudit)
 	responses.SuccessCreated(ctx, user)
 }
 
@@ -105,6 +106,7 @@ func (c *Controllers) UpdateUserRole(ctx *gin.Context) {
 		}
 		return
 	}
+	c.publishLiveSync(scopeTeam, scopeAudit)
 	responses.Success(ctx, user)
 }
 
@@ -139,6 +141,7 @@ func (c *Controllers) UpdateUserStatus(ctx *gin.Context) {
 		}
 		return
 	}
+	c.publishLiveSync(scopeTeam, scopeAudit)
 	responses.Success(ctx, user)
 }
 
@@ -171,5 +174,6 @@ func (c *Controllers) ResetUserPassword(ctx *gin.Context) {
 		}
 		return
 	}
+	c.publishLiveSync(scopeTeam, scopeAudit)
 	responses.Success(ctx, user)
 }

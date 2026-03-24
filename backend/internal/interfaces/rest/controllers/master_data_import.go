@@ -107,6 +107,7 @@ func (c *Controllers) ImportProducts(ctx *gin.Context) {
 		summary.Items = append(summary.Items, importResultItem{RowNo: row.rowNo, Action: "UPDATED", Name: body.Name, Message: updateMessageBy(matchedBy), Cells: cloneImportCells(row.cells)})
 	}
 
+	c.publishLiveSync(scopeMasterdata, scopeInventory, scopeDashboard, scopeSettlement)
 	responses.Success(ctx, summary)
 }
 
@@ -181,6 +182,7 @@ func (c *Controllers) ImportSuppliers(ctx *gin.Context) {
 		summary.Items = append(summary.Items, importResultItem{RowNo: row.rowNo, Action: "UPDATED", Name: body.Name, Message: "按名称更新", Cells: cloneImportCells(row.cells)})
 	}
 
+	c.publishLiveSync(scopeMasterdata, scopeInventory, scopeDashboard, scopeSettlement)
 	responses.Success(ctx, summary)
 }
 
@@ -255,6 +257,7 @@ func (c *Controllers) ImportCustomers(ctx *gin.Context) {
 		summary.Items = append(summary.Items, importResultItem{RowNo: row.rowNo, Action: "UPDATED", Name: body.Name, Message: "按名称更新", Cells: cloneImportCells(row.cells)})
 	}
 
+	c.publishLiveSync(scopeMasterdata, scopeInventory, scopeDashboard, scopeSettlement)
 	responses.Success(ctx, summary)
 }
 

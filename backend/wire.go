@@ -18,6 +18,7 @@ import (
 	sqlite "cloudpsi-backend/internal/infrastructure/persistence/sqlite"
 	repo "cloudpsi-backend/internal/infrastructure/persistence/sqlite/repository"
 	"cloudpsi-backend/internal/interfaces/rest/controllers"
+	"cloudpsi-backend/internal/interfaces/rest/livesync"
 	appRouter "cloudpsi-backend/internal/interfaces/rest/router"
 	auditUC "cloudpsi-backend/internal/usecase/auditlog"
 	authUC "cloudpsi-backend/internal/usecase/auth"
@@ -215,11 +216,17 @@ type Application struct {
 	Token       *jwt.TokenManager
 	OIDCManager *authUC.Manager
 
-	Users repositories.UserRepository
-	Repos Repos
+	Users       repositories.UserRepository
+	Repos       Repos
+	LiveSyncBus livesync.Bus
 
 	Engine *gin.Engine
 	Server *http.Server
+}
+
+func ProvideLiveSyncBus() livesync.Bus {
+	log.Printf("liveSync bus: in-memory")
+	return livesync.NewHub()
 }
 
 func ProvideDB(cfg *AppConfig) (*gorm.DB, error) {
@@ -320,6 +327,7 @@ func BuildApplication() (*Application, error) {
 		srv.WithDB(db)
 	}
 	convSvc := convUC.NewService(db, piSvc, prSvc, soSvc, srSvc, scSvc, saSvc)
+	liveSyncBus := ProvideLiveSyncBus()
 
 	ctrl := controllers.NewControllers(
 		authSvc,
@@ -339,6 +347,7 @@ func BuildApplication() (*Application, error) {
 		cfg.UploadDir,
 		cfg.UploadMaxBytes,
 		cfg.UploadOrphanTTL,
+		liveSyncBus,
 		controllers.Repos{
 			Users:            repos.Users,
 			Warehouses:       repos.Warehouses,
@@ -373,6 +382,7 @@ func BuildApplication() (*Application, error) {
 		OIDCManager: oidcManager,
 		Users:       repos.Users,
 		Repos:       repos,
+		LiveSyncBus: liveSyncBus,
 		Engine:      r,
 		Server:      srv,
 	}, nil

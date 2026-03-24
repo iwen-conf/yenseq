@@ -35,6 +35,7 @@ func (c *Controllers) UpdateAdminConsoleSettings(ctx *gin.Context) {
 		responses.InternalServerError(ctx, "INTERNAL_SERVER_ERROR", "服务器内部错误")
 		return
 	}
+	c.publishLiveSync(scopeConsole, scopeDashboard)
 	responses.Success(ctx, payload)
 }
 

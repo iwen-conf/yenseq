@@ -44,6 +44,7 @@ func (c *Controllers) CreateSalesReturn(ctx *gin.Context) {
 		handleReturnCreateError(ctx, err)
 		return
 	}
+	c.publishLiveSync(scopeSalesReturnDocs, scopeDashboard, scopeAudit)
 	responses.SuccessCreated(ctx, doc)
 }
 
@@ -75,6 +76,7 @@ func (c *Controllers) SubmitSalesReturn(ctx *gin.Context) {
 		handleDocumentActionError(ctx, err)
 		return
 	}
+	c.publishLiveSync(buildReturnSyncScopes("sales", "submit")...)
 	responses.Success(ctx, doc)
 }
 
@@ -84,6 +86,7 @@ func (c *Controllers) ApproveSalesReturn(ctx *gin.Context) {
 		handleDocumentActionError(ctx, err)
 		return
 	}
+	c.publishLiveSync(buildReturnSyncScopes("sales", "approve")...)
 	responses.Success(ctx, doc)
 }
 
@@ -93,5 +96,6 @@ func (c *Controllers) CancelSalesReturn(ctx *gin.Context) {
 		handleDocumentActionError(ctx, err)
 		return
 	}
+	c.publishLiveSync(buildReturnSyncScopes("sales", "cancel")...)
 	responses.Success(ctx, doc)
 }

@@ -75,6 +75,7 @@ func (c *Controllers) CreateProduct(ctx *gin.Context) {
 		respondMasterDataWriteError(ctx, err, "商品名称已存在")
 		return
 	}
+	c.publishLiveSync(scopeMasterdata, scopeInventory, scopeDashboard, scopeSettlement)
 	responses.SuccessCreated(ctx, item)
 }
 
@@ -103,6 +104,7 @@ func (c *Controllers) UpdateProduct(ctx *gin.Context) {
 		respondMasterDataWriteError(ctx, err, "商品名称已存在")
 		return
 	}
+	c.publishLiveSync(scopeMasterdata, scopeInventory, scopeDashboard, scopeSettlement)
 	responses.Success(ctx, item)
 }
 
@@ -146,6 +148,7 @@ func (c *Controllers) CreateSupplier(ctx *gin.Context) {
 		respondMasterDataWriteError(ctx, err, "供应商名称已存在")
 		return
 	}
+	c.publishLiveSync(scopeMasterdata, scopeInventory, scopeDashboard, scopeSettlement)
 	responses.SuccessCreated(ctx, item)
 }
 
@@ -174,6 +177,7 @@ func (c *Controllers) UpdateSupplier(ctx *gin.Context) {
 		respondMasterDataWriteError(ctx, err, "供应商名称已存在")
 		return
 	}
+	c.publishLiveSync(scopeMasterdata, scopeInventory, scopeDashboard, scopeSettlement)
 	responses.Success(ctx, item)
 }
 
@@ -217,6 +221,7 @@ func (c *Controllers) CreateCustomer(ctx *gin.Context) {
 		respondMasterDataWriteError(ctx, err, "客户名称已存在")
 		return
 	}
+	c.publishLiveSync(scopeMasterdata, scopeInventory, scopeDashboard, scopeSettlement)
 	responses.SuccessCreated(ctx, item)
 }
 
@@ -245,6 +250,7 @@ func (c *Controllers) UpdateCustomer(ctx *gin.Context) {
 		respondMasterDataWriteError(ctx, err, "客户名称已存在")
 		return
 	}
+	c.publishLiveSync(scopeMasterdata, scopeInventory, scopeDashboard, scopeSettlement)
 	responses.Success(ctx, item)
 }
 

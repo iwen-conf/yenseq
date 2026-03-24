@@ -66,11 +66,11 @@ func (c *Controllers) ListSettlementTransactions(ctx *gin.Context) {
 }
 
 func (c *Controllers) RegisterReceipt(ctx *gin.Context) {
-	registerSettlementTx(ctx, c.settlementService.RegisterReceipt, ctx.GetString("user_id"), ctx.Param("id"))
+	c.registerSettlementTx(ctx, c.settlementService.RegisterReceipt, ctx.GetString("user_id"), ctx.Param("id"))
 }
 
 func (c *Controllers) RegisterPayment(ctx *gin.Context) {
-	registerSettlementTx(ctx, c.settlementService.RegisterPayment, ctx.GetString("user_id"), ctx.Param("id"))
+	c.registerSettlementTx(ctx, c.settlementService.RegisterPayment, ctx.GetString("user_id"), ctx.Param("id"))
 }
 
 func (c *Controllers) ListCustomerReconciliation(ctx *gin.Context) {
@@ -99,7 +99,7 @@ func (c *Controllers) ListSupplierReconciliation(ctx *gin.Context) {
 	responses.Success(ctx, gin.H{"items": items})
 }
 
-func registerSettlementTx(ctx *gin.Context, fn func(context.Context, setUC.RegisterTxParams) (*setUC.RegisterTxResult, error), userID, ledgerID string) {
+func (c *Controllers) registerSettlementTx(ctx *gin.Context, fn func(context.Context, setUC.RegisterTxParams) (*setUC.RegisterTxResult, error), userID, ledgerID string) {
 	type body struct {
 		AmountCents int64      `json:"amount_cents"`
 		OccurredAt  *time.Time `json:"occurred_at"`
@@ -146,6 +146,7 @@ func registerSettlementTx(ctx *gin.Context, fn func(context.Context, setUC.Regis
 		}
 		return
 	}
+	c.publishLiveSync(scopeSettlement, scopeDashboard, scopeAudit)
 	responses.Success(ctx, result)
 }
 

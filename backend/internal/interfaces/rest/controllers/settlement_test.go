@@ -2,6 +2,7 @@ package controllers
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
@@ -10,6 +11,7 @@ import (
 
 	"cloudpsi-backend/internal/domain/entities"
 	"cloudpsi-backend/internal/interfaces/rest/dto/responses"
+	"cloudpsi-backend/internal/interfaces/rest/livesync"
 	"cloudpsi-backend/internal/usecase/shared"
 	"github.com/gin-gonic/gin"
 	"gorm.io/gorm"
@@ -48,6 +50,9 @@ func TestRegisterReceiptAcceptsAttachments(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 	db := openControllerTestDB(t)
 	ctrl := newSettlementController(db)
+	ctrl.liveSyncHub = livesync.NewHub()
+	events, unsubscribe := ctrl.liveSyncHub.Subscribe(context.Background())
+	defer unsubscribe()
 	ledgerID := seedSettlementLedgerForController(t, db)
 
 	router := gin.New()
@@ -82,6 +87,7 @@ func TestRegisterReceiptAcceptsAttachments(t *testing.T) {
 	if len(payload.Data.Transaction.Attachments) != 2 {
 		t.Fatalf("expected 2 attachments, got %+v", payload.Data.Transaction.Attachments)
 	}
+	expectLiveSyncEvent(t, events, []string{scopeSettlement, scopeDashboard, scopeAudit})
 	if payload.Data.Transaction.Attachments[1] != "https://example.com/r1" {
 		t.Fatalf("expected trimmed attachment, got %+v", payload.Data.Transaction.Attachments)
 	}

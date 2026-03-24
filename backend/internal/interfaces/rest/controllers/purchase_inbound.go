@@ -53,6 +53,7 @@ func (c *Controllers) CreatePurchaseInbound(ctx *gin.Context) {
 		}
 		return
 	}
+	c.publishLiveSync(scopePurchaseDocs, scopeDashboard, scopeAudit)
 	responses.SuccessCreated(ctx, doc)
 }
 
@@ -84,6 +85,7 @@ func (c *Controllers) SubmitPurchaseInbound(ctx *gin.Context) {
 		handleDocumentActionError(ctx, err)
 		return
 	}
+	c.publishLiveSync(buildDocumentSyncScopes("purchase", "submit")...)
 	responses.Success(ctx, doc)
 }
 
@@ -93,6 +95,7 @@ func (c *Controllers) ApprovePurchaseInbound(ctx *gin.Context) {
 		handleDocumentActionError(ctx, err)
 		return
 	}
+	c.publishLiveSync(buildDocumentSyncScopes("purchase", "approve")...)
 	responses.Success(ctx, doc)
 }
 
@@ -102,5 +105,6 @@ func (c *Controllers) CancelPurchaseInbound(ctx *gin.Context) {
 		handleDocumentActionError(ctx, err)
 		return
 	}
+	c.publishLiveSync(buildDocumentSyncScopes("purchase", "cancel")...)
 	responses.Success(ctx, doc)
 }

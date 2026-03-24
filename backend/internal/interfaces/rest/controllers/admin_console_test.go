@@ -12,6 +12,7 @@ import (
 
 	"cloudpsi-backend/internal/domain/entities"
 	repo "cloudpsi-backend/internal/infrastructure/persistence/sqlite/repository"
+	"cloudpsi-backend/internal/interfaces/rest/livesync"
 	piUC "cloudpsi-backend/internal/usecase/purchaseinbound"
 	"cloudpsi-backend/internal/usecase/shared"
 	"github.com/gin-gonic/gin"
@@ -53,6 +54,9 @@ func TestDashboardAlertsRespectAdminConsolePolicies(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 	db := openControllerTestDB(t)
 	ctrl := newDataController(db)
+	ctrl.liveSyncHub = livesync.NewHub()
+	events, unsubscribe := ctrl.liveSyncHub.Subscribe(context.Background())
+	defer unsubscribe()
 
 	productRepo := repo.NewProductRepository(db)
 	if err := productRepo.Create(context.Background(), &entities.Product{
@@ -143,6 +147,7 @@ func TestDashboardAlertsRespectAdminConsolePolicies(t *testing.T) {
 	if updateResp.Code != http.StatusOK {
 		t.Fatalf("expected 200, got %d, body=%s", updateResp.Code, updateResp.Body.String())
 	}
+	expectLiveSyncEvent(t, events, []string{scopeConsole, scopeDashboard})
 
 	alertReq := httptest.NewRequest(http.MethodGet, "/dashboard/alerts?limit=10", nil)
 	alertResp := httptest.NewRecorder()

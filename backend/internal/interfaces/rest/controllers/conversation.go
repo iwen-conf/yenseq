@@ -92,6 +92,7 @@ func (c *Controllers) CommitConversation(ctx *gin.Context) {
 		}
 		return
 	}
+	c.publishLiveSync(buildConversationSyncScopes(res.DocType)...)
 	responses.Success(ctx, gin.H{"result": res})
 }
 

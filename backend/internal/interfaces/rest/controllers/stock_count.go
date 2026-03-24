@@ -44,6 +44,7 @@ func (c *Controllers) CreateStockCount(ctx *gin.Context) {
 		}
 		return
 	}
+	c.publishLiveSync(scopeCountDocs, scopeDashboard, scopeAudit)
 	responses.SuccessCreated(ctx, doc)
 }
 
@@ -75,6 +76,7 @@ func (c *Controllers) SubmitStockCount(ctx *gin.Context) {
 		handleDocumentActionError(ctx, err)
 		return
 	}
+	c.publishLiveSync(buildDocumentSyncScopes("count", "submit")...)
 	responses.Success(ctx, doc)
 }
 
@@ -84,6 +86,7 @@ func (c *Controllers) ApproveStockCount(ctx *gin.Context) {
 		handleDocumentActionError(ctx, err)
 		return
 	}
+	c.publishLiveSync(buildDocumentSyncScopes("count", "approve")...)
 	responses.Success(ctx, doc)
 }
 
@@ -93,5 +96,6 @@ func (c *Controllers) CancelStockCount(ctx *gin.Context) {
 		handleDocumentActionError(ctx, err)
 		return
 	}
+	c.publishLiveSync(buildDocumentSyncScopes("count", "cancel")...)
 	responses.Success(ctx, doc)
 }

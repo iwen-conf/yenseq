@@ -2,6 +2,7 @@ package controllers
 
 import (
 	"cloudpsi-backend/internal/domain/repositories"
+	"cloudpsi-backend/internal/interfaces/rest/livesync"
 	auditUC "cloudpsi-backend/internal/usecase/auditlog"
 	authUC "cloudpsi-backend/internal/usecase/auth"
 	convUC "cloudpsi-backend/internal/usecase/conversation"
@@ -36,6 +37,7 @@ type Controllers struct {
 	uploadDir         string
 	uploadMaxBytes    int64
 	uploadOrphanTTL   time.Duration
+	liveSyncHub       livesync.Bus
 	repos             Repos
 }
 
@@ -67,6 +69,7 @@ func NewControllers(
 	uploadDir string,
 	uploadMaxBytes int64,
 	uploadOrphanTTL time.Duration,
+	liveSyncHub livesync.Bus,
 	repos Repos,
 ) *Controllers {
 	return &Controllers{
@@ -87,6 +90,7 @@ func NewControllers(
 		uploadDir:         uploadDir,
 		uploadMaxBytes:    uploadMaxBytes,
 		uploadOrphanTTL:   uploadOrphanTTL,
+		liveSyncHub:       liveSyncHub,
 		repos:             repos,
 	}
 }

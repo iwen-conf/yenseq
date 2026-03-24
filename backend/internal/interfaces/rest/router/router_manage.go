@@ -50,6 +50,7 @@ func (rm *Manager) registerAPI(prefix string) {
 
 	authed := api.Group("")
 	authed.Use(middlewares.RequireAuth(), middlewares.LoadCurrentUser(rm.userRepo))
+	routes.RegisterLiveSyncRoutes(authed.Group("/sync"), rm.controllers)
 	routes.RegisterConversationRoutes(authed.Group("/conversations"), rm.controllers)
 	routes.RegisterDashboardRoutes(authed, rm.controllers, rm.db)
 	routes.RegisterMasterDataRoutes(authed, rm.controllers, rm.db)

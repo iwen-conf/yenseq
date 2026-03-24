@@ -51,6 +51,7 @@ func (c *Controllers) CreateSalesOutbound(ctx *gin.Context) {
 		}
 		return
 	}
+	c.publishLiveSync(scopeSalesDocs, scopeDashboard, scopeAudit)
 	responses.SuccessCreated(ctx, doc)
 }
 
@@ -82,6 +83,7 @@ func (c *Controllers) SubmitSalesOutbound(ctx *gin.Context) {
 		handleDocumentActionError(ctx, err)
 		return
 	}
+	c.publishLiveSync(buildDocumentSyncScopes("sales", "submit")...)
 	responses.Success(ctx, doc)
 }
 
@@ -91,6 +93,7 @@ func (c *Controllers) ApproveSalesOutbound(ctx *gin.Context) {
 		handleDocumentActionError(ctx, err)
 		return
 	}
+	c.publishLiveSync(buildDocumentSyncScopes("sales", "approve")...)
 	responses.Success(ctx, doc)
 }
 
@@ -100,5 +103,6 @@ func (c *Controllers) CancelSalesOutbound(ctx *gin.Context) {
 		handleDocumentActionError(ctx, err)
 		return
 	}
+	c.publishLiveSync(buildDocumentSyncScopes("sales", "cancel")...)
 	responses.Success(ctx, doc)
 }

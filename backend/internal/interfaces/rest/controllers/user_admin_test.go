@@ -11,6 +11,7 @@ import (
 
 	"cloudpsi-backend/internal/domain/entities"
 	repo "cloudpsi-backend/internal/infrastructure/persistence/sqlite/repository"
+	"cloudpsi-backend/internal/interfaces/rest/livesync"
 	useradminUC "cloudpsi-backend/internal/usecase/useradmin"
 	"github.com/gin-gonic/gin"
 	"gorm.io/gorm"
@@ -52,6 +53,9 @@ func TestCreateUserWritesAuditLog(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 	db := openControllerTestDB(t)
 	ctrl := newUserAdminController(db)
+	ctrl.liveSyncHub = livesync.NewHub()
+	events, unsubscribe := ctrl.liveSyncHub.Subscribe(context.Background())
+	defer unsubscribe()
 	seedOwnerForUserAdmin(t, db, "owner-1")
 
 	router := gin.New()
@@ -85,6 +89,7 @@ func TestCreateUserWritesAuditLog(t *testing.T) {
 	if len(logs) != 1 || logs[0].DocID != payload.Data.ID || logs[0].DocNo != "member@example.com" {
 		t.Fatalf("unexpected audit logs: %+v", logs)
 	}
+	expectLiveSyncEvent(t, events, []string{scopeTeam, scopeAudit})
 }
 
 func TestUpdateUserStatusWritesAuditLog(t *testing.T) {
@@ -93,6 +98,9 @@ func TestUpdateUserStatusWritesAuditLog(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 	db := openControllerTestDB(t)
 	ctrl := newUserAdminController(db)
+	ctrl.liveSyncHub = livesync.NewHub()
+	events, unsubscribe := ctrl.liveSyncHub.Subscribe(context.Background())
+	defer unsubscribe()
 	seedOwnerForUserAdmin(t, db, "owner-1")
 
 	userRepo := repo.NewUserRepository(db)
@@ -131,6 +139,7 @@ func TestUpdateUserStatusWritesAuditLog(t *testing.T) {
 	if len(logs) != 1 || logs[0].DocID != "member-1" {
 		t.Fatalf("unexpected audit logs: %+v", logs)
 	}
+	expectLiveSyncEvent(t, events, []string{scopeTeam, scopeAudit})
 }
 
 func TestUpdateUserRoleWritesAuditLog(t *testing.T) {
@@ -139,6 +148,9 @@ func TestUpdateUserRoleWritesAuditLog(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 	db := openControllerTestDB(t)
 	ctrl := newUserAdminController(db)
+	ctrl.liveSyncHub = livesync.NewHub()
+	events, unsubscribe := ctrl.liveSyncHub.Subscribe(context.Background())
+	defer unsubscribe()
 	seedOwnerForUserAdmin(t, db, "owner-1")
 
 	userRepo := repo.NewUserRepository(db)
@@ -177,4 +189,5 @@ func TestUpdateUserRoleWritesAuditLog(t *testing.T) {
 	if len(logs) != 1 || logs[0].DocID != "member-2" {
 		t.Fatalf("unexpected audit logs: %+v", logs)
 	}
+	expectLiveSyncEvent(t, events, []string{scopeTeam, scopeAudit})
 }

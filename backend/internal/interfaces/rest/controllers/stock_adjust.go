@@ -46,6 +46,7 @@ func (c *Controllers) CreateStockAdjust(ctx *gin.Context) {
 		}
 		return
 	}
+	c.publishLiveSync(scopeAdjustDocs, scopeDashboard, scopeAudit)
 	responses.SuccessCreated(ctx, doc)
 }
 
@@ -77,6 +78,7 @@ func (c *Controllers) SubmitStockAdjust(ctx *gin.Context) {
 		handleDocumentActionError(ctx, err)
 		return
 	}
+	c.publishLiveSync(buildDocumentSyncScopes("adjust", "submit")...)
 	responses.Success(ctx, doc)
 }
 
@@ -86,6 +88,7 @@ func (c *Controllers) ApproveStockAdjust(ctx *gin.Context) {
 		handleDocumentActionError(ctx, err)
 		return
 	}
+	c.publishLiveSync(buildDocumentSyncScopes("adjust", "approve")...)
 	responses.Success(ctx, doc)
 }
 
@@ -95,5 +98,6 @@ func (c *Controllers) CancelStockAdjust(ctx *gin.Context) {
 		handleDocumentActionError(ctx, err)
 		return
 	}
+	c.publishLiveSync(buildDocumentSyncScopes("adjust", "cancel")...)
 	responses.Success(ctx, doc)
 }
