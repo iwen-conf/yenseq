@@ -1,4 +1,7 @@
-# CloudPSI 0.4.0 Changelog
+# CloudPSI 0.5.0 Changelog
+
+- Fixed the last-line product-name inputs in purchase, sales, stock count, and stock adjustment forms so Chinese IME input no longer drops focus
+- Switched document-line and return-draft rendering to stable DOM nodes, keeping continuous Chinese and numeric typing in the active input
 
 - Added Lazycat OIDC sign-in while keeping local-account fallback
 - Unified purchase inbound, purchase return, sales outbound, sales return, stock count, and stock adjustment into a single document center

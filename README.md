@@ -26,6 +26,16 @@ npm install
 npm run dev
 ```
 
+## 实时同步
+
+CloudPSI 当前只使用进程内 liveSync bus，适合同一实例内的页面实时联动。
+
+说明：
+
+- 前端统一连接 `/api/v1/sync/events`
+- 同浏览器标签页走本地广播
+- 同一后端实例内的不同会话走服务端 SSE
+
 ## 验证
 
 统一执行：
