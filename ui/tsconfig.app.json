@@ -13,9 +13,6 @@
     "verbatimModuleSyntax": true,
     "moduleDetection": "force",
     "noEmit": true,
-    "jsx": "preserve",
-    "jsxImportSource": "solid-js",
-
     "strict": true,
     "noUnusedLocals": true,
     "noUnusedParameters": true,
@@ -23,6 +20,14 @@
     "noFallthroughCasesInSwitch": true,
     "noUncheckedSideEffectImports": true
   },
-  "include": ["src"]
+  "include": [
+    "src/api.ts",
+    "src/workspace/helpers.ts",
+    "src/workspace/liveSync.ts",
+    "src/workspace/navigation.ts",
+    "src/workspace/print.ts",
+    "src/workspace/types.ts",
+    "src-vue/**/*.ts"
+  ],
+  "exclude": ["src/**/*.tsx", "src/**/*.test.ts", "src/**/*.test.tsx", "src/workspace/hooks/**/*.ts"]
 }
-

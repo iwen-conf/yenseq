@@ -73,6 +73,8 @@ async function apiCreateManagedUser(
     data: params,
   })
   expect(response.ok()).toBeTruthy()
+  const payload = await response.json()
+  return payload.data as { id: string; email: string; nickname: string; role: string; status: string }
 }
 
 async function apiCreateProduct(
@@ -165,6 +167,37 @@ async function apiCreateAndApproveSales(
   return { docId, docNo }
 }
 
+async function apiCreateAndSubmitSales(
+  request: import('@playwright/test').APIRequestContext,
+  token: string,
+  params: {
+    customer: string
+    product: string
+    qty: number
+    unitPriceCents: number
+    occurredAt?: string
+  },
+) {
+  const createResponse = await request.post(`${backendBaseUrl}/sales-outbounds`, {
+    headers: { Authorization: `Bearer ${token}` },
+    data: {
+      customer_name: params.customer,
+      occurred_at: params.occurredAt,
+      lines: [{ product_name: params.product, qty: params.qty, unit_price_cents: params.unitPriceCents }],
+    },
+  })
+  expect(createResponse.ok()).toBeTruthy()
+  const created = await createResponse.json()
+  const docId = created.data.id as string
+  const docNo = created.data.no as string
+
+  const submitResponse = await request.post(`${backendBaseUrl}/sales-outbounds/${docId}/submit`, {
+    headers: { Authorization: `Bearer ${token}` },
+  })
+  expect(submitResponse.ok()).toBeTruthy()
+  return { docId, docNo }
+}
+
 async function apiSubmitAndApproveSalesReturnForSource(
   request: import('@playwright/test').APIRequestContext,
   token: string,
@@ -244,6 +277,85 @@ async function apiSubmitAndApprovePurchaseReturnForSource(
   expect(approveResponse.ok()).toBeTruthy()
 }
 
+async function apiCreateAndSubmitPurchaseReturnForSource(
+  request: import('@playwright/test').APIRequestContext,
+  token: string,
+  sourceDocId: string,
+) {
+  const createResponse = await request.post(`${backendBaseUrl}/purchase-returns`, {
+    headers: { Authorization: `Bearer ${token}` },
+    data: { source_doc_id: sourceDocId },
+  })
+  expect(createResponse.ok()).toBeTruthy()
+  const created = await createResponse.json()
+  const itemId = created.data.id as string
+  const itemNo = created.data.no as string
+
+  const submitResponse = await request.post(`${backendBaseUrl}/purchase-returns/${itemId}/submit`, {
+    headers: { Authorization: `Bearer ${token}` },
+  })
+  expect(submitResponse.ok()).toBeTruthy()
+  return { itemId, itemNo }
+}
+
+async function apiCreateAndSubmitStockCount(
+  request: import('@playwright/test').APIRequestContext,
+  token: string,
+  params: {
+    product: string
+    countQty: number
+    remark?: string
+  },
+) {
+  const createResponse = await request.post(`${backendBaseUrl}/stock-counts`, {
+    headers: { Authorization: `Bearer ${token}` },
+    data: {
+      remark: params.remark,
+      lines: [{ product_name: params.product, count_qty: params.countQty }],
+    },
+  })
+  expect(createResponse.ok()).toBeTruthy()
+  const created = await createResponse.json()
+  const docId = created.data.id as string
+  const docNo = created.data.no as string
+
+  const submitResponse = await request.post(`${backendBaseUrl}/stock-counts/${docId}/submit`, {
+    headers: { Authorization: `Bearer ${token}` },
+  })
+  expect(submitResponse.ok()).toBeTruthy()
+  return { docId, docNo }
+}
+
+async function apiCreateAndSubmitStockAdjust(
+  request: import('@playwright/test').APIRequestContext,
+  token: string,
+  params: {
+    product: string
+    qtyDelta: number
+    reason: string
+    remark?: string
+  },
+) {
+  const createResponse = await request.post(`${backendBaseUrl}/stock-adjusts`, {
+    headers: { Authorization: `Bearer ${token}` },
+    data: {
+      reason: params.reason,
+      remark: params.remark,
+      lines: [{ product_name: params.product, qty_delta: params.qtyDelta }],
+    },
+  })
+  expect(createResponse.ok()).toBeTruthy()
+  const created = await createResponse.json()
+  const docId = created.data.id as string
+  const docNo = created.data.no as string
+
+  const submitResponse = await request.post(`${backendBaseUrl}/stock-adjusts/${docId}/submit`, {
+    headers: { Authorization: `Bearer ${token}` },
+  })
+  expect(submitResponse.ok()).toBeTruthy()
+  return { docId, docNo }
+}
+
 async function createPurchaseAndApprove(page: import('@playwright/test').Page, params: {
   supplier: string
   product: string
@@ -296,8 +408,9 @@ test('register, create purchase via chat, approve, and view payable ledger', asy
 
   await page.getByRole('button', { name: '结算' }).click()
   await expect(page.getByText('应付账款')).toBeVisible()
-  await expect(page.getByText('杭州供应商')).toBeVisible()
-  await expect(page.getByText('¥16.00')).toBeVisible()
+  const payableCard = page.getByRole('button', { name: /杭州供应商/ }).first()
+  await expect(payableCard).toBeVisible()
+  await expect(payableCard).toContainText('¥16.00')
 })
 
 test('chat draft edits change purchase document before approval', async ({ page }) => {
@@ -924,6 +1037,417 @@ test('dashboard shows latest seeded business activity', async ({ page, request }
   await expect.poll(() => readMoneyCard(page, '近30天采购')).toBeCloseTo(purchaseBefore + 27, 2)
   await expect.poll(() => readMoneyCard(page, '近30天销售')).toBeCloseTo(salesBefore + 26, 2)
   await expect.poll(() => readMoneyCard(page, '近30天毛利')).toBeCloseTo(profitBefore + 14, 2)
+})
+
+test('dashboard updates without refresh after another session approves purchase', async ({ browser, request }) => {
+  const observerContext = await browser.newContext()
+  const actorContext = await browser.newContext()
+  const observerPage = await observerContext.newPage()
+  const actorPage = await actorContext.newPage()
+
+  try {
+    await ensureOwner(observerPage)
+    await ensureOwner(actorPage)
+
+    const actorToken = await getAccessToken(actorPage)
+    const suffix = Date.now().toString().slice(-6)
+    const product = `跨端采购商品${suffix}`
+    const supplier = `跨端供应商${suffix}`
+    const purchaseBefore = await readMoneyCard(observerPage, '近30天采购')
+
+    await apiCreateProduct(request, actorToken, {
+      name: product,
+      defaultPurchasePriceCents: 270,
+      defaultSalePriceCents: 460,
+    })
+    await apiCreateAndApprovePurchase(request, actorToken, {
+      supplier,
+      product,
+      qty: 5,
+      unitPriceCents: 270,
+    })
+
+    await expect.poll(() => readMoneyCard(observerPage, '近30天采购')).toBeCloseTo(purchaseBefore + 13.5, 2)
+  } finally {
+    await actorContext.close()
+    await observerContext.close()
+  }
+})
+
+test('purchase detail action buttons update without refresh after another session approves document', async ({ browser, request }) => {
+  const observerContext = await browser.newContext()
+  const actorContext = await browser.newContext()
+  const observerPage = await observerContext.newPage()
+  const actorPage = await actorContext.newPage()
+
+  try {
+    await ensureOwner(observerPage)
+    await ensureOwner(actorPage)
+
+    const actorToken = await getAccessToken(actorPage)
+    const suffix = Date.now().toString().slice(-6)
+    const product = `右侧按钮商品${suffix}`
+    const supplier = `右侧按钮供应商${suffix}`
+    const pendingPurchase = await apiCreateAndSubmitPurchase(request, actorToken, {
+      supplier,
+      product,
+      qty: 4,
+      unitPriceCents: 520,
+    })
+
+    await observerPage.getByRole('button', { name: '采购入库' }).click()
+    await expect(observerPage.getByRole('button', { name: new RegExp(pendingPurchase.docNo) })).toBeVisible()
+    await observerPage.getByRole('button', { name: new RegExp(pendingPurchase.docNo) }).click()
+    await expect(observerPage.getByRole('button', { name: '审核通过' })).toBeVisible()
+    await expect(observerPage.getByRole('button', { name: '生成采购退货单' })).toHaveCount(0)
+
+    const approveResponse = await request.post(`${backendBaseUrl}/purchase-inbounds/${pendingPurchase.docId}/approve`, {
+      headers: { Authorization: `Bearer ${actorToken}` },
+    })
+    expect(approveResponse.ok()).toBeTruthy()
+
+    await expect(observerPage.getByText('已完成').first()).toBeVisible()
+    await expect(observerPage.getByRole('button', { name: '生成采购退货单' })).toBeVisible()
+    await expect(observerPage.getByRole('button', { name: '审核通过' })).toHaveCount(0)
+  } finally {
+    await actorContext.close()
+    await observerContext.close()
+  }
+})
+
+test('sales detail action buttons update without refresh after another session approves document', async ({ browser, request }) => {
+  const observerContext = await browser.newContext()
+  const actorContext = await browser.newContext()
+  const observerPage = await observerContext.newPage()
+  const actorPage = await actorContext.newPage()
+
+  try {
+    await ensureOwner(observerPage)
+    await ensureOwner(actorPage)
+
+    const actorToken = await getAccessToken(actorPage)
+    const suffix = Date.now().toString().slice(-6)
+    const product = `销售按钮商品${suffix}`
+    const supplier = `销售按钮供应商${suffix}`
+    const customer = `销售按钮客户${suffix}`
+
+    await apiCreateAndApprovePurchase(request, actorToken, {
+      supplier,
+      product,
+      qty: 9,
+      unitPriceCents: 480,
+    })
+    const pendingSales = await apiCreateAndSubmitSales(request, actorToken, {
+      customer,
+      product,
+      qty: 3,
+      unitPriceCents: 880,
+    })
+
+    await observerPage.getByRole('button', { name: '销售出库' }).click()
+    await expect(observerPage.getByRole('button', { name: new RegExp(pendingSales.docNo) })).toBeVisible()
+    await observerPage.getByRole('button', { name: new RegExp(pendingSales.docNo) }).click()
+    await expect(observerPage.getByRole('button', { name: '审核通过' })).toBeVisible()
+    await expect(observerPage.getByRole('button', { name: '生成销售退货单' })).toHaveCount(0)
+
+    const approveResponse = await request.post(`${backendBaseUrl}/sales-outbounds/${pendingSales.docId}/approve`, {
+      headers: { Authorization: `Bearer ${actorToken}` },
+    })
+    expect(approveResponse.ok()).toBeTruthy()
+
+    await expect(observerPage.getByText('已完成').first()).toBeVisible()
+    await expect(observerPage.getByRole('button', { name: '生成销售退货单' })).toBeVisible()
+    await expect(observerPage.getByRole('button', { name: '审核通过' })).toHaveCount(0)
+  } finally {
+    await actorContext.close()
+    await observerContext.close()
+  }
+})
+
+test('purchase return detail action buttons update without refresh after another session approves document', async ({ browser, request }) => {
+  const observerContext = await browser.newContext()
+  const actorContext = await browser.newContext()
+  const observerPage = await observerContext.newPage()
+  const actorPage = await actorContext.newPage()
+
+  try {
+    await ensureOwner(observerPage)
+    await ensureOwner(actorPage)
+
+    const actorToken = await getAccessToken(actorPage)
+    const suffix = Date.now().toString().slice(-6)
+    const product = `退货按钮商品${suffix}`
+    const supplier = `退货按钮供应商${suffix}`
+    const purchase = await apiCreateAndApprovePurchase(request, actorToken, {
+      supplier,
+      product,
+      qty: 5,
+      unitPriceCents: 430,
+    })
+    const pendingReturn = await apiCreateAndSubmitPurchaseReturnForSource(request, actorToken, purchase.docId)
+
+    await observerPage.getByRole('button', { name: '采购退货' }).click()
+    await expect(observerPage.getByRole('button', { name: new RegExp(pendingReturn.itemNo) })).toBeVisible()
+    await observerPage.getByRole('button', { name: new RegExp(pendingReturn.itemNo) }).click()
+    await expect(observerPage.getByRole('button', { name: '审核通过' })).toBeVisible()
+
+    const approveResponse = await request.post(`${backendBaseUrl}/purchase-returns/${pendingReturn.itemId}/approve`, {
+      headers: { Authorization: `Bearer ${actorToken}` },
+    })
+    expect(approveResponse.ok()).toBeTruthy()
+
+    await expect(observerPage.getByText('已完成').first()).toBeVisible()
+    await expect(observerPage.getByRole('button', { name: '审核通过' })).toHaveCount(0)
+    await expect(observerPage.getByRole('button', { name: '作废' })).toHaveCount(0)
+  } finally {
+    await actorContext.close()
+    await observerContext.close()
+  }
+})
+
+test('count detail action buttons update without refresh after another session approves document', async ({ browser, request }) => {
+  const observerContext = await browser.newContext()
+  const actorContext = await browser.newContext()
+  const observerPage = await observerContext.newPage()
+  const actorPage = await actorContext.newPage()
+
+  try {
+    await ensureOwner(observerPage)
+    await ensureOwner(actorPage)
+
+    const actorToken = await getAccessToken(actorPage)
+    const suffix = Date.now().toString().slice(-6)
+    const product = `盘点按钮商品${suffix}`
+    const pendingCount = await apiCreateAndSubmitStockCount(request, actorToken, {
+      product,
+      countQty: 3,
+      remark: '盘点按钮联动',
+    })
+
+    await observerPage.getByRole('button', { name: '盘点' }).click()
+    await expect(observerPage.getByRole('button', { name: new RegExp(pendingCount.docNo) })).toBeVisible()
+    await observerPage.getByRole('button', { name: new RegExp(pendingCount.docNo) }).click()
+    await expect(observerPage.getByRole('button', { name: '审核通过' })).toBeVisible()
+
+    const approveResponse = await request.post(`${backendBaseUrl}/stock-counts/${pendingCount.docId}/approve`, {
+      headers: { Authorization: `Bearer ${actorToken}` },
+    })
+    expect(approveResponse.ok()).toBeTruthy()
+
+    await expect(observerPage.getByText('已完成').first()).toBeVisible()
+    await expect(observerPage.getByRole('button', { name: '审核通过' })).toHaveCount(0)
+    await expect(observerPage.getByRole('button', { name: '作废' })).toHaveCount(0)
+  } finally {
+    await actorContext.close()
+    await observerContext.close()
+  }
+})
+
+test('adjust detail action buttons update without refresh after another session approves document', async ({ browser, request }) => {
+  const observerContext = await browser.newContext()
+  const actorContext = await browser.newContext()
+  const observerPage = await observerContext.newPage()
+  const actorPage = await actorContext.newPage()
+
+  try {
+    await ensureOwner(observerPage)
+    await ensureOwner(actorPage)
+
+    const actorToken = await getAccessToken(actorPage)
+    const suffix = Date.now().toString().slice(-6)
+    const product = `调整按钮商品${suffix}`
+    const pendingAdjust = await apiCreateAndSubmitStockAdjust(request, actorToken, {
+      product,
+      qtyDelta: 2,
+      reason: '盘亏修正',
+      remark: '调整按钮联动',
+    })
+
+    await observerPage.getByRole('button', { name: '调整' }).click()
+    await expect(observerPage.getByRole('button', { name: new RegExp(pendingAdjust.docNo) })).toBeVisible()
+    await observerPage.getByRole('button', { name: new RegExp(pendingAdjust.docNo) }).click()
+    await expect(observerPage.getByRole('button', { name: '审核通过' })).toBeVisible()
+
+    const approveResponse = await request.post(`${backendBaseUrl}/stock-adjusts/${pendingAdjust.docId}/approve`, {
+      headers: { Authorization: `Bearer ${actorToken}` },
+    })
+    expect(approveResponse.ok()).toBeTruthy()
+
+    await expect(observerPage.getByText('已完成').first()).toBeVisible()
+    await expect(observerPage.getByRole('button', { name: '审核通过' })).toHaveCount(0)
+    await expect(observerPage.getByRole('button', { name: '作废' })).toHaveCount(0)
+  } finally {
+    await actorContext.close()
+    await observerContext.close()
+  }
+})
+
+test('settlement right panel updates without refresh after another session registers payment', async ({ browser, request }) => {
+  const observerContext = await browser.newContext()
+  const actorContext = await browser.newContext()
+  const observerPage = await observerContext.newPage()
+  const actorPage = await actorContext.newPage()
+
+  try {
+    await ensureOwner(observerPage)
+    await ensureOwner(actorPage)
+
+    const actorToken = await getAccessToken(actorPage)
+    const suffix = Date.now().toString().slice(-6)
+    const product = `结算联动商品${suffix}`
+    const supplier = `结算联动供应商${suffix}`
+    const purchase = await apiCreateAndApprovePurchase(request, actorToken, {
+      supplier,
+      product,
+      qty: 5,
+      unitPriceCents: 600,
+    })
+
+    const ledgerListResponse = await request.get(`${backendBaseUrl}/settlements/payables`, {
+      headers: { Authorization: `Bearer ${actorToken}` },
+    })
+    expect(ledgerListResponse.ok()).toBeTruthy()
+    const ledgerListPayload = await ledgerListResponse.json()
+    const ledger = ledgerListPayload.data.items.find((item: { source_doc_no: string; counterparty_name: string }) =>
+      item.source_doc_no === purchase.docNo && item.counterparty_name === supplier)
+    expect(ledger).toBeTruthy()
+
+    await observerPage.getByRole('button', { name: '结算' }).click()
+    await observerPage.getByRole('button', { name: new RegExp(supplier) }).click()
+    const settlementPanel = observerPage.locator('article').filter({ hasText: '账款操作' }).first()
+    await expect(settlementPanel.getByText(`未结 ¥30.00`)).toBeVisible()
+    await expect(settlementPanel.getByText('付款 · ¥12.00')).toHaveCount(0)
+
+    const paymentResponse = await request.post(`${backendBaseUrl}/settlements/payables/${ledger.id}/payments`, {
+      headers: {
+        Authorization: `Bearer ${actorToken}`,
+        'Idempotency-Key': `e2e-payment-${Date.now()}`,
+      },
+      data: {
+        amount_cents: 1200,
+        remark: '跨会话付款',
+        attachments: [],
+      },
+    })
+    expect(paymentResponse.ok()).toBeTruthy()
+
+    await expect(settlementPanel.getByText(`未结 ¥18.00`)).toBeVisible()
+    await expect(settlementPanel.getByText('付款 · ¥12.00')).toBeVisible()
+    await expect(settlementPanel.getByText('跨会话付款')).toBeVisible()
+  } finally {
+    await actorContext.close()
+    await observerContext.close()
+  }
+})
+
+test('team member status updates without refresh after another session disables account', async ({ browser, request }) => {
+  const observerContext = await browser.newContext()
+  const actorContext = await browser.newContext()
+  const observerPage = await observerContext.newPage()
+  const actorPage = await actorContext.newPage()
+
+  try {
+    await ensureOwner(observerPage)
+    await ensureOwner(actorPage)
+
+    const actorToken = await getAccessToken(actorPage)
+    const suffix = Date.now().toString().slice(-6)
+    const memberEmail = `team-sync-${suffix}@example.com`
+    const createdUser = await apiCreateManagedUser(request, actorToken, {
+      email: memberEmail,
+      nickname: `联动成员${suffix}`,
+      password: 'password123',
+      role: 'seller',
+    })
+
+    await observerPage.getByRole('button', { name: '成员' }).click()
+    const userCard = observerPage.locator('div.rounded-xl').filter({ hasText: memberEmail }).first()
+    await expect(userCard.getByText('启用中')).toBeVisible()
+    await expect(userCard.getByLabel(`${memberEmail} 停用账号`)).toBeVisible()
+
+    const disableResponse = await request.patch(`${backendBaseUrl}/users/${createdUser.id}/status`, {
+      headers: { Authorization: `Bearer ${actorToken}` },
+      data: { status: 'inactive' },
+    })
+    expect(disableResponse.ok()).toBeTruthy()
+
+    await expect(userCard.getByText('已停用')).toBeVisible()
+    await expect(userCard.getByLabel(`${memberEmail} 启用账号`)).toBeVisible()
+  } finally {
+    await actorContext.close()
+    await observerContext.close()
+  }
+})
+
+test('dashboard alert panel updates without refresh after another session creates pending purchase', async ({ browser, request }) => {
+  const observerContext = await browser.newContext()
+  const actorContext = await browser.newContext()
+  const observerPage = await observerContext.newPage()
+  const actorPage = await actorContext.newPage()
+
+  try {
+    await ensureOwner(observerPage)
+    await ensureOwner(actorPage)
+
+    const actorToken = await getAccessToken(actorPage)
+    const suffix = Date.now().toString().slice(-6)
+    const product = `待办联动商品${suffix}`
+    const supplier = `待办联动供应商${suffix}`
+
+    await observerPage.getByRole('button', { name: '总览' }).click()
+    const alertPanel = observerPage.locator('article').filter({ hasText: '预警与待办' }).first()
+    const initialAlerts = await alertPanel.locator('div.rounded-xl').count()
+
+    const pendingPurchase = await apiCreateAndSubmitPurchase(request, actorToken, {
+      supplier,
+      product,
+      qty: 2,
+      unitPriceCents: 510,
+    })
+
+    await expect(alertPanel.getByText(new RegExp(pendingPurchase.docNo))).toBeVisible()
+    await expect.poll(() => alertPanel.locator('div.rounded-xl').count()).toBeGreaterThanOrEqual(initialAlerts + 1)
+  } finally {
+    await actorContext.close()
+    await observerContext.close()
+  }
+})
+
+test('audit page updates without refresh after another session approves purchase', async ({ browser, request }) => {
+  const observerContext = await browser.newContext()
+  const actorContext = await browser.newContext()
+  const observerPage = await observerContext.newPage()
+  const actorPage = await actorContext.newPage()
+
+  try {
+    await ensureOwner(observerPage)
+    await ensureOwner(actorPage)
+
+    const actorToken = await getAccessToken(actorPage)
+    const suffix = Date.now().toString().slice(-6)
+    const product = `审计联动商品${suffix}`
+    const supplier = `审计联动供应商${suffix}`
+    const pendingPurchase = await apiCreateAndSubmitPurchase(request, actorToken, {
+      supplier,
+      product,
+      qty: 4,
+      unitPriceCents: 520,
+  })
+
+  await observerPage.getByRole('button', { name: '记录' }).click()
+  const auditSection = observerPage.locator('section').filter({ hasText: '操作记录' }).first()
+
+  const approveResponse = await request.post(`${backendBaseUrl}/purchase-inbounds/${pendingPurchase.docId}/approve`, {
+    headers: { Authorization: `Bearer ${actorToken}` },
+    })
+    expect(approveResponse.ok()).toBeTruthy()
+
+    await expect(auditSection.getByText('审核采购入库').first()).toBeVisible()
+    await expect(auditSection.getByText(pendingPurchase.docNo).first()).toBeVisible()
+  } finally {
+    await actorContext.close()
+    await observerContext.close()
+  }
 })
 
 test('admin console updates dashboard alert policies', async ({ page, request }) => {

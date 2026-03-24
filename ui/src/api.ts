@@ -1009,7 +1009,9 @@ export async function listPurchaseInbounds(status = '') {
 }
 
 export async function getPurchaseInbound(id: string) {
-  const res = await api.get<Envelope<PurchaseInbound>>(`/purchase-inbounds/${id}`)
+  const res = await api.get<Envelope<PurchaseInbound>>(`/purchase-inbounds/${id}`, {
+    params: { _ts: Date.now() },
+  })
   return unwrap(res.data)
 }
 
@@ -1025,7 +1027,9 @@ export async function listPurchaseReturns(status = '') {
 }
 
 export async function getPurchaseReturn(id: string) {
-  const res = await api.get<Envelope<PurchaseReturn>>(`/purchase-returns/${id}`)
+  const res = await api.get<Envelope<PurchaseReturn>>(`/purchase-returns/${id}`, {
+    params: { _ts: Date.now() },
+  })
   return unwrap(res.data)
 }
 
@@ -1091,7 +1095,9 @@ export async function listSalesOutbounds(status = '') {
 }
 
 export async function getSalesOutbound(id: string) {
-  const res = await api.get<Envelope<SalesOutbound>>(`/sales-outbounds/${id}`)
+  const res = await api.get<Envelope<SalesOutbound>>(`/sales-outbounds/${id}`, {
+    params: { _ts: Date.now() },
+  })
   return unwrap(res.data)
 }
 
@@ -1107,7 +1113,9 @@ export async function listSalesReturns(status = '') {
 }
 
 export async function getSalesReturn(id: string) {
-  const res = await api.get<Envelope<SalesReturn>>(`/sales-returns/${id}`)
+  const res = await api.get<Envelope<SalesReturn>>(`/sales-returns/${id}`, {
+    params: { _ts: Date.now() },
+  })
   return unwrap(res.data)
 }
 
@@ -1173,7 +1181,9 @@ export async function listStockCounts(status = '') {
 }
 
 export async function getStockCount(id: string) {
-  const res = await api.get<Envelope<StockCount>>(`/stock-counts/${id}`)
+  const res = await api.get<Envelope<StockCount>>(`/stock-counts/${id}`, {
+    params: { _ts: Date.now() },
+  })
   return unwrap(res.data)
 }
 
@@ -1213,7 +1223,9 @@ export async function listStockAdjusts(status = '') {
 }
 
 export async function getStockAdjust(id: string) {
-  const res = await api.get<Envelope<StockAdjust>>(`/stock-adjusts/${id}`)
+  const res = await api.get<Envelope<StockAdjust>>(`/stock-adjusts/${id}`, {
+    params: { _ts: Date.now() },
+  })
   return unwrap(res.data)
 }
 

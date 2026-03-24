@@ -1,66 +1,4 @@
-import { createSignal } from 'solid-js'
-
-import {
-  getAdminConsoleSettings,
-  getErrorMessage,
-  updateAdminConsoleSettings,
-  type AdminConsoleAlertPolicy,
-  type AdminConsoleSettings,
-} from '../../api'
-
-type UseAdminConsoleWorkspaceOptions = {
-  setPageBusy: (value: boolean) => void
-  setPageError: (value: string) => void
-  setPageNotice?: (value: string) => void
-}
-
-export const adminConsoleRoles = ['owner', 'admin', 'buyer', 'seller', 'warehouse_clerk', 'auditor'] as const
-export type AdminConsoleRoleKey = (typeof adminConsoleRoles)[number]
-export const adminConsolePermissionKeys = [
-  'review_documents',
-  'create_documents',
-  'submit_documents',
-  'create_purchase_documents',
-  'create_sales_documents',
-  'create_inventory_documents',
-  'submit_purchase_documents',
-  'submit_sales_documents',
-  'submit_inventory_documents',
-  'create_purchase_inbound',
-  'submit_purchase_inbound',
-  'create_purchase_return',
-  'submit_purchase_return',
-  'create_sales_outbound',
-  'submit_sales_outbound',
-  'create_sales_return',
-  'submit_sales_return',
-  'create_stock_count',
-  'submit_stock_count',
-  'create_stock_adjust',
-  'submit_stock_adjust',
-  'edit_purchase_price',
-  'edit_sales_price',
-  'review_purchase_inbound',
-  'cancel_purchase_inbound',
-  'review_purchase_return',
-  'cancel_purchase_return',
-  'review_sales_outbound',
-  'cancel_sales_outbound',
-  'review_sales_return',
-  'cancel_sales_return',
-  'review_stock_count',
-  'cancel_stock_count',
-  'review_stock_adjust',
-  'cancel_stock_adjust',
-  'manage_master_data',
-  'export_reports',
-  'cancel_documents',
-  'view_settlement',
-  'manage_settlement',
-  'view_audit',
-  'manage_users',
-] as const
-export type AdminConsolePermissionKey = (typeof adminConsolePermissionKeys)[number]
+import type { AdminConsoleSettings } from '../src/api'
 
 export function defaultAdminConsoleSettings(): AdminConsoleSettings {
   return {
@@ -259,12 +197,12 @@ export function defaultAdminConsoleSettings(): AdminConsoleSettings {
         submit_sales_outbound: false,
         create_sales_return: false,
         submit_sales_return: false,
+        edit_purchase_price: false,
+        edit_sales_price: false,
         create_stock_count: true,
         submit_stock_count: true,
         create_stock_adjust: true,
         submit_stock_adjust: true,
-        edit_purchase_price: false,
-        edit_sales_price: false,
         review_purchase_inbound: false,
         cancel_purchase_inbound: false,
         review_purchase_return: false,
@@ -339,70 +277,4 @@ export function defaultAdminConsoleSettings(): AdminConsoleSettings {
     updated_by: '',
     updated_at: '',
   }
-}
-
-export function useAdminConsoleWorkspace(options: UseAdminConsoleWorkspaceOptions) {
-  const [consoleSettings, setConsoleSettings] = createSignal<AdminConsoleSettings>(defaultAdminConsoleSettings())
-  const [consoleDraft, setConsoleDraft] = createSignal<AdminConsoleSettings>(defaultAdminConsoleSettings())
-
-  async function loadAdminConsoleSettings() {
-    const settings = await getAdminConsoleSettings()
-    setConsoleSettings(settings)
-    setConsoleDraft(cloneAdminConsoleSettings(settings))
-  }
-
-  function updatePermission(role: AdminConsoleRoleKey, key: AdminConsolePermissionKey, value: boolean) {
-    setConsoleDraft((current) => ({
-      ...current,
-      permissions: {
-        ...current.permissions,
-        [role]: {
-          ...current.permissions[role],
-          [key]: value,
-        },
-      },
-    }))
-  }
-
-  function updateAlert<K extends keyof AdminConsoleAlertPolicy>(key: K, value: AdminConsoleAlertPolicy[K]) {
-    setConsoleDraft((current) => ({
-      ...current,
-      alerts: {
-        ...current.alerts,
-        [key]: value,
-      },
-    }))
-  }
-
-  function resetAdminConsoleDraft() {
-    setConsoleDraft(cloneAdminConsoleSettings(consoleSettings()))
-  }
-
-  async function saveAdminConsoleSettings() {
-    options.setPageBusy(true)
-    try {
-      const saved = await updateAdminConsoleSettings(consoleDraft())
-      setConsoleSettings(saved)
-      setConsoleDraft(cloneAdminConsoleSettings(saved))
-      options.setPageNotice?.('控制台配置已保存')
-    } catch (error) {
-      options.setPageError(getErrorMessage(error, '暂时无法保存控制台配置'))
-    } finally {
-      options.setPageBusy(false)
-    }
-  }
-
-  return {
-    consoleSettings,
-    consoleDraft,
-    loadAdminConsoleSettings,
-    updatePermission,
-    updateAlert,
-    resetAdminConsoleDraft,
-    saveAdminConsoleSettings,
-  }
-}
-
-function cloneAdminConsoleSettings(settings: AdminConsoleSettings) {
-  return JSON.parse(JSON.stringify(settings)) as AdminConsoleSettings
 }
