@@ -186,7 +186,7 @@ export default defineComponent({
             <template #header>
               <div class="flex items-center justify-between">
                 <div>
-                  <div class="cp-brand-kicker">Access</div>
+                  <div class="cp-brand-kicker">账号中心</div>
                   <div class="cp-section-title">{{ app.authMode === 'login' ? '登录账号' : '创建账号' }}</div>
                 </div>
                 <el-tag type="info" effect="dark">CloudPSI</el-tag>
@@ -216,37 +216,37 @@ export default defineComponent({
           </el-card>
 
           <section class="cp-hero-panel">
-            <div class="cp-brand-kicker">Backoffice</div>
-            <h1 class="mt-3 text-4xl font-semibold leading-tight text-slate-50">CloudPSI 管理工作台</h1>
+            <div class="cp-brand-kicker">进销存协同</div>
+            <h1 class="mt-3 text-4xl font-semibold leading-tight text-slate-50">CloudPSI 进销存工作台</h1>
             <p class="mt-4 max-w-3xl text-base leading-7 text-slate-300">
-              当前界面已经切到 Vue + Pinia，并继续收敛为 Vue + Element Plus 管理后台。重点覆盖工作台、单据、结算、主数据、控制台和成员治理。
+              围绕采购、销售、库存和结算四条主链路，帮助团队统一录单、审核、对账和经营跟踪。登录后可直接进入工作台、单据中心、库存台账、成员权限和审计记录。
             </p>
             <div class="mt-8 cp-summary-grid">
               <el-card shadow="never">
-                <div class="text-sm text-slate-400">实时联动</div>
-                <div class="mt-3 text-3xl font-semibold text-slate-50">SSE</div>
-                <p class="mt-3 text-sm text-slate-400">右侧详情区、预警区和成员状态支持跨会话刷新。</p>
+                <div class="text-sm text-slate-400">业务协同</div>
+                <div class="mt-3 text-3xl font-semibold text-slate-50">采购销售</div>
+                <p class="mt-3 text-sm text-slate-400">采购、销售、退货和审核流程集中在同一套单据中心处理。</p>
               </el-card>
               <el-card shadow="never">
-                <div class="text-sm text-slate-400">运行栈</div>
-                <div class="mt-3 text-3xl font-semibold text-slate-50">Vue 3</div>
-                <p class="mt-3 text-sm text-slate-400">前端层已完全切到 Vue + Pinia，当前构建链路运行在 Vite 8。</p>
+                <div class="text-sm text-slate-400">库存台账</div>
+                <div class="mt-3 text-3xl font-semibold text-slate-50">实时库存</div>
+                <p class="mt-3 text-sm text-slate-400">库存余额、流水、盘点和调整结果统一追踪，便于及时核对异常。</p>
               </el-card>
               <el-card shadow="never">
-                <div class="text-sm text-slate-400">权限控制</div>
-                <div class="mt-3 text-3xl font-semibold text-slate-50">RBAC</div>
-                <p class="mt-3 text-sm text-slate-400">控制台矩阵、审核流和改价权限已覆盖前后端。</p>
+                <div class="text-sm text-slate-400">结算跟踪</div>
+                <div class="mt-3 text-3xl font-semibold text-slate-50">应收应付</div>
+                <p class="mt-3 text-sm text-slate-400">客户与供应商往来、收付款和凭证登记集中处理，减少对账遗漏。</p>
               </el-card>
               <el-card shadow="never">
-                <div class="text-sm text-slate-400">交互反馈</div>
-                <div class="mt-3 text-3xl font-semibold text-slate-50">Notify</div>
-                <p class="mt-3 text-sm text-slate-400">全局成功和失败状态改用 Element Plus Notification。</p>
+                <div class="text-sm text-slate-400">权限治理</div>
+                <div class="mt-3 text-3xl font-semibold text-slate-50">角色分工</div>
+                <p class="mt-3 text-sm text-slate-400">成员权限、审批边界和关键操作留痕清晰可查，适合多人协作。</p>
               </el-card>
             </div>
 
             <div class="cp-hero-notes mt-8">
               <el-card shadow="never">
-                <div class="cp-brand-kicker">当前覆盖</div>
+                <div class="cp-brand-kicker">核心能力</div>
                 <div class="mt-3 flex flex-wrap gap-2">
                   <el-tag effect="plain" type="primary">工作台</el-tag>
                   <el-tag effect="plain" type="primary">问答录单</el-tag>
@@ -259,19 +259,19 @@ export default defineComponent({
                 </div>
               </el-card>
               <el-card shadow="never">
-                <div class="cp-brand-kicker">提审展示</div>
+                <div class="cp-brand-kicker">登录后可见</div>
                 <div class="mt-3 space-y-3 text-sm text-slate-300">
                   <div class="cp-checkline">
                     <span class="cp-checkdot"></span>
-                    <span>登录页和后台 shell 使用同一套品牌方向。</span>
+                    <span>工作台集中展示经营概览、待审核单据和异常预警。</span>
                   </div>
                   <div class="cp-checkline">
                     <span class="cp-checkdot"></span>
-                    <span>关键截图覆盖工作台、单据、结算、主数据和治理页。</span>
+                    <span>单据、库存、结算、主数据、成员和审计页面共用统一导航。</span>
                   </div>
                   <div class="cp-checkline">
                     <span class="cp-checkdot"></span>
-                    <span>实时联动和权限边界都能在管理台里直接展示。</span>
+                    <span>多人协作时，关键状态会自动同步，减少来回确认和重复刷新。</span>
                   </div>
                 </div>
               </el-card>
