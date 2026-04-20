@@ -65,15 +65,13 @@ export const shellActions = {
       this.shellMode = 'workspace'
     }
     try {
-      this.currentUser = await getMe()
-      persistCurrentUser(this.currentUser)
-      this.shellMode = 'workspace'
+      this.applyAuthenticatedUser(await getMe())
     } catch (error) {
       const status = error?.response?.status
       if (status === 401 && typeof window !== 'undefined' && window.localStorage.getItem('cloudpsi_refresh_token')) {
         try {
           await refreshAccessToken()
-          this.currentUser = await getMe()
+          this.applyAuthenticatedUser(await getMe())
           return
         } catch {
           // fall through
@@ -92,8 +90,8 @@ export const shellActions = {
     this.authError = ''
     try {
       const next = normalizeClientPath(consumeOIDCCallback(window.location.hash))
-      this.currentUser = await getMe()
-      this.navigatePath(next, true)
+      this.applyAuthenticatedUser(await getMe())
+      await this.enterWorkspace(next, true)
     } catch (error) {
       clearTokens()
       clearStoredUser()
@@ -130,15 +128,8 @@ export const shellActions = {
         ? await register(this.email, this.password, this.nickname)
         : await login(this.email, this.password)
       setTokens(result.access_token, result.refresh_token)
-      this.currentUser = result.user
-      this.shellMode = 'workspace'
-      persistCurrentUser(result.user)
-      const workspace = useWorkspaceStore()
-      await workspace.loadAdminConsoleSettings().catch(() => undefined)
-      if (typeof window !== 'undefined') {
-        window.location.replace(workspacePathByTab.dashboard)
-        return
-      }
+      this.applyAuthenticatedUser(result.user)
+      await this.enterWorkspace(workspacePathByTab.dashboard, true)
     } catch (error) {
       if (this.authMode === 'register' && getErrorCode(error) === 'EMAIL_EXISTS') {
         this.authMode = 'login'
@@ -149,6 +140,18 @@ export const shellActions = {
     } finally {
       this.authBusy = false
     }
+  },
+  applyAuthenticatedUser(user) {
+    this.currentUser = user
+    this.shellMode = 'workspace'
+    persistCurrentUser(user)
+  },
+  async enterWorkspace(path = this.currentPath, replace = false) {
+    this.navigatePath(path, replace)
+    const workspace = useWorkspaceStore()
+    await workspace.loadAdminConsoleSettings().catch(() => undefined)
+    this.startLiveSync()
+    await this.loadForTab(this.activeTab)
   },
   handleOIDCLogin() {
     if (this.oidcBusy || !this.oidcEnabled) return
