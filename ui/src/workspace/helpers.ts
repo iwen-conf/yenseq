@@ -84,7 +84,32 @@ export function badgeColor(status?: string) {
     case 'CANCELED':
       return 'bg-rose-500/15 text-rose-200 border-rose-400/20'
     default:
-      return 'bg-white/10 text-white/70 border-white/10'
+      return 'bg-sky-500/10 text-sky-100 border-sky-400/20'
+  }
+}
+
+export function settlementStatusLabel(status?: string) {
+  switch ((status || '').trim()) {
+    case 'OPEN':
+      return '未结'
+    case 'PARTIAL':
+      return '部分结清'
+    case 'SETTLED':
+      return '已结清'
+    default:
+      return status || '未知'
+  }
+}
+
+export function settlementStatusBadgeColor(status?: string) {
+  switch ((status || '').trim()) {
+    case 'SETTLED':
+      return 'bg-emerald-500/15 text-emerald-200 border-emerald-400/20'
+    case 'PARTIAL':
+      return 'bg-sky-500/15 text-sky-200 border-sky-400/20'
+    case 'OPEN':
+    default:
+      return 'bg-amber-500/15 text-amber-200 border-amber-400/20'
   }
 }
 
@@ -384,14 +409,5 @@ export function auditTargetLabel(log: AuditLog) {
 }
 
 function formatAuditSettlementStatus(status: string) {
-  switch (status) {
-    case 'OPEN':
-      return '未结'
-    case 'PARTIAL':
-      return '部分结清'
-    case 'SETTLED':
-      return '已结清'
-    default:
-      return status || '未知'
-  }
+  return settlementStatusLabel(status)
 }
