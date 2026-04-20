@@ -1,5 +1,26 @@
 # CloudPSI Submission Log
 
+## 2026-04-20 15:02:40 +0800
+
+阶段:
+- Lazycat manifest v2 迁移
+
+目标版本:
+- `0.5.0`
+
+收口摘要:
+- 将 Lazycat 打包配置切到 LPK v2 结构，新增 `package.yml` 承接静态元数据。
+- `lzc-manifest.yml` 已收口为纯运行态配置，继续保留现有静态前端和 `exec://8115` 后端路由。
+
+执行记录:
+- 新增 `package.yml`
+- `lzc-manifest.yml` 收口为 v2 的 runtime-only 结构
+- 提审核对清单已改为从 `package.yml` 读取版本号、名称、简介和包名
+
+备注:
+- 当前应用版本仍为 `0.5.0`
+- 当前 `lzc-manifest.yml` 已不再承载 `package / version / name / description / locales` 等静态元数据
+
 ## 2026-03-25 09:04:37 +0800
 
 阶段:

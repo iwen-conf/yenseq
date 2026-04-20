@@ -15,8 +15,9 @@
 ## 提交前核对
 
 1. 核对本地配置
-   - `lzc-manifest.yml` 版本号为 `0.5.0`
-   - 应用名、简介、包名和子域名与开发者中心现有条目一致
+   - `package.yml` 版本号为 `0.5.0`
+   - `package.yml` 中的应用名、简介和包名与开发者中心现有条目一致
+   - `lzc-manifest.yml` 中的子域名仍为 `cloudpsi`
 
 2. 核对包文件
    - 当前待上传包为 `cloudpsi.lpk`

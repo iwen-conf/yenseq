@@ -1,0 +1,21 @@
+package: cloud.lazycat.app.cloudpsi
+version: 0.5.1
+name: CloudPSI
+description: 基础进销存管理系统，支持交互式录单、单据审核、库存流水与应收应付台账
+author: iwen-conf
+license: MIT
+homepage: https://gitea.ezer.heiyu.space/iwen-conf/cloudpsi
+unsupported_platforms:
+  - ios
+  - tvos
+  - android
+locales:
+  zh:
+    name: "懒猫进销存"
+    description: "支持录单、审核、库存流水和应收应付台账的基础进销存"
+  zh_CN:
+    name: "懒猫进销存"
+    description: "支持录单、审核、库存流水和应收应付台账的基础进销存"
+  en:
+    name: "CloudPSI"
+    description: "Inventory workspace with guided input, stock ledger, and basic receivable/payable tracking"
