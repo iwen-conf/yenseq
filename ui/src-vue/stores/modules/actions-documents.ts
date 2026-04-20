@@ -267,6 +267,17 @@ export const documentActions = {
       qty: line.qty,
     })))
   },
+  async openPurchaseReturnFromPurchase(id) {
+    if (!id) return
+    await this.selectPurchaseReturnSource(id)
+    const doc = this.selectedPurchase
+    if (!doc || doc.id !== id) {
+      this.pageError = '暂时无法读取当前采购单'
+      return
+    }
+    const shell = useShellStore()
+    shell.navigateToTab('purchaseReturns')
+  },
   async loadPurchaseReturnDocs() {
     await loadDocumentCollection(this, {
       itemsKey: 'purchaseReturnDocs',
@@ -336,6 +347,17 @@ export const documentActions = {
       product_name: line.product_name,
       qty: line.qty,
     })))
+  },
+  async openSalesReturnFromSales(id) {
+    if (!id) return
+    await this.selectSalesReturnSource(id)
+    const doc = this.selectedSales
+    if (!doc || doc.id !== id) {
+      this.pageError = '暂时无法读取当前销售单'
+      return
+    }
+    const shell = useShellStore()
+    shell.navigateToTab('salesReturns')
   },
   async loadSalesReturnDocs() {
     await loadDocumentCollection(this, {

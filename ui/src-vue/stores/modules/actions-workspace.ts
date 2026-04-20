@@ -407,8 +407,15 @@ export const workspaceActions = {
   },
   async loadSettlementView() {
     await Promise.all([this.loadReceivablesView(), this.loadPayablesView(), this.loadReconciliation()])
-    if (this.selectedLedgerId) {
-      await this.loadLedgerTransactions(this.selectedLedgerId)
+    const available = [...this.receivables, ...this.payables]
+    const nextLedgerId = available.some((item) => item.id === this.selectedLedgerId)
+      ? this.selectedLedgerId
+      : available[0]?.id || ''
+    if (nextLedgerId) {
+      await this.loadLedgerTransactions(nextLedgerId)
+    } else {
+      this.selectedLedgerId = ''
+      this.ledgerTransactions = []
     }
   },
   async exportReconciliation(kind) {

@@ -27,6 +27,18 @@ function createFacade(shell, documents, workspace) {
     ...bindStoreActions(shell),
     ...bindStoreActions(documents),
     ...bindStoreActions(workspace),
+    clearFeedback(kind = 'all') {
+      if (kind === 'all' || kind === 'notice') {
+        shell.pageNotice = ''
+        documents.pageNotice = ''
+        workspace.pageNotice = ''
+      }
+      if (kind === 'all' || kind === 'error') {
+        shell.pageError = ''
+        documents.pageError = ''
+        workspace.pageError = ''
+      }
+    },
   })
 }
 
