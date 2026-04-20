@@ -32,6 +32,15 @@ async function getAccessToken(page: import('@playwright/test').Page) {
   return token
 }
 
+async function chooseSelectOption(
+  page: import('@playwright/test').Page,
+  label: string,
+  optionName: string,
+) {
+  await page.getByRole('combobox', { name: label, exact: true }).click({ force: true })
+  await page.getByRole('option', { name: optionName, exact: true }).click()
+}
+
 async function apiRegisterLocalUser(
   request: import('@playwright/test').APIRequestContext,
   params: {
@@ -535,6 +544,61 @@ test('create purchase return and view supplier receivable ledger', async ({ page
   await expect(page.getByRole('button', { name: new RegExp(`${supplier}.*PR-`) }).first()).toBeVisible()
 })
 
+test('completed purchase can open purchase return draft from detail action button', async ({ page, request }) => {
+  const suffix = Date.now().toString().slice(-6)
+  const product = `按钮退货牛奶${suffix}`
+  const supplier = `按钮退货供应商${suffix}`
+
+  await ensureOwner(page)
+  const token = await getAccessToken(page)
+  const purchase = await apiCreateAndApprovePurchase(request, token, {
+    supplier,
+    product,
+    qty: 6,
+    unitPriceCents: 420,
+  })
+
+  await page.getByRole('button', { name: '采购入库' }).click()
+  await page.getByRole('button', { name: new RegExp(purchase.docNo) }).click()
+  await expect(page.getByRole('button', { name: '生成采购退货单' })).toBeVisible()
+
+  await page.getByRole('button', { name: '生成采购退货单' }).click()
+  await expect(page.getByText('退货明细')).toBeVisible()
+  await expect(page.getByText(product).first()).toBeVisible()
+  await expect(page.getByRole('button', { name: '生成退货单' })).toBeVisible()
+})
+
+test('completed sales can open sales return draft from detail action button', async ({ page, request }) => {
+  const suffix = Date.now().toString().slice(-6)
+  const product = `按钮销售退货商品${suffix}`
+  const supplier = `按钮销售退货供应商${suffix}`
+  const customer = `按钮销售退货客户${suffix}`
+
+  await ensureOwner(page)
+  const token = await getAccessToken(page)
+  await apiCreateAndApprovePurchase(request, token, {
+    supplier,
+    product,
+    qty: 8,
+    unitPriceCents: 400,
+  })
+  const sale = await apiCreateAndApproveSales(request, token, {
+    customer,
+    product,
+    qty: 3,
+    unitPriceCents: 750,
+  })
+
+  await page.getByRole('button', { name: '销售出库' }).click()
+  await page.getByRole('button', { name: new RegExp(sale.docNo) }).click()
+  await expect(page.getByRole('button', { name: '生成销售退货单' })).toBeVisible()
+
+  await page.getByRole('button', { name: '生成销售退货单' }).click()
+  await expect(page.getByText('退货明细')).toBeVisible()
+  await expect(page.getByText(product).first()).toBeVisible()
+  await expect(page.getByRole('button', { name: '生成退货单' })).toBeVisible()
+})
+
 test('register payable payment for supplier ledger', async ({ page, request }, testInfo) => {
   const suffix = Date.now().toString().slice(-6)
   const product = `咖啡豆${suffix}`
@@ -836,7 +900,7 @@ test('owner can invite member and invited account can log in', async ({ page }) 
   await page.getByLabel('邮箱').fill(memberEmail)
   await page.getByLabel('昵称').fill(memberNickname)
   await page.getByLabel('临时密码').fill(memberPassword)
-  await page.getByLabel('邀请角色').selectOption('seller')
+  await chooseSelectOption(page, '邀请角色', '销售')
   await page.getByRole('button', { name: '邀请成员' }).click()
   await expect(page.getByText(memberNickname)).toBeVisible()
 
@@ -915,7 +979,7 @@ test('audit log shows member invite and status changes', async ({ page }) => {
   await page.getByLabel('邮箱').fill(memberEmail)
   await page.getByLabel('昵称').fill(memberNickname)
   await page.getByLabel('临时密码').fill(memberPassword)
-  await page.getByLabel('邀请角色').selectOption('buyer')
+  await chooseSelectOption(page, '邀请角色', '采购')
   await page.getByRole('button', { name: '邀请成员' }).click()
   await page.getByLabel(`${memberEmail} 停用账号`).click()
 
