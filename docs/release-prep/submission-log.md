@@ -1,5 +1,53 @@
 # CloudPSI Submission Log
 
+## 2026-03-25 09:04:37 +0800
+
+阶段:
+- 当前提审包刷新
+
+目标版本:
+- `0.5.0`
+
+收口摘要:
+- 基于当前 `Vue + Element Plus` 管理后台样式、最新截图素材和现有 `0.5.0` 配置重新打包本地提审包。
+
+执行记录:
+- 当前包文件：`cloudpsi.lpk`
+- 包文件大小：`12339587 bytes`
+- SHA-256：`847a93c250e2567d0e64c993fc4a802a1cf7b5810dd525efa67df978cea517d5`
+
+验证记录:
+- `make build` 通过
+- 当前前端仍保持 `cd ui && npm run build`、`cd ui && npm test`、`cd ui && npm run test:e2e` 通过
+- 当前截图素材已在 `2026-03-25 08:59 +0800` 刷新
+
+备注:
+- 这是本地重新生成的提审包记录，尚未执行新的开发者中心提交流程
+- 当前 `lzc-manifest.yml` 版本仍为 `0.5.0`
+
+## 2026-03-25 08:59:00 +0800
+
+阶段:
+- 提审素材与后台管理 UI 收口
+
+目标版本:
+- `0.5.0`
+
+收口摘要:
+- 后台工作台已统一到 `Vue + Element Plus` 管理界面，覆盖登录、工作台、单据、结算、主数据、控制台、成员与审计页。
+- 后台交互反馈已统一到全局通知组件，关键成功与失败动作都会给出即时提示。
+- 提审截图已按当前后台样式重新生成，覆盖 `docs/release-prep/generated/00-login.png` 到 `docs/release-prep/generated/11-audit.png`。
+
+验证记录:
+- `cd ui && npm run build` 通过
+- `cd ui && npm test` 通过
+- `cd ui && npm run test:e2e` 通过，`41 passed`
+- `cd ui && npm run capture:screenshots` 通过
+
+备注:
+- 当前前端构建已升级到 `vite@8.0.2`
+- 当前截图素材与后台视觉样式已同步
+
 ## 2026-03-23 21:28:39 +0800
 
 阶段:

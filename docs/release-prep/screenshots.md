@@ -26,6 +26,12 @@ npm run capture:screenshots
 - `docs/release-prep/generated/10-team.png`
 - `docs/release-prep/generated/11-audit.png`
 
+当前截图风格说明：
+
+- 截图基于 `Vue + Element Plus` 后台工作台
+- 登录页、后台壳层、工作台、结算、主数据、成员和审计页已统一视觉系统
+- 成功 / 失败操作反馈现在走全局通知组件，不再依赖页内横幅提示
+
 ## 必拍页面
 
 1. 登录页

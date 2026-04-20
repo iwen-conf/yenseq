@@ -11,9 +11,10 @@
 5. `api.md`：接口约定（决定“前后端怎么对接”）
 6. `permissions.md`：权限模型（决定“谁能做什么”）
 7. `roadmap.md`：里程碑拆分（决定“先做哪条链路”）
-8. `release-prep/v0.4-lite.md`：提审摘要与演示路径（决定“reviewer 先看什么”）
-9. `release-prep/demo-script.md`：提审演示脚本（决定“演示时按什么顺序讲”）
-10. `release-prep/screenshots.md`：提审截图清单（决定“截图拍哪些页面”）
+8. `release-prep/submit-now-v0.5.0.md`：当前提审总入口（决定“现在提交时先看什么、填什么、留什么证据”）
+9. `release-prep/v0.5.0-summary.md`：当前提审摘要与 reviewer 核验路径
+10. `release-prep/demo-script.md`：提审演示脚本（决定“演示时按什么顺序讲”）
+11. `release-prep/screenshots.md`：提审截图清单（决定“截图拍哪些页面”）
 
 ## 文档约定
 
