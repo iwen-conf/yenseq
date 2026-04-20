@@ -1,28 +1,13 @@
 import { defineConfig } from 'vitest/config'
+import react from '@vitejs/plugin-react-swc'
 import tailwindcss from '@tailwindcss/vite'
-import { fileURLToPath, URL } from 'node:url'
+import tsconfigPaths from 'vite-tsconfig-paths'
 
 export default defineConfig({
-  plugins: [tailwindcss()],
-  define: {
-    __VUE_OPTIONS_API__: true,
-    __VUE_PROD_DEVTOOLS__: false,
-    __VUE_PROD_HYDRATION_MISMATCH_DETAILS__: false,
-  },
-  resolve: {
-    alias: {
-      vue: fileURLToPath(new URL('./node_modules/vue/dist/vue.esm-bundler.js', import.meta.url)),
-    },
-  },
+  plugins: [react(), tailwindcss(), tsconfigPaths()],
   build: {
     outDir: '../dist/web',
     emptyOutDir: true,
-  },
-  test: {
-    environment: 'jsdom',
-    globals: false,
-    setupFiles: './src/test/setup.ts',
-    exclude: ['e2e/**', 'node_modules/**', 'dist/**'],
   },
   server: {
     port: 3000,
@@ -33,5 +18,10 @@ export default defineConfig({
         rewrite: (path) => path.replace(/^\/api/, ''),
       },
     },
+  },
+  test: {
+    environment: 'jsdom',
+    globals: false,
+    exclude: ['e2e/**', 'node_modules/**', 'dist/**'],
   },
 })

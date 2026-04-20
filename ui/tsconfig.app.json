@@ -4,8 +4,9 @@
     "target": "ES2022",
     "useDefineForClassFields": true,
     "module": "ESNext",
-    "lib": ["ES2022", "DOM", "DOM.Iterable"],
-    "types": ["vite/client"],
+    "lib": ["ES2023", "DOM", "DOM.Iterable"],
+    "jsx": "react-jsx",
+    "types": ["vite/client", "node"],
     "skipLibCheck": true,
 
     "moduleResolution": "bundler",
@@ -13,21 +14,20 @@
     "verbatimModuleSyntax": true,
     "moduleDetection": "force",
     "noEmit": true,
+
     "strict": true,
     "noUnusedLocals": true,
     "noUnusedParameters": true,
-    "erasableSyntaxOnly": true,
+    "noUncheckedIndexedAccess": true,
+    "exactOptionalPropertyTypes": true,
     "noFallthroughCasesInSwitch": true,
-    "noUncheckedSideEffectImports": true
+    "noUncheckedSideEffectImports": true,
+
+    "baseUrl": ".",
+    "paths": {
+      "@/*": ["src/*"]
+    }
   },
-  "include": [
-    "src/api.ts",
-    "src/workspace/helpers.ts",
-    "src/workspace/liveSync.ts",
-    "src/workspace/navigation.ts",
-    "src/workspace/print.ts",
-    "src/workspace/types.ts",
-    "src-vue/**/*.ts"
-  ],
-  "exclude": ["src/**/*.tsx", "src/**/*.test.ts", "src/**/*.test.tsx", "src/workspace/hooks/**/*.ts"]
+  "include": ["src/**/*.ts", "src/**/*.tsx", "src/env.d.ts"],
+  "exclude": ["node_modules", "dist", "e2e", "test-results"]
 }
