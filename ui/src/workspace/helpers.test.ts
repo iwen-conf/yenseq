@@ -13,6 +13,7 @@ import {
   isInternalSettlementAttachment,
   movementLabel,
   settlementAttachmentLabel,
+  shouldDisplayDocumentDueAt,
   statusLabel,
 } from './helpers'
 
@@ -31,6 +32,9 @@ describe('workspace helpers', () => {
     expect(movementLabel('OUTBOUND_PURCHASE_RETURN')).toBe('采购退货')
     expect(movementLabel('INBOUND_SALES_RETURN')).toBe('销售退货')
     expect(statusLabel('PENDING_REVIEW')).toBe('待审核')
+    expect(shouldDisplayDocumentDueAt('DRAFT')).toBe(false)
+    expect(shouldDisplayDocumentDueAt('PENDING_REVIEW')).toBe(false)
+    expect(shouldDisplayDocumentDueAt('COMPLETED')).toBe(true)
     expect(statusLabel('UNKNOWN_CODE')).toBe('UNKNOWN_CODE')
     expect(accountStatusLabel('active')).toBe('启用中')
     expect(accountStatusLabel('inactive')).toBe('已停用')

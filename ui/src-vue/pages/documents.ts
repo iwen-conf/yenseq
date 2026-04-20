@@ -1,7 +1,7 @@
 // @ts-nocheck
 import { defineComponent } from 'vue'
 
-import { badgeColor, formatDate, formatMoney, statusLabel } from '../../src/workspace/helpers'
+import { badgeColor, formatDate, formatMoney, shouldDisplayDocumentDueAt, statusLabel } from '../../src/workspace/helpers'
 import { openDocumentPrintPreview } from '../../src/workspace/print'
 
 const detailButtonClass = '!ml-0 !h-auto !justify-start w-full !rounded-2xl !border-slate-700/50 !bg-slate-950/40 !px-4 !py-3 text-left'
@@ -13,6 +13,14 @@ function documentCountByStatus(items, status) {
 
 function filledLineCount(lines) {
   return (lines || []).filter((line) => String(line.product_name || '').trim()).length
+}
+
+function documentMetaSummary(counterpartyName, occurredAt, dueAt, status) {
+  const parts = [counterpartyName, formatDate(occurredAt)]
+  if (shouldDisplayDocumentDueAt(status)) {
+    parts.push(`到期 ${formatDate(dueAt)}`)
+  }
+  return parts.join(' · ')
 }
 
 export const PurchasePage = defineComponent({
@@ -99,7 +107,7 @@ export const PurchasePage = defineComponent({
                     <div class="text-lg font-semibold">{{ app.selectedPurchase.no }}</div>
                     <div class="mt-1 flex flex-wrap items-center gap-2 text-sm text-slate-400">
                       <el-tag size="small" :class="badgeColor(app.selectedPurchase.status)">{{ statusLabel(app.selectedPurchase.status) }}</el-tag>
-                      <span>{{ app.selectedPurchase.supplier_name }} · {{ formatDate(app.selectedPurchase.occurred_at) }} · 到期 {{ formatDate(app.selectedPurchase.due_at) }}</span>
+                      <span>{{ documentMetaSummary(app.selectedPurchase.supplier_name, app.selectedPurchase.occurred_at, app.selectedPurchase.due_at, app.selectedPurchase.status) }}</span>
                     </div>
                   </div>
                   <div class="space-y-2">
@@ -135,7 +143,7 @@ export const PurchasePage = defineComponent({
         document_type: '采购入库单',
         document_no: doc.no,
         status_label: statusLabel(doc.status),
-        summary: `${doc.supplier_name} · ${formatDate(doc.occurred_at)} · 到期 ${formatDate(doc.due_at)}`,
+        summary: documentMetaSummary(doc.supplier_name, doc.occurred_at, doc.due_at, doc.status),
         lines: (doc.lines || []).map((line) => ({
           product_name: line.product_name,
           qty: line.qty,
@@ -144,7 +152,7 @@ export const PurchasePage = defineComponent({
         footer: `未税 ${formatMoney(doc.amount_excl_tax_cents || 0)} · 税额 ${formatMoney(doc.amount_tax_cents || 0)} · 含税合计 ${formatMoney(doc.amount_total_cents || 0)}`,
       })
     }
-    return { badgeColor, detailButtonClass, documentCountByStatus, filledLineCount, formatMoney, formatDate, statusLabel, printPurchase }
+    return { badgeColor, detailButtonClass, documentCountByStatus, documentMetaSummary, filledLineCount, formatMoney, formatDate, statusLabel, printPurchase }
   },
 })
 
@@ -232,7 +240,7 @@ export const SalesPage = defineComponent({
                     <div class="text-lg font-semibold">{{ app.selectedSales.no }}</div>
                     <div class="mt-1 flex flex-wrap items-center gap-2 text-sm text-slate-400">
                       <el-tag size="small" :class="badgeColor(app.selectedSales.status)">{{ statusLabel(app.selectedSales.status) }}</el-tag>
-                      <span>{{ app.selectedSales.customer_name }} · {{ formatDate(app.selectedSales.occurred_at) }} · 到期 {{ formatDate(app.selectedSales.due_at) }}</span>
+                      <span>{{ documentMetaSummary(app.selectedSales.customer_name, app.selectedSales.occurred_at, app.selectedSales.due_at, app.selectedSales.status) }}</span>
                     </div>
                   </div>
                   <div class="space-y-2">
@@ -261,7 +269,7 @@ export const SalesPage = defineComponent({
     </section>
   `,
   setup() {
-    return { badgeColor, detailButtonClass, documentCountByStatus, filledLineCount, formatMoney, formatDate, statusLabel }
+    return { badgeColor, detailButtonClass, documentCountByStatus, documentMetaSummary, filledLineCount, formatMoney, formatDate, statusLabel }
   },
 })
 

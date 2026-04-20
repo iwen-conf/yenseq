@@ -75,6 +75,10 @@ export function statusLabel(status?: string) {
   }
 }
 
+export function shouldDisplayDocumentDueAt(status?: string) {
+  return status !== 'DRAFT' && status !== 'PENDING_REVIEW'
+}
+
 export function badgeColor(status?: string) {
   switch (status) {
     case 'COMPLETED':
