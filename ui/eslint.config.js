@@ -10,7 +10,7 @@ export default [
     ignores: ['dist', 'node_modules', 'test-results', 'e2e', 'playwright-report'],
   },
   {
-    files: ['**/*.{ts,tsx}'],
+    files: ['src/**/*.{ts,tsx}'],
     languageOptions: {
       ecmaVersion: 2023,
       sourceType: 'module',
@@ -38,7 +38,18 @@ export default [
     },
   },
   {
-    files: ['**/*.config.{js,ts,mjs,cjs}', '**/vite.config.ts', 'eslint.config.js'],
-    languageOptions: { globals: { ...globals.node } },
+    files: ['vite.config.ts', 'playwright.config.ts', 'eslint.config.js'],
+    languageOptions: {
+      ecmaVersion: 2023,
+      sourceType: 'module',
+      parser: tsParser,
+      parserOptions: { ecmaFeatures: { jsx: false } },
+      globals: { ...globals.node },
+    },
+    plugins: { '@typescript-eslint': tsPlugin },
+    rules: {
+      ...js.configs.recommended.rules,
+      'no-console': 'off',
+    },
   },
 ]
