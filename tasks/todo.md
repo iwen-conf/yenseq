@@ -164,7 +164,19 @@
 - 完整回归：`cd ui && npm run test:e2e` 于 2026-03-25 通过，`41 passed`
 - 剩余风险：动态 RBAC 已细化到单据类型级，但尚未下沉到字段级、明细级或更细的操作域；凭证文件仍落在本地磁盘，尚未接对象存储、多副本备份和跨实例共享
 
-## 2026-04-20 登录态收口
+## 2026-04-20 React 19 架构重写 - M0 脚手架
+
+- [x] 初始化 React 19 + Vite 8 + Tailwind v4 基础环境
+- [x] 初始化 shadcn/ui 组件库与基础 UI 控件
+- [x] 搭建 App Shell、Sidebar 与多层级布局体系
+- [x] 实现 API Client、RBAC 权限管理与多语言 (zh-CN) 支持
+- [x] 实现本地登录、注册与 OIDC 认证回调全链路
+- [x] 搭建全局路由与 Provider 注入体系
+- [x] 完成 M0 脚手架验证，首屏占位跑通
+- 验证：`cd ui && npm run typecheck` 通过
+- 验证：`cd ui && npm run build` 通过 (dist/web 约 60KB gzipped)
+
+## 2026-04-20 登录态收口 (Legacy Vue)
 
 - [x] 定位统一登录回调后仍停留在 auth 壳层、刷新后才进入工作台的根因
 - [x] 收口本地登录、OIDC 回调、刷新令牌恢复三条登录完成路径
