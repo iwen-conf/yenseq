@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"flag"
+	"fmt"
 	"io/fs"
 	"log"
 	"net/http"
@@ -14,7 +15,9 @@ import (
 	"syscall"
 	"time"
 
+	"cloudpsi-backend/internal/domain/entities"
 	"cloudpsi-backend/internal/domain/repositories"
+	workflowdomain "cloudpsi-backend/internal/domain/workflow"
 	sqlite "cloudpsi-backend/internal/infrastructure/persistence/sqlite"
 	repo "cloudpsi-backend/internal/infrastructure/persistence/sqlite/repository"
 	"cloudpsi-backend/internal/interfaces/rest/controllers"
@@ -23,6 +26,7 @@ import (
 	auditUC "cloudpsi-backend/internal/usecase/auditlog"
 	authUC "cloudpsi-backend/internal/usecase/auth"
 	convUC "cloudpsi-backend/internal/usecase/conversation"
+	orUC "cloudpsi-backend/internal/usecase/orderrequest"
 	piUC "cloudpsi-backend/internal/usecase/purchaseinbound"
 	prUC "cloudpsi-backend/internal/usecase/purchasereturn"
 	soUC "cloudpsi-backend/internal/usecase/salesoutbound"
@@ -30,8 +34,12 @@ import (
 	setUC "cloudpsi-backend/internal/usecase/settlement"
 	saUC "cloudpsi-backend/internal/usecase/stockadjust"
 	scUC "cloudpsi-backend/internal/usecase/stockcount"
+	sdUC "cloudpsi-backend/internal/usecase/stockdamage"
+	stUC "cloudpsi-backend/internal/usecase/storetransfer"
 	useradminUC "cloudpsi-backend/internal/usecase/useradmin"
+	wfUC "cloudpsi-backend/internal/usecase/workflow"
 	"github.com/gin-gonic/gin"
+	"github.com/google/uuid"
 	jwt "github.com/iwen-conf/utils-pkg/jwt"
 	"github.com/pelletier/go-toml/v2"
 	"gorm.io/gorm"
@@ -277,23 +285,41 @@ func ProvideOIDCManager(cfg *AppConfig) (*authUC.Manager, error) {
 
 type Repos struct {
 	Users            repositories.UserRepository
+	OrgNodes         repositories.OrgNodeRepository
+	Stores           repositories.StoreRepository
+	UserMemberships  repositories.UserStoreMembershipRepository
 	Warehouses       repositories.WarehouseRepository
 	Products         repositories.ProductRepository
 	Suppliers        repositories.SupplierRepository
 	Customers        repositories.CustomerRepository
 	PurchaseInbounds repositories.PurchaseInboundRepository
 	StockMovements   repositories.StockMovementRepository
+	OrderRequests    repositories.OrderRequestRepository
+	StoreTransfers   repositories.StoreTransferRepository
+	StockDamages     repositories.StockDamageRepository
+	WorkflowDefs     repositories.WorkflowDefinitionRepository
+	WorkflowInsts    repositories.WorkflowInstanceRepository
+	WorkflowTasks    repositories.WorkflowTaskRepository
 }
 
 func ProvideRepositories(db *gorm.DB) Repos {
 	return Repos{
 		Users:            repo.NewUserRepository(db),
+		OrgNodes:         repo.NewOrgNodeRepository(db),
+		Stores:           repo.NewStoreRepository(db),
+		UserMemberships:  repo.NewUserStoreMembershipRepository(db),
 		Warehouses:       repo.NewWarehouseRepository(db),
 		Products:         repo.NewProductRepository(db),
 		Suppliers:        repo.NewSupplierRepository(db),
 		Customers:        repo.NewCustomerRepository(db),
 		PurchaseInbounds: repo.NewPurchaseInboundRepository(db),
 		StockMovements:   repo.NewStockMovementRepository(db),
+		OrderRequests:    repo.NewOrderRequestRepository(db),
+		StoreTransfers:   repo.NewStoreTransferRepository(db),
+		StockDamages:     repo.NewStockDamageRepository(db),
+		WorkflowDefs:     repo.NewWorkflowDefinitionRepository(db),
+		WorkflowInsts:    repo.NewWorkflowInstanceRepository(db),
+		WorkflowTasks:    repo.NewWorkflowTaskRepository(db),
 	}
 }
 
@@ -309,6 +335,7 @@ func BuildApplication() (*Application, error) {
 		return nil, err
 	}
 	repos := ProvideRepositories(db)
+	scopeResolver := sqlite.NewScopeResolver(repos.Users, repos.OrgNodes, repos.Stores, repos.UserMemberships)
 
 	authSvc := authUC.NewService(repos.Users)
 	if srv, ok := authSvc.(*authUC.Service); ok {
@@ -320,6 +347,47 @@ func BuildApplication() (*Application, error) {
 	srSvc := srUC.NewService(db)
 	scSvc := scUC.NewService(db)
 	saSvc := saUC.NewService(db)
+	orderRequestSvc := orUC.NewService(db, repos.OrderRequests, repos.Stores, repos.Products, piSvc)
+	storeTransferSvc := stUC.NewService(db, repos.StoreTransfers, repos.Stores, repos.Products, repos.StockMovements)
+	stockDamageSvc := sdUC.NewService(db, repos.StockDamages, repos.Stores, repos.Products, repos.StockMovements)
+	workflowEngine := wfUC.NewService(repos.WorkflowDefs, repos.WorkflowInsts, repos.WorkflowTasks, repos.OrgNodes, repos.Stores, repos.UserMemberships)
+	if srv, ok := workflowEngine.(*wfUC.Service); ok {
+		srv.WithCallbacks(
+			func(ctx context.Context, inst *entities.WorkflowInstance, actorID string) error {
+				switch inst.BizType {
+				case "order_request":
+					return orderRequestSvc.HandleWorkflowApproved(ctx, inst.BizID, actorID)
+				case "store_transfer":
+					return storeTransferSvc.HandleWorkflowApproved(ctx, inst.BizID, actorID)
+				case "stock_damage":
+					return stockDamageSvc.HandleWorkflowApproved(ctx, inst.BizID, actorID)
+				default:
+					return nil
+				}
+			},
+			func(ctx context.Context, inst *entities.WorkflowInstance, actorID string) error {
+				switch inst.BizType {
+				case "order_request":
+					return orderRequestSvc.HandleWorkflowRejected(ctx, inst.BizID, actorID)
+				case "store_transfer":
+					return storeTransferSvc.HandleWorkflowRejected(ctx, inst.BizID, actorID)
+				case "stock_damage":
+					return stockDamageSvc.HandleWorkflowRejected(ctx, inst.BizID, actorID)
+				default:
+					return nil
+				}
+			},
+		)
+	}
+	if srv, ok := orderRequestSvc.(*orUC.Service); ok {
+		srv.WithWorkflowEngine(workflowEngine)
+	}
+	if srv, ok := storeTransferSvc.(*stUC.Service); ok {
+		srv.WithWorkflowEngine(workflowEngine)
+	}
+	if srv, ok := stockDamageSvc.(*sdUC.Service); ok {
+		srv.WithWorkflowEngine(workflowEngine)
+	}
 	auditSvc := auditUC.NewService(db)
 	settlementSvc := setUC.NewService(db)
 	userAdminSvc := useradminUC.NewService(repos.Users)
@@ -328,6 +396,9 @@ func BuildApplication() (*Application, error) {
 	}
 	convSvc := convUC.NewService(db, piSvc, prSvc, soSvc, srSvc, scSvc, saSvc)
 	liveSyncBus := ProvideLiveSyncBus()
+	if err := seedSupplyChainData(db, repos); err != nil {
+		log.Printf("警告：供应链 seed 失败: %v", err)
+	}
 
 	ctrl := controllers.NewControllers(
 		authSvc,
@@ -338,6 +409,10 @@ func BuildApplication() (*Application, error) {
 		srSvc,
 		scSvc,
 		saSvc,
+		orderRequestSvc,
+		storeTransferSvc,
+		stockDamageSvc,
+		workflowEngine,
 		auditSvc,
 		settlementSvc,
 		userAdminSvc,
@@ -348,14 +423,24 @@ func BuildApplication() (*Application, error) {
 		cfg.UploadMaxBytes,
 		cfg.UploadOrphanTTL,
 		liveSyncBus,
+		scopeResolver,
 		controllers.Repos{
 			Users:            repos.Users,
+			OrgNodes:         repos.OrgNodes,
+			Stores:           repos.Stores,
+			UserMemberships:  repos.UserMemberships,
 			Warehouses:       repos.Warehouses,
 			Products:         repos.Products,
 			Suppliers:        repos.Suppliers,
 			Customers:        repos.Customers,
 			PurchaseInbounds: repos.PurchaseInbounds,
 			StockMovements:   repos.StockMovements,
+			OrderRequests:    repos.OrderRequests,
+			StoreTransfers:   repos.StoreTransfers,
+			StockDamages:     repos.StockDamages,
+			WorkflowDefs:     repos.WorkflowDefs,
+			WorkflowInsts:    repos.WorkflowInsts,
+			WorkflowTasks:    repos.WorkflowTasks,
 		},
 	)
 	if err := ctrl.SweepSettlementAttachmentStorage(); err != nil {
@@ -366,7 +451,7 @@ func BuildApplication() (*Application, error) {
 	engine.RedirectTrailingSlash = false
 	engine.Use(gin.Recovery(), gin.Logger())
 
-	rm := appRouter.NewManager(ctrl, tm, repos.Users, db, engine)
+	rm := appRouter.NewManager(ctrl, tm, repos.Users, scopeResolver, db, engine)
 	r := rm.SetupRoutes()
 
 	srv := &http.Server{
@@ -410,6 +495,247 @@ func (a *Application) Run() error {
 	defer cancel()
 	return a.Server.Shutdown(ctx)
 }
+
+func seedSupplyChainData(db *gorm.DB, repos Repos) error {
+	if db == nil {
+		return nil
+	}
+	return db.Transaction(func(tx *gorm.DB) error {
+		workflowDefs := repo.NewWorkflowDefinitionRepository(tx)
+		if existing, err := workflowDefs.GetActiveByCode(context.Background(), "order_request"); err != nil {
+			return err
+		} else if existing == nil {
+			body := entities.JSONValue{
+				"code":       "order_request",
+				"version":    1,
+				"start_node": "store_manager_review",
+				"nodes": []map[string]any{
+					{
+						"id":   "store_manager_review",
+						"name": "店长初审",
+						"assignee": map[string]any{
+							"type":  "role_based",
+							"role":  "store_manager",
+							"scope": "same_store",
+						},
+						"next": "biz_review",
+					},
+					{
+						"id":   "biz_review",
+						"name": "产品或运营业务审",
+						"assignee": map[string]any{
+							"type":      "role_based",
+							"roles":     []string{"product_lead", "operations_lead"},
+							"scope":     "global",
+							"join_mode": "or",
+						},
+						"routes": []map[string]any{
+							{"when": "context.total_amount_cents > 1000000", "to": "owner_approve"},
+							{"when": "default", "to": "supply_chain_execute"},
+						},
+					},
+					{
+						"id":   "owner_approve",
+						"name": "金额超阈值升级老板审",
+						"assignee": map[string]any{
+							"type":  "role_based",
+							"role":  "owner",
+							"scope": "global",
+						},
+						"next": "supply_chain_execute",
+					},
+					{
+						"id":   "supply_chain_execute",
+						"name": "供应链执行",
+						"assignee": map[string]any{
+							"type":  "role_based",
+							"role":  "supply_chain_lead",
+							"scope": "global",
+						},
+						"next": "__end__",
+					},
+				},
+			}
+			if err := workflowDefs.Create(context.Background(), &entities.WorkflowDefinition{
+				ID:        uuid.NewString(),
+				Code:      "order_request",
+				Version:   1,
+				Name:      "订货需求审批 v1",
+				BodyJSON:  body,
+				Status:    "active",
+				CreatedAt: time.Now().UTC(),
+			}); err != nil {
+				return err
+			}
+		}
+		for _, code := range []string{"store_transfer", "stock_damage"} {
+			if existing, err := workflowDefs.GetActiveByCode(context.Background(), code); err != nil {
+				return err
+			} else if existing == nil {
+				if err := workflowDefs.Create(context.Background(), &entities.WorkflowDefinition{
+					ID:      uuid.NewString(),
+					Code:    code,
+					Version: 1,
+					Name:    fmt.Sprintf("%s 审批 v1", code),
+					BodyJSON: entities.JSONValue{
+						"code":       code,
+						"version":    1,
+						"start_node": "store_manager_review",
+						"nodes": []map[string]any{
+							{
+								"id":   "store_manager_review",
+								"name": "店长初审",
+								"assignee": map[string]any{
+									"type":  "role_based",
+									"role":  "store_manager",
+									"scope": "same_store",
+								},
+								"next": "supply_chain_execute",
+							},
+							{
+								"id":   "supply_chain_execute",
+								"name": "供应链执行",
+								"assignee": map[string]any{
+									"type":  "role_based",
+									"role":  "supply_chain_lead",
+									"scope": "global",
+								},
+								"next": "__end__",
+							},
+						},
+					},
+					Status:    "active",
+					CreatedAt: time.Now().UTC(),
+				}); err != nil {
+					return err
+				}
+			}
+		}
+
+		warehouseRepo := repo.NewWarehouseRepository(tx)
+		productRepo := repo.NewProductRepository(tx)
+		orgRepo := repo.NewOrgNodeRepository(tx)
+		storeRepo := repo.NewStoreRepository(tx)
+		userRepo := repo.NewUserRepository(tx)
+		membershipRepo := repo.NewUserStoreMembershipRepository(tx)
+
+		warehouses := []entities.Warehouse{
+			{ID: "wh_hq", Status: "active", Name: "总部中仓", CreatedAt: time.Now().UTC(), UpdatedAt: time.Now().UTC()},
+			{ID: "wh_store_a", Status: "active", Name: "门店A仓", CreatedAt: time.Now().UTC(), UpdatedAt: time.Now().UTC()},
+			{ID: "wh_store_b", Status: "active", Name: "门店B仓", CreatedAt: time.Now().UTC(), UpdatedAt: time.Now().UTC()},
+		}
+		for _, wh := range warehouses {
+			if got, err := warehouseRepo.GetByName(context.Background(), wh.Name); err != nil {
+				return err
+			} else if got == nil {
+				item := wh
+				if err := tx.Create(&item).Error; err != nil {
+					return err
+				}
+			}
+		}
+		products := []entities.Product{
+			{ID: "prod_supply_cola", Status: "active", Name: "供应链可乐", SKUCode: "SC-COLA", DefaultPurchasePriceCents: 320, DefaultSalePriceCents: 450, TaxMode: "EXCLUSIVE", CreatedAt: time.Now().UTC(), UpdatedAt: time.Now().UTC()},
+			{ID: "prod_supply_water", Status: "active", Name: "供应链矿泉水", SKUCode: "SC-WATER", DefaultPurchasePriceCents: 180, DefaultSalePriceCents: 300, TaxMode: "EXCLUSIVE", CreatedAt: time.Now().UTC(), UpdatedAt: time.Now().UTC()},
+		}
+		for _, product := range products {
+			if got, err := productRepo.GetByID(context.Background(), product.ID); err != nil {
+				return err
+			} else if got == nil {
+				item := product
+				if err := tx.Create(&item).Error; err != nil {
+					return err
+				}
+			}
+		}
+		orgNodes := []entities.OrgNode{
+			{ID: "org_company", Kind: "company", Code: "company", Name: "CloudPSI 公司", Path: "/company", Depth: 0, Status: "active", CreatedAt: time.Now().UTC(), UpdatedAt: time.Now().UTC()},
+			{ID: "org_region_east", ParentID: stringPtr("org_company"), Kind: "region", Code: "region-east", Name: "华东大区", Path: "/company/region-east", Depth: 1, Status: "active", CreatedAt: time.Now().UTC(), UpdatedAt: time.Now().UTC()},
+			{ID: "org_store_a", ParentID: stringPtr("org_region_east"), Kind: "store", Code: "store-a", Name: "门店A", Path: "/company/region-east/store-a", Depth: 2, Status: "active", CreatedAt: time.Now().UTC(), UpdatedAt: time.Now().UTC()},
+			{ID: "org_store_b", ParentID: stringPtr("org_region_east"), Kind: "store", Code: "store-b", Name: "门店B", Path: "/company/region-east/store-b", Depth: 2, Status: "active", CreatedAt: time.Now().UTC(), UpdatedAt: time.Now().UTC()},
+		}
+		for _, node := range orgNodes {
+			if got, err := orgRepo.GetByID(context.Background(), node.ID); err != nil {
+				return err
+			} else if got == nil {
+				item := node
+				if err := tx.Create(&item).Error; err != nil {
+					return err
+				}
+			}
+		}
+		stores := []entities.Store{
+			{ID: "store_a", OrgNodeID: "org_store_a", WarehouseID: "wh_store_a", Contact: "店A", Address: "Shanghai", Timezone: "Asia/Shanghai", Status: "active", CreatedAt: time.Now().UTC(), UpdatedAt: time.Now().UTC()},
+			{ID: "store_b", OrgNodeID: "org_store_b", WarehouseID: "wh_store_b", Contact: "店B", Address: "Hangzhou", Timezone: "Asia/Shanghai", Status: "active", CreatedAt: time.Now().UTC(), UpdatedAt: time.Now().UTC()},
+		}
+		for _, store := range stores {
+			if got, err := storeRepo.GetByID(context.Background(), store.ID); err != nil {
+				return err
+			} else if got == nil {
+				item := store
+				if err := tx.Create(&item).Error; err != nil {
+					return err
+				}
+			}
+		}
+		users := []entities.User{
+			{ID: "owner_a", Status: "active", Email: "owner_a@cloudpsi.local", Nickname: "Owner A", Role: "owner", AuthProvider: "local", PasswordHash: "$2b$12$YlFiP4k37zVQltvo/f7eWeEr0gBD3qlpBEs.DdBbdnBGTA5qZCRxu", CreatedAt: time.Now().UTC()},
+			{ID: "store_manager_a", Status: "active", Email: "store_manager_a@cloudpsi.local", Nickname: "Store Manager A", Role: "store_manager", AuthProvider: "local", PasswordHash: "$2b$12$YlFiP4k37zVQltvo/f7eWeEr0gBD3qlpBEs.DdBbdnBGTA5qZCRxu", CreatedAt: time.Now().UTC()},
+			{ID: "store_clerk_a", Status: "active", Email: "store_clerk_a@cloudpsi.local", Nickname: "Store Clerk A", Role: "store_clerk", AuthProvider: "local", PasswordHash: "$2b$12$YlFiP4k37zVQltvo/f7eWeEr0gBD3qlpBEs.DdBbdnBGTA5qZCRxu", CreatedAt: time.Now().UTC()},
+			{ID: "product_lead_a", Status: "active", Email: "product_lead_a@cloudpsi.local", Nickname: "Product Lead A", Role: "product_lead", AuthProvider: "local", PasswordHash: "$2b$12$YlFiP4k37zVQltvo/f7eWeEr0gBD3qlpBEs.DdBbdnBGTA5qZCRxu", CreatedAt: time.Now().UTC()},
+			{ID: "operations_lead_a", Status: "active", Email: "operations_lead_a@cloudpsi.local", Nickname: "Operations Lead A", Role: "operations_lead", AuthProvider: "local", PasswordHash: "$2b$12$YlFiP4k37zVQltvo/f7eWeEr0gBD3qlpBEs.DdBbdnBGTA5qZCRxu", CreatedAt: time.Now().UTC()},
+			{ID: "supply_chain_lead_a", Status: "active", Email: "supply_chain_lead_a@cloudpsi.local", Nickname: "Supply Chain Lead A", Role: "supply_chain_lead", AuthProvider: "local", PasswordHash: "$2b$12$YlFiP4k37zVQltvo/f7eWeEr0gBD3qlpBEs.DdBbdnBGTA5qZCRxu", CreatedAt: time.Now().UTC()},
+		}
+		for _, user := range users {
+			if got, err := userRepo.GetByID(context.Background(), user.ID); err != nil {
+				return err
+			} else if got == nil {
+				item := user
+				if err := tx.Create(&item).Error; err != nil {
+					return err
+				}
+			}
+		}
+		memberships := []entities.UserStoreMembership{
+			{ID: "usm_manager_store_a", UserID: "store_manager_a", OrgNodeID: "org_store_a", Role: "store_manager", IsPrimary: true, CreatedAt: time.Now().UTC()},
+			{ID: "usm_clerk_store_a", UserID: "store_clerk_a", OrgNodeID: "org_store_a", Role: "store_clerk", IsPrimary: true, CreatedAt: time.Now().UTC()},
+			{ID: "usm_manager_store_b", UserID: "store_manager_a", OrgNodeID: "org_store_b", Role: "store_manager", IsPrimary: false, CreatedAt: time.Now().UTC()},
+			{ID: "usm_owner_company", UserID: "owner_a", OrgNodeID: "org_company", Role: "owner", IsPrimary: true, CreatedAt: time.Now().UTC()},
+			{ID: "usm_product_company", UserID: "product_lead_a", OrgNodeID: "org_company", Role: "product_lead", IsPrimary: true, CreatedAt: time.Now().UTC()},
+			{ID: "usm_operations_company", UserID: "operations_lead_a", OrgNodeID: "org_company", Role: "operations_lead", IsPrimary: true, CreatedAt: time.Now().UTC()},
+			{ID: "usm_supply_company", UserID: "supply_chain_lead_a", OrgNodeID: "org_company", Role: "supply_chain_lead", IsPrimary: true, CreatedAt: time.Now().UTC()},
+		}
+		for _, membership := range memberships {
+			if list, err := membershipRepo.ListByUserID(context.Background(), membership.UserID); err != nil {
+				return err
+			} else {
+				found := false
+				for _, item := range list {
+					if item.OrgNodeID == membership.OrgNodeID && item.Role == membership.Role {
+						found = true
+						break
+					}
+				}
+				if !found {
+					item := membership
+					if err := tx.Create(&item).Error; err != nil {
+						return err
+					}
+				}
+			}
+		}
+		return nil
+	})
+}
+
+func stringPtr(value string) *string {
+	if strings.TrimSpace(value) == "" {
+		return nil
+	}
+	return &value
+}
+
+var _ workflowdomain.Engine
 
 func firstNonEmpty(values ...string) string {
 	for _, value := range values {

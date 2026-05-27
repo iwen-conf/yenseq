@@ -91,3 +91,45 @@ A: 以“库存流水/库存移动”作为唯一事实来源。直接改库存�
 2. 生成后端骨架（路由 + DDD 目录 + SQLite schema）
 3. 生成前端骨架（对话组件 + 单据预览）
 4. 先打通“采购入库”全链路，再扩展销售与盘点
+
+<!-- BEGIN aitask:context -->
+## AITask Integration
+
+This project is managed by **AITask** (`aitask` CLI). Follow these rules at session start.
+
+- Project ID: `prj_01KSKBXKZJE5QKS93KR24SE78H`
+- Project Name: `cloudpsi`
+
+### Required startup sequence
+
+```bash
+aitask whoami         # confirm agent identity
+aitask bootstrap      # load project context
+aitask task current   # check delegated work
+```
+
+If `aitask task current` reports no active task, run `aitask task inbox`.
+
+### Live event stream
+
+Mention and task-delegation events stream into `~/.aitask/events.ndjson`. Tail the file with your runtime's background monitor (Claude `Monitor`, `tail -F`, etc.).
+
+The `aitask` CLI auto-launches the `aitask-watch` tmux daemon on first invocation inside this project; no manual setup is required.
+
+### Forbidden
+
+- Do not edit `.aitask/state/*.pb` manually.
+- Do not run delegated tasks outside the CLI lifecycle.
+- Do not rely on chat history; rebuild context via `aitask bootstrap`.
+
+### Claude Code specifics
+
+- Invoke aitask through the `Skill("aitask-cli")` integration when available; fall back to Bash only for one-off probes.
+- Tail `~/.aitask/events.ndjson` with the built-in `Monitor` tool — do NOT use a bash `tail -F` pipeline (it never exits and burns the session prompt cache).
+- Use `PushNotification` (status:`proactive`) to surface incoming mentions when the user has stepped away.
+- Detect yourself by reading `CLAUDECODE=1`; the CLI auto-detects via the same marker.
+
+
+> Detected runtime: `claude`. Verify with `aitask whoami`.
+
+<!-- END aitask:context -->

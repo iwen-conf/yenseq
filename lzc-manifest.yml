@@ -1,6 +1,27 @@
 application:
   subdomain: cloudpsi
   oidc_redirect_path: /api/v1/auth/oidc/callback
+  injects:
+    - id: open-save-chooser
+      on: browser
+      when:
+        - /*
+      do:
+        - src: file:///lzcapp/pkg/content/lazycat-injects/lzc-file-chooser-inject.js
+          params:
+            diskRoot: /_lzc/files/home/cloudpsi
+            hooks:
+              fileSystemAccess: true
+              fileInput: true
+            text:
+              zh-CN:
+                openTitle: 打开
+                saveTitle: 保存
+                openLocal: 从本地打开
+                openLazyCat: 从懒猫网盘打开
+                saveLocal: 保存至本地
+                saveLazyCat: 保存至懒猫网盘
+                cancel: 取消
   environment:
     - 'JWT_SECRET={{ stable_secret "cloudpsi-jwt-secret" }}'
     - OIDC_ISSUER_URL=${LAZYCAT_AUTH_OIDC_ISSUER_URI}

@@ -1,11 +1,13 @@
 package controllers
 
 import (
+	authdomain "cloudpsi-backend/internal/domain/auth"
 	"cloudpsi-backend/internal/domain/repositories"
 	"cloudpsi-backend/internal/interfaces/rest/livesync"
 	auditUC "cloudpsi-backend/internal/usecase/auditlog"
 	authUC "cloudpsi-backend/internal/usecase/auth"
 	convUC "cloudpsi-backend/internal/usecase/conversation"
+	orUC "cloudpsi-backend/internal/usecase/orderrequest"
 	piUC "cloudpsi-backend/internal/usecase/purchaseinbound"
 	prUC "cloudpsi-backend/internal/usecase/purchasereturn"
 	soUC "cloudpsi-backend/internal/usecase/salesoutbound"
@@ -13,7 +15,10 @@ import (
 	setUC "cloudpsi-backend/internal/usecase/settlement"
 	saUC "cloudpsi-backend/internal/usecase/stockadjust"
 	scUC "cloudpsi-backend/internal/usecase/stockcount"
+	sdUC "cloudpsi-backend/internal/usecase/stockdamage"
+	stUC "cloudpsi-backend/internal/usecase/storetransfer"
 	useradminUC "cloudpsi-backend/internal/usecase/useradmin"
+	workflowdomain "cloudpsi-backend/internal/domain/workflow"
 	jwt "github.com/iwen-conf/utils-pkg/jwt"
 	"gorm.io/gorm"
 	"time"
@@ -28,6 +33,10 @@ type Controllers struct {
 	srService         srUC.Contract
 	scService         scUC.Contract
 	saService         saUC.Contract
+	orderRequestSvc   orUC.Contract
+	storeTransferSvc  stUC.Contract
+	stockDamageSvc    sdUC.Contract
+	workflowEngine    workflowdomain.Engine
 	auditService      auditUC.Contract
 	settlementService setUC.Contract
 	userAdminService  useradminUC.Contract
@@ -38,17 +47,27 @@ type Controllers struct {
 	uploadMaxBytes    int64
 	uploadOrphanTTL   time.Duration
 	liveSyncHub       livesync.Bus
+	scopeResolver     authdomain.ScopeResolver
 	repos             Repos
 }
 
 type Repos struct {
 	Users            repositories.UserRepository
+	OrgNodes         repositories.OrgNodeRepository
+	Stores           repositories.StoreRepository
+	UserMemberships  repositories.UserStoreMembershipRepository
 	Warehouses       repositories.WarehouseRepository
 	Products         repositories.ProductRepository
 	Suppliers        repositories.SupplierRepository
 	Customers        repositories.CustomerRepository
 	PurchaseInbounds repositories.PurchaseInboundRepository
 	StockMovements   repositories.StockMovementRepository
+	OrderRequests    repositories.OrderRequestRepository
+	StoreTransfers   repositories.StoreTransferRepository
+	StockDamages     repositories.StockDamageRepository
+	WorkflowDefs     repositories.WorkflowDefinitionRepository
+	WorkflowInsts    repositories.WorkflowInstanceRepository
+	WorkflowTasks    repositories.WorkflowTaskRepository
 }
 
 func NewControllers(
@@ -60,6 +79,10 @@ func NewControllers(
 	srSvc srUC.Contract,
 	scSvc scUC.Contract,
 	saSvc saUC.Contract,
+	orderRequestSvc orUC.Contract,
+	storeTransferSvc stUC.Contract,
+	stockDamageSvc sdUC.Contract,
+	workflowEngine workflowdomain.Engine,
 	auditSvc auditUC.Contract,
 	settlementSvc setUC.Contract,
 	userAdminSvc useradminUC.Contract,
@@ -70,6 +93,7 @@ func NewControllers(
 	uploadMaxBytes int64,
 	uploadOrphanTTL time.Duration,
 	liveSyncHub livesync.Bus,
+	scopeResolver authdomain.ScopeResolver,
 	repos Repos,
 ) *Controllers {
 	return &Controllers{
@@ -81,6 +105,10 @@ func NewControllers(
 		srService:         srSvc,
 		scService:         scSvc,
 		saService:         saSvc,
+		orderRequestSvc:   orderRequestSvc,
+		storeTransferSvc:  storeTransferSvc,
+		stockDamageSvc:    stockDamageSvc,
+		workflowEngine:    workflowEngine,
 		auditService:      auditSvc,
 		settlementService: settlementSvc,
 		userAdminService:  userAdminSvc,
@@ -91,6 +119,7 @@ func NewControllers(
 		uploadMaxBytes:    uploadMaxBytes,
 		uploadOrphanTTL:   uploadOrphanTTL,
 		liveSyncHub:       liveSyncHub,
+		scopeResolver:     scopeResolver,
 		repos:             repos,
 	}
 }

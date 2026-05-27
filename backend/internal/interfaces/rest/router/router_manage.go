@@ -3,6 +3,7 @@ package router
 import (
 	"net/http"
 
+	authdomain "cloudpsi-backend/internal/domain/auth"
 	"cloudpsi-backend/internal/domain/repositories"
 	"cloudpsi-backend/internal/interfaces/rest/controllers"
 	"cloudpsi-backend/internal/interfaces/rest/middlewares"
@@ -16,11 +17,12 @@ type Manager struct {
 	controllers  *controllers.Controllers
 	tokenManager *jwt.TokenManager
 	userRepo     repositories.UserRepository
+	scopeResolver authdomain.ScopeResolver
 	db           *gorm.DB
 	engine       *gin.Engine
 }
 
-func NewManager(ctrl *controllers.Controllers, tm *jwt.TokenManager, userRepo repositories.UserRepository, db *gorm.DB, engine *gin.Engine) *Manager {
+func NewManager(ctrl *controllers.Controllers, tm *jwt.TokenManager, userRepo repositories.UserRepository, scopeResolver authdomain.ScopeResolver, db *gorm.DB, engine *gin.Engine) *Manager {
 	var r *gin.Engine
 	if engine != nil {
 		r = engine
@@ -29,7 +31,7 @@ func NewManager(ctrl *controllers.Controllers, tm *jwt.TokenManager, userRepo re
 		r.RedirectTrailingSlash = false
 		r.Use(gin.Recovery(), gin.Logger())
 	}
-	return &Manager{controllers: ctrl, tokenManager: tm, userRepo: userRepo, db: db, engine: r}
+	return &Manager{controllers: ctrl, tokenManager: tm, userRepo: userRepo, scopeResolver: scopeResolver, db: db, engine: r}
 }
 
 func (rm *Manager) SetupRoutes() *gin.Engine {
@@ -49,7 +51,7 @@ func (rm *Manager) registerAPI(prefix string) {
 	routes.RegisterAuthRoutes(api.Group("/auth"), rm.controllers)
 
 	authed := api.Group("")
-	authed.Use(middlewares.RequireAuth(), middlewares.LoadCurrentUser(rm.userRepo))
+	authed.Use(middlewares.RequireAuth(), middlewares.LoadCurrentUser(rm.userRepo), middlewares.ScopeMiddleware(rm.scopeResolver))
 	routes.RegisterLiveSyncRoutes(authed.Group("/sync"), rm.controllers)
 	routes.RegisterConversationRoutes(authed.Group("/conversations"), rm.controllers)
 	routes.RegisterDashboardRoutes(authed, rm.controllers, rm.db)
@@ -65,4 +67,5 @@ func (rm *Manager) registerAPI(prefix string) {
 	routes.RegisterSettlementRoutes(authed.Group("/settlements"), rm.controllers, rm.db)
 	routes.RegisterUserAdminRoutes(authed, rm.controllers, rm.db)
 	routes.RegisterAdminConsoleRoutes(authed, rm.controllers)
+	routes.RegisterSupplyChainRoutes(authed, rm.controllers)
 }
