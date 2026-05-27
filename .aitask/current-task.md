@@ -1,6 +1,6 @@
 # Current Task
 
-Task ID: task_01KSM89BMYRTEXN76MSECB4YVS
+Task ID: task_01KSN60FTYEGZRQK3MVZNXKQW8
 Title: Review submitted task
 Skill: code-review
 Delegated By: system
@@ -26,5 +26,5 @@ Write result to:
 Then submit:
 
 ```bash
-aitask task submit task_01KSM89BMYRTEXN76MSECB4YVS --from .aitask/result.md
+aitask task submit task_01KSN60FTYEGZRQK3MVZNXKQW8 --from .aitask/result.md
 ```
