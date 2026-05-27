@@ -1,0 +1,229 @@
+package storetransfer
+
+import (
+	"context"
+	"strings"
+	"testing"
+
+	authdomain "cloudpsi-backend/internal/domain/auth"
+	"cloudpsi-backend/internal/domain/entities"
+	repo "cloudpsi-backend/internal/infrastructure/persistence/sqlite/repository"
+	"cloudpsi-backend/internal/usecase/supplychaintest"
+	"cloudpsi-backend/internal/usecase/workflow"
+)
+
+func newServiceWithWorkflow(t *testing.T) (*Service, context.Context) {
+	t.Helper()
+	db := supplychaintest.OpenDB(t, t.Name())
+	supplychaintest.Seed(t, db)
+	engine := workflow.NewService(
+		repo.NewWorkflowDefinitionRepository(db),
+		repo.NewWorkflowInstanceRepository(db),
+		repo.NewWorkflowTaskRepository(db),
+		repo.NewOrgNodeRepository(db),
+		repo.NewStoreRepository(db),
+		repo.NewUserStoreMembershipRepository(db),
+	)
+	svc := NewService(
+		db,
+		repo.NewStoreTransferRepository(db),
+		repo.NewStoreRepository(db),
+		repo.NewProductRepository(db),
+		repo.NewStockMovementRepository(db),
+	).(*Service)
+	svc.WithWorkflowEngine(engine)
+	return svc, context.Background()
+}
+
+func TestStoreTransferCreateRejectsSameStore(t *testing.T) {
+	svc, ctx := newServiceWithWorkflow(t)
+	actor := &authdomain.ActorScope{
+		UserID:   supplychaintest.UserManagerA,
+		Mode:     authdomain.ScopeModeOrg,
+		StoreIDs: []string{supplychaintest.StoreAID},
+	}
+	_, err := svc.Create(ctx, actor, CreateParams{
+		FromStoreID: supplychaintest.StoreAID,
+		ToStoreID:   supplychaintest.StoreAID,
+		CreatedBy:   supplychaintest.UserManagerA,
+		Items:       []ItemParam{{ProductID: supplychaintest.ProductAlphaID, Quantity: 1}},
+	})
+	if err == nil || err.Error() != "INVALID_STORE_TRANSFER" {
+		t.Fatalf("want INVALID_STORE_TRANSFER, got %v", err)
+	}
+}
+
+func TestStoreTransferCreateRequiresToStore(t *testing.T) {
+	svc, ctx := newServiceWithWorkflow(t)
+	actor := &authdomain.ActorScope{
+		UserID:   supplychaintest.UserManagerA,
+		Mode:     authdomain.ScopeModeOrg,
+		StoreIDs: []string{supplychaintest.StoreAID},
+	}
+	_, err := svc.Create(ctx, actor, CreateParams{
+		FromStoreID: supplychaintest.StoreAID,
+		ToStoreID:   "",
+		CreatedBy:   supplychaintest.UserManagerA,
+		Items:       []ItemParam{{ProductID: supplychaintest.ProductAlphaID, Quantity: 1}},
+	})
+	if err == nil || err.Error() != "STORE_REQUIRED" {
+		t.Fatalf("want STORE_REQUIRED, got %v", err)
+	}
+}
+
+func TestStoreTransferCreateForbiddenForUnownedFromStore(t *testing.T) {
+	svc, ctx := newServiceWithWorkflow(t)
+	actor := &authdomain.ActorScope{
+		UserID:   supplychaintest.UserManagerA,
+		Mode:     authdomain.ScopeModeOrg,
+		StoreIDs: []string{supplychaintest.StoreAID},
+	}
+	_, err := svc.Create(ctx, actor, CreateParams{
+		FromStoreID: supplychaintest.StoreBID,
+		ToStoreID:   supplychaintest.StoreAID,
+		CreatedBy:   supplychaintest.UserManagerA,
+		Items:       []ItemParam{{ProductID: supplychaintest.ProductAlphaID, Quantity: 1}},
+	})
+	if err == nil || err.Error() != "FORBIDDEN" {
+		t.Fatalf("want FORBIDDEN, got %v", err)
+	}
+}
+
+func TestStoreTransferCreateHappyPath(t *testing.T) {
+	svc, ctx := newServiceWithWorkflow(t)
+	actor := &authdomain.ActorScope{
+		UserID:   supplychaintest.UserManagerA,
+		Mode:     authdomain.ScopeModeOrg,
+		StoreIDs: []string{supplychaintest.StoreAID},
+	}
+	doc, err := svc.Create(ctx, actor, CreateParams{
+		// FromStoreID is left blank so the single-store actor auto-resolves.
+		ToStoreID: supplychaintest.StoreBID,
+		CreatedBy: supplychaintest.UserManagerA,
+		Items:     []ItemParam{{ProductID: supplychaintest.ProductAlphaID, Quantity: 2}}, // 2 * 1000
+	})
+	if err != nil {
+		t.Fatalf("create: %v", err)
+	}
+	if doc.FromStoreID != supplychaintest.StoreAID || doc.ToStoreID != supplychaintest.StoreBID {
+		t.Fatalf("unexpected stores: %+v", doc)
+	}
+	if doc.Status != statusSubmitted || doc.TotalAmountCents != 2000 {
+		t.Fatalf("unexpected doc state: %+v", doc)
+	}
+	if !strings.HasPrefix(doc.No, "TR-") {
+		t.Fatalf("doc no should start with TR-, got %q", doc.No)
+	}
+}
+
+func TestStoreTransferBuildItemsValidation(t *testing.T) {
+	svc, ctx := newServiceWithWorkflow(t)
+	if _, _, err := svc.buildItems(ctx, "doc", nil); err == nil || err.Error() != "LINES_REQUIRED" {
+		t.Fatalf("want LINES_REQUIRED, got %v", err)
+	}
+	if _, _, err := svc.buildItems(ctx, "doc", []ItemParam{{ProductID: "", Quantity: 1}}); err == nil || err.Error() != "PRODUCT_REQUIRED" {
+		t.Fatalf("want PRODUCT_REQUIRED, got %v", err)
+	}
+	if _, _, err := svc.buildItems(ctx, "doc", []ItemParam{{ProductID: supplychaintest.ProductAlphaID, Quantity: 0}}); err == nil || err.Error() != "INVALID_QTY" {
+		t.Fatalf("want INVALID_QTY, got %v", err)
+	}
+}
+
+func TestStoreTransferResubmitOnlyForDraft(t *testing.T) {
+	svc, ctx := newServiceWithWorkflow(t)
+	actor := &authdomain.ActorScope{
+		UserID:   supplychaintest.UserManagerA,
+		Mode:     authdomain.ScopeModeOrg,
+		StoreIDs: []string{supplychaintest.StoreAID},
+	}
+	doc, err := svc.Create(ctx, actor, CreateParams{
+		ToStoreID: supplychaintest.StoreBID,
+		CreatedBy: supplychaintest.UserManagerA,
+		Items:     []ItemParam{{ProductID: supplychaintest.ProductAlphaID, Quantity: 1}},
+	})
+	if err != nil {
+		t.Fatalf("seed: %v", err)
+	}
+	if _, err := svc.Resubmit(ctx, actor, doc.ID, supplychaintest.UserManagerA); err == nil || err.Error() != "INVALID_STATUS" {
+		t.Fatalf("want INVALID_STATUS, got %v", err)
+	}
+}
+
+func TestStoreTransferHandleWorkflowApprovedWritesBilateralMovements(t *testing.T) {
+	svc, ctx := newServiceWithWorkflow(t)
+	actor := &authdomain.ActorScope{
+		UserID:   supplychaintest.UserManagerA,
+		Mode:     authdomain.ScopeModeOrg,
+		StoreIDs: []string{supplychaintest.StoreAID},
+	}
+	doc, err := svc.Create(ctx, actor, CreateParams{
+		ToStoreID: supplychaintest.StoreBID,
+		CreatedBy: supplychaintest.UserManagerA,
+		Items:     []ItemParam{{ProductID: supplychaintest.ProductAlphaID, Quantity: 3}},
+	})
+	if err != nil {
+		t.Fatalf("create: %v", err)
+	}
+	if err := svc.HandleWorkflowApproved(ctx, doc.ID, supplychaintest.UserSupply); err != nil {
+		t.Fatalf("approve: %v", err)
+	}
+	var movements []entities.StockMovement
+	if err := svc.db.Where("doc_id = ?", doc.ID).Order("movement_type asc").Find(&movements).Error; err != nil {
+		t.Fatalf("load movements: %v", err)
+	}
+	if len(movements) != 2 {
+		t.Fatalf("want 2 movements, got %d", len(movements))
+	}
+	var in, out *entities.StockMovement
+	for i := range movements {
+		switch movements[i].MovementType {
+		case "STORE_TRANSFER_IN":
+			in = &movements[i]
+		case "STORE_TRANSFER_OUT":
+			out = &movements[i]
+		}
+	}
+	if in == nil || out == nil {
+		t.Fatalf("missing IN/OUT movements: %+v", movements)
+	}
+	if out.WarehouseID != supplychaintest.WarehouseAID || out.QtyDelta != -3 {
+		t.Fatalf("unexpected OUT movement: %+v", out)
+	}
+	if in.WarehouseID != supplychaintest.WarehouseBID || in.QtyDelta != 3 {
+		t.Fatalf("unexpected IN movement: %+v", in)
+	}
+	got, err := svc.Get(ctx, nil, doc.ID)
+	if err != nil {
+		t.Fatalf("get: %v", err)
+	}
+	if got == nil || got.Status != statusFulfilled {
+		t.Fatalf("doc not fulfilled: %+v", got)
+	}
+}
+
+func TestStoreTransferHandleWorkflowRejectedRollsBackToDraft(t *testing.T) {
+	svc, ctx := newServiceWithWorkflow(t)
+	actor := &authdomain.ActorScope{
+		UserID:   supplychaintest.UserManagerA,
+		Mode:     authdomain.ScopeModeOrg,
+		StoreIDs: []string{supplychaintest.StoreAID},
+	}
+	doc, err := svc.Create(ctx, actor, CreateParams{
+		ToStoreID: supplychaintest.StoreBID,
+		CreatedBy: supplychaintest.UserManagerA,
+		Items:     []ItemParam{{ProductID: supplychaintest.ProductAlphaID, Quantity: 1}},
+	})
+	if err != nil {
+		t.Fatalf("create: %v", err)
+	}
+	if err := svc.HandleWorkflowRejected(ctx, doc.ID, supplychaintest.UserManagerA); err != nil {
+		t.Fatalf("reject: %v", err)
+	}
+	got, err := svc.Get(ctx, nil, doc.ID)
+	if err != nil {
+		t.Fatalf("get: %v", err)
+	}
+	if got == nil || got.Status != statusDraft {
+		t.Fatalf("want draft, got %+v", got)
+	}
+}
