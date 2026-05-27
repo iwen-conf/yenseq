@@ -136,3 +136,128 @@ export interface AdminConsoleSettings {
   updated_by: string
   updated_at: string
 }
+
+/** 通用主数据状态。后端实际取值 active/inactive，但保留 string 兼容历史值。 */
+export type MasterDataStatus = 'active' | 'inactive' | string
+
+export type ProductTaxMode = 'EXCLUSIVE' | 'INCLUSIVE'
+
+export interface Product {
+  id: string
+  status: MasterDataStatus
+  name: string
+  sku_code: string
+  barcode: string
+  category_name: string
+  unit_name: string
+  default_purchase_price_cents: number
+  default_sale_price_cents: number
+  /** 税率以基点（万分之一）表示，0~10000。 */
+  default_tax_rate_bps: number
+  tax_mode: ProductTaxMode | string
+  low_stock_threshold: number
+  created_at: string
+  updated_at: string
+}
+
+export interface ProductWritePayload {
+  name: string
+  sku_code: string
+  barcode: string
+  category_name: string
+  unit_name: string
+  default_purchase_price_cents: number
+  default_sale_price_cents: number
+  default_tax_rate_bps: number
+  tax_mode: ProductTaxMode | string
+  low_stock_threshold: number
+  status: MasterDataStatus
+}
+
+interface PartyBase {
+  id: string
+  status: MasterDataStatus
+  name: string
+  contact_name: string
+  phone: string
+  email: string
+  address: string
+  tax_no: string
+  payment_term_days: number
+  created_at: string
+  updated_at: string
+}
+
+export type Supplier = PartyBase
+export type Customer = PartyBase
+
+export interface PartyWritePayload {
+  name: string
+  contact_name: string
+  phone: string
+  email: string
+  address: string
+  tax_no: string
+  payment_term_days: number
+  status: MasterDataStatus
+}
+
+export interface Warehouse {
+  id: string
+  status: MasterDataStatus
+  name: string
+  remark: string
+  created_at: string
+  updated_at: string
+}
+
+export type ImportAction = 'CREATED' | 'UPDATED' | 'FAILED' | 'SKIPPED'
+
+export interface ImportResultItem {
+  row_no: number
+  action: ImportAction | string
+  name: string
+  message: string
+  cells?: Record<string, string>
+}
+
+export interface ImportSummary {
+  created_count: number
+  updated_count: number
+  failed_count: number
+  skipped_count: number
+  total_rows: number
+  items: ImportResultItem[]
+}
+
+export interface InventoryItem {
+  warehouse_id: string
+  product_id: string
+  product_name: string
+  on_hand_qty: number
+}
+
+export interface InventoryQuery {
+  warehouse_id: string
+  items: InventoryItem[]
+}
+
+export interface StockMovement {
+  id: string
+  movement_type: string
+  warehouse_id: string
+  product_id: string
+  qty_delta: number
+  unit_cost_cents: number
+  doc_type: string
+  doc_id: string
+  doc_no: string
+  occurred_at: string
+  created_by: string
+  created_at: string
+}
+
+/** 后端 list 接口统一使用 `{ items }` 包装。 */
+export interface ListEnvelope<T> {
+  items: T[]
+}

@@ -32,7 +32,7 @@ const InventoryMovementsPage = placeholderFactory(
   '所有出入库、调整的流水清单；M1 阶段上线。',
   'M1',
 )
-const ProductsPage = placeholderFactory('商品档案', '商品 SKU 管理；M1 阶段上线。', 'M1')
+const ProductsPage = lazy(() => import('@/features/master-data/products'))
 const SuppliersPage = placeholderFactory('供应商', '供应商档案；M1 阶段上线。', 'M1')
 const CustomersPage = placeholderFactory('客户', '客户档案；M1 阶段上线。', 'M1')
 const WarehousesPage = placeholderFactory('仓库', '仓库设置；M1 阶段上线。', 'M1')
