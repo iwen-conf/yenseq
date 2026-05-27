@@ -22,20 +22,12 @@ const ChatPage = placeholderFactory(
   '对话式录单会在 M3 阶段上线。',
   'M3',
 )
-const InventoryPage = placeholderFactory(
-  '实时库存',
-  '按仓库、商品查看在手数量；M1 阶段上线。',
-  'M1',
-)
-const InventoryMovementsPage = placeholderFactory(
-  '库存流水',
-  '所有出入库、调整的流水清单；M1 阶段上线。',
-  'M1',
-)
+const InventoryPage = lazy(() => import('@/features/inventory/pages/inventory-page'))
+const InventoryMovementsPage = lazy(() => import('@/features/inventory/pages/inventory-movements-page'))
 const ProductsPage = lazy(() => import('@/features/master-data/products'))
-const SuppliersPage = placeholderFactory('供应商', '供应商档案；M1 阶段上线。', 'M1')
-const CustomersPage = placeholderFactory('客户', '客户档案；M1 阶段上线。', 'M1')
-const WarehousesPage = placeholderFactory('仓库', '仓库设置；M1 阶段上线。', 'M1')
+const SuppliersPage = lazy(() => import('@/features/master-data/suppliers'))
+const CustomersPage = lazy(() => import('@/features/master-data/customers'))
+const WarehousesPage = lazy(() => import('@/features/master-data/warehouses'))
 const PurchaseInboundPage = placeholderFactory('采购入库', '采购入库单；M2 阶段上线。', 'M2')
 const PurchaseReturnPage = placeholderFactory('采购退货', '采购退货单；M2 阶段上线。', 'M2')
 const SalesOutboundPage = placeholderFactory('销售出库', '销售出库单；M2 阶段上线。', 'M2')
