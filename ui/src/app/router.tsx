@@ -50,8 +50,10 @@ const AdminConsolePage = placeholderFactory(
 )
 const AuditLogPage = placeholderFactory('审计日志', '审计与导出；M4 阶段上线。', 'M4')
 const SettingsPage = placeholderFactory('偏好设置', '主题、语言、动效；M5 阶段上线。', 'M5')
+const DevSandboxPage = lazy(() => import('@/app/pages/dev-sandbox'))
 
 export const router = createBrowserRouter([
+  { path: '/dev/sandbox', element: <DevSandboxPage /> },
   {
     element: <AuthShell />,
     children: [
