@@ -8,6 +8,7 @@ import (
 	authdomain "cloudpsi-backend/internal/domain/auth"
 	"cloudpsi-backend/internal/domain/entities"
 	repo "cloudpsi-backend/internal/infrastructure/persistence/sqlite/repository"
+	shipUC "cloudpsi-backend/internal/usecase/shipment"
 	"cloudpsi-backend/internal/usecase/supplychaintest"
 	"cloudpsi-backend/internal/usecase/workflow"
 )
@@ -31,7 +32,18 @@ func newServiceWithWorkflow(t *testing.T) (*Service, context.Context) {
 		repo.NewProductRepository(db),
 		repo.NewStockMovementRepository(db),
 	).(*Service)
+	shipmentSvc := shipUC.NewService(
+		db,
+		repo.NewShipmentRepository(db),
+		repo.NewOrderRequestRepository(db),
+		repo.NewStoreTransferRepository(db),
+		repo.NewStoreRepository(db),
+		repo.NewProductRepository(db),
+		repo.NewStockMovementRepository(db),
+		nil,
+	)
 	svc.WithWorkflowEngine(engine)
+	svc.WithShipmentService(shipmentSvc)
 	return svc, context.Background()
 }
 
@@ -167,32 +179,64 @@ func TestStoreTransferHandleWorkflowApprovedWritesBilateralMovements(t *testing.
 	if err := svc.HandleWorkflowApproved(ctx, doc.ID, supplychaintest.UserSupply); err != nil {
 		t.Fatalf("approve: %v", err)
 	}
+	got, err := svc.Get(ctx, nil, doc.ID)
+	if err != nil {
+		t.Fatalf("get after approve: %v", err)
+	}
+	if got == nil || got.Status != statusAllocating {
+		t.Fatalf("doc not allocating after approval: %+v", got)
+	}
 	var movements []entities.StockMovement
 	if err := svc.db.Where("doc_id = ?", doc.ID).Order("movement_type asc").Find(&movements).Error; err != nil {
 		t.Fatalf("load movements: %v", err)
 	}
-	if len(movements) != 2 {
-		t.Fatalf("want 2 movements, got %d", len(movements))
+	if len(movements) != 0 {
+		t.Fatalf("want 0 movements before ship, got %d", len(movements))
 	}
-	var in, out *entities.StockMovement
-	for i := range movements {
-		switch movements[i].MovementType {
-		case "STORE_TRANSFER_IN":
-			in = &movements[i]
-		case "STORE_TRANSFER_OUT":
-			out = &movements[i]
-		}
+	shipments, err := svc.shipments.List(ctx, nil, "", 10)
+	if err != nil {
+		t.Fatalf("list shipments: %v", err)
 	}
-	if in == nil || out == nil {
-		t.Fatalf("missing IN/OUT movements: %+v", movements)
+	if len(shipments) != 1 {
+		t.Fatalf("want 1 shipment, got %d", len(shipments))
 	}
+	shipActor := &authdomain.ActorScope{UserID: supplychaintest.UserSupply, BaseRole: "supply_chain_lead", Mode: authdomain.ScopeModeGlobal}
+	if _, err := svc.shipments.Ship(ctx, shipActor, shipments[0].ID, supplychaintest.UserSupply, shipUC.UpdateParams{}); err != nil {
+		t.Fatalf("ship: %v", err)
+	}
+	if err := svc.db.Where("doc_id = ?", doc.ID).Order("movement_type asc").Find(&movements).Error; err != nil {
+		t.Fatalf("load movements after ship: %v", err)
+	}
+	if len(movements) != 1 || movements[0].MovementType != "STORE_TRANSFER_OUT" {
+		t.Fatalf("want one OUT movement after ship, got %+v", movements)
+	}
+	out := movements[0]
 	if out.WarehouseID != supplychaintest.WarehouseAID || out.QtyDelta != -3 {
 		t.Fatalf("unexpected OUT movement: %+v", out)
+	}
+	receiveActor := &authdomain.ActorScope{UserID: supplychaintest.UserManagerB, BaseRole: "store_manager", Mode: authdomain.ScopeModeOrg, StoreIDs: []string{supplychaintest.StoreBID}}
+	if _, err := svc.shipments.Receive(ctx, receiveActor, shipments[0].ID, supplychaintest.UserManagerB); err != nil {
+		t.Fatalf("receive: %v", err)
+	}
+	if err := svc.db.Where("doc_id = ?", doc.ID).Order("movement_type asc").Find(&movements).Error; err != nil {
+		t.Fatalf("load movements after receive: %v", err)
+	}
+	if len(movements) != 2 {
+		t.Fatalf("want 2 movements after receive, got %d", len(movements))
+	}
+	var in *entities.StockMovement
+	for i := range movements {
+		if movements[i].MovementType == "STORE_TRANSFER_IN" {
+			in = &movements[i]
+		}
+	}
+	if in == nil {
+		t.Fatalf("missing IN movement: %+v", movements)
 	}
 	if in.WarehouseID != supplychaintest.WarehouseBID || in.QtyDelta != 3 {
 		t.Fatalf("unexpected IN movement: %+v", in)
 	}
-	got, err := svc.Get(ctx, nil, doc.ID)
+	got, err = svc.Get(ctx, nil, doc.ID)
 	if err != nil {
 		t.Fatalf("get: %v", err)
 	}

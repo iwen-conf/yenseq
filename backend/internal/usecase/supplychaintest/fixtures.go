@@ -61,7 +61,7 @@ func OpenDB(t *testing.T, name string) *gorm.DB {
 }
 
 // Seed loads the canonical org tree, users, memberships, products and the
-// three workflow definitions required by the supply-chain usecase tests.
+// workflow definitions required by the supply-chain usecase tests.
 func Seed(t *testing.T, db *gorm.DB) {
 	t.Helper()
 	now := time.Now().UTC()
@@ -111,6 +111,7 @@ func Seed(t *testing.T, db *gorm.DB) {
 		{ID: "wf_order_request", Code: "order_request", Version: 1, Name: "Order Request", Status: "active", CreatedAt: now, BodyJSON: minimalSingleStepDefinition("order_request_review", "店长审批", "store_manager", "same_store")},
 		{ID: "wf_store_transfer", Code: "store_transfer", Version: 1, Name: "Store Transfer", Status: "active", CreatedAt: now, BodyJSON: minimalSingleStepDefinition("store_transfer_review", "店长审批调拨", "store_manager", "same_store")},
 		{ID: "wf_stock_damage", Code: "stock_damage", Version: 1, Name: "Stock Damage", Status: "active", CreatedAt: now, BodyJSON: minimalSingleStepDefinition("stock_damage_review", "店长审批报损", "store_manager", "same_store")},
+		{ID: "wf_ad_hoc_purchase", Code: "ad_hoc_purchase", Version: 1, Name: "Ad Hoc Purchase", Status: "active", CreatedAt: now, BodyJSON: minimalSingleStepDefinition("ad_hoc_purchase_review", "店长审批临采", "store_manager", "same_store")},
 	} {
 		item := def
 		mustCreate(&item)

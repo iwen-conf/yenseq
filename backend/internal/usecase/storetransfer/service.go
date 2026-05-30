@@ -9,27 +9,31 @@ import (
 
 	authdomain "cloudpsi-backend/internal/domain/auth"
 	"cloudpsi-backend/internal/domain/entities"
-	workflowdomain "cloudpsi-backend/internal/domain/workflow"
 	"cloudpsi-backend/internal/domain/repositories"
+	workflowdomain "cloudpsi-backend/internal/domain/workflow"
 	"cloudpsi-backend/internal/usecase/shared"
+	shipUC "cloudpsi-backend/internal/usecase/shipment"
 	"github.com/google/uuid"
 	"gorm.io/gorm"
 )
 
 const (
-	statusDraft     = "draft"
-	statusSubmitted = "submitted"
-	statusFulfilled = "fulfilled"
-	docType         = "StoreTransfer"
+	statusDraft      = "draft"
+	statusSubmitted  = "submitted"
+	statusAllocating = "allocating"
+	statusShipped    = "shipped"
+	statusFulfilled  = "fulfilled"
+	docType          = "StoreTransfer"
 )
 
 type Service struct {
-	db         *gorm.DB
-	docs       repositories.StoreTransferRepository
-	stores     repositories.StoreRepository
-	products   repositories.ProductRepository
-	movements  repositories.StockMovementRepository
-	workflow   workflowdomain.Engine
+	db        *gorm.DB
+	docs      repositories.StoreTransferRepository
+	stores    repositories.StoreRepository
+	products  repositories.ProductRepository
+	movements repositories.StockMovementRepository
+	workflow  workflowdomain.Engine
+	shipments shipUC.Contract
 }
 
 func NewService(
@@ -50,6 +54,11 @@ func NewService(
 
 func (s *Service) WithWorkflowEngine(engine workflowdomain.Engine) *Service {
 	s.workflow = engine
+	return s
+}
+
+func (s *Service) WithShipmentService(shipments shipUC.Contract) *Service {
+	s.shipments = shipments
 	return s
 }
 
@@ -161,73 +170,10 @@ func (s *Service) HandleWorkflowApproved(ctx context.Context, documentID, actorI
 	if doc.Status != statusSubmitted {
 		return nil
 	}
-	fromStore, err := s.stores.GetByID(ctx, doc.FromStoreID)
-	if err != nil {
-		return err
+	if s.shipments == nil {
+		return errors.New("service unavailable")
 	}
-	toStore, err := s.stores.GetByID(ctx, doc.ToStoreID)
-	if err != nil {
-		return err
-	}
-	if fromStore == nil || toStore == nil {
-		return errors.New("STORE_NOT_FOUND")
-	}
-	now := time.Now().UTC()
-	movements := make([]entities.StockMovement, 0, len(doc.Items)*2)
-	for _, item := range doc.Items {
-		product, err := s.products.GetByID(ctx, item.ProductID)
-		if err != nil {
-			return err
-		}
-		if product == nil {
-			return errors.New("PRODUCT_NOT_FOUND")
-		}
-		qty := int64(math.Round(item.Quantity))
-		cost := product.DefaultPurchasePriceCents
-		if item.UnitPriceCents != nil && *item.UnitPriceCents >= 0 {
-			cost = *item.UnitPriceCents
-		}
-		movements = append(movements,
-			entities.StockMovement{
-				ID:            uuid.NewString(),
-				MovementType:  "STORE_TRANSFER_OUT",
-				WarehouseID:   fromStore.WarehouseID,
-				ProductID:     product.ID,
-				QtyDelta:      -qty,
-				UnitCostCents: cost,
-				DocType:       docType,
-				DocID:         doc.ID,
-				DocNo:         doc.No,
-				OccurredAt:    now,
-				CreatedBy:     strings.TrimSpace(actorID),
-				CreatedAt:     now,
-			},
-			entities.StockMovement{
-				ID:            uuid.NewString(),
-				MovementType:  "STORE_TRANSFER_IN",
-				WarehouseID:   toStore.WarehouseID,
-				ProductID:     product.ID,
-				QtyDelta:      qty,
-				UnitCostCents: cost,
-				DocType:       docType,
-				DocID:         doc.ID,
-				DocNo:         doc.No,
-				OccurredAt:    now,
-				CreatedBy:     strings.TrimSpace(actorID),
-				CreatedAt:     now,
-			},
-		)
-	}
-	if err := s.movements.CreateMany(ctx, movements); err != nil {
-		return err
-	}
-	doc.Status = statusFulfilled
-	doc.UpdatedAt = now
-	if err := s.docs.Update(ctx, doc); err != nil {
-		return err
-	}
-	s.writeAudit(ctx, "store_transfer.fulfilled", doc.ID, doc.No, actorID, map[string]any{"status": doc.Status})
-	return nil
+	return s.shipments.PrepareStoreTransferApproval(ctx, documentID, actorID)
 }
 
 func (s *Service) HandleWorkflowRejected(ctx context.Context, documentID, actorID string) error {

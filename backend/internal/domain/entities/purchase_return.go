@@ -11,6 +11,8 @@ type PurchaseReturn struct {
 	SourceDocNo        string    `gorm:"size:64;index" json:"source_doc_no"`
 	SupplierID         string    `gorm:"size:64;index" json:"supplier_id"`
 	SupplierName       string    `gorm:"size:255" json:"supplier_name"`
+	StoreID            *string   `gorm:"size:64;index:idx_purchase_returns_store" json:"store_id,omitempty"`
+	OrgNodeID          *string   `gorm:"size:64;index:idx_purchase_returns_org" json:"org_node_id,omitempty"`
 	WarehouseID        string    `gorm:"size:64;index" json:"warehouse_id"`
 	WarehouseName      string    `gorm:"size:128" json:"warehouse_name"`
 	AmountExclTaxCents int64     `json:"amount_excl_tax_cents"`

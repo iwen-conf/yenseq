@@ -58,6 +58,48 @@ func EnsureDefaultWarehouse(tx *gorm.DB) (*entities.Warehouse, error) {
 	return &wh, nil
 }
 
+func EnsureWarehouseByID(tx *gorm.DB, id, name string) (*entities.Warehouse, error) {
+	id = strings.TrimSpace(id)
+	if id == "" {
+		return EnsureDefaultWarehouse(tx)
+	}
+
+	var wh entities.Warehouse
+	if err := tx.First(&wh, "id = ?", id).Error; err == nil {
+		return &wh, nil
+	} else if !errors.Is(err, gorm.ErrRecordNotFound) {
+		return nil, err
+	}
+
+	label := strings.TrimSpace(name)
+	if label == "" {
+		label = id
+	}
+	now := time.Now().UTC()
+	wh = entities.Warehouse{
+		ID:        id,
+		Status:    "active",
+		Name:      label,
+		CreatedAt: now,
+		UpdatedAt: now,
+	}
+	if err := tx.Create(&wh).Error; err != nil {
+		return nil, err
+	}
+	return &wh, nil
+}
+
+func EnsureWarehouseForStore(tx *gorm.DB, store *entities.Store) (*entities.Warehouse, error) {
+	if store == nil {
+		return EnsureDefaultWarehouse(tx)
+	}
+	name := strings.TrimSpace(store.Contact)
+	if name == "" {
+		name = store.ID
+	}
+	return EnsureWarehouseByID(tx, store.WarehouseID, name)
+}
+
 func GetOrCreateSupplier(tx *gorm.DB, name string) (*entities.Supplier, error) {
 	name = strings.TrimSpace(name)
 	if name == "" {
@@ -127,12 +169,13 @@ func GetOrCreateProduct(tx *gorm.DB, name string) (*entities.Product, error) {
 	}
 
 	item = entities.Product{
-		ID:        uuid.NewString(),
-		Status:    "active",
-		Name:      name,
-		TaxMode:   "EXCLUSIVE",
-		CreatedAt: time.Now().UTC(),
-		UpdatedAt: time.Now().UTC(),
+		ID:           uuid.NewString(),
+		Status:       "active",
+		Name:         name,
+		CategoryName: "",
+		TaxMode:      "EXCLUSIVE",
+		CreatedAt:    time.Now().UTC(),
+		UpdatedAt:    time.Now().UTC(),
 	}
 	if err := tx.Create(&item).Error; err != nil {
 		return nil, err

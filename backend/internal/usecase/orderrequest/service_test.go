@@ -11,6 +11,7 @@ import (
 	"cloudpsi-backend/internal/domain/entities"
 	repo "cloudpsi-backend/internal/infrastructure/persistence/sqlite/repository"
 	piUC "cloudpsi-backend/internal/usecase/purchaseinbound"
+	shipUC "cloudpsi-backend/internal/usecase/shipment"
 	"cloudpsi-backend/internal/usecase/supplychaintest"
 	"cloudpsi-backend/internal/usecase/workflow"
 )
@@ -117,7 +118,7 @@ func TestBuildItemsValidation(t *testing.T) {
 
 	customPrice := int64(1234)
 	items, total, err := svc.buildItems(ctx, "doc", []ItemParam{
-		{ProductID: supplychaintest.ProductAlphaID, Quantity: 2}, // 2 * 1000 = 2000 (uses product default)
+		{ProductID: supplychaintest.ProductAlphaID, Quantity: 2},                                // 2 * 1000 = 2000 (uses product default)
 		{ProductID: supplychaintest.ProductBetaID, Quantity: 1.5, UnitPriceCents: &customPrice}, // 1.5 * 1234 = 1851 (rounded)
 	})
 	if err != nil {
@@ -153,7 +154,18 @@ func newServiceWithWorkflow(t *testing.T, inbound piUC.Contract) (*Service, cont
 		repo.NewProductRepository(db),
 		inbound,
 	).(*Service)
+	shipmentSvc := shipUC.NewService(
+		db,
+		repo.NewShipmentRepository(db),
+		repo.NewOrderRequestRepository(db),
+		repo.NewStoreTransferRepository(db),
+		repo.NewStoreRepository(db),
+		repo.NewProductRepository(db),
+		repo.NewStockMovementRepository(db),
+		inbound,
+	)
 	svc.WithWorkflowEngine(engine)
+	svc.WithShipmentService(shipmentSvc)
 	return svc, context.Background()
 }
 
@@ -169,8 +181,8 @@ func TestCreateHappyPathStartsWorkflow(t *testing.T) {
 		Remark:    "test create",
 		CreatedBy: supplychaintest.UserManagerA,
 		Items: []ItemParam{
-			{ProductID: supplychaintest.ProductAlphaID, Quantity: 3},                                  // 3 * 1000 = 3000
-			{ProductID: supplychaintest.ProductBetaID, Quantity: 2, UnitPriceCents: &customPrice},     // 2 * 2500 = 5000
+			{ProductID: supplychaintest.ProductAlphaID, Quantity: 3},                              // 3 * 1000 = 3000
+			{ProductID: supplychaintest.ProductBetaID, Quantity: 2, UnitPriceCents: &customPrice}, // 2 * 2500 = 5000
 		},
 	})
 	if err != nil {
@@ -337,13 +349,38 @@ func TestHandleWorkflowApprovedFulfillsAndDrivesInbound(t *testing.T) {
 	if err := svc.HandleWorkflowApproved(ctx, doc.ID, supplychaintest.UserSupply); err != nil {
 		t.Fatalf("handle approved: %v", err)
 	}
+	if inbound.createCalled != 0 || inbound.submitCalled != 0 || inbound.approveCalled != 0 {
+		t.Fatalf("inbound should not run before receive, got create:%d submit:%d approve:%d", inbound.createCalled, inbound.submitCalled, inbound.approveCalled)
+	}
+	refetched, err := svc.Get(ctx, nil, doc.ID)
+	if err != nil {
+		t.Fatalf("get after approve: %v", err)
+	}
+	if refetched == nil || refetched.Status != statusAllocating {
+		t.Fatalf("doc not allocating after approve: %+v", refetched)
+	}
+	shipActor := &authdomain.ActorScope{UserID: supplychaintest.UserSupply, BaseRole: "supply_chain_lead", Mode: authdomain.ScopeModeGlobal}
+	receiveActor := &authdomain.ActorScope{UserID: supplychaintest.UserManagerA, BaseRole: "store_manager", Mode: authdomain.ScopeModeOrg, StoreIDs: []string{supplychaintest.StoreAID}}
+	shipments, err := svc.shipments.List(ctx, nil, "", 10)
+	if err != nil {
+		t.Fatalf("list shipments: %v", err)
+	}
+	if len(shipments) != 1 {
+		t.Fatalf("want 1 shipment, got %d", len(shipments))
+	}
+	if _, err := svc.shipments.Ship(ctx, shipActor, shipments[0].ID, supplychaintest.UserSupply, shipUC.UpdateParams{}); err != nil {
+		t.Fatalf("ship: %v", err)
+	}
+	if _, err := svc.shipments.Receive(ctx, receiveActor, shipments[0].ID, supplychaintest.UserManagerA); err != nil {
+		t.Fatalf("receive: %v", err)
+	}
 	if inbound.createCalled != 1 || inbound.submitCalled != 1 || inbound.approveCalled != 1 {
 		t.Fatalf("inbound calls = create:%d submit:%d approve:%d", inbound.createCalled, inbound.submitCalled, inbound.approveCalled)
 	}
 	if len(inbound.lastLines) != 1 || inbound.lastLines[0].Qty != 4 || inbound.lastLines[0].UnitPriceCents != 1000 {
 		t.Fatalf("unexpected inbound lines: %+v", inbound.lastLines)
 	}
-	refetched, err := svc.Get(ctx, nil, doc.ID)
+	refetched, err = svc.Get(ctx, nil, doc.ID)
 	if err != nil {
 		t.Fatalf("get: %v", err)
 	}

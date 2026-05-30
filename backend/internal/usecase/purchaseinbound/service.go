@@ -63,7 +63,11 @@ func (s *Service) CreateDraft(ctx context.Context, p CreateDraftParams) (*entiti
 
 	var doc *entities.PurchaseInbound
 	err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
-		warehouse, err := shared.EnsureDefaultWarehouse(tx)
+		scopedStore, err := shared.ResolveScopedStore(ctx, tx)
+		if err != nil {
+			return err
+		}
+		warehouse, err := shared.EnsureWarehouseForStore(tx, scopedStore)
 		if err != nil {
 			return err
 		}
@@ -83,6 +87,8 @@ func (s *Service) CreateDraft(ctx context.Context, p CreateDraftParams) (*entiti
 			Status:        shared.DocStatusDraft,
 			SupplierID:    supplier.ID,
 			SupplierName:  supplier.Name,
+			StoreID:       nil,
+			OrgNodeID:     nil,
 			WarehouseID:   warehouse.ID,
 			WarehouseName: warehouse.Name,
 			DueAt:         shared.NormalizeDueAt(occurredAt, supplier.PaymentTermDays),
@@ -90,6 +96,10 @@ func (s *Service) CreateDraft(ctx context.Context, p CreateDraftParams) (*entiti
 			Remark:        strings.TrimSpace(p.Remark),
 			CreatedBy:     p.CreatedBy,
 			CreatedAt:     now,
+		}
+		if scopedStore != nil {
+			doc.StoreID = &scopedStore.ID
+			doc.OrgNodeID = &scopedStore.OrgNodeID
 		}
 		for _, ln := range p.Lines {
 			product, err := shared.GetOrCreateProduct(tx, ln.ProductName)
@@ -193,6 +203,8 @@ func (s *Service) Approve(ctx context.Context, documentID, actorID, actorRole st
 			movements = append(movements, entities.StockMovement{
 				ID:            uuid.NewString(),
 				MovementType:  shared.MovementInboundPurchase,
+				StoreID:       doc.StoreID,
+				OrgNodeID:     doc.OrgNodeID,
 				WarehouseID:   doc.WarehouseID,
 				ProductID:     ln.ProductID,
 				QtyDelta:      ln.Qty,

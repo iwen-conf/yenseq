@@ -118,6 +118,10 @@ func (s *Service) Approve(ctx context.Context, documentID, actorID, actorRole st
 			return errors.New("INVALID_STATUS")
 		}
 		now := time.Now().UTC()
+		storeScope, err := shared.ResolveStoreByWarehouse(tx, doc.WarehouseID)
+		if err != nil {
+			return err
+		}
 		movements := make([]entities.StockMovement, 0, len(doc.Lines))
 		for _, ln := range doc.Lines {
 			if ln.QtyDelta < 0 {
@@ -136,6 +140,8 @@ func (s *Service) Approve(ctx context.Context, documentID, actorID, actorRole st
 			movements = append(movements, entities.StockMovement{
 				ID:           uuid.NewString(),
 				MovementType: movementType,
+				StoreID:      nil,
+				OrgNodeID:    nil,
 				WarehouseID:  doc.WarehouseID,
 				ProductID:    ln.ProductID,
 				QtyDelta:     ln.QtyDelta,
@@ -146,6 +152,10 @@ func (s *Service) Approve(ctx context.Context, documentID, actorID, actorRole st
 				CreatedBy:    actorID,
 				CreatedAt:    now,
 			})
+			if storeScope != nil {
+				movements[len(movements)-1].StoreID = &storeScope.ID
+				movements[len(movements)-1].OrgNodeID = &storeScope.OrgNodeID
+			}
 		}
 		if len(movements) > 0 {
 			if err := tx.Create(&movements).Error; err != nil {

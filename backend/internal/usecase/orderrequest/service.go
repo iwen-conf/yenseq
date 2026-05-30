@@ -3,35 +3,38 @@ package orderrequest
 import (
 	"context"
 	"errors"
-	"fmt"
 	"math"
 	"strings"
 	"time"
 
 	authdomain "cloudpsi-backend/internal/domain/auth"
 	"cloudpsi-backend/internal/domain/entities"
-	workflowdomain "cloudpsi-backend/internal/domain/workflow"
 	"cloudpsi-backend/internal/domain/repositories"
+	workflowdomain "cloudpsi-backend/internal/domain/workflow"
 	piUC "cloudpsi-backend/internal/usecase/purchaseinbound"
 	"cloudpsi-backend/internal/usecase/shared"
+	shipUC "cloudpsi-backend/internal/usecase/shipment"
 	"github.com/google/uuid"
 	"gorm.io/gorm"
 )
 
 const (
-	statusDraft     = "draft"
-	statusSubmitted = "submitted"
-	statusFulfilled = "fulfilled"
-	docType         = "OrderRequest"
+	statusDraft      = "draft"
+	statusSubmitted  = "submitted"
+	statusAllocating = "allocating"
+	statusShipped    = "shipped"
+	statusFulfilled  = "fulfilled"
+	docType          = "OrderRequest"
 )
 
 type Service struct {
-	db       *gorm.DB
-	docs     repositories.OrderRequestRepository
-	stores   repositories.StoreRepository
-	products repositories.ProductRepository
-	workflow workflowdomain.Engine
-	inbound  piUC.Contract
+	db        *gorm.DB
+	docs      repositories.OrderRequestRepository
+	stores    repositories.StoreRepository
+	products  repositories.ProductRepository
+	workflow  workflowdomain.Engine
+	inbound   piUC.Contract
+	shipments shipUC.Contract
 }
 
 func NewService(
@@ -52,6 +55,11 @@ func NewService(
 
 func (s *Service) WithWorkflowEngine(engine workflowdomain.Engine) *Service {
 	s.workflow = engine
+	return s
+}
+
+func (s *Service) WithShipmentService(shipments shipUC.Contract) *Service {
+	s.shipments = shipments
 	return s
 }
 
@@ -158,50 +166,10 @@ func (s *Service) HandleWorkflowApproved(ctx context.Context, documentID, actorI
 	if doc.Status != statusSubmitted {
 		return nil
 	}
-	if s.inbound != nil {
-		lines := make([]piUC.LineParam, 0, len(doc.Items))
-		for _, item := range doc.Items {
-			product, err := s.products.GetByID(ctx, item.ProductID)
-			if err != nil {
-				return err
-			}
-			if product == nil {
-				return errors.New("PRODUCT_NOT_FOUND")
-			}
-			price := product.DefaultPurchasePriceCents
-			if item.UnitPriceCents != nil && *item.UnitPriceCents >= 0 {
-				price = *item.UnitPriceCents
-			}
-			lines = append(lines, piUC.LineParam{
-				ProductName:    product.Name,
-				Qty:            int64(math.Round(item.Quantity)),
-				UnitPriceCents: price,
-			})
-		}
-		actorCtx := shared.WithActorRole(ctx, "buyer")
-		inboundDoc, err := s.inbound.CreateDraft(actorCtx, piUC.CreateDraftParams{
-			CreatedBy:    strings.TrimSpace(actorID),
-			SupplierName: "供应链补货",
-			Remark:       fmt.Sprintf("来源订货需求单 %s", doc.No),
-			Lines:        lines,
-		})
-		if err != nil {
-			return err
-		}
-		if _, err := s.inbound.Submit(actorCtx, inboundDoc.ID, strings.TrimSpace(actorID)); err != nil {
-			return err
-		}
-		if _, err := s.inbound.Approve(ctx, inboundDoc.ID, strings.TrimSpace(actorID), "admin"); err != nil {
-			return err
-		}
+	if s.shipments == nil {
+		return errors.New("service unavailable")
 	}
-	doc.Status = statusFulfilled
-	doc.UpdatedAt = time.Now().UTC()
-	if err := s.docs.Update(ctx, doc); err != nil {
-		return err
-	}
-	s.writeAudit(ctx, "order_request.fulfilled", doc.ID, doc.No, actorID, map[string]any{"status": doc.Status})
-	return nil
+	return s.shipments.PrepareOrderRequestApproval(ctx, documentID, actorID)
 }
 
 func (s *Service) HandleWorkflowRejected(ctx context.Context, documentID, actorID string) error {

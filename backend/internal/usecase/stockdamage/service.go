@@ -9,8 +9,8 @@ import (
 
 	authdomain "cloudpsi-backend/internal/domain/auth"
 	"cloudpsi-backend/internal/domain/entities"
-	workflowdomain "cloudpsi-backend/internal/domain/workflow"
 	"cloudpsi-backend/internal/domain/repositories"
+	workflowdomain "cloudpsi-backend/internal/domain/workflow"
 	"cloudpsi-backend/internal/usecase/shared"
 	"github.com/google/uuid"
 	"gorm.io/gorm"
@@ -177,6 +177,8 @@ func (s *Service) HandleWorkflowApproved(ctx context.Context, documentID, actorI
 		movements = append(movements, entities.StockMovement{
 			ID:            uuid.NewString(),
 			MovementType:  "STOCK_DAMAGE",
+			StoreID:       &store.ID,
+			OrgNodeID:     &store.OrgNodeID,
 			WarehouseID:   store.WarehouseID,
 			ProductID:     product.ID,
 			QtyDelta:      -int64(math.Round(item.Quantity)),

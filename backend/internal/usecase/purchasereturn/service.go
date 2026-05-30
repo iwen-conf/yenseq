@@ -75,6 +75,8 @@ func (s *Service) CreateDraft(ctx context.Context, p CreateDraftParams) (*entiti
 			SourceDocNo:   source.No,
 			SupplierID:    source.SupplierID,
 			SupplierName:  source.SupplierName,
+			StoreID:       source.StoreID,
+			OrgNodeID:     source.OrgNodeID,
 			WarehouseID:   source.WarehouseID,
 			WarehouseName: source.WarehouseName,
 			DueAt:         shared.NormalizeDueAt(occurredAt, supplier.PaymentTermDays),
@@ -175,6 +177,8 @@ func (s *Service) Approve(ctx context.Context, documentID, actorID, actorRole st
 			movements = append(movements, entities.StockMovement{
 				ID:            uuid.NewString(),
 				MovementType:  shared.MovementOutboundPurchaseReturn,
+				StoreID:       doc.StoreID,
+				OrgNodeID:     doc.OrgNodeID,
 				WarehouseID:   doc.WarehouseID,
 				ProductID:     ln.ProductID,
 				QtyDelta:      -ln.Qty,
