@@ -18,6 +18,11 @@ const ROLE_LABELS: Record<string, string> = {
   seller: '销售',
   warehouse_clerk: '仓管',
   auditor: '审计',
+  store_clerk: '店员',
+  store_manager: '店长',
+  product_lead: '产品负责人',
+  operations_lead: '运营负责人',
+  supply_chain_lead: '供应链负责人',
 }
 
 export function UserMenu() {

@@ -12,6 +12,11 @@ const ROLE_MATRIX_KEY: Record<UserRole, keyof AdminConsolePermissionMatrix> = {
   seller: 'seller',
   warehouse_clerk: 'warehouse_clerk',
   auditor: 'auditor',
+  store_clerk: 'store_clerk',
+  store_manager: 'store_manager',
+  product_lead: 'product_lead',
+  operations_lead: 'operations_lead',
+  supply_chain_lead: 'supply_chain_lead',
 }
 
 export function profileForRole(

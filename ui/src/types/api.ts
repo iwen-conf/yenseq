@@ -10,6 +10,11 @@ export type UserRole =
   | 'seller'
   | 'warehouse_clerk'
   | 'auditor'
+  | 'store_clerk'
+  | 'store_manager'
+  | 'product_lead'
+  | 'operations_lead'
+  | 'supply_chain_lead'
 
 export type UserStatus = 'active' | 'inactive'
 
@@ -128,6 +133,11 @@ export interface AdminConsolePermissionMatrix {
   seller: PermissionProfile
   warehouse_clerk: PermissionProfile
   auditor: PermissionProfile
+  store_clerk?: PermissionProfile
+  store_manager?: PermissionProfile
+  product_lead?: PermissionProfile
+  operations_lead?: PermissionProfile
+  supply_chain_lead?: PermissionProfile
 }
 
 export interface AdminConsoleSettings {

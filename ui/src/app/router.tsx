@@ -2,6 +2,8 @@ import { lazy } from 'react'
 import { Navigate, Outlet, createBrowserRouter } from 'react-router'
 import { AppShell, AuthShell } from '@/shell/layouts'
 import { RequireAuth, RequireRole } from '@/features/auth'
+import { useAuthStore } from '@/lib/stores/auth-store'
+import { resolveLandingRoute } from '@/lib/rbac/portal-gating'
 
 const LoginPage = lazy(() => import('@/features/auth/pages/login-page'))
 const RegisterPage = lazy(() => import('@/features/auth/pages/register-page'))
@@ -15,6 +17,11 @@ function placeholderFactory(title: string, description: string, milestone: strin
   return function PlaceholderRoute() {
     return <ModulePlaceholder title={title} description={description} milestone={milestone} />
   }
+}
+
+function RoleLandingRedirect() {
+  const role = useAuthStore((s) => s.me?.role)
+  return <Navigate to={resolveLandingRoute(role)} replace />
 }
 
 const ChatPage = placeholderFactory(
@@ -70,7 +77,7 @@ export const router = createBrowserRouter([
       </RequireAuth>
     ),
     children: [
-      { index: true, element: <Navigate to="/dashboard" replace /> },
+      { index: true, element: <RoleLandingRedirect /> },
       { path: 'dashboard', element: <DashboardPage /> },
       { path: 'chat', element: <ChatPage /> },
       {

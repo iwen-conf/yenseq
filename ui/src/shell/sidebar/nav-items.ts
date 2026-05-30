@@ -7,8 +7,12 @@ import {
   PackageIcon,
   ShieldCheckIcon,
   WalletIcon,
+  StoreIcon,
+  CheckSquareIcon,
+  InboxIcon,
 } from 'lucide-react'
 import type { PermissionKey, UserRole } from '@/types/api'
+import { PORTAL_GATING, FEATURES } from '@/lib/rbac/portal-gating'
 
 export interface NavLeaf {
   label: string
@@ -28,7 +32,41 @@ export interface NavItem {
 }
 
 export const navItems: readonly NavItem[] = [
-  { key: 'dashboard', label: '经营看板', to: '/dashboard', icon: LayoutDashboardIcon },
+  { 
+    key: 'dashboard', 
+    label: '经营看板', 
+    to: '/dashboard', 
+    icon: LayoutDashboardIcon,
+    roles: PORTAL_GATING.hq_bi,
+  },
+  ...(FEATURES.supply_chain_documents ? [
+    {
+      key: 'todos',
+      label: '我的待办',
+      to: '/workflow/inbox',
+      icon: CheckSquareIcon,
+      roles: PORTAL_GATING.store_todos,
+    },
+    {
+      key: 'store_view',
+      label: '门店业务',
+      icon: StoreIcon,
+      children: [
+        { label: '订货请求', to: '/supply-chain/order-requests', roles: PORTAL_GATING.store_order_requests },
+        { label: '门店间调货', to: '/supply-chain/store-transfers', roles: PORTAL_GATING.store_transfers },
+        { label: '报损', to: '/supply-chain/stock-damages', roles: PORTAL_GATING.store_damages },
+      ],
+    },
+    {
+      key: 'hq_view',
+      label: '审批与发货',
+      icon: InboxIcon,
+      roles: PORTAL_GATING.hq_approvals,
+      children: [
+        { label: '审批与发货', to: '/workflow/inbox', roles: PORTAL_GATING.hq_approvals },
+      ],
+    }
+  ] : []),
   { key: 'chat', label: '快速录单', to: '/chat', icon: MessagesSquareIcon },
   {
     key: 'documents',
@@ -56,6 +94,7 @@ export const navItems: readonly NavItem[] = [
     key: 'master-data',
     label: '主数据',
     icon: DatabaseIcon,
+    roles: PORTAL_GATING.hq_master_data,
     children: [
       { label: '商品', to: '/master-data/products' },
       { label: '供应商', to: '/master-data/suppliers' },
