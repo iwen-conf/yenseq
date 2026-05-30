@@ -11,6 +11,7 @@ type ProductRepository interface {
 	GetByID(ctx context.Context, id string) (*entities.Product, error)
 	GetByName(ctx context.Context, name string) (*entities.Product, error)
 	GetBySKUCode(ctx context.Context, skuCode string) (*entities.Product, error)
+	CountByCategoryID(ctx context.Context, categoryID string) (int64, error)
 	Create(ctx context.Context, p *entities.Product) error
 	Update(ctx context.Context, p *entities.Product) error
 }

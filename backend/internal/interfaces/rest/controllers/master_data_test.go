@@ -7,6 +7,8 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"sort"
+	"sync"
 	"testing"
 
 	"cloudpsi-backend/internal/domain/entities"
@@ -35,11 +37,12 @@ func newDataController(db *gorm.DB) *Controllers {
 	return &Controllers{
 		db: db,
 		repos: Repos{
-			Warehouses:     repo.NewWarehouseRepository(db),
-			Products:       repo.NewProductRepository(db),
-			Suppliers:      repo.NewSupplierRepository(db),
-			Customers:      repo.NewCustomerRepository(db),
-			StockMovements: repo.NewStockMovementRepository(db),
+			Warehouses:        repo.NewWarehouseRepository(db),
+			ProductCategories: repo.NewProductCategoryRepository(db),
+			Products:          repo.NewProductRepository(db),
+			Suppliers:         repo.NewSupplierRepository(db),
+			Customers:         repo.NewCustomerRepository(db),
+			StockMovements:    repo.NewStockMovementRepository(db),
 		},
 	}
 }
@@ -93,6 +96,235 @@ func TestCreateAndUpdateProduct(t *testing.T) {
 	}
 	if !bytes.Contains(listResp.Body.Bytes(), []byte("经典可乐升级款")) {
 		t.Fatalf("list response missing updated product: %s", listResp.Body.String())
+	}
+}
+
+func TestCreateProductAutoGeneratesSKUFromCategory(t *testing.T) {
+	t.Parallel()
+
+	gin.SetMode(gin.TestMode)
+	db := openControllerTestDB(t)
+	ctrl := newDataController(db)
+	router := gin.New()
+	router.POST("/product-categories", ctrl.CreateProductCategory)
+	router.POST("/product-categories/:id/peek-next", ctrl.PeekNextProductCategorySKU)
+	router.POST("/products", ctrl.CreateProduct)
+
+	createCategoryBody := `{"name":"饮料","code":"DRINK","coding_prefix":"DR","sku_padding":5,"sku_separator":"-"}`
+	createCategoryReq := httptest.NewRequest(http.MethodPost, "/product-categories", bytes.NewBufferString(createCategoryBody))
+	createCategoryReq.Header.Set("Content-Type", "application/json")
+	createCategoryResp := httptest.NewRecorder()
+	router.ServeHTTP(createCategoryResp, createCategoryReq)
+	if createCategoryResp.Code != http.StatusCreated {
+		t.Fatalf("expected 201, got %d, body=%s", createCategoryResp.Code, createCategoryResp.Body.String())
+	}
+
+	var createdCategory struct {
+		Data entities.ProductCategory `json:"data"`
+	}
+	if err := json.Unmarshal(createCategoryResp.Body.Bytes(), &createdCategory); err != nil {
+		t.Fatalf("decode category create response: %v", err)
+	}
+
+	peekReq := httptest.NewRequest(http.MethodPost, "/product-categories/"+createdCategory.Data.ID+"/peek-next", nil)
+	peekResp := httptest.NewRecorder()
+	router.ServeHTTP(peekResp, peekReq)
+	if peekResp.Code != http.StatusOK {
+		t.Fatalf("expected 200, got %d, body=%s", peekResp.Code, peekResp.Body.String())
+	}
+	if !bytes.Contains(peekResp.Body.Bytes(), []byte(`"next_sku_code":"DR-00001"`)) {
+		t.Fatalf("unexpected peek response: %s", peekResp.Body.String())
+	}
+
+	createProductBody := fmt.Sprintf(`{"name":"自动编码可乐","category_id":"%s","default_purchase_price_cents":320,"default_sale_price_cents":450,"low_stock_threshold":8}`, createdCategory.Data.ID)
+	createReq := httptest.NewRequest(http.MethodPost, "/products", bytes.NewBufferString(createProductBody))
+	createReq.Header.Set("Content-Type", "application/json")
+	createResp := httptest.NewRecorder()
+	router.ServeHTTP(createResp, createReq)
+	if createResp.Code != http.StatusCreated {
+		t.Fatalf("expected 201, got %d, body=%s", createResp.Code, createResp.Body.String())
+	}
+
+	var created struct {
+		Data entities.Product `json:"data"`
+	}
+	if err := json.Unmarshal(createResp.Body.Bytes(), &created); err != nil {
+		t.Fatalf("decode create response: %v", err)
+	}
+	if created.Data.SKUCode != "DR-00001" {
+		t.Fatalf("unexpected generated sku: %+v", created.Data)
+	}
+	if created.Data.CategoryID == nil || *created.Data.CategoryID != createdCategory.Data.ID {
+		t.Fatalf("unexpected category binding: %+v", created.Data)
+	}
+	if created.Data.CategoryName != "饮料" {
+		t.Fatalf("unexpected category name: %+v", created.Data)
+	}
+}
+
+func TestCreateProductCategoryBuildsNestedPathAndDepth(t *testing.T) {
+	t.Parallel()
+
+	gin.SetMode(gin.TestMode)
+	db := openControllerTestDB(t)
+	ctrl := newDataController(db)
+	router := gin.New()
+	router.POST("/product-categories", ctrl.CreateProductCategory)
+
+	rootReq := httptest.NewRequest(http.MethodPost, "/product-categories", bytes.NewBufferString(`{"name":"饮料","code":"DRINK","coding_prefix":"DR"}`))
+	rootReq.Header.Set("Content-Type", "application/json")
+	rootResp := httptest.NewRecorder()
+	router.ServeHTTP(rootResp, rootReq)
+	if rootResp.Code != http.StatusCreated {
+		t.Fatalf("expected 201, got %d body=%s", rootResp.Code, rootResp.Body.String())
+	}
+
+	var root struct {
+		Data entities.ProductCategory `json:"data"`
+	}
+	if err := json.Unmarshal(rootResp.Body.Bytes(), &root); err != nil {
+		t.Fatalf("decode root category: %v", err)
+	}
+
+	childBody := fmt.Sprintf(`{"parent_id":"%s","name":"碳酸","code":"SODA","coding_prefix":"SD"}`, root.Data.ID)
+	childReq := httptest.NewRequest(http.MethodPost, "/product-categories", bytes.NewBufferString(childBody))
+	childReq.Header.Set("Content-Type", "application/json")
+	childResp := httptest.NewRecorder()
+	router.ServeHTTP(childResp, childReq)
+	if childResp.Code != http.StatusCreated {
+		t.Fatalf("expected 201, got %d body=%s", childResp.Code, childResp.Body.String())
+	}
+
+	var child struct {
+		Data entities.ProductCategory `json:"data"`
+	}
+	if err := json.Unmarshal(childResp.Body.Bytes(), &child); err != nil {
+		t.Fatalf("decode child category: %v", err)
+	}
+	if child.Data.Path != "/DRINK/SODA" || child.Data.Depth != 1 {
+		t.Fatalf("unexpected nested category: %+v", child.Data)
+	}
+}
+
+func TestCreateProductAutoGeneratesSequentialSKUsConcurrently(t *testing.T) {
+	t.Parallel()
+
+	gin.SetMode(gin.TestMode)
+	db := openControllerTestDB(t)
+	ctrl := newDataController(db)
+	router := gin.New()
+	router.POST("/product-categories", ctrl.CreateProductCategory)
+	router.POST("/products", ctrl.CreateProduct)
+
+	createCategoryReq := httptest.NewRequest(http.MethodPost, "/product-categories", bytes.NewBufferString(`{"name":"饮料","code":"DRINK","coding_prefix":"DR","sku_padding":4,"sku_separator":"-"}`))
+	createCategoryReq.Header.Set("Content-Type", "application/json")
+	createCategoryResp := httptest.NewRecorder()
+	router.ServeHTTP(createCategoryResp, createCategoryReq)
+	if createCategoryResp.Code != http.StatusCreated {
+		t.Fatalf("expected 201, got %d body=%s", createCategoryResp.Code, createCategoryResp.Body.String())
+	}
+
+	var createdCategory struct {
+		Data entities.ProductCategory `json:"data"`
+	}
+	if err := json.Unmarshal(createCategoryResp.Body.Bytes(), &createdCategory); err != nil {
+		t.Fatalf("decode category: %v", err)
+	}
+
+	const total = 5
+	var wg sync.WaitGroup
+	var mu sync.Mutex
+	codes := make([]string, 0, total)
+	errs := make([]string, 0)
+
+	for i := 0; i < total; i++ {
+		wg.Add(1)
+		go func(idx int) {
+			defer wg.Done()
+			body := fmt.Sprintf(`{"name":"自动编码商品-%d","category_id":"%s","default_purchase_price_cents":100,"default_sale_price_cents":150,"low_stock_threshold":1}`, idx, createdCategory.Data.ID)
+			req := httptest.NewRequest(http.MethodPost, "/products", bytes.NewBufferString(body))
+			req.Header.Set("Content-Type", "application/json")
+			resp := httptest.NewRecorder()
+			router.ServeHTTP(resp, req)
+			if resp.Code != http.StatusCreated {
+				mu.Lock()
+				errs = append(errs, resp.Body.String())
+				mu.Unlock()
+				return
+			}
+
+			var payload struct {
+				Data entities.Product `json:"data"`
+			}
+			if err := json.Unmarshal(resp.Body.Bytes(), &payload); err != nil {
+				mu.Lock()
+				errs = append(errs, err.Error())
+				mu.Unlock()
+				return
+			}
+
+			mu.Lock()
+			codes = append(codes, payload.Data.SKUCode)
+			mu.Unlock()
+		}(i)
+	}
+	wg.Wait()
+
+	if len(errs) > 0 {
+		t.Fatalf("unexpected concurrent create errors: %+v", errs)
+	}
+	if len(codes) != total {
+		t.Fatalf("expected %d codes, got %d", total, len(codes))
+	}
+	sort.Strings(codes)
+	expected := []string{"DR-0001", "DR-0002", "DR-0003", "DR-0004", "DR-0005"}
+	for i, code := range expected {
+		if codes[i] != code {
+			t.Fatalf("unexpected concurrent sku codes: got %+v want %+v", codes, expected)
+		}
+	}
+}
+
+func TestDeleteProductCategoryConflictsWhenInUse(t *testing.T) {
+	t.Parallel()
+
+	gin.SetMode(gin.TestMode)
+	db := openControllerTestDB(t)
+	ctrl := newDataController(db)
+	router := gin.New()
+	router.POST("/product-categories", ctrl.CreateProductCategory)
+	router.POST("/products", ctrl.CreateProduct)
+	router.DELETE("/product-categories/:id", ctrl.DeleteProductCategory)
+
+	createCategoryReq := httptest.NewRequest(http.MethodPost, "/product-categories", bytes.NewBufferString(`{"name":"饮料","code":"DRINK","coding_prefix":"DR"}`))
+	createCategoryReq.Header.Set("Content-Type", "application/json")
+	createCategoryResp := httptest.NewRecorder()
+	router.ServeHTTP(createCategoryResp, createCategoryReq)
+	if createCategoryResp.Code != http.StatusCreated {
+		t.Fatalf("expected 201, got %d body=%s", createCategoryResp.Code, createCategoryResp.Body.String())
+	}
+
+	var createdCategory struct {
+		Data entities.ProductCategory `json:"data"`
+	}
+	if err := json.Unmarshal(createCategoryResp.Body.Bytes(), &createdCategory); err != nil {
+		t.Fatalf("decode category: %v", err)
+	}
+
+	createProductBody := fmt.Sprintf(`{"name":"已有引用商品","category_id":"%s","default_purchase_price_cents":320,"default_sale_price_cents":450,"low_stock_threshold":8}`, createdCategory.Data.ID)
+	createReq := httptest.NewRequest(http.MethodPost, "/products", bytes.NewBufferString(createProductBody))
+	createReq.Header.Set("Content-Type", "application/json")
+	createResp := httptest.NewRecorder()
+	router.ServeHTTP(createResp, createReq)
+	if createResp.Code != http.StatusCreated {
+		t.Fatalf("expected 201, got %d body=%s", createResp.Code, createResp.Body.String())
+	}
+
+	deleteReq := httptest.NewRequest(http.MethodDelete, "/product-categories/"+createdCategory.Data.ID, nil)
+	deleteResp := httptest.NewRecorder()
+	router.ServeHTTP(deleteResp, deleteReq)
+	if deleteResp.Code != http.StatusConflict {
+		t.Fatalf("expected 409, got %d body=%s", deleteResp.Code, deleteResp.Body.String())
 	}
 }
 

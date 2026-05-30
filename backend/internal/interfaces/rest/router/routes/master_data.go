@@ -11,6 +11,7 @@ import (
 func RegisterMasterDataRoutes(r *gin.RouterGroup, c *controllers.Controllers, db *gorm.DB) {
 	reader := r.Group("")
 	reader.GET("/warehouses", c.ListWarehouses)
+	reader.GET("/product-categories", c.ListProductCategories)
 	reader.GET("/products", c.ListProducts)
 	reader.GET("/products/:id", c.GetProduct)
 	reader.GET("/products/import-template", c.DownloadProductImportTemplate)
@@ -23,6 +24,10 @@ func RegisterMasterDataRoutes(r *gin.RouterGroup, c *controllers.Controllers, db
 
 	writer := r.Group("")
 	writer.Use(middlewares.RequireConsolePermission(db, shared.PermissionManageMasterData, "owner", "admin", "buyer", "seller"))
+	writer.POST("/product-categories", c.CreateProductCategory)
+	writer.PATCH("/product-categories/:id", c.UpdateProductCategory)
+	writer.DELETE("/product-categories/:id", c.DeleteProductCategory)
+	writer.POST("/product-categories/:id/peek-next", c.PeekNextProductCategorySKU)
 	writer.POST("/products", c.CreateProduct)
 	writer.POST("/products/import", c.ImportProducts)
 	writer.PATCH("/products/:id", c.UpdateProduct)

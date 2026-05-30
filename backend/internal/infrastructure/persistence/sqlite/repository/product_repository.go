@@ -4,10 +4,12 @@ import (
 	"context"
 	"errors"
 	"strings"
+	"time"
 
 	"cloudpsi-backend/internal/domain/entities"
 	"cloudpsi-backend/internal/domain/repositories"
 	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
 )
 
 type ProductRepository struct {
@@ -85,11 +87,32 @@ func (r *ProductRepository) GetBySKUCode(ctx context.Context, skuCode string) (*
 	return &p, nil
 }
 
+func (r *ProductRepository) CountByCategoryID(ctx context.Context, categoryID string) (int64, error) {
+	categoryID = strings.TrimSpace(categoryID)
+	if categoryID == "" {
+		return 0, nil
+	}
+	var count int64
+	if err := r.db.WithContext(ctx).Model(&entities.Product{}).
+		Where("category_id = ?", categoryID).
+		Count(&count).Error; err != nil {
+		return 0, err
+	}
+	return count, nil
+}
+
 func (r *ProductRepository) Create(ctx context.Context, p *entities.Product) error {
 	if p == nil {
 		return errors.New("nil product")
 	}
-	return r.db.WithContext(ctx).Create(p).Error
+	return runWithSQLiteRetry(func() error {
+		return r.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+			if err := assignSKUIfNeeded(tx, p); err != nil {
+				return err
+			}
+			return tx.Create(p).Error
+		})
+	})
 }
 
 func (r *ProductRepository) Update(ctx context.Context, p *entities.Product) error {
@@ -99,5 +122,77 @@ func (r *ProductRepository) Update(ctx context.Context, p *entities.Product) err
 	if p.ID == "" {
 		return errors.New("missing id")
 	}
-	return r.db.WithContext(ctx).Save(p).Error
+	return runWithSQLiteRetry(func() error {
+		return r.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+			if err := assignSKUIfNeeded(tx, p); err != nil {
+				return err
+			}
+			return tx.Save(p).Error
+		})
+	})
+}
+
+func runWithSQLiteRetry(fn func() error) error {
+	var err error
+	for attempt := 0; attempt < 5; attempt++ {
+		err = fn()
+		if !isSQLiteBusyError(err) {
+			return err
+		}
+		time.Sleep(time.Duration(attempt+1) * 10 * time.Millisecond)
+	}
+	return err
+}
+
+func isSQLiteBusyError(err error) bool {
+	if err == nil {
+		return false
+	}
+	message := strings.ToLower(err.Error())
+	return strings.Contains(message, "database is locked") ||
+		strings.Contains(message, "database table is locked") ||
+		strings.Contains(message, "database is deadlocked")
+}
+
+func assignSKUIfNeeded(tx *gorm.DB, p *entities.Product) error {
+	if tx == nil || p == nil {
+		return nil
+	}
+	if strings.TrimSpace(p.SKUCode) != "" || p.CategoryID == nil || strings.TrimSpace(*p.CategoryID) == "" {
+		return nil
+	}
+
+	categoryID := strings.TrimSpace(*p.CategoryID)
+	var leaf entities.ProductCategory
+	if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).First(&leaf, "id = ?", categoryID).Error; err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			return errors.New("CATEGORY_NOT_FOUND")
+		}
+		return err
+	}
+
+	lineage, err := loadCategoryLineage(tx, &leaf)
+	if err != nil {
+		return err
+	}
+	for attempt := 0; attempt < 5; attempt++ {
+		nextSequence := leaf.SKUSequence + 1
+		result := tx.Model(&entities.ProductCategory{}).
+			Where("id = ? AND sku_sequence = ?", leaf.ID, leaf.SKUSequence).
+			Update("sku_sequence", nextSequence)
+		if result.Error != nil {
+			return result.Error
+		}
+		if result.RowsAffected == 1 {
+			p.SKUCode = renderSKUCode(lineage, nextSequence)
+			return nil
+		}
+		if err := tx.First(&leaf, "id = ?", categoryID).Error; err != nil {
+			if errors.Is(err, gorm.ErrRecordNotFound) {
+				return errors.New("CATEGORY_NOT_FOUND")
+			}
+			return err
+		}
+	}
+	return errors.New("SKU_SEQUENCE_CONFLICT")
 }

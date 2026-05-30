@@ -8,6 +8,7 @@ type Product struct {
 	Name                      string    `gorm:"size:255;uniqueIndex" json:"name"`
 	SKUCode                   string    `gorm:"size:64;index" json:"sku_code"`
 	Barcode                   string    `gorm:"size:64;index" json:"barcode"`
+	CategoryID                *string   `gorm:"size:64;index" json:"category_id,omitempty"`
 	CategoryName              string    `gorm:"size:128;index" json:"category_name"`
 	UnitName                  string    `gorm:"size:64" json:"unit_name"`
 	DefaultPurchasePriceCents int64     `json:"default_purchase_price_cents"`

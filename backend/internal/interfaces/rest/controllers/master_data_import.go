@@ -73,7 +73,7 @@ func (c *Controllers) ImportProducts(ctx *gin.Context) {
 			responses.InternalServerError(ctx, "INTERNAL_SERVER_ERROR", "服务器内部错误")
 			return
 		}
-		item, err := buildProductEntity(current, body)
+		item, err := c.buildProductEntity(ctx, current, body)
 		if err != nil {
 			appendImportFailure(&summary, row.rowNo, body.Name, err.Error(), row.cells)
 			continue
