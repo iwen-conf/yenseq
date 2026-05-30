@@ -14,6 +14,7 @@ type StoreTransfer struct {
 	CreatedBy        string              `gorm:"size:36;index" json:"created_by"`
 	CreatedAt        time.Time           `json:"created_at"`
 	UpdatedAt        time.Time           `json:"updated_at"`
+	FreightSummary   *FreightSummary     `gorm:"-" json:"freight_summary,omitempty"`
 	Items            []StoreTransferItem `gorm:"foreignKey:TransferID" json:"items,omitempty"`
 }
 

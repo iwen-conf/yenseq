@@ -25,6 +25,7 @@ import (
 	repo "cloudpsi-backend/internal/infrastructure/persistence/sqlite/repository"
 	"cloudpsi-backend/internal/interfaces/rest/controllers"
 	"cloudpsi-backend/internal/interfaces/rest/livesync"
+	assetUC "cloudpsi-backend/internal/usecase/asset"
 	appRouter "cloudpsi-backend/internal/interfaces/rest/router"
 	ahpUC "cloudpsi-backend/internal/usecase/adhocpurchase"
 	aiqueryUC "cloudpsi-backend/internal/usecase/aiquery"
@@ -329,6 +330,12 @@ type Repos struct {
 	Products          repositories.ProductRepository
 	Suppliers         repositories.SupplierRepository
 	Customers         repositories.CustomerRepository
+	AssetCategories   repositories.AssetCategoryRepository
+	Assets            repositories.AssetRepository
+	AssetEvents       repositories.AssetEventRepository
+	AssetClaims       repositories.AssetClaimRepository
+	AssetRepairs      repositories.AssetRepairRepository
+	AssetScraps       repositories.AssetScrapRepository
 	PurchaseInbounds  repositories.PurchaseInboundRepository
 	StockMovements    repositories.StockMovementRepository
 	OrderRequests     repositories.OrderRequestRepository
@@ -336,6 +343,8 @@ type Repos struct {
 	StockDamages      repositories.StockDamageRepository
 	AdHocPurchases    repositories.AdHocPurchaseRepository
 	Shipments         repositories.ShipmentRepository
+	FreightRecords    repositories.FreightRecordRepository
+	NotificationState repositories.NotificationStateRepository
 	WorkflowDefs      repositories.WorkflowDefinitionRepository
 	WorkflowInsts     repositories.WorkflowInstanceRepository
 	WorkflowTasks     repositories.WorkflowTaskRepository
@@ -352,6 +361,12 @@ func ProvideRepositories(db *gorm.DB) Repos {
 		Products:          repo.NewProductRepository(db),
 		Suppliers:         repo.NewSupplierRepository(db),
 		Customers:         repo.NewCustomerRepository(db),
+		AssetCategories:   repo.NewAssetCategoryRepository(db),
+		Assets:            repo.NewAssetRepository(db),
+		AssetEvents:       repo.NewAssetEventRepository(db),
+		AssetClaims:       repo.NewAssetClaimRepository(db),
+		AssetRepairs:      repo.NewAssetRepairRepository(db),
+		AssetScraps:       repo.NewAssetScrapRepository(db),
 		PurchaseInbounds:  repo.NewPurchaseInboundRepository(db),
 		StockMovements:    repo.NewStockMovementRepository(db),
 		OrderRequests:     repo.NewOrderRequestRepository(db),
@@ -359,6 +374,8 @@ func ProvideRepositories(db *gorm.DB) Repos {
 		StockDamages:      repo.NewStockDamageRepository(db),
 		AdHocPurchases:    repo.NewAdHocPurchaseRepository(db),
 		Shipments:         repo.NewShipmentRepository(db),
+		FreightRecords:    repo.NewFreightRecordRepository(db),
+		NotificationState: repo.NewNotificationStateRepository(db),
 		WorkflowDefs:      repo.NewWorkflowDefinitionRepository(db),
 		WorkflowInsts:     repo.NewWorkflowInstanceRepository(db),
 		WorkflowTasks:     repo.NewWorkflowTaskRepository(db),
@@ -395,6 +412,7 @@ func BuildApplication() (*Application, error) {
 	srSvc := srUC.NewService(db)
 	scSvc := scUC.NewService(db)
 	saSvc := saUC.NewService(db)
+	assetSvc := assetUC.NewService(db, repos.AssetCategories, repos.Assets, repos.AssetEvents, repos.AssetClaims, repos.AssetRepairs, repos.AssetScraps, repos.Stores, repos.OrgNodes, repos.Users, repos.Suppliers)
 	orderRequestSvc := orUC.NewService(db, repos.OrderRequests, repos.Stores, repos.Products, piSvc)
 	storeTransferSvc := stUC.NewService(db, repos.StoreTransfers, repos.Stores, repos.Products, repos.StockMovements)
 	stockDamageSvc := sdUC.NewService(db, repos.StockDamages, repos.Stores, repos.Products, repos.StockMovements)
@@ -413,6 +431,8 @@ func BuildApplication() (*Application, error) {
 					return stockDamageSvc.HandleWorkflowApproved(ctx, inst.BizID, actorID)
 				case "ad_hoc_purchase":
 					return adHocPurchaseSvc.HandleWorkflowApproved(ctx, inst.BizID, actorID)
+				case "asset_claim", "asset_repair", "asset_scrap":
+					return assetSvc.HandleWorkflowApproved(ctx, inst.BizType, inst.BizID, actorID)
 				default:
 					return nil
 				}
@@ -427,6 +447,8 @@ func BuildApplication() (*Application, error) {
 					return stockDamageSvc.HandleWorkflowRejected(ctx, inst.BizID, actorID)
 				case "ad_hoc_purchase":
 					return adHocPurchaseSvc.HandleWorkflowRejected(ctx, inst.BizID, actorID)
+				case "asset_claim", "asset_repair", "asset_scrap":
+					return assetSvc.HandleWorkflowRejected(ctx, inst.BizType, inst.BizID, actorID)
 				default:
 					return nil
 				}
@@ -445,6 +467,9 @@ func BuildApplication() (*Application, error) {
 		srv.WithWorkflowEngine(workflowEngine)
 	}
 	if srv, ok := adHocPurchaseSvc.(*ahpUC.Service); ok {
+		srv.WithWorkflowEngine(workflowEngine)
+	}
+	if srv, ok := assetSvc.(*assetUC.Service); ok {
 		srv.WithWorkflowEngine(workflowEngine)
 	}
 	auditSvc := auditUC.NewService(db)
@@ -469,6 +494,7 @@ func BuildApplication() (*Application, error) {
 		srSvc,
 		scSvc,
 		saSvc,
+		assetSvc,
 		orderRequestSvc,
 		storeTransferSvc,
 		stockDamageSvc,
@@ -496,6 +522,12 @@ func BuildApplication() (*Application, error) {
 			Products:          repos.Products,
 			Suppliers:         repos.Suppliers,
 			Customers:         repos.Customers,
+			AssetCategories:   repos.AssetCategories,
+			Assets:            repos.Assets,
+			AssetEvents:       repos.AssetEvents,
+			AssetClaims:       repos.AssetClaims,
+			AssetRepairs:      repos.AssetRepairs,
+			AssetScraps:       repos.AssetScraps,
 			PurchaseInbounds:  repos.PurchaseInbounds,
 			StockMovements:    repos.StockMovements,
 			OrderRequests:     repos.OrderRequests,
@@ -503,6 +535,8 @@ func BuildApplication() (*Application, error) {
 			StockDamages:      repos.StockDamages,
 			AdHocPurchases:    repos.AdHocPurchases,
 			Shipments:         repos.Shipments,
+			FreightRecords:    repos.FreightRecords,
+			NotificationState: repos.NotificationState,
 			WorkflowDefs:      repos.WorkflowDefs,
 			WorkflowInsts:     repos.WorkflowInsts,
 			WorkflowTasks:     repos.WorkflowTasks,

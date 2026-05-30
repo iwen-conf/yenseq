@@ -5,6 +5,7 @@ import (
 	"cloudpsi-backend/internal/domain/repositories"
 	workflowdomain "cloudpsi-backend/internal/domain/workflow"
 	"cloudpsi-backend/internal/interfaces/rest/livesync"
+	assetUC "cloudpsi-backend/internal/usecase/asset"
 	ahpUC "cloudpsi-backend/internal/usecase/adhocpurchase"
 	aiqueryUC "cloudpsi-backend/internal/usecase/aiquery"
 	auditUC "cloudpsi-backend/internal/usecase/auditlog"
@@ -37,6 +38,7 @@ type Controllers struct {
 	srService         srUC.Contract
 	scService         scUC.Contract
 	saService         saUC.Contract
+	assetService      assetUC.Contract
 	orderRequestSvc   orUC.Contract
 	storeTransferSvc  stUC.Contract
 	stockDamageSvc    sdUC.Contract
@@ -67,6 +69,12 @@ type Repos struct {
 	Products          repositories.ProductRepository
 	Suppliers         repositories.SupplierRepository
 	Customers         repositories.CustomerRepository
+	AssetCategories   repositories.AssetCategoryRepository
+	Assets            repositories.AssetRepository
+	AssetEvents       repositories.AssetEventRepository
+	AssetClaims       repositories.AssetClaimRepository
+	AssetRepairs      repositories.AssetRepairRepository
+	AssetScraps       repositories.AssetScrapRepository
 	PurchaseInbounds  repositories.PurchaseInboundRepository
 	StockMovements    repositories.StockMovementRepository
 	OrderRequests     repositories.OrderRequestRepository
@@ -74,6 +82,8 @@ type Repos struct {
 	StockDamages      repositories.StockDamageRepository
 	AdHocPurchases    repositories.AdHocPurchaseRepository
 	Shipments         repositories.ShipmentRepository
+	FreightRecords    repositories.FreightRecordRepository
+	NotificationState repositories.NotificationStateRepository
 	WorkflowDefs      repositories.WorkflowDefinitionRepository
 	WorkflowInsts     repositories.WorkflowInstanceRepository
 	WorkflowTasks     repositories.WorkflowTaskRepository
@@ -89,6 +99,7 @@ func NewControllers(
 	srSvc srUC.Contract,
 	scSvc scUC.Contract,
 	saSvc saUC.Contract,
+	assetSvc assetUC.Contract,
 	orderRequestSvc orUC.Contract,
 	storeTransferSvc stUC.Contract,
 	stockDamageSvc sdUC.Contract,
@@ -118,6 +129,7 @@ func NewControllers(
 		srService:         srSvc,
 		scService:         scSvc,
 		saService:         saSvc,
+		assetService:      assetSvc,
 		orderRequestSvc:   orderRequestSvc,
 		storeTransferSvc:  storeTransferSvc,
 		stockDamageSvc:    stockDamageSvc,

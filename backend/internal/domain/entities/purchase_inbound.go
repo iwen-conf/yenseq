@@ -27,6 +27,7 @@ type PurchaseInbound struct {
 	CanceledBy         string    `gorm:"size:64;index" json:"canceled_by"`
 	CanceledAt         time.Time `json:"canceled_at"`
 	CompletedAt        time.Time `json:"completed_at"`
+	FreightSummary     *FreightSummary `gorm:"-" json:"freight_summary,omitempty"`
 
 	Lines []PurchaseInboundLine `gorm:"foreignKey:PurchaseInboundID" json:"lines,omitempty"`
 }
