@@ -1,0 +1,44 @@
+package controllers
+
+import (
+	"errors"
+
+	"cloudpsi-backend/internal/interfaces/rest/dto/responses"
+	aiqueryUC "cloudpsi-backend/internal/usecase/aiquery"
+	"github.com/gin-gonic/gin"
+)
+
+func (c *Controllers) RunAIQuery(ctx *gin.Context) {
+	type body struct {
+		Question string `json:"question"`
+	}
+	var input body
+	if err := ctx.ShouldBindJSON(&input); err != nil {
+		responses.BadRequest(ctx, "INVALID_REQUEST_BODY", "请求体格式错误")
+		return
+	}
+	if c.aiQueryService == nil {
+		responses.InternalServerError(ctx, "INTERNAL_SERVER_ERROR", "服务器内部错误")
+		return
+	}
+
+	result, err := c.aiQueryService.Run(ctx.Request.Context(), actorScopeFromGin(ctx), ctx.GetString("user_id"), input.Question)
+	if err != nil {
+		switch {
+		case errors.Is(err, aiqueryUC.ErrQuestionRequired):
+			responses.BadRequest(ctx, "QUESTION_REQUIRED", "请输入问题")
+		case errors.Is(err, aiqueryUC.ErrLLMNotConfigured):
+			responses.BadRequest(ctx, "LLM_NOT_CONFIGURED", "AI 查询尚未配置")
+		case errors.Is(err, aiqueryUC.ErrUnsafeSQL):
+			responses.BadRequest(ctx, "UNSAFE_SQL", "生成的查询不安全，已拒绝执行")
+		case errors.Is(err, aiqueryUC.ErrMultiTableUnsupported):
+			responses.BadRequest(ctx, "UNSUPPORTED_QUERY", "暂不支持跨表查询")
+		case errors.Is(err, aiqueryUC.ErrUnsupportedQuery):
+			responses.BadRequest(ctx, "UNSUPPORTED_QUERY", "暂不支持该查询")
+		default:
+			responses.InternalServerError(ctx, "INTERNAL_SERVER_ERROR", "服务器内部错误")
+		}
+		return
+	}
+	responses.Success(ctx, result)
+}
