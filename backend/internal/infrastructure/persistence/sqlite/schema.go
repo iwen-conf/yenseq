@@ -22,6 +22,7 @@ func InitSchema(db *gorm.DB) error {
 
 	models := []any{
 		&entities.Warehouse{},
+		&entities.ProductCategory{},
 		&entities.Product{},
 		&entities.Supplier{},
 		&entities.Customer{},
@@ -47,11 +48,15 @@ func InitSchema(db *gorm.DB) error {
 		&entities.StoreTransferItem{},
 		&entities.StockDamage{},
 		&entities.StockDamageItem{},
+		&entities.AdHocPurchase{},
+		&entities.AdHocPurchaseItem{},
+		&entities.Shipment{},
 		&entities.WorkflowDefinition{},
 		&entities.WorkflowInstance{},
 		&entities.WorkflowTask{},
 		&entities.AuditLog{},
 		&entities.AuditChange{},
+		&entities.AIQueryLog{},
 		&entities.SettlementLedger{},
 		&entities.SettlementTransaction{},
 		&entities.SystemSetting{},
@@ -64,6 +69,12 @@ func InitSchema(db *gorm.DB) error {
 			}
 			return err
 		}
+	}
+	if err := ensureProductCategoryColumns(db); err != nil {
+		return err
+	}
+	if err := ensureScopedFactColumns(db); err != nil {
+		return err
 	}
 	return nil
 }
@@ -92,4 +103,67 @@ func ensureUserAuthColumns(db *gorm.DB) error {
 		ON users (oidc_subject)
 		WHERE oidc_subject IS NOT NULL
 	`).Error
+}
+
+func ensureProductCategoryColumns(db *gorm.DB) error {
+	if !db.Migrator().HasColumn(&entities.Product{}, "category_id") {
+		if err := db.Migrator().AddColumn(&entities.Product{}, "CategoryID"); err != nil {
+			return err
+		}
+	}
+	return db.Exec(`
+		CREATE INDEX IF NOT EXISTS idx_products_category_id
+		ON products (category_id)
+	`).Error
+}
+
+func ensureScopedFactColumns(db *gorm.DB) error {
+	statements := []string{
+		`UPDATE purchase_inbounds
+		 SET store_id = (
+		 	SELECT stores.id FROM stores WHERE stores.warehouse_id = purchase_inbounds.warehouse_id LIMIT 1
+		 ),
+		     org_node_id = (
+		 	SELECT stores.org_node_id FROM stores WHERE stores.warehouse_id = purchase_inbounds.warehouse_id LIMIT 1
+		 )
+		 WHERE (store_id IS NULL OR store_id = '')`,
+		`UPDATE purchase_returns
+		 SET store_id = (
+		 	SELECT stores.id FROM stores WHERE stores.warehouse_id = purchase_returns.warehouse_id LIMIT 1
+		 ),
+		     org_node_id = (
+		 	SELECT stores.org_node_id FROM stores WHERE stores.warehouse_id = purchase_returns.warehouse_id LIMIT 1
+		 )
+		 WHERE (store_id IS NULL OR store_id = '')`,
+		`UPDATE sales_outbounds
+		 SET store_id = (
+		 	SELECT stores.id FROM stores WHERE stores.warehouse_id = sales_outbounds.warehouse_id LIMIT 1
+		 ),
+		     org_node_id = (
+		 	SELECT stores.org_node_id FROM stores WHERE stores.warehouse_id = sales_outbounds.warehouse_id LIMIT 1
+		 )
+		 WHERE (store_id IS NULL OR store_id = '')`,
+		`UPDATE sales_returns
+		 SET store_id = (
+		 	SELECT stores.id FROM stores WHERE stores.warehouse_id = sales_returns.warehouse_id LIMIT 1
+		 ),
+		     org_node_id = (
+		 	SELECT stores.org_node_id FROM stores WHERE stores.warehouse_id = sales_returns.warehouse_id LIMIT 1
+		 )
+		 WHERE (store_id IS NULL OR store_id = '')`,
+		`UPDATE stock_movements
+		 SET store_id = (
+		 	SELECT stores.id FROM stores WHERE stores.warehouse_id = stock_movements.warehouse_id LIMIT 1
+		 ),
+		     org_node_id = (
+		 	SELECT stores.org_node_id FROM stores WHERE stores.warehouse_id = stock_movements.warehouse_id LIMIT 1
+		 )
+		 WHERE (store_id IS NULL OR store_id = '')`,
+	}
+	for _, statement := range statements {
+		if err := db.Exec(statement).Error; err != nil {
+			return err
+		}
+	}
+	return nil
 }

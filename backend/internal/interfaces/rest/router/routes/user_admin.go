@@ -10,6 +10,7 @@ import (
 
 func RegisterUserAdminRoutes(r *gin.RouterGroup, c *controllers.Controllers, db *gorm.DB) {
 	r.GET("/me", c.GetCurrentUser)
+	r.GET("/me/scope", c.GetCurrentUserScope)
 
 	reader := r.Group("/users")
 	reader.Use(middlewares.RequireConsolePermission(db, shared.PermissionManageUsers, "owner", "admin"))

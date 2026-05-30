@@ -14,12 +14,12 @@ import (
 )
 
 type Manager struct {
-	controllers  *controllers.Controllers
-	tokenManager *jwt.TokenManager
-	userRepo     repositories.UserRepository
+	controllers   *controllers.Controllers
+	tokenManager  *jwt.TokenManager
+	userRepo      repositories.UserRepository
 	scopeResolver authdomain.ScopeResolver
-	db           *gorm.DB
-	engine       *gin.Engine
+	db            *gorm.DB
+	engine        *gin.Engine
 }
 
 func NewManager(ctrl *controllers.Controllers, tm *jwt.TokenManager, userRepo repositories.UserRepository, scopeResolver authdomain.ScopeResolver, db *gorm.DB, engine *gin.Engine) *Manager {
@@ -52,9 +52,11 @@ func (rm *Manager) registerAPI(prefix string) {
 
 	authed := api.Group("")
 	authed.Use(middlewares.RequireAuth(), middlewares.LoadCurrentUser(rm.userRepo), middlewares.ScopeMiddleware(rm.scopeResolver))
+	routes.RegisterAIQueryRoutes(authed, rm.controllers)
 	routes.RegisterLiveSyncRoutes(authed.Group("/sync"), rm.controllers)
 	routes.RegisterConversationRoutes(authed.Group("/conversations"), rm.controllers)
 	routes.RegisterDashboardRoutes(authed, rm.controllers, rm.db)
+	routes.RegisterBIRoutes(authed, rm.controllers)
 	routes.RegisterMasterDataRoutes(authed, rm.controllers, rm.db)
 	routes.RegisterPurchaseInboundRoutes(authed.Group("/purchase-inbounds"), rm.controllers, rm.db)
 	routes.RegisterPurchaseReturnRoutes(authed.Group("/purchase-returns"), rm.controllers, rm.db)
@@ -66,6 +68,7 @@ func (rm *Manager) registerAPI(prefix string) {
 	routes.RegisterAuditLogRoutes(authed, rm.controllers, rm.db)
 	routes.RegisterSettlementRoutes(authed.Group("/settlements"), rm.controllers, rm.db)
 	routes.RegisterUserAdminRoutes(authed, rm.controllers, rm.db)
+	routes.RegisterBackupRoutes(authed, rm.controllers, rm.db)
 	routes.RegisterAdminConsoleRoutes(authed, rm.controllers)
 	routes.RegisterSupplyChainRoutes(authed, rm.controllers)
 }

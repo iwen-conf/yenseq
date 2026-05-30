@@ -3,10 +3,17 @@ package controllers
 import (
 	"strings"
 
+	authdomain "cloudpsi-backend/internal/domain/auth"
+	"cloudpsi-backend/internal/domain/entities"
 	"cloudpsi-backend/internal/interfaces/rest/dto/responses"
 	useradminUC "cloudpsi-backend/internal/usecase/useradmin"
 	"github.com/gin-gonic/gin"
 )
+
+type currentUserScopeStoreItem struct {
+	ID   string `json:"id"`
+	Name string `json:"name"`
+}
 
 func (c *Controllers) GetCurrentUser(ctx *gin.Context) {
 	userID := strings.TrimSpace(ctx.GetString("user_id"))
@@ -24,6 +31,85 @@ func (c *Controllers) GetCurrentUser(ctx *gin.Context) {
 		return
 	}
 	responses.Success(ctx, user)
+}
+
+func (c *Controllers) GetCurrentUserScope(ctx *gin.Context) {
+	type payload struct {
+		Mode       string                      `json:"mode"`
+		BaseRole   string                      `json:"base_role"`
+		StoreIDs   []string                    `json:"store_ids"`
+		OrgNodeIDs []string                    `json:"org_node_ids"`
+		Stores     []currentUserScopeStoreItem `json:"stores"`
+	}
+
+	scope := actorScopeFromGin(ctx)
+	if scope == nil {
+		responses.Success(ctx, payload{
+			Mode:       string(authdomain.ScopeModeOrg),
+			StoreIDs:   []string{},
+			OrgNodeIDs: []string{},
+			Stores:     []currentUserScopeStoreItem{},
+		})
+		return
+	}
+	if c.repos.Stores == nil {
+		responses.InternalServerError(ctx, "INTERNAL_SERVER_ERROR", "服务器内部错误")
+		return
+	}
+
+	var (
+		stores []currentUserScopeStoreItem
+		err    error
+	)
+	switch scope.Mode {
+	case authdomain.ScopeModeGlobal:
+		stores, err = c.listAllStores(ctx)
+	default:
+		stores, err = c.listScopedStores(ctx, scope.StoreIDs)
+	}
+	if err != nil {
+		responses.InternalServerError(ctx, "INTERNAL_SERVER_ERROR", "服务器内部错误")
+		return
+	}
+
+	responses.Success(ctx, payload{
+		Mode:       string(scope.Mode),
+		BaseRole:   strings.TrimSpace(scope.BaseRole),
+		StoreIDs:   append([]string(nil), scope.StoreIDs...),
+		OrgNodeIDs: append([]string(nil), scope.OrgNodeIDs...),
+		Stores:     stores,
+	})
+}
+
+func (c *Controllers) listAllStores(ctx *gin.Context) ([]currentUserScopeStoreItem, error) {
+	items, err := c.repos.Stores.List(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return buildCurrentUserScopeStores(items), nil
+}
+
+func (c *Controllers) listScopedStores(ctx *gin.Context, ids []string) ([]currentUserScopeStoreItem, error) {
+	items, err := c.repos.Stores.ListByIDs(ctx, ids)
+	if err != nil {
+		return nil, err
+	}
+	return buildCurrentUserScopeStores(items), nil
+}
+
+func buildCurrentUserScopeStores(items []entities.Store) []currentUserScopeStoreItem {
+	stores := make([]currentUserScopeStoreItem, 0, len(items))
+	for _, item := range items {
+		name := strings.TrimSpace(item.Contact)
+		if name == "" {
+			name = item.ID
+		}
+		stores = append(stores, currentUserScopeStoreItem{
+			ID:   item.ID,
+			Name: name,
+		})
+	}
+	return stores
 }
 
 func (c *Controllers) ListUsers(ctx *gin.Context) {

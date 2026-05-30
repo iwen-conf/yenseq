@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"errors"
 	"flag"
 	"fmt"
 	"io/fs"
@@ -15,14 +16,18 @@ import (
 	"syscall"
 	"time"
 
+	domainai "cloudpsi-backend/internal/domain/aiquery"
 	"cloudpsi-backend/internal/domain/entities"
 	"cloudpsi-backend/internal/domain/repositories"
 	workflowdomain "cloudpsi-backend/internal/domain/workflow"
+	llmclient "cloudpsi-backend/internal/infrastructure/llm"
 	sqlite "cloudpsi-backend/internal/infrastructure/persistence/sqlite"
 	repo "cloudpsi-backend/internal/infrastructure/persistence/sqlite/repository"
 	"cloudpsi-backend/internal/interfaces/rest/controllers"
 	"cloudpsi-backend/internal/interfaces/rest/livesync"
 	appRouter "cloudpsi-backend/internal/interfaces/rest/router"
+	ahpUC "cloudpsi-backend/internal/usecase/adhocpurchase"
+	aiqueryUC "cloudpsi-backend/internal/usecase/aiquery"
 	auditUC "cloudpsi-backend/internal/usecase/auditlog"
 	authUC "cloudpsi-backend/internal/usecase/auth"
 	convUC "cloudpsi-backend/internal/usecase/conversation"
@@ -32,6 +37,7 @@ import (
 	soUC "cloudpsi-backend/internal/usecase/salesoutbound"
 	srUC "cloudpsi-backend/internal/usecase/salesreturn"
 	setUC "cloudpsi-backend/internal/usecase/settlement"
+	shipUC "cloudpsi-backend/internal/usecase/shipment"
 	saUC "cloudpsi-backend/internal/usecase/stockadjust"
 	scUC "cloudpsi-backend/internal/usecase/stockcount"
 	sdUC "cloudpsi-backend/internal/usecase/stockdamage"
@@ -52,6 +58,10 @@ const (
 	envUploadDir       = "UPLOAD_DIR"
 	envUploadMaxBytes  = "UPLOAD_MAX_BYTES"
 	envUploadOrphanTTL = "UPLOAD_ORPHAN_TTL"
+	envAIQueryProvider = "AI_QUERY_LLM_PROVIDER"
+	envAIQueryEndpoint = "AI_QUERY_LLM_ENDPOINT"
+	envAIQueryModel    = "AI_QUERY_LLM_MODEL"
+	envAIQueryAPIKey   = "AI_QUERY_LLM_API_KEY"
 
 	defaultAddr            = ":8115"
 	defaultSQLiteDSN       = "cloudpsi.db"
@@ -73,6 +83,7 @@ type AppConfig struct {
 	OIDCClientSecret string
 	OIDCRedirectURL  string
 	OIDCScopes       []string
+	AIQueryLLM       llmclient.Config
 }
 
 func loadConfig() *AppConfig {
@@ -111,6 +122,10 @@ func loadConfig() *AppConfig {
 	)
 	oidcRedirectFlag := flag.String("oidc-redirect-url", strings.TrimSpace(os.Getenv("OIDC_REDIRECT_URL")), "显式指定 OIDC 回调地址")
 	oidcScopesFlag := flag.String("oidc-scopes", firstNonEmpty(os.Getenv("OIDC_SCOPES"), "openid,profile,email"), "逗号分隔的 OIDC scopes")
+	aiQueryProviderFlag := flag.String("ai-query-llm-provider", strings.TrimSpace(os.Getenv(envAIQueryProvider)), "AI query LLM provider")
+	aiQueryEndpointFlag := flag.String("ai-query-llm-endpoint", strings.TrimSpace(os.Getenv(envAIQueryEndpoint)), "AI query LLM endpoint")
+	aiQueryModelFlag := flag.String("ai-query-llm-model", strings.TrimSpace(os.Getenv(envAIQueryModel)), "AI query LLM model")
+	aiQueryAPIKeyFlag := flag.String("ai-query-llm-api-key", strings.TrimSpace(os.Getenv(envAIQueryAPIKey)), "AI query LLM api key")
 	if !flag.Parsed() {
 		flag.Parse()
 	}
@@ -164,6 +179,12 @@ func loadConfig() *AppConfig {
 		OIDCClientSecret: strings.TrimSpace(*oidcClientSecretFlag),
 		OIDCRedirectURL:  strings.TrimSpace(*oidcRedirectFlag),
 		OIDCScopes:       splitAndTrim(*oidcScopesFlag),
+		AIQueryLLM: llmclient.Config{
+			Provider: strings.TrimSpace(*aiQueryProviderFlag),
+			Endpoint: strings.TrimSpace(*aiQueryEndpointFlag),
+			Model:    strings.TrimSpace(*aiQueryModelFlag),
+			APIKey:   strings.TrimSpace(*aiQueryAPIKeyFlag),
+		},
 	}
 }
 
@@ -206,6 +227,12 @@ func loadConfigFromToml() (*AppConfig, bool) {
 		JWT struct {
 			Secret string `toml:"secret"`
 		} `toml:"jwt"`
+		AIQuery struct {
+			Provider string `toml:"llm_provider"`
+			Endpoint string `toml:"llm_endpoint"`
+			Model    string `toml:"llm_model"`
+			APIKey   string `toml:"llm_api_key"`
+		} `toml:"ai_query"`
 	}
 	var fc fileCfg
 	if err := toml.Unmarshal(data, &fc); err != nil {
@@ -215,6 +242,12 @@ func loadConfigFromToml() (*AppConfig, bool) {
 	cfg.Addr = fc.Server.Addr
 	cfg.DBPath = fc.Database.SQLite
 	cfg.JWTSecret = fc.JWT.Secret
+	cfg.AIQueryLLM = llmclient.Config{
+		Provider: strings.TrimSpace(fc.AIQuery.Provider),
+		Endpoint: strings.TrimSpace(fc.AIQuery.Endpoint),
+		Model:    strings.TrimSpace(fc.AIQuery.Model),
+		APIKey:   strings.TrimSpace(fc.AIQuery.APIKey),
+	}
 	return cfg, true
 }
 
@@ -252,6 +285,9 @@ func ProvideDB(cfg *AppConfig) (*gorm.DB, error) {
 	if err := sqlite.InitSchema(db); err != nil {
 		log.Printf("警告：数据库模式初始化失败: %v", err)
 	}
+	if err := backfillLegacyProductCategories(db); err != nil {
+		log.Printf("警告：商品分类回填失败: %v", err)
+	}
 	return db, nil
 }
 
@@ -284,42 +320,48 @@ func ProvideOIDCManager(cfg *AppConfig) (*authUC.Manager, error) {
 }
 
 type Repos struct {
-	Users            repositories.UserRepository
-	OrgNodes         repositories.OrgNodeRepository
-	Stores           repositories.StoreRepository
-	UserMemberships  repositories.UserStoreMembershipRepository
-	Warehouses       repositories.WarehouseRepository
-	Products         repositories.ProductRepository
-	Suppliers        repositories.SupplierRepository
-	Customers        repositories.CustomerRepository
-	PurchaseInbounds repositories.PurchaseInboundRepository
-	StockMovements   repositories.StockMovementRepository
-	OrderRequests    repositories.OrderRequestRepository
-	StoreTransfers   repositories.StoreTransferRepository
-	StockDamages     repositories.StockDamageRepository
-	WorkflowDefs     repositories.WorkflowDefinitionRepository
-	WorkflowInsts    repositories.WorkflowInstanceRepository
-	WorkflowTasks    repositories.WorkflowTaskRepository
+	Users             repositories.UserRepository
+	OrgNodes          repositories.OrgNodeRepository
+	Stores            repositories.StoreRepository
+	UserMemberships   repositories.UserStoreMembershipRepository
+	Warehouses        repositories.WarehouseRepository
+	ProductCategories repositories.ProductCategoryRepository
+	Products          repositories.ProductRepository
+	Suppliers         repositories.SupplierRepository
+	Customers         repositories.CustomerRepository
+	PurchaseInbounds  repositories.PurchaseInboundRepository
+	StockMovements    repositories.StockMovementRepository
+	OrderRequests     repositories.OrderRequestRepository
+	StoreTransfers    repositories.StoreTransferRepository
+	StockDamages      repositories.StockDamageRepository
+	AdHocPurchases    repositories.AdHocPurchaseRepository
+	Shipments         repositories.ShipmentRepository
+	WorkflowDefs      repositories.WorkflowDefinitionRepository
+	WorkflowInsts     repositories.WorkflowInstanceRepository
+	WorkflowTasks     repositories.WorkflowTaskRepository
 }
 
 func ProvideRepositories(db *gorm.DB) Repos {
 	return Repos{
-		Users:            repo.NewUserRepository(db),
-		OrgNodes:         repo.NewOrgNodeRepository(db),
-		Stores:           repo.NewStoreRepository(db),
-		UserMemberships:  repo.NewUserStoreMembershipRepository(db),
-		Warehouses:       repo.NewWarehouseRepository(db),
-		Products:         repo.NewProductRepository(db),
-		Suppliers:        repo.NewSupplierRepository(db),
-		Customers:        repo.NewCustomerRepository(db),
-		PurchaseInbounds: repo.NewPurchaseInboundRepository(db),
-		StockMovements:   repo.NewStockMovementRepository(db),
-		OrderRequests:    repo.NewOrderRequestRepository(db),
-		StoreTransfers:   repo.NewStoreTransferRepository(db),
-		StockDamages:     repo.NewStockDamageRepository(db),
-		WorkflowDefs:     repo.NewWorkflowDefinitionRepository(db),
-		WorkflowInsts:    repo.NewWorkflowInstanceRepository(db),
-		WorkflowTasks:    repo.NewWorkflowTaskRepository(db),
+		Users:             repo.NewUserRepository(db),
+		OrgNodes:          repo.NewOrgNodeRepository(db),
+		Stores:            repo.NewStoreRepository(db),
+		UserMemberships:   repo.NewUserStoreMembershipRepository(db),
+		Warehouses:        repo.NewWarehouseRepository(db),
+		ProductCategories: repo.NewProductCategoryRepository(db),
+		Products:          repo.NewProductRepository(db),
+		Suppliers:         repo.NewSupplierRepository(db),
+		Customers:         repo.NewCustomerRepository(db),
+		PurchaseInbounds:  repo.NewPurchaseInboundRepository(db),
+		StockMovements:    repo.NewStockMovementRepository(db),
+		OrderRequests:     repo.NewOrderRequestRepository(db),
+		StoreTransfers:    repo.NewStoreTransferRepository(db),
+		StockDamages:      repo.NewStockDamageRepository(db),
+		AdHocPurchases:    repo.NewAdHocPurchaseRepository(db),
+		Shipments:         repo.NewShipmentRepository(db),
+		WorkflowDefs:      repo.NewWorkflowDefinitionRepository(db),
+		WorkflowInsts:     repo.NewWorkflowInstanceRepository(db),
+		WorkflowTasks:     repo.NewWorkflowTaskRepository(db),
 	}
 }
 
@@ -341,6 +383,12 @@ func BuildApplication() (*Application, error) {
 	if srv, ok := authSvc.(*authUC.Service); ok {
 		srv.WithTokenManager(tm)
 	}
+	guard := domainai.NewVitessSQLGuard(nil)
+	aiLLM, err := llmclient.NewClient(cfg.AIQueryLLM, nil)
+	if err != nil {
+		aiLLM = nil
+	}
+	aiQuerySvc := aiqueryUC.NewService(db, aiLLM, guard)
 	piSvc := piUC.NewService(db)
 	prSvc := prUC.NewService(db)
 	soSvc := soUC.NewService(db)
@@ -350,6 +398,8 @@ func BuildApplication() (*Application, error) {
 	orderRequestSvc := orUC.NewService(db, repos.OrderRequests, repos.Stores, repos.Products, piSvc)
 	storeTransferSvc := stUC.NewService(db, repos.StoreTransfers, repos.Stores, repos.Products, repos.StockMovements)
 	stockDamageSvc := sdUC.NewService(db, repos.StockDamages, repos.Stores, repos.Products, repos.StockMovements)
+	adHocPurchaseSvc := ahpUC.NewService(db, repos.AdHocPurchases, repos.Stores, repos.Products, repos.StockMovements, piSvc)
+	shipmentSvc := shipUC.NewService(db, repos.Shipments, repos.OrderRequests, repos.StoreTransfers, repos.Stores, repos.Products, repos.StockMovements, piSvc)
 	workflowEngine := wfUC.NewService(repos.WorkflowDefs, repos.WorkflowInsts, repos.WorkflowTasks, repos.OrgNodes, repos.Stores, repos.UserMemberships)
 	if srv, ok := workflowEngine.(*wfUC.Service); ok {
 		srv.WithCallbacks(
@@ -361,6 +411,8 @@ func BuildApplication() (*Application, error) {
 					return storeTransferSvc.HandleWorkflowApproved(ctx, inst.BizID, actorID)
 				case "stock_damage":
 					return stockDamageSvc.HandleWorkflowApproved(ctx, inst.BizID, actorID)
+				case "ad_hoc_purchase":
+					return adHocPurchaseSvc.HandleWorkflowApproved(ctx, inst.BizID, actorID)
 				default:
 					return nil
 				}
@@ -373,6 +425,8 @@ func BuildApplication() (*Application, error) {
 					return storeTransferSvc.HandleWorkflowRejected(ctx, inst.BizID, actorID)
 				case "stock_damage":
 					return stockDamageSvc.HandleWorkflowRejected(ctx, inst.BizID, actorID)
+				case "ad_hoc_purchase":
+					return adHocPurchaseSvc.HandleWorkflowRejected(ctx, inst.BizID, actorID)
 				default:
 					return nil
 				}
@@ -381,11 +435,16 @@ func BuildApplication() (*Application, error) {
 	}
 	if srv, ok := orderRequestSvc.(*orUC.Service); ok {
 		srv.WithWorkflowEngine(workflowEngine)
+		srv.WithShipmentService(shipmentSvc)
 	}
 	if srv, ok := storeTransferSvc.(*stUC.Service); ok {
 		srv.WithWorkflowEngine(workflowEngine)
+		srv.WithShipmentService(shipmentSvc)
 	}
 	if srv, ok := stockDamageSvc.(*sdUC.Service); ok {
+		srv.WithWorkflowEngine(workflowEngine)
+	}
+	if srv, ok := adHocPurchaseSvc.(*ahpUC.Service); ok {
 		srv.WithWorkflowEngine(workflowEngine)
 	}
 	auditSvc := auditUC.NewService(db)
@@ -402,6 +461,7 @@ func BuildApplication() (*Application, error) {
 
 	ctrl := controllers.NewControllers(
 		authSvc,
+		aiQuerySvc,
 		convSvc,
 		piSvc,
 		prSvc,
@@ -412,6 +472,8 @@ func BuildApplication() (*Application, error) {
 		orderRequestSvc,
 		storeTransferSvc,
 		stockDamageSvc,
+		adHocPurchaseSvc,
+		shipmentSvc,
 		workflowEngine,
 		auditSvc,
 		settlementSvc,
@@ -425,22 +487,25 @@ func BuildApplication() (*Application, error) {
 		liveSyncBus,
 		scopeResolver,
 		controllers.Repos{
-			Users:            repos.Users,
-			OrgNodes:         repos.OrgNodes,
-			Stores:           repos.Stores,
-			UserMemberships:  repos.UserMemberships,
-			Warehouses:       repos.Warehouses,
-			Products:         repos.Products,
-			Suppliers:        repos.Suppliers,
-			Customers:        repos.Customers,
-			PurchaseInbounds: repos.PurchaseInbounds,
-			StockMovements:   repos.StockMovements,
-			OrderRequests:    repos.OrderRequests,
-			StoreTransfers:   repos.StoreTransfers,
-			StockDamages:     repos.StockDamages,
-			WorkflowDefs:     repos.WorkflowDefs,
-			WorkflowInsts:    repos.WorkflowInsts,
-			WorkflowTasks:    repos.WorkflowTasks,
+			Users:             repos.Users,
+			OrgNodes:          repos.OrgNodes,
+			Stores:            repos.Stores,
+			UserMemberships:   repos.UserMemberships,
+			Warehouses:        repos.Warehouses,
+			ProductCategories: repos.ProductCategories,
+			Products:          repos.Products,
+			Suppliers:         repos.Suppliers,
+			Customers:         repos.Customers,
+			PurchaseInbounds:  repos.PurchaseInbounds,
+			StockMovements:    repos.StockMovements,
+			OrderRequests:     repos.OrderRequests,
+			StoreTransfers:    repos.StoreTransfers,
+			StockDamages:      repos.StockDamages,
+			AdHocPurchases:    repos.AdHocPurchases,
+			Shipments:         repos.Shipments,
+			WorkflowDefs:      repos.WorkflowDefs,
+			WorkflowInsts:     repos.WorkflowInsts,
+			WorkflowTasks:     repos.WorkflowTasks,
 		},
 	)
 	if err := ctrl.SweepSettlementAttachmentStorage(); err != nil {
@@ -471,6 +536,121 @@ func BuildApplication() (*Application, error) {
 		Engine:      r,
 		Server:      srv,
 	}, nil
+}
+
+func backfillLegacyProductCategories(db *gorm.DB) error {
+	if db == nil {
+		return nil
+	}
+	type legacyRow struct {
+		CategoryName string
+	}
+	return db.Transaction(func(tx *gorm.DB) error {
+		var rows []legacyRow
+		if err := tx.Model(&entities.Product{}).
+			Select("DISTINCT category_name").
+			Where("category_name IS NOT NULL AND trim(category_name) <> ''").
+			Scan(&rows).Error; err != nil {
+			return err
+		}
+
+		for _, row := range rows {
+			name := strings.TrimSpace(row.CategoryName)
+			if name == "" {
+				continue
+			}
+			category, err := ensureLegacyRootProductCategory(tx, name)
+			if err != nil {
+				return err
+			}
+			if err := tx.Model(&entities.Product{}).
+				Where("(category_id IS NULL OR trim(category_id) = '') AND category_name = ?", name).
+				Update("category_id", category.ID).Error; err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+}
+
+func ensureLegacyRootProductCategory(tx *gorm.DB, name string) (*entities.ProductCategory, error) {
+	name = strings.TrimSpace(name)
+	if name == "" {
+		return nil, errors.New("empty category name")
+	}
+
+	var item entities.ProductCategory
+	err := tx.Where("parent_id IS NULL AND name = ?", name).
+		First(&item).Error
+	if err == nil {
+		return &item, nil
+	}
+	if !errors.Is(err, gorm.ErrRecordNotFound) {
+		return nil, err
+	}
+
+	now := time.Now().UTC()
+	item = entities.ProductCategory{
+		ID:           uuid.NewString(),
+		Code:         slugifyCategoryCode(name),
+		Name:         name,
+		Path:         "/" + slugifyCategoryCode(name),
+		Depth:        0,
+		CodingPrefix: slugifyCategoryCode(name),
+		SKUPadding:   4,
+		SKUSeparator: "-",
+		Status:       "active",
+		CreatedAt:    now,
+		UpdatedAt:    now,
+	}
+
+	var existed entities.ProductCategory
+	if err := tx.Where("parent_id IS NULL AND code = ?", item.Code).First(&existed).Error; err == nil {
+		if existed.Name == "" {
+			existed.Name = name
+			existed.UpdatedAt = now
+			if saveErr := tx.Save(&existed).Error; saveErr != nil {
+				return nil, saveErr
+			}
+		}
+		return &existed, nil
+	} else if !errors.Is(err, gorm.ErrRecordNotFound) {
+		return nil, err
+	}
+
+	if err := tx.Create(&item).Error; err != nil {
+		return nil, err
+	}
+	return &item, nil
+}
+
+func slugifyCategoryCode(name string) string {
+	name = strings.TrimSpace(strings.ToUpper(name))
+	if name == "" {
+		return "CATEGORY"
+	}
+	var b strings.Builder
+	lastDash := false
+	for _, r := range name {
+		switch {
+		case r >= 'A' && r <= 'Z':
+			b.WriteRune(r)
+			lastDash = false
+		case r >= '0' && r <= '9':
+			b.WriteRune(r)
+			lastDash = false
+		default:
+			if !lastDash && b.Len() > 0 {
+				b.WriteRune('-')
+				lastDash = true
+			}
+		}
+	}
+	code := strings.Trim(b.String(), "-")
+	if code == "" {
+		return "CATEGORY"
+	}
+	return code
 }
 
 func (a *Application) Run() error {
@@ -568,7 +748,7 @@ func seedSupplyChainData(db *gorm.DB, repos Repos) error {
 				return err
 			}
 		}
-		for _, code := range []string{"store_transfer", "stock_damage"} {
+		for _, code := range []string{"store_transfer", "stock_damage", "ad_hoc_purchase"} {
 			if existing, err := workflowDefs.GetActiveByCode(context.Background(), code); err != nil {
 				return err
 			} else if existing == nil {

@@ -3,7 +3,10 @@ package controllers
 import (
 	authdomain "cloudpsi-backend/internal/domain/auth"
 	"cloudpsi-backend/internal/domain/repositories"
+	workflowdomain "cloudpsi-backend/internal/domain/workflow"
 	"cloudpsi-backend/internal/interfaces/rest/livesync"
+	ahpUC "cloudpsi-backend/internal/usecase/adhocpurchase"
+	aiqueryUC "cloudpsi-backend/internal/usecase/aiquery"
 	auditUC "cloudpsi-backend/internal/usecase/auditlog"
 	authUC "cloudpsi-backend/internal/usecase/auth"
 	convUC "cloudpsi-backend/internal/usecase/conversation"
@@ -13,12 +16,12 @@ import (
 	soUC "cloudpsi-backend/internal/usecase/salesoutbound"
 	srUC "cloudpsi-backend/internal/usecase/salesreturn"
 	setUC "cloudpsi-backend/internal/usecase/settlement"
+	shipUC "cloudpsi-backend/internal/usecase/shipment"
 	saUC "cloudpsi-backend/internal/usecase/stockadjust"
 	scUC "cloudpsi-backend/internal/usecase/stockcount"
 	sdUC "cloudpsi-backend/internal/usecase/stockdamage"
 	stUC "cloudpsi-backend/internal/usecase/storetransfer"
 	useradminUC "cloudpsi-backend/internal/usecase/useradmin"
-	workflowdomain "cloudpsi-backend/internal/domain/workflow"
 	jwt "github.com/iwen-conf/utils-pkg/jwt"
 	"gorm.io/gorm"
 	"time"
@@ -26,6 +29,7 @@ import (
 
 type Controllers struct {
 	authService       authUC.Contract
+	aiQueryService    aiqueryUC.Contract
 	convService       convUC.Contract
 	piService         piUC.Contract
 	prService         prUC.Contract
@@ -36,6 +40,8 @@ type Controllers struct {
 	orderRequestSvc   orUC.Contract
 	storeTransferSvc  stUC.Contract
 	stockDamageSvc    sdUC.Contract
+	adHocPurchaseSvc  ahpUC.Contract
+	shipmentSvc       shipUC.Contract
 	workflowEngine    workflowdomain.Engine
 	auditService      auditUC.Contract
 	settlementService setUC.Contract
@@ -52,26 +58,30 @@ type Controllers struct {
 }
 
 type Repos struct {
-	Users            repositories.UserRepository
-	OrgNodes         repositories.OrgNodeRepository
-	Stores           repositories.StoreRepository
-	UserMemberships  repositories.UserStoreMembershipRepository
-	Warehouses       repositories.WarehouseRepository
-	Products         repositories.ProductRepository
-	Suppliers        repositories.SupplierRepository
-	Customers        repositories.CustomerRepository
-	PurchaseInbounds repositories.PurchaseInboundRepository
-	StockMovements   repositories.StockMovementRepository
-	OrderRequests    repositories.OrderRequestRepository
-	StoreTransfers   repositories.StoreTransferRepository
-	StockDamages     repositories.StockDamageRepository
-	WorkflowDefs     repositories.WorkflowDefinitionRepository
-	WorkflowInsts    repositories.WorkflowInstanceRepository
-	WorkflowTasks    repositories.WorkflowTaskRepository
+	Users             repositories.UserRepository
+	OrgNodes          repositories.OrgNodeRepository
+	Stores            repositories.StoreRepository
+	UserMemberships   repositories.UserStoreMembershipRepository
+	Warehouses        repositories.WarehouseRepository
+	ProductCategories repositories.ProductCategoryRepository
+	Products          repositories.ProductRepository
+	Suppliers         repositories.SupplierRepository
+	Customers         repositories.CustomerRepository
+	PurchaseInbounds  repositories.PurchaseInboundRepository
+	StockMovements    repositories.StockMovementRepository
+	OrderRequests     repositories.OrderRequestRepository
+	StoreTransfers    repositories.StoreTransferRepository
+	StockDamages      repositories.StockDamageRepository
+	AdHocPurchases    repositories.AdHocPurchaseRepository
+	Shipments         repositories.ShipmentRepository
+	WorkflowDefs      repositories.WorkflowDefinitionRepository
+	WorkflowInsts     repositories.WorkflowInstanceRepository
+	WorkflowTasks     repositories.WorkflowTaskRepository
 }
 
 func NewControllers(
 	authSvc authUC.Contract,
+	aiQuerySvc aiqueryUC.Contract,
 	convSvc convUC.Contract,
 	piSvc piUC.Contract,
 	prSvc prUC.Contract,
@@ -82,6 +92,8 @@ func NewControllers(
 	orderRequestSvc orUC.Contract,
 	storeTransferSvc stUC.Contract,
 	stockDamageSvc sdUC.Contract,
+	adHocPurchaseSvc ahpUC.Contract,
+	shipmentSvc shipUC.Contract,
 	workflowEngine workflowdomain.Engine,
 	auditSvc auditUC.Contract,
 	settlementSvc setUC.Contract,
@@ -98,6 +110,7 @@ func NewControllers(
 ) *Controllers {
 	return &Controllers{
 		authService:       authSvc,
+		aiQueryService:    aiQuerySvc,
 		convService:       convSvc,
 		piService:         piSvc,
 		prService:         prSvc,
@@ -108,6 +121,8 @@ func NewControllers(
 		orderRequestSvc:   orderRequestSvc,
 		storeTransferSvc:  storeTransferSvc,
 		stockDamageSvc:    stockDamageSvc,
+		adHocPurchaseSvc:  adHocPurchaseSvc,
+		shipmentSvc:       shipmentSvc,
 		workflowEngine:    workflowEngine,
 		auditService:      auditSvc,
 		settlementService: settlementSvc,

@@ -19,6 +19,7 @@ type StoreRepository interface {
 	GetByID(ctx context.Context, id string) (*entities.Store, error)
 	GetByOrgNodeID(ctx context.Context, orgNodeID string) (*entities.Store, error)
 	ListByIDs(ctx context.Context, ids []string) ([]entities.Store, error)
+	List(ctx context.Context) ([]entities.Store, error)
 }
 
 type UserStoreMembershipRepository interface {

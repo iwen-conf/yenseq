@@ -35,7 +35,9 @@ func (c *Controllers) CreatePurchaseInbound(ctx *gin.Context) {
 			UnitPriceCents: ln.UnitPriceCents,
 		})
 	}
-	doc, err := c.piService.CreateDraft(shared.WithActorRole(ctx.Request.Context(), ctx.GetString("user_role")), piUC.CreateDraftParams{
+	requestCtx := shared.WithActorRole(ctx.Request.Context(), ctx.GetString("user_role"))
+	requestCtx = shared.WithActorScope(requestCtx, actorScopeFromGin(ctx))
+	doc, err := c.piService.CreateDraft(requestCtx, piUC.CreateDraftParams{
 		CreatedBy:    ctx.GetString("user_id"),
 		SupplierName: b.SupplierName,
 		Remark:       b.Remark,

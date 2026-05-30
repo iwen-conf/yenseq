@@ -135,6 +135,14 @@ func (r *StoreRepository) ListByIDs(ctx context.Context, ids []string) ([]entiti
 	return items, nil
 }
 
+func (r *StoreRepository) List(ctx context.Context) ([]entities.Store, error) {
+	var items []entities.Store
+	if err := r.db.WithContext(ctx).Order("id asc").Find(&items).Error; err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 type UserStoreMembershipRepository struct {
 	db *gorm.DB
 }

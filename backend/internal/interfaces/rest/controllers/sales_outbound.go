@@ -33,7 +33,9 @@ func (c *Controllers) CreateSalesOutbound(ctx *gin.Context) {
 			UnitPriceCents: ln.UnitPriceCents,
 		})
 	}
-	doc, err := c.soService.CreateDraft(shared.WithActorRole(ctx.Request.Context(), ctx.GetString("user_role")), soUC.CreateDraftParams{
+	requestCtx := shared.WithActorRole(ctx.Request.Context(), ctx.GetString("user_role"))
+	requestCtx = shared.WithActorScope(requestCtx, actorScopeFromGin(ctx))
+	doc, err := c.soService.CreateDraft(requestCtx, soUC.CreateDraftParams{
 		CreatedBy:    ctx.GetString("user_id"),
 		CustomerName: b.CustomerName,
 		Remark:       b.Remark,

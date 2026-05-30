@@ -24,6 +24,19 @@ func RegisterSupplyChainRoutes(r *gin.RouterGroup, c *controllers.Controllers) {
 	stockDamages.GET("/:id", c.GetStockDamage)
 	stockDamages.POST("/:id/resubmit", c.ResubmitStockDamage)
 
+	adHocPurchases := r.Group("/ad-hoc-purchases")
+	adHocPurchases.POST("", c.CreateAdHocPurchase)
+	adHocPurchases.GET("", c.ListAdHocPurchases)
+	adHocPurchases.GET("/:id", c.GetAdHocPurchase)
+	adHocPurchases.POST("/:id/resubmit", c.ResubmitAdHocPurchase)
+
+	shipments := r.Group("/shipments")
+	shipments.GET("", c.ListShipments)
+	shipments.GET("/:id", c.GetShipment)
+	shipments.POST("/:id/allocate", c.AllocateShipment)
+	shipments.POST("/:id/ship", c.ShipShipment)
+	shipments.POST("/:id/receive", c.ReceiveShipment)
+
 	workflow := r.Group("/workflow")
 	workflow.GET("/definitions", c.ListWorkflowDefinitions)
 	workflow.GET("/tasks", c.ListMyWorkflowTasks)
