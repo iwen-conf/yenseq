@@ -13,7 +13,7 @@ Context State: normal
 ## Room
 
 - Room ID: room_01KSKBXKZJE5QKS93KR5FY71V2
-- Unread Mentions: 0
+- Unread Mentions: 3
 
 ## Next Action
 
