@@ -4,6 +4,7 @@ import {
   FileTextIcon,
   LayoutDashboardIcon,
   MessagesSquareIcon,
+  SparklesIcon,
   PackageIcon,
   ShieldCheckIcon,
   WalletIcon,
@@ -68,6 +69,7 @@ export const navItems: readonly NavItem[] = [
     }
   ] : []),
   { key: 'chat', label: '快速录单', to: '/chat', icon: MessagesSquareIcon },
+  { key: 'ai-query', label: '数据问答', to: '/ai-query', icon: SparklesIcon },
   {
     key: 'documents',
     label: '单据中心',

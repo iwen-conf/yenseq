@@ -17,7 +17,7 @@ export const PORTAL_GATING = {
 }
 
 export const FEATURES = {
-  supply_chain_documents: false, // Set to true when 01a routes are merged
+  supply_chain_documents: true, // Set to true when 01a routes are merged
 }
 
 export function resolveLandingRoute(role: UserRole | string | undefined): string {

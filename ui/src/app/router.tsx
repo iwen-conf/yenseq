@@ -3,7 +3,7 @@ import { Navigate, Outlet, createBrowserRouter } from 'react-router'
 import { AppShell, AuthShell } from '@/shell/layouts'
 import { RequireAuth, RequireRole } from '@/features/auth'
 import { useAuthStore } from '@/lib/stores/auth-store'
-import { resolveLandingRoute } from '@/lib/rbac/portal-gating'
+import { resolveLandingRoute, PORTAL_GATING } from '@/lib/rbac/portal-gating'
 
 const LoginPage = lazy(() => import('@/features/auth/pages/login-page'))
 const RegisterPage = lazy(() => import('@/features/auth/pages/register-page'))
@@ -29,7 +29,25 @@ const ChatPage = placeholderFactory(
   '对话式录单会在 M3 阶段上线。',
   'M3',
 )
+
+const AIQueryPage = lazy(() => import('@/features/ai-query/pages/ai-query-page').then(m => ({ default: m.AIQueryPage })))
+
+// -- Supply Chain --
+const InboxPage = lazy(() => import('@/features/workflow/inbox/pages/inbox-page').then(m => ({ default: m.InboxPage })))
+const OrderRequestsPage = lazy(() => import('@/features/supply-chain/order-requests/pages/order-requests-page').then(m => ({ default: m.OrderRequestsPage })))
+const OrderRequestDraftPage = lazy(() => import('@/features/supply-chain/order-requests/pages/order-request-draft-page').then(m => ({ default: m.OrderRequestDraftPage })))
+const OrderRequestDetailPage = lazy(() => import('@/features/supply-chain/order-requests/pages/order-request-detail-page').then(m => ({ default: m.OrderRequestDetailPage })))
+
+const StoreTransfersPage = lazy(() => import('@/features/supply-chain/store-transfers/pages/store-transfers-page').then(m => ({ default: m.StoreTransfersPage })))
+const StoreTransferDraftPage = lazy(() => import('@/features/supply-chain/store-transfers/pages/store-transfer-draft-page').then(m => ({ default: m.StoreTransferDraftPage })))
+const StoreTransferDetailPage = lazy(() => import('@/features/supply-chain/store-transfers/pages/store-transfer-detail-page').then(m => ({ default: m.StoreTransferDetailPage })))
+
+const StockDamagesPage = lazy(() => import('@/features/supply-chain/stock-damages/pages/stock-damages-page').then(m => ({ default: m.StockDamagesPage })))
+const StockDamageDraftPage = lazy(() => import('@/features/supply-chain/stock-damages/pages/stock-damage-draft-page').then(m => ({ default: m.StockDamageDraftPage })))
+const StockDamageDetailPage = lazy(() => import('@/features/supply-chain/stock-damages/pages/stock-damage-detail-page').then(m => ({ default: m.StockDamageDetailPage })))
+
 const InventoryPage = lazy(() => import('@/features/inventory/pages/inventory-page'))
+
 const InventoryMovementsPage = lazy(() => import('@/features/inventory/pages/inventory-movements-page'))
 const ProductsPage = lazy(() => import('@/features/master-data/products'))
 const SuppliersPage = lazy(() => import('@/features/master-data/suppliers'))
@@ -57,10 +75,15 @@ const AdminConsolePage = placeholderFactory(
 )
 const AuditLogPage = placeholderFactory('审计日志', '审计与导出；M4 阶段上线。', 'M4')
 const SettingsPage = placeholderFactory('偏好设置', '主题、语言、动效；M5 阶段上线。', 'M5')
-const DevSandboxPage = lazy(() => import('@/app/pages/dev-sandbox'))
+const devRoutes = import.meta.env.DEV 
+  ? (() => {
+      const Sandbox = lazy(() => import('@/app/pages/dev-sandbox'))
+      return [{ path: '/dev/sandbox', element: <Sandbox /> }]
+    })()
+  : []
 
 export const router = createBrowserRouter([
-  { path: '/dev/sandbox', element: <DevSandboxPage /> },
+  ...devRoutes,
   {
     element: <AuthShell />,
     children: [
@@ -80,6 +103,46 @@ export const router = createBrowserRouter([
       { index: true, element: <RoleLandingRedirect /> },
       { path: 'dashboard', element: <DashboardPage /> },
       { path: 'chat', element: <ChatPage /> },
+      { path: 'ai-query', element: <AIQueryPage /> },
+      {
+        path: 'workflow',
+        children: [
+          { index: true, element: <Navigate to="inbox" replace /> },
+          { path: 'inbox', element: <InboxPage /> },
+        ]
+      },
+      {
+        path: 'supply-chain',
+        children: [
+          {
+            path: 'order-requests',
+            element: <RequireRole roles={PORTAL_GATING.store_order_requests}><Outlet /></RequireRole>,
+            children: [
+              { index: true, element: <OrderRequestsPage /> },
+              { path: 'new', element: <OrderRequestDraftPage /> },
+              { path: ':id', element: <OrderRequestDetailPage /> }
+            ]
+          },
+          {
+            path: 'store-transfers',
+            element: <RequireRole roles={PORTAL_GATING.store_transfers}><Outlet /></RequireRole>,
+            children: [
+              { index: true, element: <StoreTransfersPage /> },
+              { path: 'new', element: <StoreTransferDraftPage /> },
+              { path: ':id', element: <StoreTransferDetailPage /> }
+            ]
+          },
+          {
+            path: 'stock-damages',
+            element: <RequireRole roles={PORTAL_GATING.store_damages}><Outlet /></RequireRole>,
+            children: [
+              { index: true, element: <StockDamagesPage /> },
+              { path: 'new', element: <StockDamageDraftPage /> },
+              { path: ':id', element: <StockDamageDetailPage /> }
+            ]
+          }
+        ]
+      },
       {
         path: 'documents',
         children: [
