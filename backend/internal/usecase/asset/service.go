@@ -39,18 +39,18 @@ const (
 )
 
 type Service struct {
-	db          *gorm.DB
-	categories  repositories.AssetCategoryRepository
-	assets      repositories.AssetRepository
-	events      repositories.AssetEventRepository
-	claims      repositories.AssetClaimRepository
-	repairs     repositories.AssetRepairRepository
-	scraps      repositories.AssetScrapRepository
-	stores      repositories.StoreRepository
-	orgs        repositories.OrgNodeRepository
-	users       repositories.UserRepository
-	suppliers   repositories.SupplierRepository
-	workflow    workflowdomain.Engine
+	db         *gorm.DB
+	categories repositories.AssetCategoryRepository
+	assets     repositories.AssetRepository
+	events     repositories.AssetEventRepository
+	claims     repositories.AssetClaimRepository
+	repairs    repositories.AssetRepairRepository
+	scraps     repositories.AssetScrapRepository
+	stores     repositories.StoreRepository
+	orgs       repositories.OrgNodeRepository
+	users      repositories.UserRepository
+	suppliers  repositories.SupplierRepository
+	workflow   workflowdomain.Engine
 }
 
 func NewService(
@@ -135,6 +135,8 @@ func (s *Service) UpdateCategory(ctx context.Context, actor *authdomain.ActorSco
 	if item == nil {
 		return nil, errors.New("NOT_FOUND")
 	}
+	oldPath := item.Path
+	oldDepth := item.Depth
 	if code := normalizeAssetCode(p.Code); code != "" && code != item.Code {
 		if existing, err := s.categories.GetByParentAndCode(ctx, item.ParentID, code); err != nil {
 			return nil, err
@@ -146,11 +148,22 @@ func (s *Service) UpdateCategory(ctx context.Context, actor *authdomain.ActorSco
 	if name := strings.TrimSpace(p.Name); name != "" {
 		item.Name = name
 	}
-	item.UpdatedAt = time.Now().UTC()
-	if err := s.categories.Update(ctx, item); err != nil {
+	parentRef, path, depth, err := s.resolveCategoryPlacement(ctx, stringValue(item.ParentID), item.Code)
+	if err != nil {
 		return nil, err
 	}
-	return item, nil
+	item.ParentID = parentRef
+	item.Path = path
+	item.Depth = depth
+	now := time.Now().UTC()
+	if oldPath == item.Path {
+		item.UpdatedAt = now
+		if err := s.categories.Update(ctx, item); err != nil {
+			return nil, err
+		}
+		return item, nil
+	}
+	return s.rewriteCategorySubtree(ctx, item, oldPath, oldDepth, now)
 }
 
 func (s *Service) ReparentCategory(ctx context.Context, actor *authdomain.ActorScope, id, parentID string) (*entities.AssetCategory, error) {
@@ -181,32 +194,13 @@ func (s *Service) ReparentCategory(ctx context.Context, actor *authdomain.ActorS
 	if err != nil {
 		return nil, err
 	}
-	subtree, err := s.categories.ListSubtree(ctx, item.Path)
-	if err != nil {
-		return nil, err
-	}
 	now := time.Now().UTC()
 	oldPath := item.Path
 	oldDepth := item.Depth
 	item.ParentID = parentRef
 	item.Path = path
 	item.Depth = depth
-	item.UpdatedAt = now
-	if err := s.categories.Update(ctx, item); err != nil {
-		return nil, err
-	}
-	for _, child := range subtree {
-		if child.ID == item.ID {
-			continue
-		}
-		child.Path = strings.Replace(child.Path, oldPath, item.Path, 1)
-		child.Depth = item.Depth + (child.Depth - oldDepth)
-		child.UpdatedAt = now
-		if err := s.categories.Update(ctx, &child); err != nil {
-			return nil, err
-		}
-	}
-	return item, nil
+	return s.rewriteCategorySubtree(ctx, item, oldPath, oldDepth, now)
 }
 
 func (s *Service) InactivateCategory(ctx context.Context, actor *authdomain.ActorScope, id string) (*entities.AssetCategory, error) {
@@ -220,23 +214,24 @@ func (s *Service) InactivateCategory(ctx context.Context, actor *authdomain.Acto
 	if item == nil {
 		return nil, errors.New("NOT_FOUND")
 	}
-	children, err := s.categories.ListChildren(ctx, &item.ID)
+	subtree, err := s.categories.ListSubtree(ctx, item.Path)
 	if err != nil {
 		return nil, err
 	}
-	for _, child := range children {
+	for _, child := range subtree {
+		if child.ID == item.ID {
+			continue
+		}
 		if child.Status == "active" {
 			return nil, errors.New("asset_category_in_use")
 		}
 	}
-	assets, err := s.assets.List(ctx, nil, "", 1000)
+	count, err := s.categories.CountActiveAssetRefs(ctx, item.ID)
 	if err != nil {
 		return nil, err
 	}
-	for _, asset := range assets {
-		if asset.CategoryID == item.ID && asset.Status != assetStatusRetired {
-			return nil, errors.New("asset_category_in_use")
-		}
+	if count > 0 {
+		return nil, errors.New("asset_category_in_use")
 	}
 	item.Status = "inactive"
 	item.UpdatedAt = time.Now().UTC()
@@ -310,7 +305,7 @@ func (s *Service) UpdateAsset(ctx context.Context, actor *authdomain.ActorScope,
 	if err := s.ensureAssetWriteRole(actor, "supply_chain_lead", "admin", "owner"); err != nil {
 		return nil, err
 	}
-	item, err := s.assets.GetByID(ctx, nil, strings.TrimSpace(id))
+	item, err := s.assets.GetByID(ctx, actor, strings.TrimSpace(id))
 	if err != nil {
 		return nil, err
 	}
@@ -484,9 +479,6 @@ func (s *Service) ReturnClaim(ctx context.Context, actor *authdomain.ActorScope,
 	now := time.Now().UTC()
 	item.Status = claimStatusReturned
 	item.UpdatedAt = now
-	asset.HolderUserID = nil
-	asset.Status = assetStatusInStock
-	asset.UpdatedAt = now
 	if err := s.claims.Update(ctx, item); err != nil {
 		return nil, err
 	}
@@ -597,6 +589,10 @@ func (s *Service) CompleteRepair(ctx context.Context, actor *authdomain.ActorSco
 	if item.PriorAssetStatus == "" {
 		return nil, errors.New("INVALID_STATUS")
 	}
+	holder := asset.HolderUserID
+	if item.PriorAssetStatus != assetStatusAssigned {
+		holder = nil
+	}
 	now := time.Now().UTC()
 	item.ActualCostCents = actualCostCents
 	item.Status = repairStatusCompleted
@@ -604,7 +600,7 @@ func (s *Service) CompleteRepair(ctx context.Context, actor *authdomain.ActorSco
 	if err := s.repairs.Update(ctx, item); err != nil {
 		return nil, err
 	}
-	if err := s.transitionAsset(ctx, asset, nil, item.PriorAssetStatus, actorID, "repair_completed", "AssetRepair", item.ID, map[string]any{"repair_id": item.ID, "actual_cost_cents": item.ActualCostCents}); err != nil {
+	if err := s.transitionAsset(ctx, asset, holder, item.PriorAssetStatus, actorID, "repair_completed", "AssetRepair", item.ID, map[string]any{"repair_id": item.ID, "actual_cost_cents": item.ActualCostCents}); err != nil {
 		return nil, err
 	}
 	s.writeAudit(ctx, "asset_repair.completed", item.ID, item.No, actorID, map[string]any{"status": item.Status})
@@ -853,23 +849,31 @@ func (s *Service) transitionAsset(ctx context.Context, asset *entities.Asset, ho
 		return errors.New("NOT_FOUND")
 	}
 	fromStatus := asset.Status
-	asset.Status = nextStatus
-	asset.HolderUserID = holder
-	asset.UpdatedAt = time.Now().UTC()
-	if err := s.assets.Update(ctx, asset); err != nil {
-		return err
-	}
-	return s.events.Create(ctx, &entities.AssetEvent{
-		ID:          uuid.NewString(),
-		AssetID:     asset.ID,
-		EventType:   eventType,
-		FromStatus:  stringPtr(fromStatus),
-		ToStatus:    nextStatus,
-		ActorUserID: strings.TrimSpace(actorID),
-		BizRefType:  bizType,
-		BizRefID:    bizID,
-		PayloadJSON: entities.JSONValue(payload),
-		OccurredAt:  time.Now().UTC(),
+	now := time.Now().UTC()
+	return s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		nextAsset := *asset
+		nextAsset.Status = nextStatus
+		nextAsset.HolderUserID = holder
+		nextAsset.UpdatedAt = now
+		if err := tx.Save(&nextAsset).Error; err != nil {
+			return err
+		}
+		if err := tx.Create(&entities.AssetEvent{
+			ID:          uuid.NewString(),
+			AssetID:     asset.ID,
+			EventType:   eventType,
+			FromStatus:  stringPtr(fromStatus),
+			ToStatus:    nextStatus,
+			ActorUserID: strings.TrimSpace(actorID),
+			BizRefType:  bizType,
+			BizRefID:    bizID,
+			PayloadJSON: entities.JSONValue(payload),
+			OccurredAt:  now,
+		}).Error; err != nil {
+			return err
+		}
+		*asset = nextAsset
+		return nil
 	})
 }
 
@@ -1099,6 +1103,34 @@ func firstNonEmpty(values ...string) string {
 		}
 	}
 	return ""
+}
+
+func (s *Service) rewriteCategorySubtree(ctx context.Context, item *entities.AssetCategory, oldPath string, oldDepth int, now time.Time) (*entities.AssetCategory, error) {
+	subtree, err := s.categories.ListSubtree(ctx, oldPath)
+	if err != nil {
+		return nil, err
+	}
+	if err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		item.UpdatedAt = now
+		if err := tx.Save(item).Error; err != nil {
+			return err
+		}
+		for _, child := range subtree {
+			if child.ID == item.ID {
+				continue
+			}
+			child.Path = strings.Replace(child.Path, oldPath, item.Path, 1)
+			child.Depth = item.Depth + (child.Depth - oldDepth)
+			child.UpdatedAt = now
+			if err := tx.Save(&child).Error; err != nil {
+				return err
+			}
+		}
+		return nil
+	}); err != nil {
+		return nil, err
+	}
+	return item, nil
 }
 
 var _ Contract = (*Service)(nil)

@@ -70,5 +70,7 @@ func (rm *Manager) registerAPI(prefix string) {
 	routes.RegisterUserAdminRoutes(authed, rm.controllers, rm.db)
 	routes.RegisterBackupRoutes(authed, rm.controllers, rm.db)
 	routes.RegisterAdminConsoleRoutes(authed, rm.controllers)
+	routes.RegisterAssetRoutes(authed, rm.controllers)
+	routes.RegisterFreightNotificationRoutes(authed, rm.controllers)
 	routes.RegisterSupplyChainRoutes(authed, rm.controllers)
 }

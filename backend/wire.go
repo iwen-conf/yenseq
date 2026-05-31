@@ -25,13 +25,14 @@ import (
 	repo "cloudpsi-backend/internal/infrastructure/persistence/sqlite/repository"
 	"cloudpsi-backend/internal/interfaces/rest/controllers"
 	"cloudpsi-backend/internal/interfaces/rest/livesync"
-	assetUC "cloudpsi-backend/internal/usecase/asset"
 	appRouter "cloudpsi-backend/internal/interfaces/rest/router"
 	ahpUC "cloudpsi-backend/internal/usecase/adhocpurchase"
 	aiqueryUC "cloudpsi-backend/internal/usecase/aiquery"
+	assetUC "cloudpsi-backend/internal/usecase/asset"
 	auditUC "cloudpsi-backend/internal/usecase/auditlog"
 	authUC "cloudpsi-backend/internal/usecase/auth"
 	convUC "cloudpsi-backend/internal/usecase/conversation"
+	fnUC "cloudpsi-backend/internal/usecase/freightnotification"
 	orUC "cloudpsi-backend/internal/usecase/orderrequest"
 	piUC "cloudpsi-backend/internal/usecase/purchaseinbound"
 	prUC "cloudpsi-backend/internal/usecase/purchasereturn"
@@ -53,38 +54,41 @@ import (
 )
 
 const (
-	envAddr            = "ADDR"
-	envSQLiteDSN       = "SQLITE_DSN"
-	envJWTSecret       = "JWT_SECRET"
-	envUploadDir       = "UPLOAD_DIR"
-	envUploadMaxBytes  = "UPLOAD_MAX_BYTES"
-	envUploadOrphanTTL = "UPLOAD_ORPHAN_TTL"
-	envAIQueryProvider = "AI_QUERY_LLM_PROVIDER"
-	envAIQueryEndpoint = "AI_QUERY_LLM_ENDPOINT"
-	envAIQueryModel    = "AI_QUERY_LLM_MODEL"
-	envAIQueryAPIKey   = "AI_QUERY_LLM_API_KEY"
+	envAddr                    = "ADDR"
+	envSQLiteDSN               = "SQLITE_DSN"
+	envJWTSecret               = "JWT_SECRET"
+	envUploadDir               = "UPLOAD_DIR"
+	envUploadMaxBytes          = "UPLOAD_MAX_BYTES"
+	envUploadOrphanTTL         = "UPLOAD_ORPHAN_TTL"
+	envFreightOverdueThreshold = "FREIGHT_OVERDUE_THRESHOLD"
+	envAIQueryProvider         = "AI_QUERY_LLM_PROVIDER"
+	envAIQueryEndpoint         = "AI_QUERY_LLM_ENDPOINT"
+	envAIQueryModel            = "AI_QUERY_LLM_MODEL"
+	envAIQueryAPIKey           = "AI_QUERY_LLM_API_KEY"
 
-	defaultAddr            = ":8115"
-	defaultSQLiteDSN       = "cloudpsi.db"
-	defaultJWTSecret       = "CloudPSI-Dev-Secret-ChangeMe-0123456789" // >=32字符；生产环境请勿使用
-	defaultUploadMaxBytes  = 200 << 20
-	defaultUploadOrphanTTL = 24 * time.Hour
+	defaultAddr                    = ":8115"
+	defaultSQLiteDSN               = "cloudpsi.db"
+	defaultJWTSecret               = "CloudPSI-Dev-Secret-ChangeMe-0123456789" // >=32字符；生产环境请勿使用
+	defaultUploadMaxBytes          = 200 << 20
+	defaultUploadOrphanTTL         = 24 * time.Hour
+	defaultFreightOverdueThreshold = 72 * time.Hour
 )
 
 type AppConfig struct {
-	Addr             string
-	DBPath           string
-	JWTSecret        string
-	UploadDir        string
-	UploadMaxBytes   int64
-	UploadOrphanTTL  time.Duration
-	FrontendBaseURL  string
-	OIDCIssuerURL    string
-	OIDCClientID     string
-	OIDCClientSecret string
-	OIDCRedirectURL  string
-	OIDCScopes       []string
-	AIQueryLLM       llmclient.Config
+	Addr                    string
+	DBPath                  string
+	JWTSecret               string
+	UploadDir               string
+	UploadMaxBytes          int64
+	UploadOrphanTTL         time.Duration
+	FreightOverdueThreshold time.Duration
+	FrontendBaseURL         string
+	OIDCIssuerURL           string
+	OIDCClientID            string
+	OIDCClientSecret        string
+	OIDCRedirectURL         string
+	OIDCScopes              []string
+	AIQueryLLM              llmclient.Config
 }
 
 func loadConfig() *AppConfig {
@@ -95,6 +99,7 @@ func loadConfig() *AppConfig {
 	uploadDirFlag := flag.String("upload-dir", strings.TrimSpace(os.Getenv(envUploadDir)), "上传文件存储目录")
 	uploadMaxBytesFlag := flag.Int64("upload-max-bytes", parseInt64WithDefault(os.Getenv(envUploadMaxBytes), defaultUploadMaxBytes), "上传目录最大容量，单位字节")
 	uploadOrphanTTLFlag := flag.Duration("upload-orphan-ttl", parseDurationWithDefault(os.Getenv(envUploadOrphanTTL), defaultUploadOrphanTTL), "孤儿上传文件的清理宽限期")
+	freightOverdueThresholdFlag := flag.Duration("freight-overdue-threshold", parseDurationWithDefault(os.Getenv(envFreightOverdueThreshold), defaultFreightOverdueThreshold), "运费逾期提醒阈值")
 	frontendBaseURLFlag := flag.String("frontend-base-url", strings.TrimSpace(os.Getenv("FRONTEND_BASE_URL")), "前端地址，用于 OIDC 回调后的页面跳转")
 	oidcIssuerFlag := flag.String(
 		"oidc-issuer-url",
@@ -168,18 +173,19 @@ func loadConfig() *AppConfig {
 	}
 
 	return &AppConfig{
-		Addr:             addr,
-		DBPath:           dbPath,
-		JWTSecret:        secret,
-		UploadDir:        resolveUploadDir(*uploadDirFlag, dbPath),
-		UploadMaxBytes:   maxInt64(*uploadMaxBytesFlag, defaultUploadMaxBytes),
-		UploadOrphanTTL:  maxDuration(*uploadOrphanTTLFlag, defaultUploadOrphanTTL),
-		FrontendBaseURL:  strings.TrimRight(strings.TrimSpace(*frontendBaseURLFlag), "/"),
-		OIDCIssuerURL:    strings.TrimSpace(*oidcIssuerFlag),
-		OIDCClientID:     strings.TrimSpace(*oidcClientIDFlag),
-		OIDCClientSecret: strings.TrimSpace(*oidcClientSecretFlag),
-		OIDCRedirectURL:  strings.TrimSpace(*oidcRedirectFlag),
-		OIDCScopes:       splitAndTrim(*oidcScopesFlag),
+		Addr:                    addr,
+		DBPath:                  dbPath,
+		JWTSecret:               secret,
+		UploadDir:               resolveUploadDir(*uploadDirFlag, dbPath),
+		UploadMaxBytes:          maxInt64(*uploadMaxBytesFlag, defaultUploadMaxBytes),
+		UploadOrphanTTL:         maxDuration(*uploadOrphanTTLFlag, defaultUploadOrphanTTL),
+		FreightOverdueThreshold: maxDuration(*freightOverdueThresholdFlag, defaultFreightOverdueThreshold),
+		FrontendBaseURL:         strings.TrimRight(strings.TrimSpace(*frontendBaseURLFlag), "/"),
+		OIDCIssuerURL:           strings.TrimSpace(*oidcIssuerFlag),
+		OIDCClientID:            strings.TrimSpace(*oidcClientIDFlag),
+		OIDCClientSecret:        strings.TrimSpace(*oidcClientSecretFlag),
+		OIDCRedirectURL:         strings.TrimSpace(*oidcRedirectFlag),
+		OIDCScopes:              splitAndTrim(*oidcScopesFlag),
 		AIQueryLLM: llmclient.Config{
 			Provider: strings.TrimSpace(*aiQueryProviderFlag),
 			Endpoint: strings.TrimSpace(*aiQueryEndpointFlag),
@@ -419,6 +425,21 @@ func BuildApplication() (*Application, error) {
 	adHocPurchaseSvc := ahpUC.NewService(db, repos.AdHocPurchases, repos.Stores, repos.Products, repos.StockMovements, piSvc)
 	shipmentSvc := shipUC.NewService(db, repos.Shipments, repos.OrderRequests, repos.StoreTransfers, repos.Stores, repos.Products, repos.StockMovements, piSvc)
 	workflowEngine := wfUC.NewService(repos.WorkflowDefs, repos.WorkflowInsts, repos.WorkflowTasks, repos.OrgNodes, repos.Stores, repos.UserMemberships)
+	freightSvc := fnUC.NewService(
+		db,
+		repos.FreightRecords,
+		repos.NotificationState,
+		repos.Users,
+		repos.OrderRequests,
+		repos.StoreTransfers,
+		repos.StockDamages,
+		repos.AssetClaims,
+		repos.AssetRepairs,
+		repos.AssetScraps,
+		repos.WorkflowInsts,
+		workflowEngine,
+		cfg.FreightOverdueThreshold,
+	)
 	if srv, ok := workflowEngine.(*wfUC.Service); ok {
 		srv.WithCallbacks(
 			func(ctx context.Context, inst *entities.WorkflowInstance, actorID string) error {
@@ -495,6 +516,7 @@ func BuildApplication() (*Application, error) {
 		scSvc,
 		saSvc,
 		assetSvc,
+		freightSvc,
 		orderRequestSvc,
 		storeTransferSvc,
 		stockDamageSvc,
@@ -510,6 +532,7 @@ func BuildApplication() (*Application, error) {
 		cfg.UploadDir,
 		cfg.UploadMaxBytes,
 		cfg.UploadOrphanTTL,
+		cfg.FreightOverdueThreshold,
 		liveSyncBus,
 		scopeResolver,
 		controllers.Repos{
@@ -821,6 +844,70 @@ func seedSupplyChainData(db *gorm.DB, repos Repos) error {
 					Status:    "active",
 					CreatedAt: time.Now().UTC(),
 				}); err != nil {
+					return err
+				}
+			}
+		}
+		assetDefs := []entities.WorkflowDefinition{
+			{
+				ID:        uuid.NewString(),
+				Code:      "asset_claim",
+				Version:   1,
+				Name:      "固定资产领用审批 v1",
+				Status:    "active",
+				CreatedAt: time.Now().UTC(),
+				BodyJSON: entities.JSONValue{
+					"code":       "asset_claim",
+					"version":    1,
+					"start_node": "store_manager_review",
+					"nodes": []map[string]any{
+						{"id": "store_manager_review", "name": "店长审批", "assignee": map[string]any{"type": "role_based", "role": "store_manager", "scope": "same_store"}, "next": "admin_review"},
+						{"id": "admin_review", "name": "管理员审批", "assignee": map[string]any{"type": "role_based", "role": "admin", "scope": "global"}, "next": "__end__"},
+					},
+				},
+			},
+			{
+				ID:        uuid.NewString(),
+				Code:      "asset_repair",
+				Version:   1,
+				Name:      "固定资产维修审批 v1",
+				Status:    "active",
+				CreatedAt: time.Now().UTC(),
+				BodyJSON: entities.JSONValue{
+					"code":       "asset_repair",
+					"version":    1,
+					"start_node": "store_manager_review",
+					"nodes": []map[string]any{
+						{"id": "store_manager_review", "name": "店长审批", "assignee": map[string]any{"type": "role_based", "role": "store_manager", "scope": "same_store"}, "routes": []map[string]any{{"when": "context.estimated_cost_cents > 100000", "to": "admin_review"}, {"when": "default", "to": "__end__"}}},
+						{"id": "admin_review", "name": "管理员审批", "assignee": map[string]any{"type": "role_based", "role": "admin", "scope": "global"}, "next": "__end__"},
+					},
+				},
+			},
+			{
+				ID:        uuid.NewString(),
+				Code:      "asset_scrap",
+				Version:   1,
+				Name:      "固定资产报废审批 v1",
+				Status:    "active",
+				CreatedAt: time.Now().UTC(),
+				BodyJSON: entities.JSONValue{
+					"code":       "asset_scrap",
+					"version":    1,
+					"start_node": "store_manager_review",
+					"nodes": []map[string]any{
+						{"id": "store_manager_review", "name": "店长审批", "assignee": map[string]any{"type": "role_based", "role": "store_manager", "scope": "same_store"}, "next": "admin_review"},
+						{"id": "admin_review", "name": "管理员审批", "assignee": map[string]any{"type": "role_based", "role": "admin", "scope": "global"}, "next": "owner_approve"},
+						{"id": "owner_approve", "name": "老板审批", "assignee": map[string]any{"type": "role_based", "role": "owner", "scope": "global"}, "next": "__end__"},
+					},
+				},
+			},
+		}
+		for _, def := range assetDefs {
+			if existing, err := workflowDefs.GetActiveByCode(context.Background(), def.Code); err != nil {
+				return err
+			} else if existing == nil {
+				item := def
+				if err := workflowDefs.Create(context.Background(), &item); err != nil {
 					return err
 				}
 			}

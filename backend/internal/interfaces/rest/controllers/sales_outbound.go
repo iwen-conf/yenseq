@@ -76,6 +76,11 @@ func (c *Controllers) GetSalesOutbound(ctx *gin.Context) {
 		responses.NotFound(ctx, "NOT_FOUND", "单据不存在")
 		return
 	}
+	if c.repos.FreightRecords != nil {
+		if summary, err := c.repos.FreightRecords.Summarize(ctx, actorScopeFromGin(ctx), "SalesOutbound", doc.ID); err == nil {
+			doc.FreightSummary = summary
+		}
+	}
 	responses.Success(ctx, doc)
 }
 

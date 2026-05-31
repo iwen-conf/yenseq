@@ -97,6 +97,18 @@ func (r *AssetCategoryRepository) ListSubtree(ctx context.Context, path string) 
 	return items, nil
 }
 
+func (r *AssetCategoryRepository) CountActiveAssetRefs(ctx context.Context, categoryID string) (int64, error) {
+	if strings.TrimSpace(categoryID) == "" {
+		return 0, nil
+	}
+	var count int64
+	err := r.db.WithContext(ctx).
+		Model(&entities.Asset{}).
+		Where("category_id = ? AND status <> ?", strings.TrimSpace(categoryID), "retired").
+		Count(&count).Error
+	return count, err
+}
+
 func (r *AssetCategoryRepository) Create(ctx context.Context, category *entities.AssetCategory) error {
 	if category == nil {
 		return errors.New("nil asset category")

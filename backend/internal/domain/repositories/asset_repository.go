@@ -13,6 +13,7 @@ type AssetCategoryRepository interface {
 	GetByParentAndCode(ctx context.Context, parentID *string, code string) (*entities.AssetCategory, error)
 	ListChildren(ctx context.Context, parentID *string) ([]entities.AssetCategory, error)
 	ListSubtree(ctx context.Context, path string) ([]entities.AssetCategory, error)
+	CountActiveAssetRefs(ctx context.Context, categoryID string) (int64, error)
 	Create(ctx context.Context, category *entities.AssetCategory) error
 	Update(ctx context.Context, category *entities.AssetCategory) error
 }

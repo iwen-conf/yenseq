@@ -35,11 +35,11 @@ func newServiceWithWorkflow(t *testing.T) (*Service, context.Context) {
 
 	for _, def := range []entities.WorkflowDefinition{
 		{
-			ID:      "wf_asset_claim",
-			Code:    "asset_claim",
-			Version: 1,
-			Name:    "asset claim",
-			Status:  "active",
+			ID:        "wf_asset_claim",
+			Code:      "asset_claim",
+			Version:   1,
+			Name:      "asset claim",
+			Status:    "active",
 			CreatedAt: now,
 			BodyJSON: entities.JSONValue{
 				"code":       "asset_claim",
@@ -52,11 +52,11 @@ func newServiceWithWorkflow(t *testing.T) (*Service, context.Context) {
 			},
 		},
 		{
-			ID:      "wf_asset_repair",
-			Code:    "asset_repair",
-			Version: 1,
-			Name:    "asset repair",
-			Status:  "active",
+			ID:        "wf_asset_repair",
+			Code:      "asset_repair",
+			Version:   1,
+			Name:      "asset repair",
+			Status:    "active",
 			CreatedAt: now,
 			BodyJSON: entities.JSONValue{
 				"code":       "asset_repair",
@@ -69,11 +69,11 @@ func newServiceWithWorkflow(t *testing.T) (*Service, context.Context) {
 			},
 		},
 		{
-			ID:      "wf_asset_scrap",
-			Code:    "asset_scrap",
-			Version: 1,
-			Name:    "asset scrap",
-			Status:  "active",
+			ID:        "wf_asset_scrap",
+			Code:      "asset_scrap",
+			Version:   1,
+			Name:      "asset scrap",
+			Status:    "active",
 			CreatedAt: now,
 			BodyJSON: entities.JSONValue{
 				"code":       "asset_scrap",
@@ -244,6 +244,70 @@ func TestAssetRepairEscalatesAndCompleteRestoresPriorStatus(t *testing.T) {
 	}
 }
 
+func TestAssetRepairCompleteRestoresAssignedHolder(t *testing.T) {
+	svc, ctx := newServiceWithWorkflow(t)
+	adminActor := &authdomain.ActorScope{UserID: "admin", BaseRole: "admin", Mode: authdomain.ScopeModeGlobal}
+	managerActor := &authdomain.ActorScope{UserID: supplychaintest.UserManagerA, BaseRole: "store_manager", Mode: authdomain.ScopeModeOrg, StoreIDs: []string{supplychaintest.StoreAID}}
+	clerkActor := &authdomain.ActorScope{UserID: "clerk_a", BaseRole: "store_clerk", Mode: authdomain.ScopeModeOrg, StoreIDs: []string{supplychaintest.StoreAID}}
+
+	asset, err := svc.CreateAsset(ctx, adminActor, AssetParams{
+		Code:       "PHONE-001",
+		Name:       "Phone",
+		CategoryID: "asset_cat_it",
+		StoreID:    supplychaintest.StoreAID,
+	})
+	if err != nil {
+		t.Fatalf("create asset: %v", err)
+	}
+	claim, err := svc.CreateClaim(ctx, clerkActor, ClaimParams{
+		AssetID:     asset.ID,
+		RequesterID: clerkActor.UserID,
+		Purpose:     "field work",
+	})
+	if err != nil {
+		t.Fatalf("create claim: %v", err)
+	}
+	managerTasks, _ := repo.NewWorkflowTaskRepository(svc.db).ListPendingByCandidate(ctx, supplychaintest.UserManagerA)
+	if err := svc.workflow.Act(ctx, managerTasks[0].ID, supplychaintest.UserManagerA, "approve", "ok"); err != nil {
+		t.Fatalf("manager approve: %v", err)
+	}
+	adminTasks, _ := repo.NewWorkflowTaskRepository(svc.db).ListPendingByCandidate(ctx, "admin")
+	if err := svc.workflow.Act(ctx, adminTasks[0].ID, "admin", "approve", "ok"); err != nil {
+		t.Fatalf("admin approve claim: %v", err)
+	}
+
+	repair, err := svc.CreateRepair(ctx, clerkActor, RepairParams{
+		AssetID:            asset.ID,
+		RequesterID:        clerkActor.UserID,
+		Problem:            "screen cracked",
+		EstimatedCostCents: 200001,
+	})
+	if err != nil {
+		t.Fatalf("create repair: %v", err)
+	}
+	managerTasks, _ = repo.NewWorkflowTaskRepository(svc.db).ListPendingByCandidate(ctx, supplychaintest.UserManagerA)
+	if err := svc.workflow.Act(ctx, managerTasks[0].ID, supplychaintest.UserManagerA, "approve", "ok"); err != nil {
+		t.Fatalf("manager approve repair: %v", err)
+	}
+	adminTasks, _ = repo.NewWorkflowTaskRepository(svc.db).ListPendingByCandidate(ctx, "admin")
+	if err := svc.workflow.Act(ctx, adminTasks[0].ID, "admin", "approve", "ok"); err != nil {
+		t.Fatalf("admin approve repair: %v", err)
+	}
+	if _, err := svc.CompleteRepair(ctx, clerkActor, repair.ID, clerkActor.UserID, 1000); err != nil {
+		t.Fatalf("complete repair: %v", err)
+	}
+	gotAsset, err := svc.GetAsset(ctx, managerActor, asset.ID)
+	if err != nil {
+		t.Fatalf("get asset: %v", err)
+	}
+	if gotAsset == nil || gotAsset.Asset.Asset.Status != assetStatusAssigned {
+		t.Fatalf("expected assigned asset after repair complete, got %+v", gotAsset)
+	}
+	if gotAsset.Asset.Asset.HolderUserID == nil || *gotAsset.Asset.Asset.HolderUserID != claim.RequesterID {
+		t.Fatalf("expected holder to be restored, got %+v", gotAsset.Asset.Asset.HolderUserID)
+	}
+}
+
 func TestAssetScrapRetiresAssetAndBlocksLaterClaim(t *testing.T) {
 	svc, ctx := newServiceWithWorkflow(t)
 	adminActor := &authdomain.ActorScope{UserID: "admin", BaseRole: "admin", Mode: authdomain.ScopeModeGlobal}
@@ -329,5 +393,72 @@ func TestAssetScopeIsolation(t *testing.T) {
 	}
 	if len(itemsA) != 1 {
 		t.Fatalf("manager A should see one asset, got %+v", itemsA)
+	}
+}
+
+func TestUpdateAssetRespectsReadScopeOnWritePath(t *testing.T) {
+	svc, ctx := newServiceWithWorkflow(t)
+	adminActor := &authdomain.ActorScope{UserID: "admin", BaseRole: "admin", Mode: authdomain.ScopeModeGlobal}
+	managerB := &authdomain.ActorScope{
+		UserID:     supplychaintest.UserManagerB,
+		BaseRole:   "supply_chain_lead",
+		Mode:       authdomain.ScopeModeOrg,
+		StoreIDs:   []string{supplychaintest.StoreBID},
+		OrgNodeIDs: []string{supplychaintest.OrgStoreBID},
+	}
+
+	asset, err := svc.CreateAsset(ctx, adminActor, AssetParams{
+		Code:       "WRITE-SCOPE-001",
+		Name:       "Scoped Asset",
+		CategoryID: "asset_cat_it",
+		StoreID:    supplychaintest.StoreAID,
+	})
+	if err != nil {
+		t.Fatalf("create asset: %v", err)
+	}
+	updated, err := svc.UpdateAsset(ctx, managerB, asset.ID, AssetUpdateParams{Name: "Hijacked"})
+	if err == nil || !strings.Contains(err.Error(), "NOT_FOUND") {
+		t.Fatalf("expected scoped update to fail with NOT_FOUND, got asset=%+v err=%v", updated, err)
+	}
+}
+
+func TestAssetCategoryReparentRewritesSubtree(t *testing.T) {
+	svc, ctx := newServiceWithWorkflow(t)
+	adminActor := &authdomain.ActorScope{UserID: "admin", BaseRole: "admin", Mode: authdomain.ScopeModeGlobal}
+
+	parentA, err := svc.CreateCategory(ctx, adminActor, CategoryParams{Code: "OPS", Name: "Ops"})
+	if err != nil {
+		t.Fatalf("create parent A: %v", err)
+	}
+	child, err := svc.CreateCategory(ctx, adminActor, CategoryParams{ParentID: parentA.ID, Code: "PHONE", Name: "Phone"})
+	if err != nil {
+		t.Fatalf("create child: %v", err)
+	}
+	grandchild, err := svc.CreateCategory(ctx, adminActor, CategoryParams{ParentID: child.ID, Code: "CASE", Name: "Case"})
+	if err != nil {
+		t.Fatalf("create grandchild: %v", err)
+	}
+	parentB, err := svc.CreateCategory(ctx, adminActor, CategoryParams{Code: "HQ", Name: "HQ"})
+	if err != nil {
+		t.Fatalf("create parent B: %v", err)
+	}
+	if _, err := svc.ReparentCategory(ctx, adminActor, child.ID, parentB.ID); err != nil {
+		t.Fatalf("reparent child: %v", err)
+	}
+
+	repo := repo.NewAssetCategoryRepository(svc.db)
+	gotChild, err := repo.GetByID(ctx, child.ID)
+	if err != nil {
+		t.Fatalf("reload child: %v", err)
+	}
+	gotGrandchild, err := repo.GetByID(ctx, grandchild.ID)
+	if err != nil {
+		t.Fatalf("reload grandchild: %v", err)
+	}
+	if gotChild == nil || gotChild.Path != "/HQ/PHONE" || gotChild.Depth != 1 {
+		t.Fatalf("unexpected child after reparent: %+v", gotChild)
+	}
+	if gotGrandchild == nil || gotGrandchild.Path != "/HQ/PHONE/CASE" || gotGrandchild.Depth != 2 {
+		t.Fatalf("unexpected grandchild after reparent: %+v", gotGrandchild)
 	}
 }
