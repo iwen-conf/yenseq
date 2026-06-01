@@ -4,12 +4,12 @@ import { Navigate } from 'react-router'
 import { BarcodeScanButton, PhotoUploader } from '@/components/shared'
 
 export default function DevSandbox() {
+  const [scanResult, setScanResult] = useState('')
+  const [selectedFiles, setSelectedFiles] = useState<File[]>([])
+
   if (!import.meta.env.DEV) {
     return <Navigate to="/login" replace />
   }
-
-  const [scanResult, setScanResult] = useState('')
-  const [selectedFiles, setSelectedFiles] = useState<File[]>([])
 
   return (
     <main className="min-h-dvh bg-background px-6 py-10 text-foreground">

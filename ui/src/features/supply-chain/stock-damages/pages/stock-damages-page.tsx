@@ -77,6 +77,7 @@ export function StockDamagesPage() {
           <ErrorState error={error} onRetry={() => { void refetch() }} />
         ) : (
           <DataTable
+            // eslint-disable-next-line @typescript-eslint/no-explicit-any
             columns={columns as any}
             data={data?.items ?? []}
             loading={isLoading}

@@ -135,6 +135,7 @@ export function StockDamageDraftPage() {
                     step={1}
                     value={item.quantity} 
                     onChange={(e) => handleItemChange(index, 'quantity', parseFloat(e.target.value) || 0)} 
+                    placeholder="输入数量"
                   />
                 </div>
                 <div className="space-y-1 w-full sm:w-32">

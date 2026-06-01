@@ -64,16 +64,34 @@ export function InboxPage() {
           />
         ) : (
           <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-            {data.items.map((task) => (
+            {data.items.map((_rawTask) => {
+              // Map PascalCase from backend without JSON tags to our WorkflowTask interface
+              // eslint-disable-next-line @typescript-eslint/no-explicit-any
+              const rawTask = _rawTask as Record<string, any>
+              const task = {
+                id: rawTask.ID || rawTask.id,
+                instance_id: rawTask.InstanceID || rawTask.instance_id,
+                node: rawTask.Node || rawTask.node,
+                status: rawTask.Status || rawTask.status,
+                assignee_type: rawTask.AssigneeType || rawTask.assignee_type,
+                assignee_ref: rawTask.AssigneeRef || rawTask.assignee_ref,
+                action: rawTask.Action || rawTask.action || '',
+                comment: rawTask.Comment || rawTask.comment || '',
+                acted_by: rawTask.ActedBy || rawTask.acted_by || '',
+                created_at: rawTask.CreatedAt || rawTask.created_at || '',
+              } as WorkflowTask
+              const isOrJoin = rawTask.CandidateUserID !== undefined && rawTask.CandidateUserID !== null && rawTask.CandidateUserID !== ''
+
+              return (
               <div key={task.id} className="flex flex-col gap-4 rounded-xl border border-border bg-card p-5 shadow-sm transition-shadow hover:shadow-md">
                 <div className="flex items-start justify-between">
                   <div>
                     <h3 className="font-medium">节点: {task.node}</h3>
                     <p className="text-sm text-muted-foreground font-mono mt-1 text-ellipsis overflow-hidden">
-                      任务 ID: {task.id.slice(0, 12)}...
+                      任务 ID: {task.id?.slice(0, 12) ?? 'unknown'}...
                     </p>
                   </div>
-                  {task.assignee_type !== 'user' && (
+                  {isOrJoin && (
                     <Badge variant="secondary" className="text-[10px] uppercase">
                       或签
                     </Badge>
@@ -103,7 +121,8 @@ export function InboxPage() {
                   </Button>
                 </div>
               </div>
-            ))}
+              )
+            })}
           </div>
         )}
       </div>

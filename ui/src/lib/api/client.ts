@@ -1,5 +1,5 @@
 import axios, {
-  AxiosError,
+  type AxiosError,
   AxiosHeaders,
   type AxiosRequestConfig,
   type InternalAxiosRequestConfig,

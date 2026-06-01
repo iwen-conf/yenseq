@@ -59,7 +59,7 @@ export function StoreTransferDetailPage() {
         title={`门店间调货: ${data.no}`} 
         
         actions={
-          data.status === 'DRAFT' || data.status === 'REJECTED' ? (
+          data.status === 'draft' ? (
             <Button onClick={handleResubmit} disabled={resubmitMutation.isPending}>
               <RefreshCcwIcon className="mr-2 size-4" />
               重新提交
@@ -68,7 +68,7 @@ export function StoreTransferDetailPage() {
         }
       />
       <div className="flex-1 overflow-auto p-4 md:p-6 space-y-6">
-        {data.status === 'DRAFT' && (
+        {data.status === 'draft' && (
           <div className="bg-amber-50 border border-amber-200 text-amber-800 p-4 rounded-lg flex items-center justify-between">
             <span>此单据在草稿状态或被驳回，请编辑后重新提交。</span>
           </div>

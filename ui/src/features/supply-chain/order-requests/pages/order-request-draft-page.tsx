@@ -35,9 +35,7 @@ export function OrderRequestDraftPage() {
 
   const handleItemChange = (index: number, field: keyof DocumentLineParam, value: string | number) => {
     const newItems = [...data.items]
-    const item = { ...newItems[index] } as any
-    item[field] = value
-    newItems[index] = item
+    newItems[index] = { ...newItems[index], [field]: value } as DocumentLineParam
     setData({ ...data, items: newItems })
   }
 
@@ -98,8 +96,9 @@ export function OrderRequestDraftPage() {
             />
           </div>
           <div className="space-y-2 lg:col-span-2">
-            <Label>备注</Label>
+            <Label htmlFor="order-request-remark">备注</Label>
             <Input 
+              id="order-request-remark"
               value={data.remark} 
               onChange={(e) => setData({ ...data, remark: e.target.value })} 
               placeholder="选填备注..."
@@ -135,6 +134,7 @@ export function OrderRequestDraftPage() {
                     step={1}
                     value={item.quantity} 
                     onChange={(e) => handleItemChange(index, 'quantity', parseFloat(e.target.value) || 0)} 
+                    placeholder="输入数量"
                   />
                 </div>
                 <div className="space-y-1 w-full sm:w-32">

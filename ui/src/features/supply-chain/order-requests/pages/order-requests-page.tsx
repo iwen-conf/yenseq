@@ -72,6 +72,7 @@ export function OrderRequestsPage() {
           <ErrorState error={error} onRetry={refetch} />
         ) : (
           <DataTable
+            // eslint-disable-next-line @typescript-eslint/no-explicit-any
             columns={columns as any}
             data={data?.items ?? []}
             loading={isLoading}

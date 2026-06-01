@@ -19,7 +19,7 @@ export default [
         ecmaFeatures: { jsx: true },
         project: ['./tsconfig.app.json'],
       },
-      globals: { ...globals.browser, ...globals.es2022 },
+      globals: { ...globals.browser, ...globals.es2022, BarcodeDetector: 'readonly', BarcodeDetectorOptions: 'readonly' },
     },
     plugins: {
       '@typescript-eslint': tsPlugin,

@@ -1,3 +1,4 @@
+import type React from "react"
 import { useState, useRef, useEffect } from 'react'
 import { SearchIcon, Loader2Icon, DatabaseIcon, AlertCircleIcon, HistoryIcon, ChevronRightIcon, ChevronDownIcon } from 'lucide-react'
 import { PageHeader } from '@/components/layout/page-header'
