@@ -117,4 +117,50 @@ test.describe('scanner and camera widgets', () => {
     await expect(page.getByTestId('scan-result')).toContainText('NATIVE-PLAYWRIGHT-42')
     await expect.poll(() => page.evaluate(() => window.__scannerProbe?.stopCount ?? 0)).toBeGreaterThan(0)
   })
+
+  test('draft page barcode scan backfills product_id', async ({ page }) => {
+    await page.addInitScript(() => {
+      Object.defineProperty(navigator, 'mediaDevices', {
+        configurable: true,
+        value: {
+          getUserMedia: async () => {
+            const track = { stop: () => {} }
+            const stream = new MediaStream()
+            Object.defineProperty(stream, 'getTracks', { configurable: true, value: () => [track] })
+            return stream
+          },
+        },
+      })
+
+      Object.defineProperty(HTMLMediaElement.prototype, 'play', {
+        configurable: true,
+        value: async () => undefined,
+      })
+
+      Object.defineProperty(HTMLMediaElement.prototype, 'readyState', {
+        configurable: true,
+        get: () => HTMLMediaElement.HAVE_ENOUGH_DATA,
+      })
+
+      Object.defineProperty(window, 'BarcodeDetector', {
+        configurable: true,
+        value: class {
+          static async getSupportedFormats() { return ['qr_code', 'ean_13', 'code_128'] }
+          async detect() { return [{ rawValue: 'SCANNED-PRODUCT-001' }] }
+        },
+      })
+    })
+
+    await page.goto('/supply-chain/order-requests/new')
+
+    await page.getByRole('button', { name: '添加商品' }).click()
+    await expect(page.getByPlaceholder('product_id')).toBeVisible()
+
+    // Click the barcode scan button inside the item row
+    const itemRow = page.locator('.rounded-lg.bg-muted\\/20').first()
+    await itemRow.getByRole('button').filter({ has: page.locator('svg.lucide-scan-line') }).click()
+
+    // Wait for the scanned value to appear in the product_id input
+    await expect(itemRow.getByPlaceholder('product_id')).toHaveValue('SCANNED-PRODUCT-001')
+  })
 })
