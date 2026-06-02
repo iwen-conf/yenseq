@@ -7,6 +7,7 @@ import { PageHeader } from '@/components/layout/page-header'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { BarcodeScanButton } from '@/components/shared/BarcodeScanButton'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog'
 import { useDraftAutoSave } from '@/lib/hooks/use-draft-autosave'
@@ -165,12 +166,20 @@ export function AdHocPurchaseDraftPage() {
               <div key={index} className="flex flex-col items-start gap-3 rounded-lg border bg-muted/20 p-3 sm:flex-row sm:items-end">
                 <div className="w-full flex-1 space-y-1">
                   <Label className="text-xs">商品 ID</Label>
-                  <Input
-                    list="ad-hoc-product-options"
-                    value={item.product_id}
-                    onChange={(event) => handleItemChange(index, 'product_id', event.target.value)}
-                    placeholder="product_id"
-                  />
+                  <div className="flex gap-2">
+                    <Input
+                      list="ad-hoc-product-options"
+                      value={item.product_id}
+                      onChange={(event) => handleItemChange(index, 'product_id', event.target.value)}
+                      placeholder="product_id"
+                      className="flex-1"
+                    />
+                    <BarcodeScanButton
+                      onScan={(code) => handleItemChange(index, 'product_id', code)}
+                      buttonLabel=""
+                      className="shrink-0"
+                    />
+                  </div>
                 </div>
                 <div className="w-full space-y-1 sm:w-32">
                   <Label className="text-xs">数量</Label>
