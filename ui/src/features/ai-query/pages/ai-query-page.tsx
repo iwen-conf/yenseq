@@ -1,4 +1,4 @@
-import type React from "react"
+import type { KeyboardEvent } from "react"
 import { useState, useRef, useEffect } from 'react'
 import { SearchIcon, Loader2Icon, DatabaseIcon, AlertCircleIcon, HistoryIcon, ChevronRightIcon, ChevronDownIcon } from 'lucide-react'
 import { PageHeader } from '@/components/layout/page-header'
@@ -61,7 +61,7 @@ export function AIQueryPage() {
     mutation.mutate({ question: trimmed, signal: abortControllerRef.current.signal })
   }
 
-  const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+  const handleKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
     if (e.key === 'Enter' && !e.shiftKey) {
       e.preventDefault()
       handleSubmit(question)

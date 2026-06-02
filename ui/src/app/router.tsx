@@ -9,7 +9,7 @@ const LoginPage = lazy(() => import('@/features/auth/pages/login-page'))
 const RegisterPage = lazy(() => import('@/features/auth/pages/register-page'))
 const OIDCCallbackPage = lazy(() => import('@/features/auth/pages/oidc-callback-page'))
 
-const DashboardPage = lazy(() => import('@/app/pages/dashboard-placeholder'))
+const DashboardPage = lazy(() => import('@/features/dashboard/pages/dashboard-page'))
 const NotFoundPage = lazy(() => import('@/app/pages/not-found'))
 const ModulePlaceholder = lazy(() => import('@/app/pages/module-placeholder'))
 
@@ -34,6 +34,7 @@ const AIQueryPage = lazy(() => import('@/features/ai-query/pages/ai-query-page')
 
 // -- Supply Chain --
 const InboxPage = lazy(() => import('@/features/workflow/inbox/pages/inbox-page').then(m => ({ default: m.InboxPage })))
+const WorkflowTracePage = lazy(() => import('@/features/workflow/pages/workflow-trace-page').then(m => ({ default: m.WorkflowTracePage })))
 const OrderRequestsPage = lazy(() => import('@/features/supply-chain/order-requests/pages/order-requests-page').then(m => ({ default: m.OrderRequestsPage })))
 const OrderRequestDraftPage = lazy(() => import('@/features/supply-chain/order-requests/pages/order-request-draft-page').then(m => ({ default: m.OrderRequestDraftPage })))
 const OrderRequestDetailPage = lazy(() => import('@/features/supply-chain/order-requests/pages/order-request-detail-page').then(m => ({ default: m.OrderRequestDetailPage })))
@@ -45,6 +46,28 @@ const StoreTransferDetailPage = lazy(() => import('@/features/supply-chain/store
 const StockDamagesPage = lazy(() => import('@/features/supply-chain/stock-damages/pages/stock-damages-page').then(m => ({ default: m.StockDamagesPage })))
 const StockDamageDraftPage = lazy(() => import('@/features/supply-chain/stock-damages/pages/stock-damage-draft-page').then(m => ({ default: m.StockDamageDraftPage })))
 const StockDamageDetailPage = lazy(() => import('@/features/supply-chain/stock-damages/pages/stock-damage-detail-page').then(m => ({ default: m.StockDamageDetailPage })))
+const AdHocPurchasesPage = lazy(() => import('@/features/supply-chain/ad-hoc-purchases/pages/ad-hoc-purchases-page').then(m => ({ default: m.AdHocPurchasesPage })))
+const AdHocPurchaseDraftPage = lazy(() => import('@/features/supply-chain/ad-hoc-purchases/pages/ad-hoc-purchase-draft-page').then(m => ({ default: m.AdHocPurchaseDraftPage })))
+const AdHocPurchaseDetailPage = lazy(() => import('@/features/supply-chain/ad-hoc-purchases/pages/ad-hoc-purchase-detail-page').then(m => ({ default: m.AdHocPurchaseDetailPage })))
+
+// -- Assets --
+const AssetRegistryPage = lazy(() => import('@/features/assets/registry/pages/registry-page').then(m => ({ default: m.AssetRegistryPage })))
+const AssetRegistryDetailPage = lazy(() => import('@/features/assets/registry/pages/registry-detail-page').then(m => ({ default: m.AssetRegistryDetailPage })))
+const AssetRegistryDraftPage = lazy(() => import('@/features/assets/registry/pages/registry-draft-page').then(m => ({ default: m.AssetRegistryDraftPage })))
+
+const AssetClaimsPage = lazy(() => import('@/features/assets/claims/pages/claims-page').then(m => ({ default: m.AssetClaimsPage })))
+const AssetClaimDraftPage = lazy(() => import('@/features/assets/claims/pages/claim-draft-page').then(m => ({ default: m.AssetClaimDraftPage })))
+const AssetClaimDetailPage = lazy(() => import('@/features/assets/claims/pages/claim-detail-page').then(m => ({ default: m.AssetClaimDetailPage })))
+
+const AssetRepairsPage = lazy(() => import('@/features/assets/repairs/pages/repairs-page').then(m => ({ default: m.AssetRepairsPage })))
+const AssetRepairDraftPage = lazy(() => import('@/features/assets/repairs/pages/repair-draft-page').then(m => ({ default: m.AssetRepairDraftPage })))
+const AssetRepairDetailPage = lazy(() => import('@/features/assets/repairs/pages/repair-detail-page').then(m => ({ default: m.AssetRepairDetailPage })))
+
+const AssetScrapsPage = lazy(() => import('@/features/assets/scraps/pages/scraps-page').then(m => ({ default: m.AssetScrapsPage })))
+const AssetScrapDraftPage = lazy(() => import('@/features/assets/scraps/pages/scrap-draft-page').then(m => ({ default: m.AssetScrapDraftPage })))
+const AssetScrapDetailPage = lazy(() => import('@/features/assets/scraps/pages/scrap-detail-page').then(m => ({ default: m.AssetScrapDetailPage })))
+
+const AssetCategoriesPage = lazy(() => import('@/features/assets/categories/pages/categories-page').then(m => ({ default: m.AssetCategoriesPage })))
 
 const InventoryPage = lazy(() => import('@/features/inventory/pages/inventory-page'))
 
@@ -109,6 +132,7 @@ export const router = createBrowserRouter([
         children: [
           { index: true, element: <Navigate to="inbox" replace /> },
           { path: 'inbox', element: <InboxPage /> },
+          { path: 'instances/:bizType/:bizId', element: <WorkflowTracePage /> },
         ]
       },
       {
@@ -140,7 +164,55 @@ export const router = createBrowserRouter([
               { path: 'new', element: <StockDamageDraftPage /> },
               { path: ':id', element: <StockDamageDetailPage /> }
             ]
+          },
+          {
+            path: 'ad-hoc-purchases',
+            element: <RequireRole roles={['store_clerk', 'store_manager', 'supply_chain_lead', 'admin', 'owner']}><Outlet /></RequireRole>,
+            children: [
+              { index: true, element: <AdHocPurchasesPage /> },
+              { path: 'new', element: <AdHocPurchaseDraftPage /> },
+              { path: ':id', element: <AdHocPurchaseDetailPage /> }
+            ]
           }
+        ]
+      },
+      {
+        path: 'assets',
+        children: [
+          { index: true, element: <Navigate to="registry" replace /> },
+          {
+            path: 'registry',
+            children: [
+              { index: true, element: <AssetRegistryPage /> },
+              { path: 'new', element: <AssetRegistryDraftPage /> },
+              { path: ':id', element: <AssetRegistryDetailPage /> },
+            ]
+          },
+          {
+            path: 'claims',
+            children: [
+              { index: true, element: <AssetClaimsPage /> },
+              { path: 'new', element: <AssetClaimDraftPage /> },
+              { path: ':id', element: <AssetClaimDetailPage /> },
+            ]
+          },
+          {
+            path: 'repairs',
+            children: [
+              { index: true, element: <AssetRepairsPage /> },
+              { path: 'new', element: <AssetRepairDraftPage /> },
+              { path: ':id', element: <AssetRepairDetailPage /> },
+            ]
+          },
+          {
+            path: 'scraps',
+            children: [
+              { index: true, element: <AssetScrapsPage /> },
+              { path: 'new', element: <AssetScrapDraftPage /> },
+              { path: ':id', element: <AssetScrapDetailPage /> },
+            ]
+          },
+          { path: 'categories', element: <AssetCategoriesPage /> },
         ]
       },
       {

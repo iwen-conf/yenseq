@@ -11,6 +11,7 @@ import {
   StoreIcon,
   CheckSquareIcon,
   InboxIcon,
+  MonitorSmartphoneIcon,
 } from 'lucide-react'
 import type { PermissionKey, UserRole } from '@/types/api'
 import { PORTAL_GATING, FEATURES } from '@/lib/rbac/portal-gating'
@@ -56,6 +57,7 @@ export const navItems: readonly NavItem[] = [
         { label: '订货请求', to: '/supply-chain/order-requests', roles: PORTAL_GATING.store_order_requests },
         { label: '门店间调货', to: '/supply-chain/store-transfers', roles: PORTAL_GATING.store_transfers },
         { label: '报损', to: '/supply-chain/stock-damages', roles: PORTAL_GATING.store_damages },
+        { label: '临时采购/物品登记', to: '/supply-chain/ad-hoc-purchases', roles: ['store_clerk', 'store_manager', 'supply_chain_lead', 'admin', 'owner'] },
       ],
     },
     {
@@ -70,6 +72,18 @@ export const navItems: readonly NavItem[] = [
   ] : []),
   { key: 'chat', label: '快速录单', to: '/chat', icon: MessagesSquareIcon },
   { key: 'ai-query', label: '数据问答', to: '/ai-query', icon: SparklesIcon },
+  {
+    key: 'assets',
+    label: '固定资产',
+    icon: MonitorSmartphoneIcon,
+    children: [
+      { label: '资产台账', to: '/assets/registry' },
+      { label: '领用申请', to: '/assets/claims' },
+      { label: '维修单', to: '/assets/repairs' },
+      { label: '报废单', to: '/assets/scraps' },
+      { label: '资产类目', to: '/assets/categories', roles: ['admin', 'owner'] },
+    ],
+  },
   {
     key: 'documents',
     label: '单据中心',

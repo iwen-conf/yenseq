@@ -66,8 +66,7 @@ export function InboxPage() {
           <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
             {data.items.map((_rawTask) => {
               // Map PascalCase from backend without JSON tags to our WorkflowTask interface
-              // eslint-disable-next-line @typescript-eslint/no-explicit-any
-              const rawTask = _rawTask as Record<string, any>
+              const rawTask = _rawTask as unknown as Record<string, unknown>
               const task = {
                 id: rawTask.ID || rawTask.id,
                 instance_id: rawTask.InstanceID || rawTask.instance_id,

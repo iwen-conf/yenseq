@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { orderRequests, storeTransfers, stockDamages, workflow } from '../api/resources/supply-chain'
-import type { OrderRequestCreateParam, StoreTransferCreateParam, StockDamageCreateParam } from '../api/resources/supply-chain'
+import { adHocPurchases, orderRequests, storeTransfers, stockDamages, workflow, shipments } from '../api/resources/supply-chain'
+import type { AdHocPurchaseCreateParam, OrderRequestCreateParam, StoreTransferCreateParam, StockDamageCreateParam, ShipmentUpdateParams, Shipment } from '../api/resources/supply-chain'
 
 // -- Order Requests --
 
@@ -110,6 +110,42 @@ export function useResubmitStockDamage() {
   })
 }
 
+// -- Ad-hoc Purchases --
+
+export function useAdHocPurchasesQuery(params?: { status?: string; limit?: number }) {
+  return useQuery({
+    queryKey: ['ad-hoc-purchases', params],
+    queryFn: () => adHocPurchases.list(params),
+  })
+}
+
+export function useAdHocPurchaseQuery(id: string | undefined) {
+  return useQuery({
+    queryKey: ['ad-hoc-purchases', id],
+    queryFn: () => (id ? adHocPurchases.get(id) : Promise.reject(new Error('no id'))),
+    enabled: !!id,
+  })
+}
+
+export function useCreateAdHocPurchase() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (data: AdHocPurchaseCreateParam) => adHocPurchases.create(data),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['ad-hoc-purchases'] }),
+  })
+}
+
+export function useResubmitAdHocPurchase() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (id: string) => adHocPurchases.resubmit(id),
+    onSuccess: (_, id) => {
+      qc.invalidateQueries({ queryKey: ['ad-hoc-purchases'] })
+      qc.invalidateQueries({ queryKey: ['ad-hoc-purchases', id] })
+    },
+  })
+}
+
 // -- Workflow --
 
 export function useMyTasksQuery() {
@@ -131,6 +167,7 @@ export function useApproveTask() {
       qc.invalidateQueries({ queryKey: ['order-requests'] })
       qc.invalidateQueries({ queryKey: ['store-transfers'] })
       qc.invalidateQueries({ queryKey: ['stock-damages'] })
+      qc.invalidateQueries({ queryKey: ['ad-hoc-purchases'] })
     },
   })
 }
@@ -144,6 +181,72 @@ export function useRejectTask() {
       qc.invalidateQueries({ queryKey: ['order-requests'] })
       qc.invalidateQueries({ queryKey: ['store-transfers'] })
       qc.invalidateQueries({ queryKey: ['stock-damages'] })
+      qc.invalidateQueries({ queryKey: ['ad-hoc-purchases'] })
     },
   })
+}
+
+export function useWorkflowInstanceQuery(bizType: string, bizId: string) {
+  return useQuery({
+    queryKey: ['workflow', 'instances', bizType, bizId],
+    queryFn: () => workflow.getInstanceByBiz(bizType, bizId),
+    enabled: !!bizType && !!bizId,
+  })
+}
+
+export function useWorkflowInstanceTasksQuery(bizType: string, bizId: string) {
+  return useQuery({
+    queryKey: ['workflow', 'instances', bizType, bizId, 'tasks'],
+    queryFn: () => workflow.listInstanceTasksByBiz(bizType, bizId),
+    enabled: !!bizType && !!bizId,
+  })
+}
+
+export function useShipmentByBizQuery(bizType: string, bizId: string | undefined) {
+  return useQuery({
+  queryKey: ['shipments', 'by-biz', bizType, bizId],
+  queryFn: async () => {
+    if (!bizId) return null
+    // Fallback: list top 500 and filter on client as backend does not support biz_id filter
+    const all = await shipments.list({ limit: 500 })
+    return all.items?.find((s: Shipment) => s.biz_type === bizType && s.biz_id === bizId) || null
+  },
+  enabled: !!bizId,
+})
+}
+
+export function useAllocateShipment() {
+const qc = useQueryClient()
+return useMutation({
+  mutationFn: ({ id, params }: { id: string; params: ShipmentUpdateParams }) => shipments.allocate(id, params),
+  onSuccess: () => {
+    qc.invalidateQueries({ queryKey: ['shipments'] })
+    qc.invalidateQueries({ queryKey: ['order-requests'] })
+    qc.invalidateQueries({ queryKey: ['store-transfers'] })
+  },
+})
+}
+
+export function useShipShipment() {
+const qc = useQueryClient()
+return useMutation({
+  mutationFn: ({ id, params }: { id: string; params: ShipmentUpdateParams }) => shipments.ship(id, params),
+  onSuccess: () => {
+    qc.invalidateQueries({ queryKey: ['shipments'] })
+    qc.invalidateQueries({ queryKey: ['order-requests'] })
+    qc.invalidateQueries({ queryKey: ['store-transfers'] })
+  },
+})
+}
+
+export function useReceiveShipment() {
+const qc = useQueryClient()
+return useMutation({
+  mutationFn: (id: string) => shipments.receive(id),
+  onSuccess: () => {
+    qc.invalidateQueries({ queryKey: ['shipments'] })
+    qc.invalidateQueries({ queryKey: ['order-requests'] })
+    qc.invalidateQueries({ queryKey: ['store-transfers'] })
+  },
+})
 }

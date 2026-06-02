@@ -2,6 +2,7 @@ import { PanelLeftIcon, SearchIcon } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { useShellStore } from '@/lib/stores/shell-store'
 import { UserMenu } from './user-menu'
+import { NotificationBell } from './notification-bell'
 
 export function Topbar() {
   const toggleSidebar = useShellStore((s) => s.toggleSidebar)
@@ -32,6 +33,7 @@ export function Topbar() {
       </Button>
 
       <div className="ml-auto flex items-center gap-2">
+        <NotificationBell />
         <UserMenu />
       </div>
     </header>
