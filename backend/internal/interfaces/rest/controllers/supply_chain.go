@@ -4,6 +4,7 @@ import (
 	"strings"
 
 	authdomain "cloudpsi-backend/internal/domain/auth"
+	workflowdomain "cloudpsi-backend/internal/domain/workflow"
 	"cloudpsi-backend/internal/interfaces/rest/dto/responses"
 	ahpUC "cloudpsi-backend/internal/usecase/adhocpurchase"
 	orUC "cloudpsi-backend/internal/usecase/orderrequest"
@@ -434,6 +435,54 @@ func (c *Controllers) ListMyWorkflowTasks(ctx *gin.Context) {
 	responses.Success(ctx, gin.H{"items": items})
 }
 
+func (c *Controllers) GetWorkflowInstance(ctx *gin.Context) {
+	if c.workflowEngine == nil {
+		responses.InternalServerError(ctx, "INTERNAL_SERVER_ERROR", "服务器内部错误")
+		return
+	}
+	item, err := c.workflowEngine.GetInstanceByBiz(ctx, ctx.Param("bizType"), ctx.Param("bizID"), actorScopeFromGin(ctx))
+	if err != nil {
+		responses.InternalServerError(ctx, "INTERNAL_SERVER_ERROR", "服务器内部错误")
+		return
+	}
+	if item == nil {
+		responses.NotFound(ctx, "NOT_FOUND", "流程实例不存在")
+		return
+	}
+	responses.Success(ctx, buildWorkflowInstanceResponse(item))
+}
+
+func (c *Controllers) ListWorkflowInstanceTasks(ctx *gin.Context) {
+	if c.workflowEngine == nil {
+		responses.InternalServerError(ctx, "INTERNAL_SERVER_ERROR", "服务器内部错误")
+		return
+	}
+	items, err := c.workflowEngine.ListInstanceTasks(ctx, ctx.Param("bizType"), ctx.Param("bizID"), actorScopeFromGin(ctx))
+	if err != nil {
+		responses.InternalServerError(ctx, "INTERNAL_SERVER_ERROR", "服务器内部错误")
+		return
+	}
+	result := make([]responses.WorkflowTaskHistoryItemResponse, 0, len(items))
+	for _, item := range items {
+		result = append(result, responses.WorkflowTaskHistoryItemResponse{
+			ID:              item.ID,
+			InstanceID:      item.InstanceID,
+			Node:            item.Node,
+			NodeName:        item.NodeName,
+			AssigneeType:    item.AssigneeType,
+			AssigneeRef:     item.AssigneeRef,
+			CandidateUserID: item.CandidateUserID,
+			Status:          item.Status,
+			Action:          item.Action,
+			Comment:         item.Comment,
+			ActedBy:         item.ActedBy,
+			ActedAt:         item.ActedAt,
+			CreatedAt:       item.CreatedAt,
+		})
+	}
+	responses.Success(ctx, responses.WorkflowTaskHistoryListResponse{Items: result})
+}
+
 func (c *Controllers) ApproveWorkflowTask(ctx *gin.Context) {
 	if c.workflowEngine == nil {
 		responses.InternalServerError(ctx, "INTERNAL_SERVER_ERROR", "服务器内部错误")
@@ -468,4 +517,47 @@ func (c *Controllers) RejectWorkflowTask(ctx *gin.Context) {
 	}
 	c.publishLiveSync(scopeDashboard, scopeAudit, scopeInventory, scopePurchaseDocs)
 	responses.Success(ctx, gin.H{"ok": true})
+}
+
+func buildWorkflowInstanceResponse(item *workflowdomain.InstanceView) responses.WorkflowInstanceResponse {
+	nodes := make([]responses.WorkflowNodeSummaryResponse, 0, len(item.Definition.Nodes))
+	for _, node := range item.Definition.Nodes {
+		routes := make([]responses.WorkflowRouteDecisionResponse, 0, len(node.Routes))
+		for _, route := range node.Routes {
+			routes = append(routes, responses.WorkflowRouteDecisionResponse{
+				When: route.When,
+				To:   route.To,
+			})
+		}
+		nodes = append(nodes, responses.WorkflowNodeSummaryResponse{
+			ID:     node.ID,
+			Name:   node.Name,
+			Next:   node.Next,
+			Routes: routes,
+		})
+	}
+	return responses.WorkflowInstanceResponse{
+		ID:                item.ID,
+		DefinitionID:      item.DefinitionID,
+		DefinitionCode:    item.DefinitionCode,
+		DefinitionVersion: item.DefinitionVersion,
+		Definition: responses.WorkflowDefinitionSummaryResponse{
+			Code:      item.Definition.Code,
+			Version:   item.Definition.Version,
+			StartNode: item.Definition.StartNode,
+			Nodes:     nodes,
+		},
+		BizType:      item.Biz.Type,
+		BizID:        item.Biz.ID,
+		BizOrgNodeID: item.Biz.OrgNodeID,
+		CurrentNode: responses.WorkflowCurrentNodeResponse{
+			ID:   item.CurrentNode,
+			Name: item.CurrentNodeName,
+		},
+		Status:     item.Status,
+		Context:    item.ContextValues,
+		StartedBy:  item.StartedBy,
+		StartedAt:  item.StartedAt,
+		FinishedAt: item.FinishedAt,
+	}
 }

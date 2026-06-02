@@ -354,6 +354,154 @@ func TestWorkflowGetMyTasksRespectsScopeIsolation(t *testing.T) {
 	}
 }
 
+func TestWorkflowGetInstanceByBizRespectsScopeIsolation(t *testing.T) {
+	t.Parallel()
+
+	db := openWorkflowTestDB(t)
+	seedWorkflowFixtures(t, db)
+	service := NewService(
+		repo.NewWorkflowDefinitionRepository(db),
+		repo.NewWorkflowInstanceRepository(db),
+		repo.NewWorkflowTaskRepository(db),
+		repo.NewOrgNodeRepository(db),
+		repo.NewStoreRepository(db),
+		repo.NewUserStoreMembershipRepository(db),
+	).(*Service)
+
+	if _, err := service.Start(context.Background(), "order_request", workflowdomain.BizRef{
+		Type:      "order_request",
+		ID:        "doc_visible_a",
+		OrgNodeID: "org_store_a",
+	}, map[string]any{"total_amount_cents": 1000}, "clerk_a"); err != nil {
+		t.Fatalf("start workflow A: %v", err)
+	}
+	if _, err := service.Start(context.Background(), "order_request", workflowdomain.BizRef{
+		Type:      "order_request",
+		ID:        "doc_hidden_b",
+		OrgNodeID: "org_store_b",
+	}, map[string]any{"total_amount_cents": 1000}, "clerk_b"); err != nil {
+		t.Fatalf("start workflow B: %v", err)
+	}
+
+	resolver := sqliteinfra.NewScopeResolver(
+		repo.NewUserRepository(db),
+		repo.NewOrgNodeRepository(db),
+		repo.NewStoreRepository(db),
+		repo.NewUserStoreMembershipRepository(db),
+	)
+	scopeA, err := resolver.Resolve(context.Background(), "manager_a")
+	if err != nil {
+		t.Fatalf("resolve scope A: %v", err)
+	}
+
+	visible, err := service.GetInstanceByBiz(context.Background(), "order_request", "doc_visible_a", scopeA)
+	if err != nil {
+		t.Fatalf("get visible instance: %v", err)
+	}
+	if visible == nil || visible.Biz.ID != "doc_visible_a" || visible.CurrentNodeName != "店长初审" {
+		t.Fatalf("unexpected visible instance: %+v", visible)
+	}
+
+	hidden, err := service.GetInstanceByBiz(context.Background(), "order_request", "doc_hidden_b", scopeA)
+	if err != nil {
+		t.Fatalf("get hidden instance: %v", err)
+	}
+	if hidden != nil {
+		t.Fatalf("expected hidden instance to be invisible, got %+v", hidden)
+	}
+}
+
+func TestWorkflowListInstanceTasksIncludesSupersededAndScopesResults(t *testing.T) {
+	t.Parallel()
+
+	db := openWorkflowTestDB(t)
+	seedWorkflowFixtures(t, db)
+	service := NewService(
+		repo.NewWorkflowDefinitionRepository(db),
+		repo.NewWorkflowInstanceRepository(db),
+		repo.NewWorkflowTaskRepository(db),
+		repo.NewOrgNodeRepository(db),
+		repo.NewStoreRepository(db),
+		repo.NewUserStoreMembershipRepository(db),
+	).(*Service)
+
+	inst, err := service.Start(context.Background(), "order_request", workflowdomain.BizRef{
+		Type:      "order_request",
+		ID:        "doc_history_a",
+		OrgNodeID: "org_store_a",
+	}, map[string]any{"total_amount_cents": 500000}, "clerk_a")
+	if err != nil {
+		t.Fatalf("start workflow: %v", err)
+	}
+
+	taskRepo := repo.NewWorkflowTaskRepository(db)
+	firstTasks, err := taskRepo.ListByInstance(context.Background(), inst.ID)
+	if err != nil {
+		t.Fatalf("list first tasks: %v", err)
+	}
+	if err := service.Act(context.Background(), firstTasks[0].ID, "manager_a", workflowdomain.ActionApprove, "manager ok"); err != nil {
+		t.Fatalf("approve manager task: %v", err)
+	}
+
+	bizTasks, err := taskRepo.ListByInstance(context.Background(), inst.ID)
+	if err != nil {
+		t.Fatalf("list biz tasks: %v", err)
+	}
+	productTaskID := ""
+	for _, task := range bizTasks {
+		if task.Node == "biz_review" && task.CandidateUserID != nil && *task.CandidateUserID == "product" {
+			productTaskID = task.ID
+			break
+		}
+	}
+	if productTaskID == "" {
+		t.Fatalf("missing product task: %+v", bizTasks)
+	}
+	if err := service.Act(context.Background(), productTaskID, "product", workflowdomain.ActionApprove, "biz ok"); err != nil {
+		t.Fatalf("approve product task: %v", err)
+	}
+
+	resolver := sqliteinfra.NewScopeResolver(
+		repo.NewUserRepository(db),
+		repo.NewOrgNodeRepository(db),
+		repo.NewStoreRepository(db),
+		repo.NewUserStoreMembershipRepository(db),
+	)
+	scopeA, err := resolver.Resolve(context.Background(), "manager_a")
+	if err != nil {
+		t.Fatalf("resolve scope A: %v", err)
+	}
+	scopeB, err := resolver.Resolve(context.Background(), "manager_b")
+	if err != nil {
+		t.Fatalf("resolve scope B: %v", err)
+	}
+
+	items, err := service.ListInstanceTasks(context.Background(), "order_request", "doc_history_a", scopeA)
+	if err != nil {
+		t.Fatalf("list visible history: %v", err)
+	}
+	if len(items) < 4 {
+		t.Fatalf("expected full history, got %+v", items)
+	}
+	var sawSuperseded bool
+	for _, item := range items {
+		if item.Node == "biz_review" && item.CandidateUserID == "operations" && item.Status == "superseded" {
+			sawSuperseded = true
+		}
+	}
+	if !sawSuperseded {
+		t.Fatalf("expected superseded OR-join peer in history, got %+v", items)
+	}
+
+	hiddenItems, err := service.ListInstanceTasks(context.Background(), "order_request", "doc_history_a", scopeB)
+	if err != nil {
+		t.Fatalf("list hidden history: %v", err)
+	}
+	if len(hiddenItems) != 0 {
+		t.Fatalf("expected hidden history to be empty, got %+v", hiddenItems)
+	}
+}
+
 func TestOrderRequestRepositoryRespectsStoreScope(t *testing.T) {
 	t.Parallel()
 

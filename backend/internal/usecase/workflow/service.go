@@ -209,25 +209,14 @@ func (s *Service) GetMyTasks(ctx context.Context, userID string, actor *authdoma
 	if err != nil {
 		return nil, err
 	}
-	allowedNodes := make(map[string]struct{})
-	if actor != nil && actor.Mode != authdomain.ScopeModeGlobal {
-		for _, id := range actor.OrgNodeIDs {
-			allowedNodes[id] = struct{}{}
-		}
-	}
 	result := make([]workflowdomain.TaskView, 0, len(items))
 	for _, item := range items {
-		if len(allowedNodes) > 0 {
-			inst, err := s.instances.GetByID(ctx, item.InstanceID)
-			if err != nil {
-				return nil, err
-			}
-			if inst == nil {
-				continue
-			}
-			if _, ok := allowedNodes[inst.BizOrgNodeID]; !ok {
-				continue
-			}
+		inst, err := s.instances.GetByID(ctx, item.InstanceID)
+		if err != nil {
+			return nil, err
+		}
+		if inst == nil || !canAccessInstance(actor, inst.BizOrgNodeID) {
+			continue
 		}
 		result = append(result, workflowdomain.TaskView{
 			ID:              item.ID,
@@ -237,6 +226,76 @@ func (s *Service) GetMyTasks(ctx context.Context, userID string, actor *authdoma
 			AssigneeType:    item.AssigneeType,
 			AssigneeRef:     item.AssigneeRef,
 			CandidateUserID: stringValue(item.CandidateUserID),
+		})
+	}
+	return result, nil
+}
+
+func (s *Service) GetInstanceByBiz(ctx context.Context, bizType, bizID string, actor *authdomain.ActorScope) (*workflowdomain.InstanceView, error) {
+	instEntity, parsed, err := s.loadScopedInstance(ctx, bizType, bizID, actor)
+	if err != nil {
+		return nil, err
+	}
+	if instEntity == nil {
+		return nil, nil
+	}
+	currentNodeName := ""
+	if node, ok := findNode(parsed, instEntity.CurrentNode); ok {
+		currentNodeName = node.Name
+	}
+	return &workflowdomain.InstanceView{
+		ID:                instEntity.ID,
+		DefinitionID:      instEntity.DefinitionID,
+		DefinitionCode:    instEntity.DefinitionCode,
+		DefinitionVersion: instEntity.DefinitionVersion,
+		Definition:        parsed,
+		Biz: workflowdomain.BizRef{
+			Type:      instEntity.BizType,
+			ID:        instEntity.BizID,
+			OrgNodeID: instEntity.BizOrgNodeID,
+		},
+		CurrentNode:     instEntity.CurrentNode,
+		CurrentNodeName: currentNodeName,
+		Status:          instEntity.Status,
+		ContextValues:   map[string]any(instEntity.ContextJSON),
+		StartedBy:       instEntity.StartedBy,
+		StartedAt:       instEntity.StartedAt,
+		FinishedAt:      instEntity.FinishedAt,
+	}, nil
+}
+
+func (s *Service) ListInstanceTasks(ctx context.Context, bizType, bizID string, actor *authdomain.ActorScope) ([]workflowdomain.TaskHistoryItem, error) {
+	instEntity, parsed, err := s.loadScopedInstance(ctx, bizType, bizID, actor)
+	if err != nil {
+		return nil, err
+	}
+	if instEntity == nil {
+		return []workflowdomain.TaskHistoryItem{}, nil
+	}
+	items, err := s.tasks.ListByInstance(ctx, instEntity.ID)
+	if err != nil {
+		return nil, err
+	}
+	result := make([]workflowdomain.TaskHistoryItem, 0, len(items))
+	for _, item := range items {
+		nodeName := ""
+		if node, ok := findNode(parsed, item.Node); ok {
+			nodeName = node.Name
+		}
+		result = append(result, workflowdomain.TaskHistoryItem{
+			ID:              item.ID,
+			InstanceID:      item.InstanceID,
+			Node:            item.Node,
+			NodeName:        nodeName,
+			AssigneeType:    item.AssigneeType,
+			AssigneeRef:     item.AssigneeRef,
+			CandidateUserID: stringValue(item.CandidateUserID),
+			Status:          item.Status,
+			Action:          item.Action,
+			Comment:         item.Comment,
+			ActedBy:         item.ActedBy,
+			ActedAt:         item.ActedAt,
+			CreatedAt:       item.CreatedAt,
 		})
 	}
 	return result, nil
@@ -443,6 +502,37 @@ func parseDefinition(def *entities.WorkflowDefinition) (workflowdomain.Definitio
 		parsed.Version = def.Version
 	}
 	return parsed, nil
+}
+
+func (s *Service) loadScopedInstance(ctx context.Context, bizType, bizID string, actor *authdomain.ActorScope) (*entities.WorkflowInstance, workflowdomain.Definition, error) {
+	instEntity, err := s.instances.GetByBiz(ctx, strings.TrimSpace(bizType), strings.TrimSpace(bizID))
+	if err != nil {
+		return nil, workflowdomain.Definition{}, err
+	}
+	if instEntity == nil || !canAccessInstance(actor, instEntity.BizOrgNodeID) {
+		return nil, workflowdomain.Definition{}, nil
+	}
+	parsed, err := parseInstanceDefinition(instEntity)
+	if err != nil {
+		return nil, workflowdomain.Definition{}, err
+	}
+	return instEntity, parsed, nil
+}
+
+func canAccessInstance(actor *authdomain.ActorScope, bizOrgNodeID string) bool {
+	if actor == nil || actor.Mode == authdomain.ScopeModeGlobal {
+		return true
+	}
+	bizOrgNodeID = strings.TrimSpace(bizOrgNodeID)
+	if bizOrgNodeID == "" || len(actor.OrgNodeIDs) == 0 {
+		return false
+	}
+	for _, id := range actor.OrgNodeIDs {
+		if strings.TrimSpace(id) == bizOrgNodeID {
+			return true
+		}
+	}
+	return false
 }
 
 func parseInstanceDefinition(inst *entities.WorkflowInstance) (workflowdomain.Definition, error) {

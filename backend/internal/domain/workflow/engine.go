@@ -24,4 +24,6 @@ type Engine interface {
 	Act(ctx context.Context, taskID string, actor string, action Action, comment string) error
 	Cancel(ctx context.Context, instanceID string, actor string, reason string) error
 	GetMyTasks(ctx context.Context, userID string, actor *authdomain.ActorScope) ([]TaskView, error)
+	GetInstanceByBiz(ctx context.Context, bizType, bizID string, actor *authdomain.ActorScope) (*InstanceView, error)
+	ListInstanceTasks(ctx context.Context, bizType, bizID string, actor *authdomain.ActorScope) ([]TaskHistoryItem, error)
 }

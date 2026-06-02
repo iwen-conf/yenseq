@@ -1,5 +1,7 @@
 package workflow
 
+import "time"
+
 type Definition struct {
 	Code      string    `json:"code"`
 	Version   int       `json:"version"`
@@ -49,4 +51,36 @@ type TaskView struct {
 	AssigneeType    string
 	AssigneeRef     string
 	CandidateUserID string
+}
+
+type InstanceView struct {
+	ID                string
+	DefinitionID      string
+	DefinitionCode    string
+	DefinitionVersion int
+	Definition        Definition
+	Biz               BizRef
+	CurrentNode       string
+	CurrentNodeName   string
+	Status            string
+	ContextValues     map[string]any
+	StartedBy         string
+	StartedAt         time.Time
+	FinishedAt        *time.Time
+}
+
+type TaskHistoryItem struct {
+	ID              string
+	InstanceID      string
+	Node            string
+	NodeName        string
+	AssigneeType    string
+	AssigneeRef     string
+	CandidateUserID string
+	Status          string
+	Action          string
+	Comment         string
+	ActedBy         string
+	ActedAt         *time.Time
+	CreatedAt       time.Time
 }
