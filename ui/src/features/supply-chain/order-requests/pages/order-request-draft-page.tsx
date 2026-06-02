@@ -7,6 +7,7 @@ import { PageHeader } from '@/components/layout/page-header'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { BarcodeScanButton } from '@/components/shared/BarcodeScanButton'
 
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog'
@@ -120,11 +121,19 @@ export function OrderRequestDraftPage() {
               <div key={index} className="flex flex-col sm:flex-row gap-3 items-start sm:items-end border p-3 rounded-lg bg-muted/20">
                 <div className="space-y-1 flex-1 w-full">
                   <Label className="text-xs">商品 ID</Label>
-                  <Input 
-                    value={item.product_id} 
-                    onChange={(e) => handleItemChange(index, 'product_id', e.target.value)} 
-                    placeholder="product_id"
-                  />
+                  <div className="flex gap-2">
+                    <Input 
+                      value={item.product_id} 
+                      onChange={(e) => handleItemChange(index, 'product_id', e.target.value)} 
+                      placeholder="product_id"
+                      className="flex-1"
+                    />
+                    <BarcodeScanButton
+                      onScan={(code) => handleItemChange(index, 'product_id', code)}
+                      buttonLabel=""
+                      className="shrink-0"
+                    />
+                  </div>
                 </div>
                 <div className="space-y-1 w-full sm:w-32">
                   <Label className="text-xs">数量</Label>
