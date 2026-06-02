@@ -1,10 +1,10 @@
 # Current Task
 
-Task ID: task_01KSY1B9S5Z03RM2W3EYTRWMPR
+Task ID: task_01KT3263858KD1M6RA7E19ZJXV
 Title: Review submitted task
 Skill: code-review
 Delegated By: system
-Active Run: not started
+Active Run: run_01KT37FJ31GEZZ15C887ZKVCWV
 
 ## Background
 
@@ -26,5 +26,5 @@ Write result to:
 Then submit:
 
 ```bash
-aitask task submit task_01KSY1B9S5Z03RM2W3EYTRWMPR --from .aitask/result.md
+aitask task submit task_01KT3263858KD1M6RA7E19ZJXV --from .aitask/result.md
 ```
