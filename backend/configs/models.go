@@ -1,0 +1,221 @@
+package configs
+
+import (
+	"fmt"
+	"path/filepath"
+	"strings"
+	"time"
+
+	llmclient "cloudpsi-backend/internal/infrastructure/gateways/llm"
+)
+
+const (
+	defaultAddr                    = ":8115"
+	defaultSQLiteDSN               = "cloudpsi.db"
+	defaultJWTSecret               = "CloudPSI-Dev-Secret-ChangeMe-0123456789"
+	defaultUploadMaxBytes          = 200 << 20
+	defaultUploadOrphanTTL         = 24 * time.Hour
+	defaultFreightOverdueThreshold = 72 * time.Hour
+)
+
+var defaultOIDCScopes = []string{"openid", "profile", "email"}
+
+type Config struct {
+	Server   ServerConfig   `mapstructure:"server"`
+	Database DatabaseConfig `mapstructure:"database"`
+	JWT      JWTConfig      `mapstructure:"jwt"`
+	Upload   UploadConfig   `mapstructure:"upload"`
+	Backup   BackupConfig   `mapstructure:"backup"`
+	Freight  FreightConfig  `mapstructure:"freight"`
+	OIDC     OIDCConfig     `mapstructure:"oidc"`
+	AIQuery  AIQueryConfig  `mapstructure:"ai_query"`
+}
+
+type ServerConfig struct {
+	Addr string `mapstructure:"addr" toml:"addr"`
+}
+
+type DatabaseConfig struct {
+	SQLiteDSN         string        `mapstructure:"sqlite_dsn" toml:"sqlite_dsn"`
+	PostgresDSN       string        `mapstructure:"postgres_dsn" toml:"postgres_dsn"`
+	Host              string        `mapstructure:"host" toml:"host"`
+	Port              int           `mapstructure:"port" toml:"port"`
+	User              string        `mapstructure:"user" toml:"user"`
+	Password          string        `mapstructure:"password" toml:"password"`
+	Name              string        `mapstructure:"name" toml:"name"`
+	SSLMode           string        `mapstructure:"sslmode" toml:"sslmode"`
+	MaxConns          int           `mapstructure:"max_conns" toml:"max_conns"`
+	MinConns          int           `mapstructure:"min_conns" toml:"min_conns"`
+	MaxConnLifetime   time.Duration `mapstructure:"max_conn_lifetime" toml:"max_conn_lifetime"`
+	MaxConnIdleTime   time.Duration `mapstructure:"max_conn_idle_time" toml:"max_conn_idle_time"`
+	HealthCheckPeriod time.Duration `mapstructure:"health_check_period" toml:"health_check_period"`
+}
+
+type JWTConfig struct {
+	Secret string `mapstructure:"secret" toml:"secret"`
+}
+
+type UploadConfig struct {
+	Dir          string        `mapstructure:"dir"`
+	MaxSizeBytes int64         `mapstructure:"max_size_bytes"`
+	OrphanTTL    time.Duration `mapstructure:"orphan_ttl"`
+}
+
+type BackupConfig struct {
+	Dir string `mapstructure:"dir"`
+}
+
+type FreightConfig struct {
+	OverdueThreshold time.Duration `mapstructure:"overdue_threshold"`
+}
+
+type OIDCConfig struct {
+	FrontendBaseURL string   `mapstructure:"frontend_base_url"`
+	IssuerURL       string   `mapstructure:"issuer_url"`
+	ClientID        string   `mapstructure:"client_id"`
+	ClientSecret    string   `mapstructure:"client_secret"`
+	RedirectURL     string   `mapstructure:"redirect_url"`
+	Scopes          []string `mapstructure:"scopes"`
+}
+
+type AIQueryConfig struct {
+	Provider string `mapstructure:"llm_provider" toml:"llm_provider"`
+	Endpoint string `mapstructure:"llm_endpoint" toml:"llm_endpoint"`
+	Model    string `mapstructure:"llm_model" toml:"llm_model"`
+	APIKey   string `mapstructure:"llm_api_key" toml:"llm_api_key"`
+}
+
+func (c AIQueryConfig) LLMConfig() llmclient.Config {
+	return llmclient.Config{
+		Provider: strings.TrimSpace(c.Provider),
+		Endpoint: strings.TrimSpace(c.Endpoint),
+		Model:    strings.TrimSpace(c.Model),
+		APIKey:   strings.TrimSpace(c.APIKey),
+	}
+}
+
+func (c *Config) Validate() error {
+	c.Server.Addr = strings.TrimSpace(c.Server.Addr)
+	if c.Server.Addr == "" {
+		c.Server.Addr = defaultAddr
+	}
+
+	c.Database.SQLiteDSN = strings.TrimSpace(c.Database.SQLiteDSN)
+	if c.Database.SQLiteDSN == "" {
+		c.Database.SQLiteDSN = defaultSQLiteDSN
+	}
+	c.Database.PostgresDSN = strings.TrimSpace(c.Database.PostgresDSN)
+	c.Database.Host = strings.TrimSpace(c.Database.Host)
+	c.Database.User = strings.TrimSpace(c.Database.User)
+	c.Database.Password = strings.TrimSpace(c.Database.Password)
+	c.Database.Name = strings.TrimSpace(c.Database.Name)
+	c.Database.SSLMode = strings.TrimSpace(c.Database.SSLMode)
+	if c.Database.PostgresEnabled() {
+		if c.Database.Port <= 0 {
+			c.Database.Port = 5432
+		}
+		if c.Database.SSLMode == "" {
+			c.Database.SSLMode = "disable"
+		}
+		if c.Database.MaxConns <= 0 {
+			c.Database.MaxConns = 10
+		}
+		if c.Database.MinConns < 0 {
+			c.Database.MinConns = 0
+		}
+		if c.Database.MaxConnLifetime <= 0 {
+			c.Database.MaxConnLifetime = time.Hour
+		}
+		if c.Database.MaxConnIdleTime <= 0 {
+			c.Database.MaxConnIdleTime = 30 * time.Minute
+		}
+		if c.Database.HealthCheckPeriod <= 0 {
+			c.Database.HealthCheckPeriod = time.Minute
+		}
+		if c.Database.PostgresDSN == "" {
+			if c.Database.Host == "" || c.Database.User == "" || c.Database.Name == "" {
+				return fmt.Errorf("database postgres config requires host/user/name when postgres_dsn is empty")
+			}
+		}
+	}
+
+	c.JWT.Secret = strings.TrimSpace(c.JWT.Secret)
+	if c.JWT.Secret == "" {
+		c.JWT.Secret = defaultJWTSecret
+	}
+
+	c.Upload.Dir = resolveUploadDir(c.Upload.Dir, c.Database.SQLiteDSN)
+	if c.Upload.MaxSizeBytes <= 0 {
+		c.Upload.MaxSizeBytes = defaultUploadMaxBytes
+	}
+	if c.Upload.OrphanTTL <= 0 {
+		c.Upload.OrphanTTL = defaultUploadOrphanTTL
+	}
+
+	c.Backup.Dir = resolveBackupDir(c.Backup.Dir, c.Database.SQLiteDSN)
+
+	if c.Freight.OverdueThreshold <= 0 {
+		c.Freight.OverdueThreshold = defaultFreightOverdueThreshold
+	}
+
+	c.OIDC.FrontendBaseURL = strings.TrimRight(strings.TrimSpace(c.OIDC.FrontendBaseURL), "/")
+	c.OIDC.IssuerURL = strings.TrimSpace(c.OIDC.IssuerURL)
+	c.OIDC.ClientID = strings.TrimSpace(c.OIDC.ClientID)
+	c.OIDC.ClientSecret = strings.TrimSpace(c.OIDC.ClientSecret)
+	c.OIDC.RedirectURL = strings.TrimSpace(c.OIDC.RedirectURL)
+	c.OIDC.Scopes = normalizeScopes(c.OIDC.Scopes)
+
+	c.AIQuery = AIQueryConfig(c.AIQuery.LLMConfig())
+	return nil
+}
+
+func (c DatabaseConfig) PostgresEnabled() bool {
+	if strings.TrimSpace(c.PostgresDSN) != "" {
+		return true
+	}
+	return strings.TrimSpace(c.Host) != "" ||
+		strings.TrimSpace(c.User) != "" ||
+		strings.TrimSpace(c.Name) != ""
+}
+
+func normalizeScopes(scopes []string) []string {
+	parts := make([]string, 0, len(scopes))
+	for _, scope := range scopes {
+		scope = strings.TrimSpace(scope)
+		if scope != "" {
+			parts = append(parts, scope)
+		}
+	}
+	if len(parts) == 0 {
+		return append([]string(nil), defaultOIDCScopes...)
+	}
+	return parts
+}
+
+func splitAndTrim(raw string) []string {
+	return normalizeScopes(strings.Split(raw, ","))
+}
+
+func resolveUploadDir(raw, dbPath string) string {
+	raw = strings.TrimSpace(raw)
+	if raw != "" {
+		return raw
+	}
+	baseDir := filepath.Dir(strings.TrimSpace(dbPath))
+	if baseDir == "" || baseDir == "." {
+		baseDir = "."
+	}
+	return filepath.Join(baseDir, "cloudpsi-uploads")
+}
+
+func resolveBackupDir(raw, dbPath string) string {
+	raw = strings.TrimSpace(raw)
+	if raw != "" {
+		return raw
+	}
+	baseDir := filepath.Dir(strings.TrimSpace(dbPath))
+	if baseDir == "" || baseDir == "." {
+		baseDir = "."
+	}
+	return filepath.Join(baseDir, "cloudpsi-backups")
+}

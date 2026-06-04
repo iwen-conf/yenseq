@@ -11,6 +11,7 @@ type StockAdjust struct {
 	Reason        string    `gorm:"size:255" json:"reason"`
 	OccurredAt    time.Time `gorm:"index" json:"occurred_at"`
 	Remark        string    `gorm:"size:1024" json:"remark"`
+	EvidenceAttachments StringList `gorm:"type:text" json:"evidence_attachments,omitempty"`
 	CreatedBy     string    `gorm:"size:64;index" json:"created_by"`
 	CreatedAt     time.Time `json:"created_at"`
 	SubmittedBy   string    `gorm:"size:64;index" json:"submitted_by"`

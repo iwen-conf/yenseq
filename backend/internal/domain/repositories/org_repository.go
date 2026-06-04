@@ -6,7 +6,7 @@ import (
 	"cloudpsi-backend/internal/domain/entities"
 )
 
-type OrgNodeRepository interface {
+type OrgNode interface {
 	Create(ctx context.Context, node *entities.OrgNode) error
 	GetByID(ctx context.Context, id string) (*entities.OrgNode, error)
 	GetByCode(ctx context.Context, code string) (*entities.OrgNode, error)
@@ -14,7 +14,7 @@ type OrgNodeRepository interface {
 	ListSubtree(ctx context.Context, path string) ([]entities.OrgNode, error)
 }
 
-type StoreRepository interface {
+type Store interface {
 	Create(ctx context.Context, store *entities.Store) error
 	GetByID(ctx context.Context, id string) (*entities.Store, error)
 	GetByOrgNodeID(ctx context.Context, orgNodeID string) (*entities.Store, error)
@@ -22,7 +22,7 @@ type StoreRepository interface {
 	List(ctx context.Context) ([]entities.Store, error)
 }
 
-type UserStoreMembershipRepository interface {
+type UserStoreMembership interface {
 	Create(ctx context.Context, membership *entities.UserStoreMembership) error
 	ListByUserID(ctx context.Context, userID string) ([]entities.UserStoreMembership, error)
 	ListByOrgNodeID(ctx context.Context, orgNodeID string) ([]entities.UserStoreMembership, error)

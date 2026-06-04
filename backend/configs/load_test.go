@@ -1,0 +1,200 @@
+package configs
+
+import (
+	"flag"
+	"os"
+	"path/filepath"
+	"testing"
+	"time"
+)
+
+func TestLoadWithPrecedence(t *testing.T) {
+	t.Parallel()
+
+	configPath := writeConfigFile(t, `
+[server]
+addr = ":7001"
+
+[database]
+sqlite_dsn = "file-db.sqlite3"
+
+[jwt]
+secret = "file-secret"
+
+[ai_query]
+llm_provider = "file-provider"
+llm_endpoint = "https://file.example.com"
+llm_model = "file-model"
+llm_api_key = "file-key"
+`)
+
+	t.Run("flag_over_env_over_file", func(t *testing.T) {
+		cfg := mustLoadForTest(t, []string{
+			"-addr=:9001",
+			"-db=flag-db.sqlite3",
+			"-jwt-secret=flag-secret",
+			"-ai-query-llm-endpoint=https://flag.example.com",
+		}, map[string]string{
+			envAddr:            ":8001",
+			envSQLiteDSN:       "env-db.sqlite3",
+			envJWTSecret:       "env-secret",
+			envAIQueryEndpoint: "https://env.example.com",
+		}, configPath)
+
+		if cfg.Server.Addr != ":9001" {
+			t.Fatalf("expected flag addr, got %q", cfg.Server.Addr)
+		}
+		if cfg.Database.SQLiteDSN != "flag-db.sqlite3" {
+			t.Fatalf("expected flag db, got %q", cfg.Database.SQLiteDSN)
+		}
+		if cfg.JWT.Secret != "flag-secret" {
+			t.Fatalf("expected flag jwt, got %q", cfg.JWT.Secret)
+		}
+		if cfg.AIQuery.Endpoint != "https://flag.example.com" {
+			t.Fatalf("expected flag ai endpoint, got %q", cfg.AIQuery.Endpoint)
+		}
+	})
+
+	t.Run("env_over_file", func(t *testing.T) {
+		cfg := mustLoadForTest(t, nil, map[string]string{
+			envAddr:      ":8002",
+			envSQLiteDSN: "env-db-2.sqlite3",
+			envJWTSecret: "env-secret-2",
+		}, configPath)
+
+		if cfg.Server.Addr != ":8002" {
+			t.Fatalf("expected env addr, got %q", cfg.Server.Addr)
+		}
+		if cfg.Database.SQLiteDSN != "env-db-2.sqlite3" {
+			t.Fatalf("expected env db, got %q", cfg.Database.SQLiteDSN)
+		}
+		if cfg.JWT.Secret != "env-secret-2" {
+			t.Fatalf("expected env jwt, got %q", cfg.JWT.Secret)
+		}
+	})
+
+	t.Run("file_over_default_and_fallbacks", func(t *testing.T) {
+		cfg := mustLoadForTest(t, nil, map[string]string{
+			"LAZYCAT_AUTH_OIDC_CLIENT_ID": "lazycat-client",
+		}, configPath)
+
+		if cfg.Server.Addr != ":7001" {
+			t.Fatalf("expected file addr, got %q", cfg.Server.Addr)
+		}
+		if cfg.Database.SQLiteDSN != "file-db.sqlite3" {
+			t.Fatalf("expected file db, got %q", cfg.Database.SQLiteDSN)
+		}
+		if cfg.JWT.Secret != "file-secret" {
+			t.Fatalf("expected file jwt, got %q", cfg.JWT.Secret)
+		}
+		if cfg.Upload.Dir != filepath.Join(".", "cloudpsi-uploads") && cfg.Upload.Dir != "cloudpsi-uploads" {
+			t.Fatalf("unexpected derived upload dir: %q", cfg.Upload.Dir)
+		}
+		if cfg.Upload.MaxSizeBytes != defaultUploadMaxBytes {
+			t.Fatalf("expected default upload max size, got %d", cfg.Upload.MaxSizeBytes)
+		}
+		if cfg.Upload.OrphanTTL != defaultUploadOrphanTTL {
+			t.Fatalf("expected default upload orphan ttl, got %s", cfg.Upload.OrphanTTL)
+		}
+		if cfg.Freight.OverdueThreshold != defaultFreightOverdueThreshold {
+			t.Fatalf("expected default freight threshold, got %s", cfg.Freight.OverdueThreshold)
+		}
+		if cfg.OIDC.ClientID != "lazycat-client" {
+			t.Fatalf("expected lazycat fallback client id, got %q", cfg.OIDC.ClientID)
+		}
+		if len(cfg.OIDC.Scopes) != 3 || cfg.OIDC.Scopes[0] != "openid" {
+			t.Fatalf("unexpected default scopes: %#v", cfg.OIDC.Scopes)
+		}
+	})
+}
+
+func TestLoadWithDurationAndEnvFields(t *testing.T) {
+	t.Parallel()
+
+	cfg := mustLoadForTest(t, nil, map[string]string{
+		envUploadDir:               "/tmp/cloudpsi",
+		envUploadMaxBytes:          "4096",
+		envUploadOrphanTTL:         "2h",
+		envFreightOverdueThreshold: "48h",
+		"FRONTEND_BASE_URL":        "https://app.example.com/",
+		"OIDC_SCOPES":              "openid,profile,custom",
+	}, "")
+
+	if cfg.Upload.Dir != "/tmp/cloudpsi" {
+		t.Fatalf("expected upload dir from env, got %q", cfg.Upload.Dir)
+	}
+	if cfg.Upload.MaxSizeBytes != 4096 {
+		t.Fatalf("expected upload max bytes from env, got %d", cfg.Upload.MaxSizeBytes)
+	}
+	if cfg.Upload.OrphanTTL != 2*time.Hour {
+		t.Fatalf("expected upload orphan ttl from env, got %s", cfg.Upload.OrphanTTL)
+	}
+	if cfg.Freight.OverdueThreshold != 48*time.Hour {
+		t.Fatalf("expected freight threshold from env, got %s", cfg.Freight.OverdueThreshold)
+	}
+	if cfg.OIDC.FrontendBaseURL != "https://app.example.com" {
+		t.Fatalf("expected trimmed frontend base url, got %q", cfg.OIDC.FrontendBaseURL)
+	}
+	if len(cfg.OIDC.Scopes) != 3 || cfg.OIDC.Scopes[2] != "custom" {
+		t.Fatalf("unexpected scopes: %#v", cfg.OIDC.Scopes)
+	}
+}
+
+func TestLoadWithPostgresEnv(t *testing.T) {
+	t.Parallel()
+
+	cfg := mustLoadForTest(t, nil, map[string]string{
+		envPostgresDSN:         "postgres://user:pass@localhost:5432/cloudpsi?sslmode=disable",
+		envDBMaxConns:          "12",
+		envDBMinConns:          "2",
+		envDBMaxConnLifetime:   "2h",
+		envDBMaxConnIdleTime:   "15m",
+		envDBHealthCheckPeriod: "45s",
+	}, "")
+
+	if !cfg.Database.PostgresEnabled() {
+		t.Fatalf("expected postgres to be enabled")
+	}
+	if cfg.Database.PostgresDSN == "" {
+		t.Fatalf("expected postgres dsn to be loaded")
+	}
+	if cfg.Database.MaxConns != 12 {
+		t.Fatalf("expected max conns 12, got %d", cfg.Database.MaxConns)
+	}
+	if cfg.Database.MinConns != 2 {
+		t.Fatalf("expected min conns 2, got %d", cfg.Database.MinConns)
+	}
+	if cfg.Database.MaxConnLifetime != 2*time.Hour {
+		t.Fatalf("expected max conn lifetime 2h, got %s", cfg.Database.MaxConnLifetime)
+	}
+	if cfg.Database.MaxConnIdleTime != 15*time.Minute {
+		t.Fatalf("expected max conn idle 15m, got %s", cfg.Database.MaxConnIdleTime)
+	}
+	if cfg.Database.HealthCheckPeriod != 45*time.Second {
+		t.Fatalf("expected health check 45s, got %s", cfg.Database.HealthCheckPeriod)
+	}
+}
+
+func mustLoadForTest(t *testing.T, args []string, env map[string]string, configPath string) *Config {
+	t.Helper()
+
+	fs := flag.NewFlagSet("test", flag.ContinueOnError)
+	cfg, err := loadWith(fs, args, func(key string) (string, bool) {
+		value, ok := env[key]
+		return value, ok
+	}, configPath)
+	if err != nil {
+		t.Fatalf("load config: %v", err)
+	}
+	return cfg
+}
+
+func writeConfigFile(t *testing.T, content string) string {
+	t.Helper()
+
+	path := filepath.Join(t.TempDir(), "config.toml")
+	if err := os.WriteFile(path, []byte(content), 0o644); err != nil {
+		t.Fatalf("write config file: %v", err)
+	}
+	return path
+}

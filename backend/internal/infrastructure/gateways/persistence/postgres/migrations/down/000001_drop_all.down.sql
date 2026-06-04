@@ -1,0 +1,15 @@
+DROP TABLE IF EXISTS asset_scraps;
+DROP TABLE IF EXISTS asset_repairs;
+DROP TABLE IF EXISTS asset_claims;
+DROP TABLE IF EXISTS asset_events;
+DROP TABLE IF EXISTS assets;
+DROP TABLE IF EXISTS user_store_memberships;
+DROP TABLE IF EXISTS stores;
+DROP TABLE IF EXISTS org_nodes;
+DROP TABLE IF EXISTS asset_categories;
+DROP TABLE IF EXISTS customers;
+DROP TABLE IF EXISTS suppliers;
+DROP TABLE IF EXISTS products;
+DROP TABLE IF EXISTS product_categories;
+DROP TABLE IF EXISTS warehouses;
+DROP TABLE IF EXISTS users;

@@ -20,6 +20,7 @@ type Shipment struct {
 	ShippedAt   *time.Time `json:"shipped_at,omitempty"`
 	ReceivedBy  string     `gorm:"size:64" json:"received_by"`
 	ReceivedAt  *time.Time `json:"received_at,omitempty"`
+	ReceiptAttachments StringList `gorm:"type:text" json:"receipt_attachments,omitempty"`
 	CreatedBy   string     `gorm:"size:64;index" json:"created_by"`
 	CreatedAt   time.Time  `json:"created_at"`
 	UpdatedAt   time.Time  `json:"updated_at"`

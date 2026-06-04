@@ -11,6 +11,7 @@ type StoreTransfer struct {
 	Status           string              `gorm:"size:32;index" json:"status"`
 	TotalAmountCents int64               `json:"total_amount_cents"`
 	Remark           string              `gorm:"size:1024" json:"remark"`
+	EvidenceAttachments StringList        `gorm:"type:text" json:"evidence_attachments,omitempty"`
 	CreatedBy        string              `gorm:"size:36;index" json:"created_by"`
 	CreatedAt        time.Time           `json:"created_at"`
 	UpdatedAt        time.Time           `json:"updated_at"`

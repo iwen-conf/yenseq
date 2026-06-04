@@ -104,12 +104,17 @@ type AdminConsolePermissionProfile struct {
 }
 
 type AdminConsolePermissionMatrix struct {
-	Owner          AdminConsolePermissionProfile `json:"owner"`
-	Admin          AdminConsolePermissionProfile `json:"admin"`
-	Buyer          AdminConsolePermissionProfile `json:"buyer"`
-	Seller         AdminConsolePermissionProfile `json:"seller"`
-	WarehouseClerk AdminConsolePermissionProfile `json:"warehouse_clerk"`
-	Auditor        AdminConsolePermissionProfile `json:"auditor"`
+	Owner           AdminConsolePermissionProfile `json:"owner"`
+	Admin           AdminConsolePermissionProfile `json:"admin"`
+	Buyer           AdminConsolePermissionProfile `json:"buyer"`
+	Seller          AdminConsolePermissionProfile `json:"seller"`
+	WarehouseClerk  AdminConsolePermissionProfile `json:"warehouse_clerk"`
+	Auditor         AdminConsolePermissionProfile `json:"auditor"`
+	ProductLead     AdminConsolePermissionProfile `json:"product_lead"`
+	OperationsLead  AdminConsolePermissionProfile `json:"operations_lead"`
+	SupplyChainLead AdminConsolePermissionProfile `json:"supply_chain_lead"`
+	StoreManager    AdminConsolePermissionProfile `json:"store_manager"`
+	StoreClerk      AdminConsolePermissionProfile `json:"store_clerk"`
 }
 
 type AdminConsoleAlertPolicy struct {
@@ -255,6 +260,70 @@ func DefaultAdminConsoleSettings() AdminConsoleSettings {
 				ExportReports:  true,
 				ViewSettlement: true,
 				ViewAudit:      true,
+			},
+			ProductLead: AdminConsolePermissionProfile{
+				ReviewDocuments: true,
+				ExportReports:   true,
+			},
+			OperationsLead: AdminConsolePermissionProfile{
+				ReviewDocuments: true,
+				ExportReports:   true,
+			},
+			SupplyChainLead: AdminConsolePermissionProfile{
+				ReviewDocuments:          true,
+				CreateDocuments:          true,
+				SubmitDocuments:          true,
+				CreatePurchaseDocuments:  true,
+				SubmitPurchaseDocuments:  true,
+				CreateInventoryDocuments: true,
+				SubmitInventoryDocuments: true,
+				CreatePurchaseInbound:    true,
+				SubmitPurchaseInbound:    true,
+				CreatePurchaseReturn:     true,
+				SubmitPurchaseReturn:     true,
+				CreateStockCount:         true,
+				SubmitStockCount:         true,
+				CreateStockAdjust:        true,
+				SubmitStockAdjust:        true,
+				EditPurchasePrice:        true,
+				ReviewPurchaseInbound:    true,
+				CancelPurchaseInbound:    true,
+				ReviewPurchaseReturn:     true,
+				CancelPurchaseReturn:     true,
+				ReviewStockCount:         true,
+				CancelStockCount:         true,
+				ReviewStockAdjust:        true,
+				CancelStockAdjust:        true,
+				ManageMasterData:         true,
+				ExportReports:            true,
+				ViewSettlement:           true,
+				ManageSettlement:         true,
+			},
+			StoreManager: AdminConsolePermissionProfile{
+				CreateDocuments:          true,
+				SubmitDocuments:          true,
+				CreateInventoryDocuments: true,
+				SubmitInventoryDocuments: true,
+				CreateStockCount:         true,
+				SubmitStockCount:         true,
+				CreateStockAdjust:        true,
+				SubmitStockAdjust:        true,
+				ReviewStockCount:         true,
+				CancelStockCount:         true,
+				ReviewStockAdjust:        true,
+				CancelStockAdjust:        true,
+				ExportReports:            true,
+				ViewSettlement:           true,
+			},
+			StoreClerk: AdminConsolePermissionProfile{
+				CreateDocuments:          true,
+				SubmitDocuments:          true,
+				CreateInventoryDocuments: true,
+				SubmitInventoryDocuments: true,
+				CreateStockCount:         true,
+				SubmitStockCount:         true,
+				CreateStockAdjust:        true,
+				SubmitStockAdjust:        true,
 			},
 		},
 		Alerts: AdminConsoleAlertPolicy{
@@ -453,6 +522,16 @@ func profileByRole(matrix AdminConsolePermissionMatrix, role string) AdminConsol
 		return matrix.WarehouseClerk
 	case "auditor":
 		return matrix.Auditor
+	case "product_lead":
+		return matrix.ProductLead
+	case "operations_lead":
+		return matrix.OperationsLead
+	case "supply_chain_lead":
+		return matrix.SupplyChainLead
+	case "store_manager":
+		return matrix.StoreManager
+	case "store_clerk":
+		return matrix.StoreClerk
 	default:
 		return AdminConsolePermissionProfile{}
 	}
@@ -719,6 +798,11 @@ func mergeAdminConsoleSettings(defaults, current AdminConsoleSettings, raw map[s
 	mergeProfile("seller", &current.Permissions.Seller, defaults.Permissions.Seller)
 	mergeProfile("warehouse_clerk", &current.Permissions.WarehouseClerk, defaults.Permissions.WarehouseClerk)
 	mergeProfile("auditor", &current.Permissions.Auditor, defaults.Permissions.Auditor)
+	mergeProfile("product_lead", &current.Permissions.ProductLead, defaults.Permissions.ProductLead)
+	mergeProfile("operations_lead", &current.Permissions.OperationsLead, defaults.Permissions.OperationsLead)
+	mergeProfile("supply_chain_lead", &current.Permissions.SupplyChainLead, defaults.Permissions.SupplyChainLead)
+	mergeProfile("store_manager", &current.Permissions.StoreManager, defaults.Permissions.StoreManager)
+	mergeProfile("store_clerk", &current.Permissions.StoreClerk, defaults.Permissions.StoreClerk)
 	if !hasNestedKey(raw, "alerts", "low_stock_enabled") {
 		current.Alerts.LowStockEnabled = defaults.Alerts.LowStockEnabled
 	}

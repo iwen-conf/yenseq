@@ -15,18 +15,3 @@ type Contract interface {
 	HandleWorkflowApproved(ctx context.Context, documentID, actorID string) error
 	HandleWorkflowRejected(ctx context.Context, documentID, actorID string) error
 }
-
-type CreateParams struct {
-	StoreID   string
-	Reason    string
-	Remark    string
-	CreatedBy string
-	Items     []ItemParam
-}
-
-type ItemParam struct {
-	ProductID      string
-	Quantity       float64
-	UnitPriceCents *int64
-	Remark         string
-}

@@ -7,7 +7,7 @@ import (
 
 	authdomain "cloudpsi-backend/internal/domain/auth"
 	"cloudpsi-backend/internal/domain/entities"
-	repo "cloudpsi-backend/internal/infrastructure/persistence/sqlite/repository"
+	repo "cloudpsi-backend/internal/infrastructure/gateways/persistence/sqlite/repository"
 	orUC "cloudpsi-backend/internal/usecase/orderrequest"
 	piUC "cloudpsi-backend/internal/usecase/purchaseinbound"
 	shipUC "cloudpsi-backend/internal/usecase/shipment"
@@ -179,8 +179,15 @@ func TestShipAndReceiveGuardsScopeAndSplitsMovements(t *testing.T) {
 	if _, err := shipmentSvc.Receive(ctx, foreignStore, shipments[0].ID, supplychaintest.UserManagerA); err == nil || err.Error() != "FORBIDDEN" {
 		t.Fatalf("receive by wrong store actor: want FORBIDDEN, got %v", err)
 	}
-	if _, err := shipmentSvc.Receive(ctx, targetStore, shipments[0].ID, supplychaintest.UserManagerB); err != nil {
+	receiptURL := "/api/v1/settlements/attachments/voucher-receipt.pdf?name=receipt.pdf"
+	received, err := shipmentSvc.Receive(ctx, targetStore, shipments[0].ID, supplychaintest.UserManagerB, shipUC.ReceiveParams{
+		ReceiptAttachments: []string{" " + receiptURL + " ", receiptURL},
+	})
+	if err != nil {
 		t.Fatalf("receive: %v", err)
+	}
+	if len(received.ReceiptAttachments) != 1 || received.ReceiptAttachments[0] != receiptURL {
+		t.Fatalf("unexpected receipt attachments: %+v", received.ReceiptAttachments)
 	}
 	if _, err := shipmentSvc.Receive(ctx, targetStore, shipments[0].ID, supplychaintest.UserManagerB); err == nil || err.Error() != "INVALID_STATUS" {
 		t.Fatalf("repeat receive: want INVALID_STATUS, got %v", err)

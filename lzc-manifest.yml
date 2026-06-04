@@ -27,6 +27,18 @@ application:
     - OIDC_ISSUER_URL=${LAZYCAT_AUTH_OIDC_ISSUER_URI}
     - OIDC_CLIENT_ID=${LAZYCAT_AUTH_OIDC_CLIENT_ID}
     - OIDC_CLIENT_SECRET=${LAZYCAT_AUTH_OIDC_CLIENT_SECRET}
+    - POSTGRES_DSN=${POSTGRES_DSN}
+    - DB_HOST=${DB_HOST}
+    - DB_PORT=${DB_PORT}
+    - DB_USER=${DB_USER}
+    - DB_PASSWORD=${DB_PASSWORD}
+    - DB_NAME=${DB_NAME}
+    - DB_SSLMODE=${DB_SSLMODE}
+    - DB_MAX_CONNS=${DB_MAX_CONNS}
+    - DB_MIN_CONNS=${DB_MIN_CONNS}
+    - DB_MAX_CONN_LIFETIME=${DB_MAX_CONN_LIFETIME}
+    - DB_MAX_CONN_IDLE_TIME=${DB_MAX_CONN_IDLE_TIME}
+    - DB_HEALTH_CHECK_PERIOD=${DB_HEALTH_CHECK_PERIOD}
   routes:
     - /=file:///lzcapp/pkg/content/web
     - /api/=exec://8115,/lzcapp/pkg/content/backend --db /lzcapp/var/backend.db

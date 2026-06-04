@@ -7,7 +7,7 @@ import (
 	"cloudpsi-backend/internal/domain/entities"
 )
 
-type AssetCategoryRepository interface {
+type AssetCategory interface {
 	List(ctx context.Context) ([]entities.AssetCategory, error)
 	GetByID(ctx context.Context, id string) (*entities.AssetCategory, error)
 	GetByParentAndCode(ctx context.Context, parentID *string, code string) (*entities.AssetCategory, error)
@@ -18,7 +18,7 @@ type AssetCategoryRepository interface {
 	Update(ctx context.Context, category *entities.AssetCategory) error
 }
 
-type AssetRepository interface {
+type Asset interface {
 	Create(ctx context.Context, asset *entities.Asset) error
 	Update(ctx context.Context, asset *entities.Asset) error
 	GetByID(ctx context.Context, actor *authdomain.ActorScope, id string) (*entities.Asset, error)
@@ -26,26 +26,26 @@ type AssetRepository interface {
 	List(ctx context.Context, actor *authdomain.ActorScope, status string, limit int) ([]entities.Asset, error)
 }
 
-type AssetEventRepository interface {
+type AssetEvent interface {
 	Create(ctx context.Context, event *entities.AssetEvent) error
 	ListByAssetID(ctx context.Context, actor *authdomain.ActorScope, assetID string) ([]entities.AssetEvent, error)
 }
 
-type AssetClaimRepository interface {
+type AssetClaim interface {
 	Create(ctx context.Context, claim *entities.AssetClaim) error
 	Update(ctx context.Context, claim *entities.AssetClaim) error
 	GetByID(ctx context.Context, actor *authdomain.ActorScope, id string) (*entities.AssetClaim, error)
 	List(ctx context.Context, actor *authdomain.ActorScope, status string, limit int) ([]entities.AssetClaim, error)
 }
 
-type AssetRepairRepository interface {
+type AssetRepair interface {
 	Create(ctx context.Context, repair *entities.AssetRepair) error
 	Update(ctx context.Context, repair *entities.AssetRepair) error
 	GetByID(ctx context.Context, actor *authdomain.ActorScope, id string) (*entities.AssetRepair, error)
 	List(ctx context.Context, actor *authdomain.ActorScope, status string, limit int) ([]entities.AssetRepair, error)
 }
 
-type AssetScrapRepository interface {
+type AssetScrap interface {
 	Create(ctx context.Context, scrap *entities.AssetScrap) error
 	Update(ctx context.Context, scrap *entities.AssetScrap) error
 	GetByID(ctx context.Context, actor *authdomain.ActorScope, id string) (*entities.AssetScrap, error)

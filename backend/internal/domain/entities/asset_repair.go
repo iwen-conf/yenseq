@@ -12,6 +12,7 @@ type AssetRepair struct {
 	Vendor             string    `gorm:"size:256" json:"vendor"`
 	EstimatedCostCents int64     `json:"estimated_cost_cents"`
 	ActualCostCents    int64     `json:"actual_cost_cents"`
+	EvidenceAttachments StringList `gorm:"type:text" json:"evidence_attachments,omitempty"`
 	Status             string    `gorm:"size:32;index" json:"status"`
 	PriorAssetStatus   string    `gorm:"size:32" json:"prior_asset_status"`
 	CreatedAt          time.Time `json:"created_at"`

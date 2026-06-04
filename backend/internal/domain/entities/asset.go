@@ -17,6 +17,7 @@ type Asset struct {
 	WarrantyUntil     *time.Time `gorm:"type:date" json:"warranty_until,omitempty"`
 	SpecJSON          JSONValue `gorm:"type:jsonb" json:"spec_json"`
 	Remark            string    `gorm:"size:1024" json:"remark"`
+	PhotoAttachments  StringList `gorm:"type:text" json:"photo_attachments,omitempty"`
 	CreatedAt         time.Time `json:"created_at"`
 	UpdatedAt         time.Time `json:"updated_at"`
 }

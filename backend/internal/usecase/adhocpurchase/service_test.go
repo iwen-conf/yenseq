@@ -9,7 +9,7 @@ import (
 
 	authdomain "cloudpsi-backend/internal/domain/auth"
 	"cloudpsi-backend/internal/domain/entities"
-	repo "cloudpsi-backend/internal/infrastructure/persistence/sqlite/repository"
+	repo "cloudpsi-backend/internal/infrastructure/gateways/persistence/sqlite/repository"
 	piUC "cloudpsi-backend/internal/usecase/purchaseinbound"
 	"cloudpsi-backend/internal/usecase/supplychaintest"
 	"cloudpsi-backend/internal/usecase/workflow"
@@ -43,6 +43,7 @@ func TestAdHocPurchaseCreateRequiresReason(t *testing.T) {
 	svc, ctx := newServiceWithWorkflow(t, nil)
 	actor := &authdomain.ActorScope{
 		UserID:   supplychaintest.UserManagerA,
+		BaseRole: "store_manager",
 		Mode:     authdomain.ScopeModeOrg,
 		StoreIDs: []string{supplychaintest.StoreAID},
 	}
@@ -61,6 +62,7 @@ func TestAdHocPurchaseCreateRejectsInvalidKind(t *testing.T) {
 	svc, ctx := newServiceWithWorkflow(t, nil)
 	actor := &authdomain.ActorScope{
 		UserID:   supplychaintest.UserManagerA,
+		BaseRole: "store_manager",
 		Mode:     authdomain.ScopeModeOrg,
 		StoreIDs: []string{supplychaintest.StoreAID},
 	}
@@ -79,6 +81,7 @@ func TestAdHocPurchaseCreateHappyPath(t *testing.T) {
 	svc, ctx := newServiceWithWorkflow(t, nil)
 	actor := &authdomain.ActorScope{
 		UserID:   supplychaintest.UserManagerA,
+		BaseRole: "store_manager",
 		Mode:     authdomain.ScopeModeOrg,
 		StoreIDs: []string{supplychaintest.StoreAID},
 	}
@@ -102,6 +105,78 @@ func TestAdHocPurchaseCreateHappyPath(t *testing.T) {
 	}
 	if !strings.HasPrefix(doc.No, "AP-") {
 		t.Fatalf("doc no should start with AP-, got %q", doc.No)
+	}
+}
+
+func TestAdHocPurchaseCreateResolvesProductCodeAndPersistsEvidence(t *testing.T) {
+	svc, ctx := newServiceWithWorkflow(t, nil)
+	actor := &authdomain.ActorScope{
+		UserID:   supplychaintest.UserManagerA,
+		BaseRole: "store_manager",
+		Mode:     authdomain.ScopeModeOrg,
+		StoreIDs: []string{supplychaintest.StoreAID},
+	}
+	attachmentURL := "/api/v1/settlements/attachments/voucher-ad-hoc-purchase.pdf?name=adhoc.pdf"
+
+	doc, err := svc.Create(ctx, actor, CreateParams{
+		Kind:                kindPurchase,
+		Reason:              "urgent replenishment",
+		CreatedBy:           supplychaintest.UserManagerA,
+		EvidenceAttachments: []string{" " + attachmentURL + " ", attachmentURL},
+		Items: []ItemParam{
+			{ProductCode: "SKU-ALPHA", Quantity: 1},
+			{ProductCode: "BAR-BETA", Quantity: 2},
+		},
+	})
+	if err != nil {
+		t.Fatalf("create: %v", err)
+	}
+	if len(doc.Items) != 2 || doc.Items[0].ProductID != supplychaintest.ProductAlphaID || doc.Items[1].ProductID != supplychaintest.ProductBetaID {
+		t.Fatalf("unexpected resolved items: %+v", doc.Items)
+	}
+	if len(doc.EvidenceAttachments) != 1 || doc.EvidenceAttachments[0] != attachmentURL {
+		t.Fatalf("unexpected evidence attachments: %+v", doc.EvidenceAttachments)
+	}
+}
+
+func TestAdHocPurchaseCreateAllowsSupplyChainLead(t *testing.T) {
+	svc, ctx := newServiceWithWorkflow(t, nil)
+	actor := &authdomain.ActorScope{
+		UserID:   supplychaintest.UserSupply,
+		BaseRole: "supply_chain_lead",
+		Mode:     authdomain.ScopeModeGlobal,
+	}
+	doc, err := svc.Create(ctx, actor, CreateParams{
+		StoreID:   supplychaintest.StoreAID,
+		Kind:      kindPurchase,
+		Reason:    "urgent replenishment",
+		CreatedBy: supplychaintest.UserSupply,
+		Items:     []ItemParam{{ProductID: supplychaintest.ProductAlphaID, Quantity: 1}},
+	})
+	if err != nil {
+		t.Fatalf("create: %v", err)
+	}
+	if doc.StoreID != supplychaintest.StoreAID || doc.Kind != kindPurchase {
+		t.Fatalf("unexpected doc: %+v", doc)
+	}
+}
+
+func TestAdHocPurchaseCreateRejectsProductLead(t *testing.T) {
+	svc, ctx := newServiceWithWorkflow(t, nil)
+	actor := &authdomain.ActorScope{
+		UserID:   supplychaintest.UserProduct,
+		BaseRole: "product_lead",
+		Mode:     authdomain.ScopeModeGlobal,
+	}
+	_, err := svc.Create(ctx, actor, CreateParams{
+		StoreID:   supplychaintest.StoreAID,
+		Kind:      kindPurchase,
+		Reason:    "urgent replenishment",
+		CreatedBy: supplychaintest.UserProduct,
+		Items:     []ItemParam{{ProductID: supplychaintest.ProductAlphaID, Quantity: 1}},
+	})
+	if err == nil || err.Error() != "FORBIDDEN" {
+		t.Fatalf("want FORBIDDEN, got %v", err)
 	}
 }
 
@@ -184,6 +259,7 @@ func TestAdHocPurchaseHandleWorkflowApprovedPurchaseDrivesInbound(t *testing.T) 
 	svc, ctx := newServiceWithWorkflow(t, inbound)
 	actor := &authdomain.ActorScope{
 		UserID:   supplychaintest.UserManagerA,
+		BaseRole: "store_manager",
 		Mode:     authdomain.ScopeModeOrg,
 		StoreIDs: []string{supplychaintest.StoreAID},
 	}
@@ -219,6 +295,7 @@ func TestAdHocPurchaseHandleWorkflowApprovedRegistrationIsRecordOnly(t *testing.
 	svc, ctx := newServiceWithWorkflow(t, inbound)
 	actor := &authdomain.ActorScope{
 		UserID:   supplychaintest.UserManagerA,
+		BaseRole: "store_manager",
 		Mode:     authdomain.ScopeModeOrg,
 		StoreIDs: []string{supplychaintest.StoreAID},
 	}
@@ -254,6 +331,7 @@ func TestAdHocPurchaseHandleWorkflowRejectedRollsBackToDraft(t *testing.T) {
 	svc, ctx := newServiceWithWorkflow(t, nil)
 	actor := &authdomain.ActorScope{
 		UserID:   supplychaintest.UserManagerA,
+		BaseRole: "store_manager",
 		Mode:     authdomain.ScopeModeOrg,
 		StoreIDs: []string{supplychaintest.StoreAID},
 	}
@@ -282,6 +360,7 @@ func TestAdHocPurchaseResubmitRestartsWorkflow(t *testing.T) {
 	svc, ctx := newServiceWithWorkflow(t, nil)
 	actor := &authdomain.ActorScope{
 		UserID:   supplychaintest.UserManagerA,
+		BaseRole: "store_manager",
 		Mode:     authdomain.ScopeModeOrg,
 		StoreIDs: []string{supplychaintest.StoreAID},
 	}

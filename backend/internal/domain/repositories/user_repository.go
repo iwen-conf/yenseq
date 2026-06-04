@@ -6,7 +6,7 @@ import (
 	"cloudpsi-backend/internal/domain/entities"
 )
 
-type UserRepository interface {
+type User interface {
 	Create(ctx context.Context, u *entities.User) error
 	Count(ctx context.Context) (int64, error)
 	List(ctx context.Context, limit int, keyword string) ([]entities.User, error)

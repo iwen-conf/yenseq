@@ -1,0 +1,123 @@
+package controllers
+
+import (
+	"time"
+
+	"cloudpsi-backend/internal/interface/restful/dto/responses"
+	piUC "cloudpsi-backend/internal/usecase/purchaseinbound"
+	"cloudpsi-backend/internal/usecase/shared"
+	"github.com/gin-gonic/gin"
+)
+
+func (c *Controllers) CreatePurchaseInbound(ctx *gin.Context) {
+	type line struct {
+		ProductID       string `json:"product_id"`
+		ProductCode     string `json:"product_code"`
+		ProductName    string `json:"product_name"`
+		Qty            int64  `json:"qty"`
+		UnitPriceCents int64  `json:"unit_price_cents"`
+	}
+	type body struct {
+		SupplierName        string     `json:"supplier_name"`
+		Remark              string     `json:"remark"`
+		OccurredAt          *time.Time `json:"occurred_at"`
+		EvidenceAttachments []string   `json:"evidence_attachments"`
+		Lines               []line     `json:"lines"`
+	}
+
+	var b body
+	if err := ctx.ShouldBindJSON(&b); err != nil {
+		responses.BadRequest(ctx, "INVALID_REQUEST_BODY", "请求体格式错误")
+		return
+	}
+	lines := make([]piUC.LineParam, 0, len(b.Lines))
+	for _, ln := range b.Lines {
+		lines = append(lines, piUC.LineParam{
+			ProductID:       ln.ProductID,
+			ProductCode:     ln.ProductCode,
+			ProductName:    ln.ProductName,
+			Qty:            ln.Qty,
+			UnitPriceCents: ln.UnitPriceCents,
+		})
+	}
+	requestCtx := shared.WithActorRole(ctx.Request.Context(), ctx.GetString("user_role"))
+	requestCtx = shared.WithActorScope(requestCtx, actorScopeFromGin(ctx))
+	doc, err := c.piService.CreateDraft(requestCtx, piUC.CreateDraftParams{
+		CreatedBy:    ctx.GetString("user_id"),
+		SupplierName: b.SupplierName,
+		Remark:       b.Remark,
+		OccurredAt:   b.OccurredAt,
+		EvidenceAttachments: b.EvidenceAttachments,
+		Lines:        lines,
+	})
+	if err != nil {
+		switch err.Error() {
+		case "SUPPLIER_REQUIRED", "LINES_REQUIRED", "PRODUCT_REQUIRED", "PRODUCT_NOT_FOUND", "INVALID_QTY", "INVALID_UNIT_PRICE":
+			responses.BadRequest(ctx, err.Error(), "参数不合法")
+		case "FORBIDDEN", "ROLE_REQUIRED":
+			responses.Forbidden(ctx, err.Error(), "当前账号没有执行该操作的权限")
+		default:
+			responses.InternalServerError(ctx, "INTERNAL_SERVER_ERROR", "服务器内部错误")
+		}
+		return
+	}
+	c.publishLiveSync(scopePurchaseDocs, scopeDashboard, scopeAudit)
+	responses.SuccessCreated(ctx, doc)
+}
+
+func (c *Controllers) ListPurchaseInbounds(ctx *gin.Context) {
+	items, err := c.piService.List(ctx, ctx.Query("status"), 100)
+	if err != nil {
+		responses.InternalServerError(ctx, "INTERNAL_SERVER_ERROR", "服务器内部错误")
+		return
+	}
+	responses.Success(ctx, gin.H{"items": items})
+}
+
+func (c *Controllers) GetPurchaseInbound(ctx *gin.Context) {
+	doc, err := c.piService.Get(ctx, ctx.Param("id"))
+	if err != nil {
+		responses.InternalServerError(ctx, "INTERNAL_SERVER_ERROR", "服务器内部错误")
+		return
+	}
+	if doc == nil {
+		responses.NotFound(ctx, "NOT_FOUND", "单据不存在")
+		return
+	}
+	if c.repos.FreightRecords != nil {
+		if summary, err := c.repos.FreightRecords.Summarize(ctx, actorScopeFromGin(ctx), "PurchaseInbound", doc.ID); err == nil {
+			doc.FreightSummary = summary
+		}
+	}
+	responses.Success(ctx, doc)
+}
+
+func (c *Controllers) SubmitPurchaseInbound(ctx *gin.Context) {
+	doc, err := c.piService.Submit(shared.WithActorRole(ctx.Request.Context(), ctx.GetString("user_role")), ctx.Param("id"), ctx.GetString("user_id"))
+	if err != nil {
+		handleDocumentActionError(ctx, err)
+		return
+	}
+	c.publishLiveSync(buildDocumentSyncScopes("purchase", "submit")...)
+	responses.Success(ctx, doc)
+}
+
+func (c *Controllers) ApprovePurchaseInbound(ctx *gin.Context) {
+	doc, err := c.piService.Approve(ctx, ctx.Param("id"), ctx.GetString("user_id"), ctx.GetString("user_role"))
+	if err != nil {
+		handleDocumentActionError(ctx, err)
+		return
+	}
+	c.publishLiveSync(buildDocumentSyncScopes("purchase", "approve")...)
+	responses.Success(ctx, doc)
+}
+
+func (c *Controllers) CancelPurchaseInbound(ctx *gin.Context) {
+	doc, err := c.piService.Cancel(ctx, ctx.Param("id"), ctx.GetString("user_id"), ctx.GetString("user_role"))
+	if err != nil {
+		handleDocumentActionError(ctx, err)
+		return
+	}
+	c.publishLiveSync(buildDocumentSyncScopes("purchase", "cancel")...)
+	responses.Success(ctx, doc)
+}

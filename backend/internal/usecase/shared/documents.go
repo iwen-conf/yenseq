@@ -1,6 +1,7 @@
 package shared
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -8,6 +9,7 @@ import (
 	"time"
 
 	"cloudpsi-backend/internal/domain/entities"
+	"cloudpsi-backend/internal/domain/repositories"
 	"github.com/google/uuid"
 	"gorm.io/gorm"
 )
@@ -181,6 +183,102 @@ func GetOrCreateProduct(tx *gorm.DB, name string) (*entities.Product, error) {
 		return nil, err
 	}
 	return &item, nil
+}
+
+type ProductLookup struct {
+	ProductID        string
+	ProductCode      string
+	ProductName      string
+	AllowCreateByName bool
+}
+
+func ResolveProductForDocument(tx *gorm.DB, lookup ProductLookup) (*entities.Product, error) {
+	if tx == nil {
+		return nil, errors.New("nil db")
+	}
+	productID := strings.TrimSpace(lookup.ProductID)
+	productCode := strings.TrimSpace(lookup.ProductCode)
+	productName := strings.TrimSpace(lookup.ProductName)
+	if productID != "" {
+		var item entities.Product
+		if err := tx.First(&item, "id = ?", productID).Error; err != nil {
+			if errors.Is(err, gorm.ErrRecordNotFound) {
+				return nil, errors.New("PRODUCT_NOT_FOUND")
+			}
+			return nil, err
+		}
+		return &item, nil
+	}
+	if productCode != "" {
+		var item entities.Product
+		if err := tx.First(&item, "sku_code = ? OR barcode = ?", productCode, productCode).Error; err != nil {
+			if errors.Is(err, gorm.ErrRecordNotFound) {
+				return nil, errors.New("PRODUCT_NOT_FOUND")
+			}
+			return nil, err
+		}
+		return &item, nil
+	}
+	if productName == "" {
+		return nil, errors.New("PRODUCT_REQUIRED")
+	}
+	if lookup.AllowCreateByName {
+		return GetOrCreateProduct(tx, productName)
+	}
+	var item entities.Product
+	if err := tx.First(&item, "name = ?", productName).Error; err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			return nil, errors.New("PRODUCT_NOT_FOUND")
+		}
+		return nil, err
+	}
+	return &item, nil
+}
+
+func ResolveProductByRepository(ctx context.Context, products repositories.Product, lookup ProductLookup) (*entities.Product, error) {
+	if products == nil {
+		return nil, errors.New("service unavailable")
+	}
+	productID := strings.TrimSpace(lookup.ProductID)
+	productCode := strings.TrimSpace(lookup.ProductCode)
+	productName := strings.TrimSpace(lookup.ProductName)
+	if productID != "" {
+		item, err := products.GetByID(ctx, productID)
+		if err != nil {
+			return nil, err
+		}
+		if item == nil {
+			return nil, errors.New("PRODUCT_NOT_FOUND")
+		}
+		return item, nil
+	}
+	if productCode != "" {
+		item, err := products.GetBySKUCode(ctx, productCode)
+		if err != nil {
+			return nil, err
+		}
+		if item == nil {
+			item, err = products.GetByBarcode(ctx, productCode)
+			if err != nil {
+				return nil, err
+			}
+		}
+		if item == nil {
+			return nil, errors.New("PRODUCT_NOT_FOUND")
+		}
+		return item, nil
+	}
+	if productName == "" {
+		return nil, errors.New("PRODUCT_REQUIRED")
+	}
+	item, err := products.GetByName(ctx, productName)
+	if err != nil {
+		return nil, err
+	}
+	if item == nil {
+		return nil, errors.New("PRODUCT_NOT_FOUND")
+	}
+	return item, nil
 }
 
 func CurrentOnHand(tx *gorm.DB, warehouseID, productID string) (int64, error) {

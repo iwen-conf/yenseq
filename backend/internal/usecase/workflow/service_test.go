@@ -9,8 +9,8 @@ import (
 	authdomain "cloudpsi-backend/internal/domain/auth"
 	"cloudpsi-backend/internal/domain/entities"
 	workflowdomain "cloudpsi-backend/internal/domain/workflow"
-	sqliteinfra "cloudpsi-backend/internal/infrastructure/persistence/sqlite"
-	repo "cloudpsi-backend/internal/infrastructure/persistence/sqlite/repository"
+	sqliteinfra "cloudpsi-backend/internal/infrastructure/gateways/persistence/sqlite"
+	repo "cloudpsi-backend/internal/infrastructure/gateways/persistence/sqlite/repository"
 	"github.com/google/uuid"
 	"gorm.io/gorm"
 )

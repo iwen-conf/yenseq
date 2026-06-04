@@ -6,7 +6,7 @@ import (
 	"cloudpsi-backend/internal/domain/entities"
 )
 
-type ProductCategoryRepository interface {
+type ProductCategory interface {
 	List(ctx context.Context) ([]entities.ProductCategory, error)
 	GetByID(ctx context.Context, id string) (*entities.ProductCategory, error)
 	GetByName(ctx context.Context, name string) (*entities.ProductCategory, error)

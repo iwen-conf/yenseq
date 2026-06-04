@@ -14,11 +14,5 @@ type Contract interface {
 	List(ctx context.Context, actor *authdomain.ActorScope, status string, limit int) ([]entities.Shipment, error)
 	Allocate(ctx context.Context, actor *authdomain.ActorScope, shipmentID, actorID string, p UpdateParams) (*entities.Shipment, error)
 	Ship(ctx context.Context, actor *authdomain.ActorScope, shipmentID, actorID string, p UpdateParams) (*entities.Shipment, error)
-	Receive(ctx context.Context, actor *authdomain.ActorScope, shipmentID, actorID string) (*entities.Shipment, error)
-}
-
-type UpdateParams struct {
-	Carrier    string
-	TrackingNo string
-	Remark     string
+	Receive(ctx context.Context, actor *authdomain.ActorScope, shipmentID, actorID string, p ...ReceiveParams) (*entities.Shipment, error)
 }

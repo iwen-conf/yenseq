@@ -8,7 +8,7 @@ import (
 
 	authdomain "cloudpsi-backend/internal/domain/auth"
 	"cloudpsi-backend/internal/domain/entities"
-	repo "cloudpsi-backend/internal/infrastructure/persistence/sqlite/repository"
+	repo "cloudpsi-backend/internal/infrastructure/gateways/persistence/sqlite/repository"
 	"cloudpsi-backend/internal/usecase/supplychaintest"
 	"cloudpsi-backend/internal/usecase/workflow"
 )
@@ -181,6 +181,77 @@ func TestAssetClaimWorkflowApprovalAssignsHolderAndEvent(t *testing.T) {
 	}
 	if len(got.Events) != 1 || got.Events[0].EventType != "assigned" || got.Events[0].BizRefID != claim.ID {
 		t.Fatalf("unexpected events: %+v", got.Events)
+	}
+}
+
+func TestAssetPhotoAndEvidenceAttachmentsPersist(t *testing.T) {
+	svc, ctx := newServiceWithWorkflow(t)
+	adminActor := &authdomain.ActorScope{UserID: "admin", BaseRole: "admin", Mode: authdomain.ScopeModeGlobal}
+	managerActor := &authdomain.ActorScope{UserID: supplychaintest.UserManagerA, BaseRole: "store_manager", Mode: authdomain.ScopeModeOrg, StoreIDs: []string{supplychaintest.StoreAID}}
+	photoA := "/api/v1/settlements/attachments/voucher-asset-a.jpg?name=asset-a.jpg"
+	photoB := "/api/v1/settlements/attachments/voucher-asset-b.jpg?name=asset-b.jpg"
+	claimEvidence := "/api/v1/settlements/attachments/voucher-claim.pdf?name=claim.pdf"
+	repairEvidence := "/api/v1/settlements/attachments/voucher-repair.pdf?name=repair.pdf"
+	scrapEvidence := "/api/v1/settlements/attachments/voucher-scrap.pdf?name=scrap.pdf"
+
+	asset, err := svc.CreateAsset(ctx, adminActor, AssetParams{
+		Code:             "ATTACH-001",
+		Name:             "Attached Asset",
+		CategoryID:       "asset_cat_it",
+		StoreID:          supplychaintest.StoreAID,
+		PhotoAttachments: []string{" " + photoA + " ", photoA},
+	})
+	if err != nil {
+		t.Fatalf("create asset: %v", err)
+	}
+	if len(asset.PhotoAttachments) != 1 || asset.PhotoAttachments[0] != photoA {
+		t.Fatalf("unexpected created photo attachments: %+v", asset.PhotoAttachments)
+	}
+	updated, err := svc.UpdateAsset(ctx, adminActor, asset.ID, AssetUpdateParams{
+		Name:             "Attached Asset Updated",
+		PhotoAttachments: []string{photoB},
+	})
+	if err != nil {
+		t.Fatalf("update asset: %v", err)
+	}
+	if len(updated.PhotoAttachments) != 1 || updated.PhotoAttachments[0] != photoB {
+		t.Fatalf("unexpected updated photo attachments: %+v", updated.PhotoAttachments)
+	}
+	claim, err := svc.CreateClaim(ctx, managerActor, ClaimParams{
+		AssetID:             asset.ID,
+		RequesterID:         supplychaintest.UserManagerA,
+		Purpose:             "daily work",
+		EvidenceAttachments: []string{" " + claimEvidence + " ", claimEvidence},
+	})
+	if err != nil {
+		t.Fatalf("create claim: %v", err)
+	}
+	if len(claim.EvidenceAttachments) != 1 || claim.EvidenceAttachments[0] != claimEvidence {
+		t.Fatalf("unexpected claim evidence: %+v", claim.EvidenceAttachments)
+	}
+	repair, err := svc.CreateRepair(ctx, managerActor, RepairParams{
+		AssetID:             asset.ID,
+		RequesterID:         supplychaintest.UserManagerA,
+		Problem:             "screen cracked",
+		EvidenceAttachments: []string{" " + repairEvidence + " ", repairEvidence},
+	})
+	if err != nil {
+		t.Fatalf("create repair: %v", err)
+	}
+	if len(repair.EvidenceAttachments) != 1 || repair.EvidenceAttachments[0] != repairEvidence {
+		t.Fatalf("unexpected repair evidence: %+v", repair.EvidenceAttachments)
+	}
+	scrap, err := svc.CreateScrap(ctx, managerActor, ScrapParams{
+		AssetID:             asset.ID,
+		RequesterID:         supplychaintest.UserManagerA,
+		Reason:              "obsolete",
+		EvidenceAttachments: []string{" " + scrapEvidence + " ", scrapEvidence},
+	})
+	if err != nil {
+		t.Fatalf("create scrap: %v", err)
+	}
+	if len(scrap.EvidenceAttachments) != 1 || scrap.EvidenceAttachments[0] != scrapEvidence {
+		t.Fatalf("unexpected scrap evidence: %+v", scrap.EvidenceAttachments)
 	}
 }
 

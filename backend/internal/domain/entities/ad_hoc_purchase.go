@@ -12,6 +12,7 @@ type AdHocPurchase struct {
 	TotalAmountCents int64               `json:"total_amount_cents"`
 	Reason           string              `gorm:"size:255" json:"reason"`
 	Remark           string              `gorm:"size:1024" json:"remark"`
+	EvidenceAttachments StringList       `gorm:"type:text" json:"evidence_attachments,omitempty"`
 	CreatedBy        string              `gorm:"size:36;index:idx_ad_hoc_purchases_created_by" json:"created_by"`
 	CreatedAt        time.Time           `json:"created_at"`
 	UpdatedAt        time.Time           `json:"updated_at"`

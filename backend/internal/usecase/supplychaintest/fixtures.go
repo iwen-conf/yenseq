@@ -14,7 +14,7 @@ import (
 	"time"
 
 	"cloudpsi-backend/internal/domain/entities"
-	sqliteinfra "cloudpsi-backend/internal/infrastructure/persistence/sqlite"
+	sqliteinfra "cloudpsi-backend/internal/infrastructure/gateways/persistence/sqlite"
 
 	"github.com/google/uuid"
 	"gorm.io/gorm"
@@ -105,7 +105,7 @@ func Seed(t *testing.T, db *gorm.DB) {
 	}
 
 	mustCreate(&entities.Product{ID: ProductAlphaID, Status: "active", Name: "Alpha", SKUCode: "SKU-ALPHA", UnitName: "ea", DefaultPurchasePriceCents: 1000, DefaultSalePriceCents: 1500, CreatedAt: now, UpdatedAt: now})
-	mustCreate(&entities.Product{ID: ProductBetaID, Status: "active", Name: "Beta", SKUCode: "SKU-BETA", UnitName: "ea", DefaultPurchasePriceCents: 2000, DefaultSalePriceCents: 3000, CreatedAt: now, UpdatedAt: now})
+	mustCreate(&entities.Product{ID: ProductBetaID, Status: "active", Name: "Beta", SKUCode: "SKU-BETA", Barcode: "BAR-BETA", UnitName: "ea", DefaultPurchasePriceCents: 2000, DefaultSalePriceCents: 3000, CreatedAt: now, UpdatedAt: now})
 
 	for _, def := range []entities.WorkflowDefinition{
 		{ID: "wf_order_request", Code: "order_request", Version: 1, Name: "Order Request", Status: "active", CreatedAt: now, BodyJSON: minimalSingleStepDefinition("order_request_review", "店长审批", "store_manager", "same_store")},

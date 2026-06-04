@@ -1,0 +1,17 @@
+DROP TABLE IF EXISTS workflow_tasks;
+DROP TABLE IF EXISTS workflow_instances;
+DROP TABLE IF EXISTS workflow_definitions;
+DROP TABLE IF EXISTS shipments;
+DROP TABLE IF EXISTS ad_hoc_purchase_items;
+DROP TABLE IF EXISTS ad_hoc_purchases;
+DROP TABLE IF EXISTS stock_damage_items;
+DROP TABLE IF EXISTS stock_damages;
+DROP TABLE IF EXISTS store_transfer_items;
+DROP TABLE IF EXISTS store_transfers;
+DROP TABLE IF EXISTS order_request_items;
+DROP TABLE IF EXISTS order_requests;
+DROP TABLE IF EXISTS stock_movements;
+DROP TABLE IF EXISTS stock_adjust_lines;
+DROP TABLE IF EXISTS stock_adjusts;
+DROP TABLE IF EXISTS stock_count_lines;
+DROP TABLE IF EXISTS stock_counts;

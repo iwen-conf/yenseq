@@ -7,7 +7,7 @@ import (
 	"time"
 
 	"cloudpsi-backend/internal/domain/entities"
-	sqlite "cloudpsi-backend/internal/infrastructure/persistence/sqlite"
+	sqlite "cloudpsi-backend/internal/infrastructure/gateways/persistence/sqlite"
 	pi "cloudpsi-backend/internal/usecase/purchaseinbound"
 	"cloudpsi-backend/internal/usecase/shared"
 	"gorm.io/gorm"

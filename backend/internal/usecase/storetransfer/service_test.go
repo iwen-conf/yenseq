@@ -7,7 +7,7 @@ import (
 
 	authdomain "cloudpsi-backend/internal/domain/auth"
 	"cloudpsi-backend/internal/domain/entities"
-	repo "cloudpsi-backend/internal/infrastructure/persistence/sqlite/repository"
+	repo "cloudpsi-backend/internal/infrastructure/gateways/persistence/sqlite/repository"
 	shipUC "cloudpsi-backend/internal/usecase/shipment"
 	"cloudpsi-backend/internal/usecase/supplychaintest"
 	"cloudpsi-backend/internal/usecase/workflow"
@@ -51,6 +51,7 @@ func TestStoreTransferCreateRejectsSameStore(t *testing.T) {
 	svc, ctx := newServiceWithWorkflow(t)
 	actor := &authdomain.ActorScope{
 		UserID:   supplychaintest.UserManagerA,
+		BaseRole: "store_manager",
 		Mode:     authdomain.ScopeModeOrg,
 		StoreIDs: []string{supplychaintest.StoreAID},
 	}
@@ -69,6 +70,7 @@ func TestStoreTransferCreateRequiresToStore(t *testing.T) {
 	svc, ctx := newServiceWithWorkflow(t)
 	actor := &authdomain.ActorScope{
 		UserID:   supplychaintest.UserManagerA,
+		BaseRole: "store_manager",
 		Mode:     authdomain.ScopeModeOrg,
 		StoreIDs: []string{supplychaintest.StoreAID},
 	}
@@ -87,6 +89,7 @@ func TestStoreTransferCreateForbiddenForUnownedFromStore(t *testing.T) {
 	svc, ctx := newServiceWithWorkflow(t)
 	actor := &authdomain.ActorScope{
 		UserID:   supplychaintest.UserManagerA,
+		BaseRole: "store_manager",
 		Mode:     authdomain.ScopeModeOrg,
 		StoreIDs: []string{supplychaintest.StoreAID},
 	}
@@ -105,6 +108,7 @@ func TestStoreTransferCreateHappyPath(t *testing.T) {
 	svc, ctx := newServiceWithWorkflow(t)
 	actor := &authdomain.ActorScope{
 		UserID:   supplychaintest.UserManagerA,
+		BaseRole: "store_manager",
 		Mode:     authdomain.ScopeModeOrg,
 		StoreIDs: []string{supplychaintest.StoreAID},
 	}
@@ -128,6 +132,57 @@ func TestStoreTransferCreateHappyPath(t *testing.T) {
 	}
 }
 
+func TestStoreTransferCreateResolvesProductCodeAndPersistsEvidence(t *testing.T) {
+	svc, ctx := newServiceWithWorkflow(t)
+	actor := &authdomain.ActorScope{
+		UserID:   supplychaintest.UserManagerA,
+		BaseRole: "store_manager",
+		Mode:     authdomain.ScopeModeOrg,
+		StoreIDs: []string{supplychaintest.StoreAID},
+	}
+	attachmentURL := "/api/v1/settlements/attachments/voucher-store-transfer.pdf?name=transfer.pdf"
+
+	doc, err := svc.Create(ctx, actor, CreateParams{
+		ToStoreID:           supplychaintest.StoreBID,
+		CreatedBy:           supplychaintest.UserManagerA,
+		EvidenceAttachments: []string{" " + attachmentURL + " ", attachmentURL},
+		Items: []ItemParam{
+			{ProductCode: "SKU-ALPHA", Quantity: 1},
+			{ProductCode: "BAR-BETA", Quantity: 2},
+		},
+	})
+	if err != nil {
+		t.Fatalf("create: %v", err)
+	}
+	if len(doc.Items) != 2 || doc.Items[0].ProductID != supplychaintest.ProductAlphaID || doc.Items[1].ProductID != supplychaintest.ProductBetaID {
+		t.Fatalf("unexpected resolved items: %+v", doc.Items)
+	}
+	if len(doc.EvidenceAttachments) != 1 || doc.EvidenceAttachments[0] != attachmentURL {
+		t.Fatalf("unexpected evidence attachments: %+v", doc.EvidenceAttachments)
+	}
+}
+
+func TestStoreTransferCreateAllowsSupplyChainLead(t *testing.T) {
+	svc, ctx := newServiceWithWorkflow(t)
+	actor := &authdomain.ActorScope{
+		UserID:   supplychaintest.UserSupply,
+		BaseRole: "supply_chain_lead",
+		Mode:     authdomain.ScopeModeGlobal,
+	}
+	doc, err := svc.Create(ctx, actor, CreateParams{
+		FromStoreID: supplychaintest.StoreAID,
+		ToStoreID:   supplychaintest.StoreBID,
+		CreatedBy:   supplychaintest.UserSupply,
+		Items:       []ItemParam{{ProductID: supplychaintest.ProductAlphaID, Quantity: 1}},
+	})
+	if err != nil {
+		t.Fatalf("create: %v", err)
+	}
+	if doc.FromStoreID != supplychaintest.StoreAID || doc.ToStoreID != supplychaintest.StoreBID {
+		t.Fatalf("unexpected stores: %+v", doc)
+	}
+}
+
 func TestStoreTransferBuildItemsValidation(t *testing.T) {
 	svc, ctx := newServiceWithWorkflow(t)
 	if _, _, err := svc.buildItems(ctx, "doc", nil); err == nil || err.Error() != "LINES_REQUIRED" {
@@ -145,6 +200,7 @@ func TestStoreTransferResubmitOnlyForDraft(t *testing.T) {
 	svc, ctx := newServiceWithWorkflow(t)
 	actor := &authdomain.ActorScope{
 		UserID:   supplychaintest.UserManagerA,
+		BaseRole: "store_manager",
 		Mode:     authdomain.ScopeModeOrg,
 		StoreIDs: []string{supplychaintest.StoreAID},
 	}
@@ -165,6 +221,7 @@ func TestStoreTransferHandleWorkflowApprovedWritesBilateralMovements(t *testing.
 	svc, ctx := newServiceWithWorkflow(t)
 	actor := &authdomain.ActorScope{
 		UserID:   supplychaintest.UserManagerA,
+		BaseRole: "store_manager",
 		Mode:     authdomain.ScopeModeOrg,
 		StoreIDs: []string{supplychaintest.StoreAID},
 	}
@@ -249,6 +306,7 @@ func TestStoreTransferHandleWorkflowRejectedRollsBackToDraft(t *testing.T) {
 	svc, ctx := newServiceWithWorkflow(t)
 	actor := &authdomain.ActorScope{
 		UserID:   supplychaintest.UserManagerA,
+		BaseRole: "store_manager",
 		Mode:     authdomain.ScopeModeOrg,
 		StoreIDs: []string{supplychaintest.StoreAID},
 	}

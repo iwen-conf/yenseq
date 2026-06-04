@@ -8,7 +8,7 @@ import (
 	"time"
 
 	"cloudpsi-backend/internal/domain/entities"
-	sqlite "cloudpsi-backend/internal/infrastructure/persistence/sqlite"
+	sqlite "cloudpsi-backend/internal/infrastructure/gateways/persistence/sqlite"
 	"cloudpsi-backend/internal/usecase/shared"
 	"gorm.io/gorm"
 )
@@ -265,5 +265,73 @@ func TestCreateDraftRejectsNonDefaultPurchasePriceWithoutEditPermission(t *testi
 	})
 	if err == nil || err.Error() != "FORBIDDEN" {
 		t.Fatalf("expected FORBIDDEN, got %v", err)
+	}
+}
+
+func TestCreateDraftResolvesProductCodeAndPersistsEvidence(t *testing.T) {
+	t.Parallel()
+
+	db := openPurchaseTestDB(t)
+	service := NewService(db)
+	now := time.Now().UTC()
+	if err := db.Create(&entities.Supplier{
+		ID:        "supplier-code",
+		Status:    "active",
+		Name:      "扫码供应商",
+		CreatedAt: now,
+		UpdatedAt: now,
+	}).Error; err != nil {
+		t.Fatalf("seed supplier: %v", err)
+	}
+	for _, product := range []entities.Product{
+		{ID: "product-sku", Status: "active", Name: "SKU 商品", SKUCode: "SKU-CODE-1", DefaultPurchasePriceCents: 100, TaxMode: "EXCLUSIVE", CreatedAt: now, UpdatedAt: now},
+		{ID: "product-barcode", Status: "active", Name: "条码商品", Barcode: "BAR-CODE-1", DefaultPurchasePriceCents: 200, TaxMode: "EXCLUSIVE", CreatedAt: now, UpdatedAt: now},
+	} {
+		item := product
+		if err := db.Create(&item).Error; err != nil {
+			t.Fatalf("seed product %s: %v", product.ID, err)
+		}
+	}
+
+	attachmentURL := "/api/v1/settlements/attachments/voucher-pi.pdf?name=pi.pdf"
+	doc, err := service.CreateDraft(context.Background(), CreateDraftParams{
+		CreatedBy:           "owner-1",
+		SupplierName:        "扫码供应商",
+		EvidenceAttachments: []string{"  " + attachmentURL + "  ", "", attachmentURL},
+		Lines: []LineParam{
+			{ProductCode: "SKU-CODE-1", Qty: 1, UnitPriceCents: 100},
+			{ProductCode: "BAR-CODE-1", Qty: 2, UnitPriceCents: 200},
+		},
+	})
+	if err != nil {
+		t.Fatalf("create draft: %v", err)
+	}
+	if len(doc.Lines) != 2 || doc.Lines[0].ProductID != "product-sku" || doc.Lines[1].ProductID != "product-barcode" {
+		t.Fatalf("unexpected resolved lines: %+v", doc.Lines)
+	}
+	if len(doc.EvidenceAttachments) != 1 || doc.EvidenceAttachments[0] != attachmentURL {
+		t.Fatalf("unexpected evidence attachments: %+v", doc.EvidenceAttachments)
+	}
+}
+
+func TestSupplyChainLeadCanCreateSubmitAndApprove(t *testing.T) {
+	t.Parallel()
+
+	db := openPurchaseTestDB(t)
+	service := &Service{db: db}
+	ctx := shared.WithActorRole(context.Background(), "supply_chain_lead")
+	doc, err := service.CreateDraft(ctx, CreateDraftParams{
+		CreatedBy:    "supply-1",
+		SupplierName: "供应链供应商",
+		Lines:        []LineParam{{ProductName: "供应链采购商品", Qty: 2, UnitPriceCents: 300}},
+	})
+	if err != nil {
+		t.Fatalf("create draft: %v", err)
+	}
+	if _, err := service.Submit(ctx, doc.ID, "supply-1"); err != nil {
+		t.Fatalf("submit: %v", err)
+	}
+	if _, err := service.Approve(context.Background(), doc.ID, "supply-1", "supply_chain_lead"); err != nil {
+		t.Fatalf("approve: %v", err)
 	}
 }

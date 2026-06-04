@@ -6,7 +6,7 @@ import (
 	"cloudpsi-backend/internal/domain/entities"
 )
 
-type CustomerRepository interface {
+type Customer interface {
 	List(ctx context.Context, limit int, keyword string) ([]entities.Customer, error)
 	GetByID(ctx context.Context, id string) (*entities.Customer, error)
 	GetByName(ctx context.Context, name string) (*entities.Customer, error)

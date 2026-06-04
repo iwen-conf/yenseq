@@ -9,7 +9,7 @@ import (
 	"time"
 
 	"cloudpsi-backend/internal/domain/entities"
-	sqlite "cloudpsi-backend/internal/infrastructure/persistence/sqlite"
+	sqlite "cloudpsi-backend/internal/infrastructure/gateways/persistence/sqlite"
 	piUC "cloudpsi-backend/internal/usecase/purchaseinbound"
 	prUC "cloudpsi-backend/internal/usecase/purchasereturn"
 	soUC "cloudpsi-backend/internal/usecase/salesoutbound"

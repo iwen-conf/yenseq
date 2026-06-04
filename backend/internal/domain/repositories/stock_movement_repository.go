@@ -6,7 +6,7 @@ import (
 	"cloudpsi-backend/internal/domain/entities"
 )
 
-type StockMovementRepository interface {
+type StockMovement interface {
 	CreateMany(ctx context.Context, items []entities.StockMovement) error
 	ListRecent(ctx context.Context, limit int, productID string) ([]entities.StockMovement, error)
 	GetInventory(ctx context.Context, warehouseID string, keyword string) ([]InventoryItem, error)

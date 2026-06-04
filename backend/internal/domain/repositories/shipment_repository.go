@@ -7,7 +7,7 @@ import (
 	"cloudpsi-backend/internal/domain/entities"
 )
 
-type ShipmentRepository interface {
+type Shipment interface {
 	Create(ctx context.Context, item *entities.Shipment) error
 	Update(ctx context.Context, item *entities.Shipment) error
 	GetByID(ctx context.Context, actor *authdomain.ActorScope, id string) (*entities.Shipment, error)

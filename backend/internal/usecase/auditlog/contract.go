@@ -9,10 +9,3 @@ import (
 type Contract interface {
 	List(ctx context.Context, p ListParams) ([]entities.AuditLog, error)
 }
-
-type ListParams struct {
-	DocType string
-	DocID   string
-	ActorID string
-	Limit   int
-}

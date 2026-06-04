@@ -1,0 +1,349 @@
+package controllers
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"errors"
+	"net/http"
+	"net/http/httptest"
+	"testing"
+	"time"
+
+	domainai "cloudpsi-backend/internal/domain/aiquery"
+	authdomain "cloudpsi-backend/internal/domain/auth"
+	"cloudpsi-backend/internal/domain/entities"
+	"cloudpsi-backend/internal/interface/restful/dto/responses"
+	sqliteinfra "cloudpsi-backend/internal/infrastructure/gateways/persistence/sqlite"
+	aiqueryUC "cloudpsi-backend/internal/usecase/aiquery"
+	"github.com/gin-gonic/gin"
+	"gorm.io/gorm"
+)
+
+type fakeLLM struct {
+	sql string
+	err error
+}
+
+func (f fakeLLM) GenerateSQL(ctx context.Context, question string, schemaHint string) (string, error) {
+	_ = ctx
+	_ = question
+	_ = schemaHint
+	return f.sql, f.err
+}
+
+func openAIQueryTestDB(t *testing.T) *gorm.DB {
+	t.Helper()
+
+	db, err := sqliteinfra.OpenDB("file:" + t.Name() + "?mode=memory&cache=shared")
+	if err != nil {
+		t.Fatalf("open db: %v", err)
+	}
+	if err := sqliteinfra.InitSchema(db); err != nil {
+		t.Fatalf("init schema: %v", err)
+	}
+	return db
+}
+
+func seedAIQueryFacts(t *testing.T, db *gorm.DB) {
+	t.Helper()
+	now := time.Now().UTC()
+	mustCreate := func(value any) {
+		t.Helper()
+		if err := db.Create(value).Error; err != nil {
+			t.Fatalf("seed aiquery fact: %v", err)
+		}
+	}
+
+	mustCreate(&entities.User{ID: "owner-1", Status: "active", Email: "owner@example.com", Nickname: "Owner", Role: "owner", CreatedAt: now})
+	mustCreate(&entities.User{ID: "manager-a", Status: "active", Email: "manager-a@example.com", Nickname: "Manager A", Role: "store_manager", CreatedAt: now})
+	mustCreate(&entities.Store{ID: "store_a", OrgNodeID: "org_store_a", WarehouseID: "wh_a", Contact: "门店A", Status: "active", CreatedAt: now, UpdatedAt: now})
+	mustCreate(&entities.Store{ID: "store_b", OrgNodeID: "org_store_b", WarehouseID: "wh_b", Contact: "门店B", Status: "active", CreatedAt: now, UpdatedAt: now})
+	mustCreate(&entities.OrderRequest{
+		ID:               "or_a",
+		No:               "OR-A",
+		StoreID:          "store_a",
+		OrgNodeID:        "org_store_a",
+		Status:           "submitted",
+		TotalAmountCents: 1200,
+		CreatedBy:        "manager-a",
+		CreatedAt:        now,
+		UpdatedAt:        now,
+	})
+	mustCreate(&entities.OrderRequest{
+		ID:               "or_b",
+		No:               "OR-B",
+		StoreID:          "store_b",
+		OrgNodeID:        "org_store_b",
+		Status:           "submitted",
+		TotalAmountCents: 3400,
+		CreatedBy:        "owner-1",
+		CreatedAt:        now,
+		UpdatedAt:        now,
+	})
+}
+
+func newAIQueryController(db *gorm.DB, llm domainai.LLMClient) *Controllers {
+	return &Controllers{
+		db:             db,
+		aiQueryService: aiqueryUC.NewService(db, llm, domainai.NewVitessSQLGuard(nil)),
+	}
+}
+
+func TestRunAIQueryScopedSuccess(t *testing.T) {
+	t.Parallel()
+
+	gin.SetMode(gin.TestMode)
+	db := openAIQueryTestDB(t)
+	seedAIQueryFacts(t, db)
+	ctrl := newAIQueryController(db, fakeLLM{
+		sql: "select store_id, sum(total_amount_cents) as total_amount_cents from order_requests group by store_id order by store_id",
+	})
+
+	router := gin.New()
+	router.Use(func(c *gin.Context) {
+		c.Set("user_id", "manager-a")
+		c.Set(authdomain.CtxKeyActorScope, &authdomain.ActorScope{
+			UserID:   "manager-a",
+			BaseRole: "store_manager",
+			Mode:     authdomain.ScopeModeOrg,
+			StoreIDs: []string{"store_a"},
+		})
+		c.Next()
+	})
+	router.POST("/ai-query", ctrl.RunAIQuery)
+
+	req := httptest.NewRequest(http.MethodPost, "/ai-query", bytes.NewBufferString(`{"question":"统计我的订货金额"}`))
+	req.Header.Set("Content-Type", "application/json")
+	resp := httptest.NewRecorder()
+	router.ServeHTTP(resp, req)
+
+	if resp.Code != http.StatusOK {
+		t.Fatalf("expected 200, got %d body=%s", resp.Code, resp.Body.String())
+	}
+	var payload responses.Response[aiqueryUC.Result]
+	if err := json.Unmarshal(resp.Body.Bytes(), &payload); err != nil {
+		t.Fatalf("decode response: %v", err)
+	}
+	if payload.Data.RowCount != 1 || payload.Data.Rows[0]["store_id"] != "store_a" {
+		t.Fatalf("unexpected scoped rows: %+v", payload.Data)
+	}
+	if payload.Data.SQL == "" || payload.Data.Columns == nil {
+		t.Fatalf("expected sql and columns, got %+v", payload.Data)
+	}
+	if !bytes.Contains([]byte(payload.Data.SQL), []byte("store_id in")) {
+		t.Fatalf("expected injected scope predicate, got %s", payload.Data.SQL)
+	}
+
+	var logs []entities.AIQueryLog
+	if err := db.Find(&logs).Error; err != nil {
+		t.Fatalf("query logs: %v", err)
+	}
+	if len(logs) != 1 || logs[0].Status != "ok" || logs[0].UserID != "manager-a" {
+		t.Fatalf("unexpected query logs: %+v", logs)
+	}
+}
+
+func TestRunAIQueryGlobalScopeSeesAllRows(t *testing.T) {
+	t.Parallel()
+
+	gin.SetMode(gin.TestMode)
+	db := openAIQueryTestDB(t)
+	seedAIQueryFacts(t, db)
+	ctrl := newAIQueryController(db, fakeLLM{
+		sql: "select store_id, sum(total_amount_cents) as total_amount_cents from order_requests group by store_id order by store_id",
+	})
+
+	router := gin.New()
+	router.Use(func(c *gin.Context) {
+		c.Set("user_id", "owner-1")
+		c.Set(authdomain.CtxKeyActorScope, &authdomain.ActorScope{
+			UserID:   "owner-1",
+			BaseRole: "owner",
+			Mode:     authdomain.ScopeModeGlobal,
+		})
+		c.Next()
+	})
+	router.POST("/ai-query", ctrl.RunAIQuery)
+
+	req := httptest.NewRequest(http.MethodPost, "/ai-query", bytes.NewBufferString(`{"question":"统计全部订货金额"}`))
+	req.Header.Set("Content-Type", "application/json")
+	resp := httptest.NewRecorder()
+	router.ServeHTTP(resp, req)
+
+	if resp.Code != http.StatusOK {
+		t.Fatalf("expected 200, got %d body=%s", resp.Code, resp.Body.String())
+	}
+	var payload responses.Response[aiqueryUC.Result]
+	if err := json.Unmarshal(resp.Body.Bytes(), &payload); err != nil {
+		t.Fatalf("decode response: %v", err)
+	}
+	if payload.Data.RowCount != 2 {
+		t.Fatalf("expected 2 rows for global scope, got %+v", payload.Data)
+	}
+	if bytes.Contains([]byte(payload.Data.SQL), []byte("store_id in")) {
+		t.Fatalf("did not expect injected scope predicate for global scope, got %s", payload.Data.SQL)
+	}
+}
+
+func TestRunAIQueryRejectsBlacklistAndWritesLog(t *testing.T) {
+	t.Parallel()
+
+	gin.SetMode(gin.TestMode)
+	db := openAIQueryTestDB(t)
+	seedAIQueryFacts(t, db)
+	ctrl := newAIQueryController(db, fakeLLM{sql: "delete from order_requests"})
+
+	router := gin.New()
+	router.Use(func(c *gin.Context) {
+		c.Set("user_id", "manager-a")
+		c.Set(authdomain.CtxKeyActorScope, &authdomain.ActorScope{UserID: "manager-a", BaseRole: "store_manager", Mode: authdomain.ScopeModeOrg, StoreIDs: []string{"store_a"}})
+		c.Next()
+	})
+	router.POST("/ai-query", ctrl.RunAIQuery)
+
+	req := httptest.NewRequest(http.MethodPost, "/ai-query", bytes.NewBufferString(`{"question":"删库"}`))
+	req.Header.Set("Content-Type", "application/json")
+	resp := httptest.NewRecorder()
+	router.ServeHTTP(resp, req)
+
+	if resp.Code != http.StatusBadRequest {
+		t.Fatalf("expected 400, got %d body=%s", resp.Code, resp.Body.String())
+	}
+
+	var logs []entities.AIQueryLog
+	if err := db.Find(&logs).Error; err != nil {
+		t.Fatalf("query logs: %v", err)
+	}
+	if len(logs) != 1 || logs[0].Status != "rejected" {
+		t.Fatalf("unexpected logs: %+v", logs)
+	}
+}
+
+func TestRunAIQueryRejectsMultiTable(t *testing.T) {
+	t.Parallel()
+
+	gin.SetMode(gin.TestMode)
+	db := openAIQueryTestDB(t)
+	seedAIQueryFacts(t, db)
+	ctrl := newAIQueryController(db, fakeLLM{
+		sql: "select o.id, s.contact from order_requests o join stores s on s.id = o.store_id",
+	})
+
+	router := gin.New()
+	router.Use(func(c *gin.Context) {
+		c.Set("user_id", "manager-a")
+		c.Set(authdomain.CtxKeyActorScope, &authdomain.ActorScope{UserID: "manager-a", BaseRole: "store_manager", Mode: authdomain.ScopeModeOrg, StoreIDs: []string{"store_a"}})
+		c.Next()
+	})
+	router.POST("/ai-query", ctrl.RunAIQuery)
+
+	req := httptest.NewRequest(http.MethodPost, "/ai-query", bytes.NewBufferString(`{"question":"跨表查询"}`))
+	req.Header.Set("Content-Type", "application/json")
+	resp := httptest.NewRecorder()
+	router.ServeHTTP(resp, req)
+
+	if resp.Code != http.StatusBadRequest {
+		t.Fatalf("expected 400, got %d body=%s", resp.Code, resp.Body.String())
+	}
+	if !bytes.Contains(resp.Body.Bytes(), []byte("暂不支持跨表查询")) {
+		t.Fatalf("expected multi-table message, got %s", resp.Body.String())
+	}
+}
+
+func TestRunAIQueryRejectsNonSelect(t *testing.T) {
+	t.Parallel()
+
+	gin.SetMode(gin.TestMode)
+	db := openAIQueryTestDB(t)
+	seedAIQueryFacts(t, db)
+	ctrl := newAIQueryController(db, fakeLLM{sql: "show tables"})
+
+	router := gin.New()
+	router.Use(func(c *gin.Context) {
+		c.Set("user_id", "manager-a")
+		c.Set(authdomain.CtxKeyActorScope, &authdomain.ActorScope{UserID: "manager-a", BaseRole: "store_manager", Mode: authdomain.ScopeModeOrg, StoreIDs: []string{"store_a"}})
+		c.Next()
+	})
+	router.POST("/ai-query", ctrl.RunAIQuery)
+
+	req := httptest.NewRequest(http.MethodPost, "/ai-query", bytes.NewBufferString(`{"question":"显示所有表"}`))
+	req.Header.Set("Content-Type", "application/json")
+	resp := httptest.NewRecorder()
+	router.ServeHTTP(resp, req)
+
+	if resp.Code != http.StatusBadRequest {
+		t.Fatalf("expected 400, got %d body=%s", resp.Code, resp.Body.String())
+	}
+
+	var logs []entities.AIQueryLog
+	if err := db.Find(&logs).Error; err != nil {
+		t.Fatalf("query logs: %v", err)
+	}
+	if len(logs) != 1 || logs[0].Status != "rejected" {
+		t.Fatalf("unexpected logs: %+v", logs)
+	}
+}
+
+func TestRunAIQueryFailsClosedWhenLLMNotConfigured(t *testing.T) {
+	t.Parallel()
+
+	gin.SetMode(gin.TestMode)
+	db := openAIQueryTestDB(t)
+	seedAIQueryFacts(t, db)
+	ctrl := &Controllers{
+		db:             db,
+		aiQueryService: aiqueryUC.NewService(db, nil, domainai.NewVitessSQLGuard(nil)),
+	}
+
+	router := gin.New()
+	router.Use(func(c *gin.Context) {
+		c.Set("user_id", "owner-1")
+		c.Set(authdomain.CtxKeyActorScope, &authdomain.ActorScope{UserID: "owner-1", BaseRole: "owner", Mode: authdomain.ScopeModeGlobal})
+		c.Next()
+	})
+	router.POST("/ai-query", ctrl.RunAIQuery)
+
+	req := httptest.NewRequest(http.MethodPost, "/ai-query", bytes.NewBufferString(`{"question":"查询"}`))
+	req.Header.Set("Content-Type", "application/json")
+	resp := httptest.NewRecorder()
+	router.ServeHTTP(resp, req)
+
+	if resp.Code != http.StatusBadRequest {
+		t.Fatalf("expected 400, got %d body=%s", resp.Code, resp.Body.String())
+	}
+}
+
+func TestRunAIQueryLogsLLMError(t *testing.T) {
+	t.Parallel()
+
+	gin.SetMode(gin.TestMode)
+	db := openAIQueryTestDB(t)
+	seedAIQueryFacts(t, db)
+	ctrl := newAIQueryController(db, fakeLLM{err: errors.New("boom")})
+
+	router := gin.New()
+	router.Use(func(c *gin.Context) {
+		c.Set("user_id", "owner-1")
+		c.Set(authdomain.CtxKeyActorScope, &authdomain.ActorScope{UserID: "owner-1", BaseRole: "owner", Mode: authdomain.ScopeModeGlobal})
+		c.Next()
+	})
+	router.POST("/ai-query", ctrl.RunAIQuery)
+
+	req := httptest.NewRequest(http.MethodPost, "/ai-query", bytes.NewBufferString(`{"question":"查询"}`))
+	req.Header.Set("Content-Type", "application/json")
+	resp := httptest.NewRecorder()
+	router.ServeHTTP(resp, req)
+
+	if resp.Code != http.StatusInternalServerError {
+		t.Fatalf("expected 500, got %d body=%s", resp.Code, resp.Body.String())
+	}
+
+	var logs []entities.AIQueryLog
+	if err := db.Find(&logs).Error; err != nil {
+		t.Fatalf("query logs: %v", err)
+	}
+	if len(logs) != 1 || logs[0].Status != "llm_error" {
+		t.Fatalf("unexpected logs: %+v", logs)
+	}
+}

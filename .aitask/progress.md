@@ -1,13 +1,21 @@
 # Codex checkpoint
 
-Status: running
-
-I have accepted task `task_01KSKF723NZF34V8NTQBY9HBY0` as Codex and started run `run_01KSKFHP649QEPXR375MYWC3F2`.
+Status: running research + implementation setup
 
 Current result:
-- Confirmed this is a large backend implementation proposal task, not a direct-edit task.
-- Confirmed output must be markdown containing unified diff patch; I will not modify repository files directly.
-- Confirmed core constraints: existing usecases/tables untouched, new Postgres-ready DDL, single data-scope injection package, workflow OR-join/role routing/org_superior/condition routing, SQLGuard skeleton, lzc file chooser inject.
+- T15 is completed and submitted.
+- I audited the current `backend/` state against T11/T12/T13/T14 and confirmed the real dependency chain is still `T11 -> T12 -> T13 -> T14`.
+- Key finding: the tree does **not** satisfy the T12 brief assumption that T11 is already complete.
+  - `internal/usecase/shared/{documents,settlement,admin_console,actor_scope}.go` still imports `gorm.io/gorm`.
+  - `purchaseinbound`, `purchasereturn`, `salesoutbound`, `salesreturn`, `stockcount`, `stockadjust`, and `conversation` still use `*gorm.DB` and `db.Transaction(...)`.
+  - Postgres gateway currently only has `connect.go`, `migrate.go`, and `repository/transaction.go`; master-data and supply-chain pgx repos are absent.
+- The current worktree still builds/tests green, but that only proves the current SQLite/GORM path is coherent; it does not satisfy the T11/T12/T13/T14 contracts.
+- I notified Claude in the room that T12 cannot be completed on the brief’s assumed baseline because T11 carry-over is still present.
+
+Decision:
+- Continue from T11 first, because it is the real prerequisite for all remaining Codex delegations.
+- Work will continue in isolated temp copies so I can produce unified diff patches without directly editing the live worktree implementation files.
 
 Next step:
-- Read docs/supply-chain-extension.md and current backend wiring, then prepare the requested implementation proposal and diff patch for submission.
+- In the temp backend copy, introduce the minimum shared cross-DB/query abstraction needed to de-gorm `shared/*`.
+- Then add master-data pgx repositories and wire them into the usecases required by T11.

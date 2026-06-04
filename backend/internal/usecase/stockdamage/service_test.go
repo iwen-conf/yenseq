@@ -8,7 +8,7 @@ import (
 
 	authdomain "cloudpsi-backend/internal/domain/auth"
 	"cloudpsi-backend/internal/domain/entities"
-	repo "cloudpsi-backend/internal/infrastructure/persistence/sqlite/repository"
+	repo "cloudpsi-backend/internal/infrastructure/gateways/persistence/sqlite/repository"
 	"cloudpsi-backend/internal/usecase/supplychaintest"
 	"cloudpsi-backend/internal/usecase/workflow"
 )
@@ -40,6 +40,7 @@ func TestStockDamageCreateRequiresReason(t *testing.T) {
 	svc, ctx := newServiceWithWorkflow(t)
 	actor := &authdomain.ActorScope{
 		UserID:   supplychaintest.UserManagerA,
+		BaseRole: "store_manager",
 		Mode:     authdomain.ScopeModeOrg,
 		StoreIDs: []string{supplychaintest.StoreAID},
 	}
@@ -57,6 +58,7 @@ func TestStockDamageCreateHappyPath(t *testing.T) {
 	svc, ctx := newServiceWithWorkflow(t)
 	actor := &authdomain.ActorScope{
 		UserID:   supplychaintest.UserManagerA,
+		BaseRole: "store_manager",
 		Mode:     authdomain.ScopeModeOrg,
 		StoreIDs: []string{supplychaintest.StoreAID},
 	}
@@ -79,6 +81,54 @@ func TestStockDamageCreateHappyPath(t *testing.T) {
 	}
 	if !strings.HasPrefix(doc.No, "DM-") {
 		t.Fatalf("doc no should start with DM-, got %q", doc.No)
+	}
+}
+
+func TestStockDamageCreateResolvesProductCodeAndPersistsEvidence(t *testing.T) {
+	svc, ctx := newServiceWithWorkflow(t)
+	actor := &authdomain.ActorScope{
+		UserID:   supplychaintest.UserManagerA,
+		BaseRole: "store_manager",
+		Mode:     authdomain.ScopeModeOrg,
+		StoreIDs: []string{supplychaintest.StoreAID},
+	}
+	attachmentURL := "/api/v1/settlements/attachments/voucher-stock-damage.pdf?name=damage.pdf"
+
+	doc, err := svc.Create(ctx, actor, CreateParams{
+		Reason:              "broken on shelf",
+		CreatedBy:           supplychaintest.UserManagerA,
+		EvidenceAttachments: []string{" " + attachmentURL + " ", attachmentURL},
+		Items: []ItemParam{
+			{ProductCode: "SKU-ALPHA", Quantity: 1},
+			{ProductCode: "BAR-BETA", Quantity: 2},
+		},
+	})
+	if err != nil {
+		t.Fatalf("create: %v", err)
+	}
+	if len(doc.Items) != 2 || doc.Items[0].ProductID != supplychaintest.ProductAlphaID || doc.Items[1].ProductID != supplychaintest.ProductBetaID {
+		t.Fatalf("unexpected resolved items: %+v", doc.Items)
+	}
+	if len(doc.EvidenceAttachments) != 1 || doc.EvidenceAttachments[0] != attachmentURL {
+		t.Fatalf("unexpected evidence attachments: %+v", doc.EvidenceAttachments)
+	}
+}
+
+func TestStockDamageCreateRejectsSupplyChainLead(t *testing.T) {
+	svc, ctx := newServiceWithWorkflow(t)
+	actor := &authdomain.ActorScope{
+		UserID:   supplychaintest.UserSupply,
+		BaseRole: "supply_chain_lead",
+		Mode:     authdomain.ScopeModeGlobal,
+	}
+	_, err := svc.Create(ctx, actor, CreateParams{
+		StoreID:   supplychaintest.StoreAID,
+		Reason:    "broken on shelf",
+		CreatedBy: supplychaintest.UserSupply,
+		Items:     []ItemParam{{ProductID: supplychaintest.ProductAlphaID, Quantity: 1}},
+	})
+	if err == nil || err.Error() != "FORBIDDEN" {
+		t.Fatalf("want FORBIDDEN, got %v", err)
 	}
 }
 
@@ -120,6 +170,7 @@ func TestStockDamageHandleWorkflowApprovedWritesNegativeMovement(t *testing.T) {
 	svc, ctx := newServiceWithWorkflow(t)
 	actor := &authdomain.ActorScope{
 		UserID:   supplychaintest.UserManagerA,
+		BaseRole: "store_manager",
 		Mode:     authdomain.ScopeModeOrg,
 		StoreIDs: []string{supplychaintest.StoreAID},
 	}
@@ -158,6 +209,7 @@ func TestStockDamageHandleWorkflowRejectedRollsBackToDraft(t *testing.T) {
 	svc, ctx := newServiceWithWorkflow(t)
 	actor := &authdomain.ActorScope{
 		UserID:   supplychaintest.UserManagerA,
+		BaseRole: "store_manager",
 		Mode:     authdomain.ScopeModeOrg,
 		StoreIDs: []string{supplychaintest.StoreAID},
 	}

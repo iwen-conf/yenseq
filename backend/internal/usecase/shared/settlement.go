@@ -166,7 +166,7 @@ func ApplyTransaction(tx *gorm.DB, p ApplyTransactionParams) (*entities.Settleme
 	if p.OccurredAt != nil && !p.OccurredAt.IsZero() {
 		occurredAt = p.OccurredAt.UTC()
 	}
-	attachments := normalizeAttachmentRefs(p.Attachments)
+	attachments := NormalizeAttachmentRefs(p.Attachments)
 	txRecord := &entities.SettlementTransaction{
 		ID:             uuid.NewString(),
 		LedgerID:       ledger.ID,
@@ -226,7 +226,7 @@ func stringPtr(value string) *string {
 	return &v
 }
 
-func normalizeAttachmentRefs(items []string) entities.StringList {
+func NormalizeAttachmentRefs(items []string) entities.StringList {
 	if len(items) == 0 {
 		return nil
 	}
@@ -247,6 +247,10 @@ func normalizeAttachmentRefs(items []string) entities.StringList {
 		return nil
 	}
 	return result
+}
+
+func normalizeAttachmentRefs(items []string) entities.StringList {
+	return NormalizeAttachmentRefs(items)
 }
 
 func attachmentRefsEqual(current entities.StringList, incoming []string) bool {

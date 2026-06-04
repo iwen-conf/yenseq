@@ -1,1282 +1,1250 @@
-# Shipment Timeline and Actions (Brief 13)
+# ONC-Arch T14 Result
 
-## Verification Notes
-- **Typecheck:** 0 errors.
-- **Lint:** 0 errors (12 unrelated React warnings).
-- **Build:** Success.
-- **E2E Tests:** Added `supply-chain-shipment.spec.ts` covering happy path (OrderRequest: allocating -> shipped -> received), the StoreTransfer variant, and role gating (non-`to_store` member receives FORBIDDEN on receive).
-- **Shipment Fetching Note:** The backend `GET /api/v1/shipments` does not expose a `biz_id` filter (it only takes `status` and `limit`), and document responses do not embed their shipments. To resolve a document's shipment on the client without a direct backend filter, the `useShipmentByBizQuery` lists up to 500 shipments and does client-side array filtering. This is a functional fallback until the backend adds `biz_id` to the `shipments` list query or embeds the shipment.
-- All Acceptance Criteria from Brief 13 have been verified.
+## Summary
+
+- Added a casbin-backed authorization support package under `backend/internal/infrastructure/support/authorization/` with Contract aliases, model/resource mappings, static policy seeding, service, engine wrapper, and parity tests.
+- Added neutral authorization contract/context types in `backend/internal/domain/auth` so `shared` can delegate without importing infrastructure.
+- Routed REST authorization context through the existing authenticated middleware chain while keeping `ScopeMiddleware` intact for row-level data scoping.
+- Updated `shared.EnsureAdminConsolePermission` to delegate to the authorization Contract when present, with legacy admin_console behavior as fallback.
+- Wired authorization service creation and `SeedDefaultPolicies` at application startup.
+- Added `github.com/casbin/casbin/v2` to `go.mod`/`go.sum`.
+
+## Bridge Approach
+
+Chose approach (b): `admin_console` remains the source of truth for effective permissions. Static casbin policies are seeded for policy shape and fixed role grants, but role x `admin_console` settings drive every existing capability allow/deny decision. This preserves current behavior when settings are changed at runtime.
+
+## Parity / Migration Notes
+
+- `TestCheckMatchesAdminConsolePermissionMatrix` covers every current permission mapping across roles `owner/admin/buyer/seller/warehouse_clerk/auditor/unknown/empty`, multiple route-style allowed-role sets, resource/action lookup, direct capability lookup, default settings, disabled settings, and newly enabled settings.
+- `TestRequireConsolePermissionDelegatesToAuthorizationContext` proves the existing route guard path reaches the Contract via request context.
+- Existing `ScopeMiddleware` remains in the authenticated chain after `AuthorizationContext`; data scoping is unchanged.
+- Asset category/asset/asset_claim/asset_repair/asset_scrap currently have fixed role-only checks without admin_console settings. Static policies document those current fixed grants, but no new dynamic admin_console capability was invented, to avoid changing effective behavior.
+
+## Verification
+
+From `backend/`:
+
+```text
+$ go build ./...
+(no output)
+
+$ go vet ./...
+(no output)
+
+$ go test ./...
+?   	cloudpsi-backend/cmd/server	[no test files]
+ok  	cloudpsi-backend/configs	(cached)
+?   	cloudpsi-backend/internal/bootstrap	[no test files]
+?   	cloudpsi-backend/internal/constants	[no test files]
+?   	cloudpsi-backend/internal/domain/aiquery	[no test files]
+?   	cloudpsi-backend/internal/domain/auth	[no test files]
+?   	cloudpsi-backend/internal/domain/entities	[no test files]
+?   	cloudpsi-backend/internal/domain/events	[no test files]
+?   	cloudpsi-backend/internal/domain/filters	[no test files]
+?   	cloudpsi-backend/internal/domain/repositories	[no test files]
+?   	cloudpsi-backend/internal/domain/services	[no test files]
+?   	cloudpsi-backend/internal/domain/workflow	[no test files]
+?   	cloudpsi-backend/internal/infrastructure/gateways/llm	[no test files]
+?   	cloudpsi-backend/internal/infrastructure/gateways/persistence/postgres	[no test files]
+ok  	cloudpsi-backend/internal/infrastructure/gateways/persistence/postgres/repository	(cached)
+ok  	cloudpsi-backend/internal/infrastructure/gateways/persistence/sqlite	(cached)
+?   	cloudpsi-backend/internal/infrastructure/gateways/persistence/sqlite/repository	[no test files]
+ok  	cloudpsi-backend/internal/infrastructure/support/authorization	(cached)
+?   	cloudpsi-backend/internal/infrastructure/support/authorization/casbin	[no test files]
+?   	cloudpsi-backend/internal/infrastructure/support/logger	[no test files]
+?   	cloudpsi-backend/internal/infrastructure/support/logger/zap	[no test files]
+?   	cloudpsi-backend/internal/infrastructure/support/scopes	[no test files]
+ok  	cloudpsi-backend/internal/interface/restful/controllers	(cached)
+?   	cloudpsi-backend/internal/interface/restful/dto/responses	[no test files]
+?   	cloudpsi-backend/internal/interface/restful/livesync	[no test files]
+ok  	cloudpsi-backend/internal/interface/restful/middlewares	(cached)
+?   	cloudpsi-backend/internal/interface/restful/router	[no test files]
+?   	cloudpsi-backend/internal/interface/restful/router/routes	[no test files]
+?   	cloudpsi-backend/internal/testsupport/sqlitetest	[no test files]
+ok  	cloudpsi-backend/internal/usecase/adhocpurchase	(cached)
+?   	cloudpsi-backend/internal/usecase/aiquery	[no test files]
+ok  	cloudpsi-backend/internal/usecase/asset	(cached)
+?   	cloudpsi-backend/internal/usecase/auditlog	[no test files]
+ok  	cloudpsi-backend/internal/usecase/auth	(cached)
+ok  	cloudpsi-backend/internal/usecase/conversation	(cached)
+?   	cloudpsi-backend/internal/usecase/freightnotification	[no test files]
+ok  	cloudpsi-backend/internal/usecase/orderrequest	(cached)
+ok  	cloudpsi-backend/internal/usecase/purchaseinbound	(cached)
+ok  	cloudpsi-backend/internal/usecase/purchasereturn	(cached)
+ok  	cloudpsi-backend/internal/usecase/salesoutbound	(cached)
+ok  	cloudpsi-backend/internal/usecase/salesreturn	(cached)
+ok  	cloudpsi-backend/internal/usecase/settlement	(cached)
+ok  	cloudpsi-backend/internal/usecase/shared	(cached)
+ok  	cloudpsi-backend/internal/usecase/shipment	(cached)
+?   	cloudpsi-backend/internal/usecase/stockadjust	[no test files]
+?   	cloudpsi-backend/internal/usecase/stockcount	[no test files]
+ok  	cloudpsi-backend/internal/usecase/stockdamage	(cached)
+ok  	cloudpsi-backend/internal/usecase/storetransfer	(cached)
+?   	cloudpsi-backend/internal/usecase/supplychaintest	[no test files]
+ok  	cloudpsi-backend/internal/usecase/useradmin	(cached)
+ok  	cloudpsi-backend/internal/usecase/workflow	(cached)
+ok  	cloudpsi-backend/internal/wire	(cached)
+```
+
+Additional checks:
+
+```text
+$ rg -n 'gorm\.io/gorm|\*gorm\.DB' backend/internal/usecase backend/internal/infrastructure/gateways/persistence/postgres -g '*.go'
+(no output)
+
+$ git diff --cached --check 3c5f36d
+(no output)
+```
 
 ## Open Questions
-- As mentioned, client-side filtering via `GET /api/v1/shipments?limit=500` is inefficient for production. Consider adding `biz_type` and `biz_id` query parameters to `GET /api/v1/shipments` in the Go backend.
-- Prerequisite Brief 01a and Brief 16 have been properly integrated.
+
+- Bridge approach is (b), as described above.
+- No current admin_console setting maps 1:1 to asset category/asset claim/repair/scrap fixed role checks; static policies record the current fixed grants, but effective behavior for those paths is intentionally unchanged.
+
+## Unified Diff
 
 ```diff
-diff --git a/ui/e2e/supply-chain-shipment.spec.ts b/ui/e2e/supply-chain-shipment.spec.ts
+diff --git a/backend/go.mod b/backend/go.mod
+index aef712c..968101c 100644
+--- a/backend/go.mod
++++ b/backend/go.mod
+@@ -3,6 +3,7 @@ module cloudpsi-backend
+ go 1.25.2
+ 
+ require (
++	github.com/casbin/casbin/v2 v2.135.0
+ 	github.com/coreos/go-oidc/v3 v3.17.0
+ 	github.com/gin-gonic/gin v1.11.0
+ 	github.com/glebarez/sqlite v1.11.0
+@@ -20,8 +21,10 @@ require (
+ )
+ 
+ require (
++	github.com/bmatcuk/doublestar/v4 v4.6.1 // indirect
+ 	github.com/bytedance/sonic v1.14.0 // indirect
+ 	github.com/bytedance/sonic/loader v0.3.0 // indirect
++	github.com/casbin/govaluate v1.3.0 // indirect
+ 	github.com/cloudwego/base64x v0.1.6 // indirect
+ 	github.com/dustin/go-humanize v1.0.1 // indirect
+ 	github.com/fsnotify/fsnotify v1.9.0 // indirect
+diff --git a/backend/go.sum b/backend/go.sum
+index 677cfd0..0af98bb 100644
+--- a/backend/go.sum
++++ b/backend/go.sum
+@@ -1,7 +1,13 @@
++github.com/bmatcuk/doublestar/v4 v4.6.1 h1:FH9SifrbvJhnlQpztAx++wlkk70QBf0iBWDwNy7PA4I=
++github.com/bmatcuk/doublestar/v4 v4.6.1/go.mod h1:xBQ8jztBU6kakFMg+8WGxn0c6z1fTSPVIjEY1Wr7jzc=
+ github.com/bytedance/sonic v1.14.0 h1:/OfKt8HFw0kh2rj8N0F6C/qPGRESq0BbaNZgcNXXzQQ=
+ github.com/bytedance/sonic v1.14.0/go.mod h1:WoEbx8WTcFJfzCe0hbmyTGrfjt8PzNEBdxlNUO24NhA=
+ github.com/bytedance/sonic/loader v0.3.0 h1:dskwH8edlzNMctoruo8FPTJDF3vLtDT0sXZwvZJyqeA=
+ github.com/bytedance/sonic/loader v0.3.0/go.mod h1:N8A3vUdtUebEY2/VQC0MyhYeKUFosQU6FxH2JmUe6VI=
++github.com/casbin/casbin/v2 v2.135.0 h1:6BLkMQiGotYyS5yYeWgW19vxqugUlvHFkFiLnLR/bxk=
++github.com/casbin/casbin/v2 v2.135.0/go.mod h1:FmcfntdXLTcYXv/hxgNntcRPqAbwOG9xsism0yXT+18=
++github.com/casbin/govaluate v1.3.0 h1:VA0eSY0M2lA86dYd5kPPuNZMUD9QkWnOCnavGrw9myc=
++github.com/casbin/govaluate v1.3.0/go.mod h1:G/UnbIjZk/0uMNaLwZZmFQrR72tYRZWQkO70si/iR7A=
+ github.com/cloudwego/base64x v0.1.6 h1:t11wG9AECkCDk5fMSoxmufanudBtJ+/HemLstXDLI2M=
+ github.com/cloudwego/base64x v0.1.6/go.mod h1:OFcloc187FXDaYHvrNIjxSe8ncn0OOM8gEHfghB2IPU=
+ github.com/coreos/go-oidc/v3 v3.17.0 h1:hWBGaQfbi0iVviX4ibC7bk8OKT5qNr4klBaCHVNvehc=
+@@ -46,6 +52,8 @@ github.com/golang-jwt/jwt/v5 v5.3.0 h1:pv4AsKCKKZuqlgs5sUmn4x8UlGa0kEVt/puTpKx9v
+ github.com/golang-jwt/jwt/v5 v5.3.0/go.mod h1:fxCRLWMO43lRc8nhHWY6LGqRcf+1gQWArsqaEUEa5bE=
+ github.com/golang/glog v1.2.4 h1:CNNw5U8lSiiBk7druxtSHHTsRWcxKoac6kZKm2peBBc=
+ github.com/golang/glog v1.2.4/go.mod h1:6AhwSGph0fcJtXVM/PEHPqZlFeoLxhs7/t5UDAwmO+w=
++github.com/golang/mock v1.4.4 h1:l75CXGRSwbaYNpl/Z2X1XIIAMSCquvXgpVZDhwEIJsc=
++github.com/golang/mock v1.4.4/go.mod h1:l3mdAwkq5BuhzHwde/uurv3sEJeZMXNpwsxVWU71h+4=
+ github.com/golang/protobuf v1.5.4 h1:i7eJL8qZTpSEXOPTxNKhASYpMn+8e5Q6AdndVa1dWek=
+ github.com/golang/protobuf v1.5.4/go.mod h1:lnTiLA8Wa4RWRcIUkrtSVa5nRhsEGBg48fD6rSs7xps=
+ github.com/google/go-cmp v0.7.0 h1:wk8382ETsv4JYUZwIsn6YpYiWiBsYLSJiTsyBybVuN8=
+@@ -154,6 +162,7 @@ go.yaml.in/yaml/v3 v3.0.4 h1:tfq32ie2Jv2UxXFdLJdh3jXuOzWiL1fo0bu/FbuKpbc=
+ go.yaml.in/yaml/v3 v3.0.4/go.mod h1:DhzuOOF2ATzADvBadXxruRBLzYTpT36CKvDb3+aBEFg=
+ golang.org/x/arch v0.20.0 h1:dx1zTU0MAE98U+TQ8BLl7XsJbgze2WnNKF/8tGp/Q6c=
+ golang.org/x/arch v0.20.0/go.mod h1:bdwinDaKcfZUGpH09BB7ZmOfhalA8lQdzl62l8gGWsk=
++golang.org/x/crypto v0.0.0-20190308221718-c2843e01d9a2/go.mod h1:djNgcEr1/C05ACkg1iLfiJU5Ep61QUkGW8qpdssI0+w=
+ golang.org/x/crypto v0.48.0 h1:/VRzVqiRSggnhY7gNRxPauEQ5Drw9haKdM0jqfcCFts=
+ golang.org/x/crypto v0.48.0/go.mod h1:r0kV5h3qnFPlQnBSrULhlsRfryS2pmewsg+XfMgkVos=
+ golang.org/x/exp v0.0.0-20250819193227-8b4c13bb791b h1:DXr+pvt3nC887026GRP39Ej11UATqWDmWuS99x26cD0=
+@@ -162,17 +171,22 @@ golang.org/x/image v0.25.0 h1:Y6uW6rH1y5y/LK1J8BPWZtr6yZ7hrsy6hFrXjgsc2fQ=
+ golang.org/x/image v0.25.0/go.mod h1:tCAmOEGthTtkalusGp1g3xa2gke8J6c2N565dTyl9Rs=
+ golang.org/x/mod v0.32.0 h1:9F4d3PHLljb6x//jOyokMv3eX+YDeepZSEo3mFJy93c=
+ golang.org/x/mod v0.32.0/go.mod h1:SgipZ/3h2Ci89DlEtEXWUk/HteuRin+HHhN+WbNhguU=
++golang.org/x/net v0.0.0-20190311183353-d8887717615a/go.mod h1:t9HGtf8HONx5eT2rtn7q6eTqICYqUVnKs3thJo3Qplg=
+ golang.org/x/net v0.50.0 h1:ucWh9eiCGyDR3vtzso0WMQinm2Dnt8cFMuQa9K33J60=
+ golang.org/x/net v0.50.0/go.mod h1:UgoSli3F/pBgdJBHCTc+tp3gmrU4XswgGRgtnwWTfyM=
+ golang.org/x/oauth2 v0.36.0 h1:peZ/1z27fi9hUOFCAZaHyrpWG5lwe0RJEEEeH0ThlIs=
+ golang.org/x/oauth2 v0.36.0/go.mod h1:YDBUJMTkDnJS+A4BP4eZBjCqtokkg1hODuPjwiGPO7Q=
++golang.org/x/sync v0.0.0-20190423024810-112230192c58/go.mod h1:RxMgew5VJxzue5/jJTE5uejpjVlOe/izrB70Jof72aM=
+ golang.org/x/sync v0.19.0 h1:vV+1eWNmZ5geRlYjzm2adRgW2/mcpevXNg50YZtPCE4=
+ golang.org/x/sync v0.19.0/go.mod h1:9KTHXmSnoGruLpwFjVSX0lNNA75CykiMECbovNTZqGI=
++golang.org/x/sys v0.0.0-20190215142949-d0b11bdaac8a/go.mod h1:STP8DvDyc/dI5b8T5hshtkjS+E42TnysNCUPdjciGhY=
+ golang.org/x/sys v0.6.0/go.mod h1:oPkhp1MJrh7nUepCBck5+mAzfO9JrbApNNgaTdGDITg=
+ golang.org/x/sys v0.41.0 h1:Ivj+2Cp/ylzLiEU89QhWblYnOE9zerudt9Ftecq2C6k=
+ golang.org/x/sys v0.41.0/go.mod h1:OgkHotnGiDImocRcuBABYBEXf8A9a87e/uXjp9XT3ks=
++golang.org/x/text v0.3.0/go.mod h1:NqM8EUOU14njkJ3fqMW+pc6Ldnwhi/IjpwHt7yyuwOQ=
+ golang.org/x/text v0.34.0 h1:oL/Qq0Kdaqxa1KbNeMKwQq0reLCCaFtqu2eNuSeNHbk=
+ golang.org/x/text v0.34.0/go.mod h1:homfLqTYRFyVYemLBFl5GgL/DWEiH5wcsQ5gSh1yziA=
++golang.org/x/tools v0.0.0-20190425150028-36563e24a262/go.mod h1:RgjU9mgBXZiqYHBnxXauZ1Gv1EHHAz9KjViQ78xBX0Q=
+ golang.org/x/tools v0.41.0 h1:a9b8iMweWG+S0OBnlU36rzLp20z1Rp10w+IY2czHTQc=
+ golang.org/x/tools v0.41.0/go.mod h1:XSY6eDqxVNiYgezAVqqCeihT4j1U2CCsqvH3WhQpnlg=
+ google.golang.org/genproto/googleapis/rpc v0.0.0-20250313205543-e70fdf4c4cb4 h1:iK2jbkWL86DXjEx0qiHcRE9dE4/Ahua5k6V8OWFb//c=
+diff --git a/backend/internal/domain/auth/authorization.go b/backend/internal/domain/auth/authorization.go
 new file mode 100644
-index 0000000..86d34f6
+index 0000000..34d7de1
 --- /dev/null
-+++ b/ui/e2e/supply-chain-shipment.spec.ts
-@@ -0,0 +1,247 @@
-+import { expect, test } from '@playwright/test'
++++ b/backend/internal/domain/auth/authorization.go
+@@ -0,0 +1,73 @@
++package auth
 +
-+// Shared setup matching other specs
-+const ownerEmail = 'owner@example.com'
-+const ownerPassword = 'password123'
-+const ownerNickname = 'E2E 账号'
++import "context"
 +
-+async function ensureOwner(page: import('@playwright/test').Page) {
-+  await page.goto('/')
-+  if (await page.getByRole('button', { name: '通知' }).isVisible() || await page.getByRole('button', { name: 'admin' }).isVisible() || await page.getByRole('button', { name: 'E2E' }).isVisible()) {
-+    return
-+  }
++const (
++	AuthorizationReasonAllowed      = "ALLOWED"
++	AuthorizationReasonRoleRequired = "ROLE_REQUIRED"
++	AuthorizationReasonForbidden    = "FORBIDDEN"
++)
 +
-+  await page.getByLabel('邮箱').fill(ownerEmail)
-+  await page.getByLabel('密码').fill(ownerPassword)
-+  await page.getByRole('button', { name: '登录' }).click()
-+  try {
-+    await expect(page.locator('.sidebar-nav')).toBeVisible({ timeout: 5000 })
-+  } catch {
-+    await page.goto('/')
-+    await page.getByRole('button', { name: '没有账号？去注册' }).click()
-+    await page.getByLabel('邮箱').fill(ownerEmail)
-+    await page.getByLabel('密码').fill(ownerPassword)
-+    await page.getByLabel('昵称').fill(ownerNickname)
-+    await page.getByRole('button', { name: '注册并进入' }).click()
-+    await expect(page.locator('.sidebar-nav')).toBeVisible()
-+  }
++type CheckRequest struct {
++	Subject      string
++	Role         string
++	Resource     string
++	Action       string
++	Capability   string
++	AllowedRoles []string
 +}
 +
-+test.describe('Shipment actions and timeline', () => {
-+  test.beforeEach(async ({ page }) => {
-+    // Mock SSE to avoid test hangs
-+    await page.route('**/api/v1/sync/events', async (route) => {
-+      await route.fulfill({ status: 200, contentType: 'text/event-stream', body: ': connected\n\n' })
-+    })
-+  })
++type CheckResponse struct {
++	Allowed bool
++	Reason  string
++}
 +
-+  test('OrderRequest happy path: allocating -> shipped -> received', async ({ page }) => {
-+    await ensureOwner(page)
++type PolicyRule struct {
++	Subject  string
++	Role     string
++	Resource string
++	Action   string
++	Effect   string
++}
 +
-+    // 1. Mock OrderRequest detail
-+    await page.route('**/api/v1/order-requests/OR-1', async route => {
-+      await route.fulfill({
-+        status: 200,
-+        contentType: 'application/json',
-+        body: JSON.stringify({
-+          data: {
-+            id: 'OR-1',
-+            no: 'OR2024001',
-+            store_id: 'StoreA',
-+            status: 'allocating',
-+            items: []
-+          }
-+        })
-+      })
-+    })
++type Checker interface {
++	Check(ctx context.Context, req *CheckRequest) (*CheckResponse, error)
++	BatchCheck(ctx context.Context, reqs []*CheckRequest) ([]*CheckResponse, error)
++	CheckPublicAccess(ctx context.Context, resource, action string) (*CheckResponse, error)
++}
 +
-+    // Mock initial shipment (allocating)
-+    await page.route('**/api/v1/shipments?limit=500', async route => {
-+      await route.fulfill({
-+        status: 200,
-+        contentType: 'application/json',
-+        body: JSON.stringify({
-+          data: {
-+            items: [
-+              {
-+                id: 'SH-1',
-+                biz_type: 'order_request',
-+                biz_id: 'OR-1',
-+                to_store_id: 'StoreA',
-+                status: 'allocating',
-+                allocated_by: 'system'
-+              }
-+            ]
-+          }
-+        })
-+      })
-+    })
++type PolicyManager interface {
++	SeedPolicies(ctx context.Context, rules []*PolicyRule) error
++	AddPolicy(ctx context.Context, rule *PolicyRule) error
++	RemovePolicy(ctx context.Context, rule *PolicyRule) error
++}
 +
-+    await page.goto('/supply-chain/order-requests/OR-1')
-+    
-+    // Timeline should show 配货中
-+    await expect(page.getByText('配货中')).toBeVisible()
-+    
-+    // Action should show 配货确认 and 立即发货
-+    const btnAllocate = page.getByRole('button', { name: '配货确认' })
-+    const btnShip = page.getByRole('button', { name: '立即发货' })
-+    await expect(btnAllocate).toBeVisible()
-+    await expect(btnShip).toBeVisible()
++type PolicyQuerier interface {
++	ListPolicies(ctx context.Context) ([]*PolicyRule, error)
++}
 +
-+    // 2. Click Ship
-+    await page.route('**/api/v1/shipments/SH-1/ship', async route => {
-+      await route.fulfill({
-+        status: 200,
-+        contentType: 'application/json',
-+        body: JSON.stringify({
-+          data: { id: 'SH-1', status: 'shipped' }
-+        })
-+      })
-+    })
-+    
-+    await btnShip.click()
-+    await page.getByRole('button', { name: '确认发货', exact: true }).click()
-+    await expect(page.getByText('发货成功')).toBeVisible()
++type Contract interface {
++	Checker
++	PolicyManager
++	PolicyQuerier
++}
 +
-+    // Mock updated shipment (shipped)
-+    await page.route('**/api/v1/shipments?limit=500', async route => {
-+      await route.fulfill({
-+        status: 200,
-+        contentType: 'application/json',
-+        body: JSON.stringify({
-+          data: {
-+            items: [
-+              {
-+                id: 'SH-1',
-+                biz_type: 'order_request',
-+                biz_id: 'OR-1',
-+                to_store_id: 'StoreA',
-+                status: 'shipped',
-+                shipped_by: 'tester'
-+              }
-+            ]
-+          }
-+        })
-+      })
-+    })
-+    
-+    // Trigger refetch mock manually for test simplicity by navigating again
-+    await page.goto('/supply-chain/order-requests/OR-1')
++type authorizationContextKey struct{}
 +
-+    // Timeline should show 已发货
-+    await expect(page.getByText('已发货')).toBeVisible()
-+    const btnReceive = page.getByRole('button', { name: '确认收货' })
-+    await expect(btnReceive).toBeVisible()
++func WithAuthorization(ctx context.Context, contract Contract) context.Context {
++	if ctx == nil {
++		ctx = context.Background()
++	}
++	if contract == nil {
++		return ctx
++	}
++	return context.WithValue(ctx, authorizationContextKey{}, contract)
++}
 +
-+    // 3. Click Receive
-+    await page.route('**/api/v1/shipments/SH-1/receive', async route => {
-+      await route.fulfill({
-+        status: 200,
-+        contentType: 'application/json',
-+        body: JSON.stringify({
-+          data: { id: 'SH-1', status: 'received' }
-+        })
-+      })
-+    })
-+
-+    await btnReceive.click()
-+    await page.getByRole('button', { name: '确认收货', exact: true }).click()
-+    await expect(page.getByText('收货成功')).toBeVisible()
-+  })
-+
-+  test('StoreTransfer variant shows timeline', async ({ page }) => {
-+    await ensureOwner(page)
-+
-+    await page.route('**/api/v1/store-transfers/ST-1', async route => {
-+      await route.fulfill({
-+        status: 200,
-+        contentType: 'application/json',
-+        body: JSON.stringify({
-+          data: {
-+            id: 'ST-1',
-+            no: 'ST2024001',
-+            from_store_id: 'StoreA',
-+            to_store_id: 'StoreB',
-+            status: 'fulfilled',
-+            items: []
-+          }
-+        })
-+      })
-+    })
-+
-+    // Mock shipment (received)
-+    await page.route('**/api/v1/shipments?limit=500', async route => {
-+      await route.fulfill({
-+        status: 200,
-+        contentType: 'application/json',
-+        body: JSON.stringify({
-+          data: {
-+            items: [
-+              {
-+                id: 'SH-2',
-+                biz_type: 'store_transfer',
-+                biz_id: 'ST-1',
-+                from_store_id: 'StoreA',
-+                to_store_id: 'StoreB',
-+                status: 'received',
-+                received_by: 'clerk1'
-+              }
-+            ]
-+          }
-+        })
-+      })
-+    })
-+
-+    await page.goto('/supply-chain/store-transfers/ST-1')
-+    
-+    // Actions hidden because status is received
-+    await expect(page.getByRole('button', { name: '立即发货' })).not.toBeVisible()
-+    await expect(page.getByRole('button', { name: '确认收货' })).not.toBeVisible()
-+
-+    // Timeline shows 已收货
-+    await expect(page.getByText('已收货')).toBeVisible()
-+    await expect(page.getByText('操作人: clerk1')).toBeVisible()
-+  })
-+
-+  test('Gating: non to_store member gets FORBIDDEN on receive', async ({ page }) => {
-+    await ensureOwner(page)
-+
-+    await page.route('**/api/v1/order-requests/OR-2', async route => {
-+      await route.fulfill({
-+        status: 200,
-+        contentType: 'application/json',
-+        body: JSON.stringify({
-+          data: { id: 'OR-2', no: 'OR2024002', status: 'shipped' }
-+        })
-+      })
-+    })
-+
-+    await page.route('**/api/v1/shipments?limit=500', async route => {
-+      await route.fulfill({
-+        status: 200,
-+        contentType: 'application/json',
-+        body: JSON.stringify({
-+          data: {
-+            items: [{ id: 'SH-3', biz_type: 'order_request', biz_id: 'OR-2', status: 'shipped' }]
-+          }
-+        })
-+      })
-+    })
-+
-+    await page.goto('/supply-chain/order-requests/OR-2')
-+    
-+    // Try to receive
-+    await page.route('**/api/v1/shipments/SH-3/receive', async route => {
-+      await route.fulfill({
-+        status: 403,
-+        contentType: 'application/json',
-+        body: JSON.stringify({ code: 'FORBIDDEN', message: '当前账号没有执行该操作的权限' })
-+      })
-+    })
-+
-+    await page.getByRole('button', { name: '确认收货' }).click()
-+    await page.getByRole('button', { name: '确认收货', exact: true }).click()
-+
-+    await expect(page.getByText('当前账号没有执行该操作的权限')).toBeVisible()
-+  })
-+})
-diff --git a/ui/src/features/supply-chain/order-requests/pages/order-request-detail-page.tsx b/ui/src/features/supply-chain/order-requests/pages/order-request-detail-page.tsx
-index 3b9e2f4..cab7fc3 100644
---- a/ui/src/features/supply-chain/order-requests/pages/order-request-detail-page.tsx
-+++ b/ui/src/features/supply-chain/order-requests/pages/order-request-detail-page.tsx
-@@ -10,13 +10,17 @@ import { ErrorState } from '@/components/feedback/error-state'
- import { Skeleton } from '@/components/ui/skeleton'
- import { DocumentStatusBadge } from '@/features/shared/document-status-badge'
- import { getErrorMessage } from '@/lib/api/envelope'
--import { useOrderRequestQuery, useResubmitOrderRequest } from '@/lib/queries/supply-chain'
-+import { useOrderRequestQuery, useResubmitOrderRequest, useShipmentByBizQuery } from '@/lib/queries/supply-chain'
-+import { WorkflowTraceTimeline } from '@/features/workflow/components/workflow-trace-timeline'
-+import { ShipmentTimeline } from '../../shared/shipment-timeline'
-+import { ShipmentActions } from '../../shared/shipment-actions'
- 
- export function OrderRequestDetailPage() {
-   const { id } = useParams<{ id: string }>()
-   const navigate = useNavigate()
-   
-   const { data, isLoading, error, refetch } = useOrderRequestQuery(id)
-+  const { data: shipment, isLoading: isShipmentLoading } = useShipmentByBizQuery('order_request', id)
-   const resubmitMutation = useResubmitOrderRequest()
- 
-   const handleResubmit = () => {
-@@ -80,12 +84,15 @@ export function OrderRequestDetailPage() {
-           </div>
-         } 
-         actions={
--          data.status === 'draft' ? (
--            <Button onClick={handleResubmit} disabled={resubmitMutation.isPending}>
--              <RefreshCcwIcon className="mr-2 size-4" />
--              重新提交
--            </Button>
--          ) : undefined
-+          <div className="flex items-center gap-2">
-+            <ShipmentActions shipment={shipment ?? null} />
-+            {data.status === 'draft' ? (
-+              <Button onClick={handleResubmit} disabled={resubmitMutation.isPending}>
-+                <RefreshCcwIcon className="mr-2 size-4" />
-+                重新提交
-+              </Button>
-+            ) : undefined}
-+          </div>
-         }
-       />
-       <div className="flex-1 overflow-auto p-4 md:p-6 space-y-6">
-@@ -95,57 +102,86 @@ export function OrderRequestDetailPage() {
-           </div>
-         )}
- 
--        <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4 bg-card p-5 rounded-xl border shadow-sm">
--          <div>
--            <div className="text-sm text-muted-foreground">状态</div>
--            <div className="mt-1"><DocumentStatusBadge status={data.status} /></div>
--          </div>
--          <div>
--            <div className="text-sm text-muted-foreground">门店 ID</div>
--            <div className="mt-1 font-medium">{data.store_id}</div>
--          </div>
--          <div>
--            <div className="text-sm text-muted-foreground">总金额</div>
--            <div className="mt-1 font-medium"><AmountDisplay value={data.total_amount_cents} /></div>
--          </div>
--          <div>
--            <div className="text-sm text-muted-foreground">创建时间</div>
--            <div className="mt-1 font-medium"><DateTimeDisplay value={data.created_at} /></div>
--          </div>
--        </div>
-+        <div className="grid gap-6 md:grid-cols-3">
-+          <div className="md:col-span-2 space-y-6">
-+            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4 bg-card p-5 rounded-xl border shadow-sm">
-+              <div>
-+                <div className="text-sm text-muted-foreground">状态</div>
-+                <div className="mt-1"><DocumentStatusBadge status={data.status} /></div>
-+              </div>
-+              <div>
-+                <div className="text-sm text-muted-foreground">门店 ID</div>
-+                <div className="mt-1 font-medium">{data.store_id}</div>
-+              </div>
-+              <div>
-+                <div className="text-sm text-muted-foreground">总金额</div>
-+                <div className="mt-1 font-medium"><AmountDisplay value={data.total_amount_cents} /></div>
-+              </div>
-+              <div>
-+                <div className="text-sm text-muted-foreground">创建时间</div>
-+                <div className="mt-1 font-medium"><DateTimeDisplay value={data.created_at} /></div>
-+              </div>
-+            </div>
- 
--        <div className="bg-card rounded-xl border shadow-sm overflow-hidden">
--          <div className="px-5 py-4 border-b bg-muted/20">
--            <h3 className="font-medium">商品明细 ({data.items?.length || 0})</h3>
-+            <div className="bg-card rounded-xl border shadow-sm overflow-hidden">
-+              <div className="px-5 py-4 border-b bg-muted/20">
-+                <h3 className="font-medium">商品明细 ({data.items?.length || 0})</h3>
-+              </div>
-+              <div className="p-0 overflow-x-auto">
-+                <table className="w-full text-sm text-left">
-+                  <thead className="bg-muted/40 text-muted-foreground border-b">
-+                    <tr>
-+                      <th className="px-5 py-3 font-medium">商品 ID</th>
-+                      <th className="px-5 py-3 font-medium text-right">数量</th>
-+                      <th className="px-5 py-3 font-medium text-right">单价</th>
-+                      <th className="px-5 py-3 font-medium">备注</th>
-+                    </tr>
-+                  </thead>
-+                  <tbody className="divide-y">
-+                    {data.items?.map((item) => (
-+                      <tr key={item.id} className="hover:bg-muted/20">
-+                        <td className="px-5 py-3">{item.product_id}</td>
-+                        <td className="px-5 py-3 text-right">{item.quantity}</td>
-+                        <td className="px-5 py-3 text-right">
-+                          {item.unit_price_cents != null ? <AmountDisplay value={item.unit_price_cents} /> : '-'}
-+                        </td>
-+                        <td className="px-5 py-3">{item.remark || '-'}</td>
-+                      </tr>
-+                    ))}
-+                    {!data.items?.length && (
-+                      <tr>
-+                        <td colSpan={4} className="px-5 py-8 text-center text-muted-foreground">无商品明细</td>
-+                      </tr>
-+                    )}
-+                  </tbody>
-+                </table>
-+              </div>
-+            </div>
-           </div>
--          <div className="p-0">
--            <table className="w-full text-sm text-left">
--              <thead className="bg-muted/40 text-muted-foreground border-b">
--                <tr>
--                  <th className="px-5 py-3 font-medium">商品 ID</th>
--                  <th className="px-5 py-3 font-medium text-right">数量</th>
--                  <th className="px-5 py-3 font-medium text-right">单价</th>
--                  <th className="px-5 py-3 font-medium">备注</th>
--                </tr>
--              </thead>
--              <tbody className="divide-y">
--                {data.items?.map((item) => (
--                  <tr key={item.id} className="hover:bg-muted/20">
--                    <td className="px-5 py-3">{item.product_id}</td>
--                    <td className="px-5 py-3 text-right">{item.quantity}</td>
--                    <td className="px-5 py-3 text-right">
--                      {item.unit_price_cents != null ? <AmountDisplay value={item.unit_price_cents} /> : '-'}
--                    </td>
--                    <td className="px-5 py-3">{item.remark || '-'}</td>
--                  </tr>
--                ))}
--                {!data.items?.length && (
--                  <tr>
--                    <td colSpan={4} className="px-5 py-8 text-center text-muted-foreground">无商品明细</td>
--                  </tr>
--                )}
--              </tbody>
--            </table>
-+
-+          <div className="md:col-span-1 space-y-6">
-+            <div className="bg-card rounded-xl border shadow-sm p-5">
-+              <h3 className="font-medium mb-4">审批时间线</h3>
-+              {id && <WorkflowTraceTimeline bizType="order_request" bizId={id} />}
-+            </div>
-+            <div className="bg-card rounded-xl border shadow-sm p-5">
-+              {isShipmentLoading ? (
-+                <Skeleton className="h-24 w-full" />
-+              ) : (
-+                <ShipmentTimeline 
-+                  status={shipment?.status ?? data.status}
-+                  allocatedBy={shipment?.allocated_by}
-+                  allocatedAt={shipment?.allocated_at}
-+                  shippedBy={shipment?.shipped_by}
-+                  shippedAt={shipment?.shipped_at}
-+                  receivedBy={shipment?.received_by}
-+                  receivedAt={shipment?.received_at}
-+                  carrier={shipment?.carrier}
-+                  trackingNo={shipment?.tracking_no}
-+                  className="border-none p-0 bg-transparent"
-+                />
-+              )}
-+            </div>
-           </div>
-         </div>
-       </div>
-diff --git a/ui/src/features/supply-chain/shared/gating.ts b/ui/src/features/supply-chain/shared/gating.ts
++func AuthorizationFromContext(ctx context.Context) Contract {
++	if ctx == nil {
++		return nil
++	}
++	contract, _ := ctx.Value(authorizationContextKey{}).(Contract)
++	return contract
++}
+diff --git a/backend/internal/infrastructure/support/authorization/casbin/engine.go b/backend/internal/infrastructure/support/authorization/casbin/engine.go
 new file mode 100644
-index 0000000..51531a6
+index 0000000..0480125
 --- /dev/null
-+++ b/ui/src/features/supply-chain/shared/gating.ts
-@@ -0,0 +1,16 @@
-+import type { User, UserRole } from '@/types/api'
++++ b/backend/internal/infrastructure/support/authorization/casbin/engine.go
+@@ -0,0 +1,91 @@
++package casbin
 +
-+export function canAllocateShipment(user: User | null): boolean {
-+  if (!user) return false
-+  return ['supply_chain_lead', 'admin', 'owner'].includes(user.role as UserRole)
++import (
++	"strings"
++	"sync"
++
++	casbinlib "github.com/casbin/casbin/v2"
++	"github.com/casbin/casbin/v2/model"
++)
++
++const modelText = `
++[request_definition]
++r = sub, obj, act
++
++[policy_definition]
++p = sub, obj, act, eft
++
++[policy_effect]
++e = some(where (p.eft == allow))
++
++[matchers]
++m = r.sub == p.sub && r.obj == p.obj && r.act == p.act
++`
++
++type Engine struct {
++	mu       sync.RWMutex
++	enforcer *casbinlib.Enforcer
 +}
 +
-+export function canShipShipment(user: User | null): boolean {
-+  if (!user) return false
-+  return ['supply_chain_lead', 'admin', 'owner'].includes(user.role as UserRole)
++func NewEngine() (*Engine, error) {
++	model, err := model.NewModelFromString(modelText)
++	if err != nil {
++		return nil, err
++	}
++	enforcer, err := casbinlib.NewEnforcer(model)
++	if err != nil {
++		return nil, err
++	}
++	return &Engine{enforcer: enforcer}, nil
 +}
 +
-+export function canReceiveShipment(user: User | null): boolean {
-+  if (!user) return false
-+  return ['store_manager', 'store_clerk', 'admin', 'owner'].includes(user.role as UserRole)
++func (e *Engine) AddPolicy(role, resource, action, effect string) error {
++	if e == nil || e.enforcer == nil {
++		return nil
++	}
++	e.mu.Lock()
++	defer e.mu.Unlock()
++
++	effect = strings.TrimSpace(effect)
++	if effect == "" {
++		effect = "allow"
++	}
++	_, err := e.enforcer.AddPolicy(strings.TrimSpace(role), strings.TrimSpace(resource), strings.TrimSpace(action), effect)
++	return err
 +}
-diff --git a/ui/src/features/supply-chain/shared/shipment-actions.tsx b/ui/src/features/supply-chain/shared/shipment-actions.tsx
++
++func (e *Engine) RemovePolicy(role, resource, action, effect string) error {
++	if e == nil || e.enforcer == nil {
++		return nil
++	}
++	e.mu.Lock()
++	defer e.mu.Unlock()
++
++	effect = strings.TrimSpace(effect)
++	if effect == "" {
++		effect = "allow"
++	}
++	_, err := e.enforcer.RemovePolicy(strings.TrimSpace(role), strings.TrimSpace(resource), strings.TrimSpace(action), effect)
++	return err
++}
++
++func (e *Engine) Enforce(role, resource, action string) (bool, error) {
++	if e == nil || e.enforcer == nil {
++		return false, nil
++	}
++	e.mu.RLock()
++	defer e.mu.RUnlock()
++
++	return e.enforcer.Enforce(strings.TrimSpace(role), strings.TrimSpace(resource), strings.TrimSpace(action))
++}
++
++func (e *Engine) Policies() [][]string {
++	if e == nil || e.enforcer == nil {
++		return nil
++	}
++	e.mu.RLock()
++	defer e.mu.RUnlock()
++
++	policies, _ := e.enforcer.GetPolicy()
++	return policies
++}
+diff --git a/backend/internal/infrastructure/support/authorization/contract.go b/backend/internal/infrastructure/support/authorization/contract.go
 new file mode 100644
-index 0000000..5a2812c
+index 0000000..02c9a6e
 --- /dev/null
-+++ b/ui/src/features/supply-chain/shared/shipment-actions.tsx
-@@ -0,0 +1,164 @@
-+import { useState } from 'react'
-+import { PackageCheckIcon, TruckIcon, CheckSquareIcon } from 'lucide-react'
-+import { toast } from 'sonner'
-+import { Button } from '@/components/ui/button'
-+import {
-+  Dialog,
-+  DialogContent,
-+  DialogDescription,
-+  DialogFooter,
-+  DialogHeader,
-+  DialogTitle,
-+} from '@/components/ui/dialog'
-+import { Input } from '@/components/ui/input'
-+import { Label } from '@/components/ui/label'
-+import { useAllocateShipment, useShipShipment, useReceiveShipment } from '@/lib/queries/supply-chain'
-+import { getErrorMessage } from '@/lib/api/envelope'
-+import type { Shipment } from '@/lib/api/resources/supply-chain'
-+import { useAuthStore } from '@/lib/stores/auth-store'
-+import { canAllocateShipment, canShipShipment, canReceiveShipment } from './gating'
++++ b/backend/internal/infrastructure/support/authorization/contract.go
+@@ -0,0 +1,11 @@
++package authorization
 +
-+export interface ShipmentActionsProps {
-+  shipment: Shipment | null
-+}
++import authdomain "cloudpsi-backend/internal/domain/auth"
 +
-+export function ShipmentActions({ shipment }: ShipmentActionsProps) {
-+  const me = useAuthStore((s) => s.me)
-+  
-+  const [allocateOpen, setAllocateOpen] = useState(false)
-+  const [shipOpen, setShipOpen] = useState(false)
-+  const [receiveOpen, setReceiveOpen] = useState(false)
-+
-+  const [formData, setFormData] = useState({ carrier: '', tracking_no: '', remark: '' })
-+
-+  const allocateMutation = useAllocateShipment()
-+  const shipMutation = useShipShipment()
-+  const receiveMutation = useReceiveShipment()
-+
-+  if (!shipment) return null
-+
-+  const isAllocating = shipment.status === 'allocating'
-+  const isShipped = shipment.status === 'shipped'
-+
-+  const showAllocate = isAllocating && canAllocateShipment(me)
-+  const showShip = isAllocating && canShipShipment(me)
-+  const showReceive = isShipped && canReceiveShipment(me)
-+
-+  if (!showAllocate && !showShip && !showReceive) return null
-+
-+  const handleAllocate = () => {
-+    allocateMutation.mutate({ id: shipment.id, params: formData }, {
-+      onSuccess: () => {
-+        toast.success('配货成功')
-+        setAllocateOpen(false)
-+      },
-+      onError: (err) => toast.error(getErrorMessage(err, '配货失败')),
-+    })
-+  }
-+
-+  const handleShip = () => {
-+    shipMutation.mutate({ id: shipment.id, params: formData }, {
-+      onSuccess: () => {
-+        toast.success('发货成功')
-+        setShipOpen(false)
-+      },
-+      onError: (err) => toast.error(getErrorMessage(err, '发货失败')),
-+    })
-+  }
-+
-+  const handleReceive = () => {
-+    receiveMutation.mutate(shipment.id, {
-+      onSuccess: () => {
-+        toast.success('收货成功')
-+        setReceiveOpen(false)
-+      },
-+      onError: (err) => toast.error(getErrorMessage(err, '收货失败')),
-+    })
-+  }
-+
-+  return (
-+    <div className="flex gap-2">
-+      {/* Allocate Dialog */}
-+      {showAllocate && (
-+        <Dialog open={allocateOpen} onOpenChange={setAllocateOpen}>
-+          <Button variant="outline" onClick={() => {
-+            setFormData({ carrier: '', tracking_no: '', remark: '' })
-+            setAllocateOpen(true)
-+          }}>
-+            <PackageCheckIcon className="mr-2 size-4" />
-+            配货确认
-+          </Button>
-+          <DialogContent>
-+            <DialogHeader>
-+              <DialogTitle>确认配货</DialogTitle>
-+              <DialogDescription>
-+                确认已完成商品拣选与打包。如果无需记录物流信息，可直接发货。
-+              </DialogDescription>
-+            </DialogHeader>
-+            <DialogFooter>
-+              <Button variant="outline" onClick={() => setAllocateOpen(false)}>取消</Button>
-+              <Button onClick={handleAllocate} disabled={allocateMutation.isPending}>确认配货</Button>
-+            </DialogFooter>
-+          </DialogContent>
-+        </Dialog>
-+      )}
-+
-+      {/* Ship Dialog */}
-+      {showShip && (
-+        <Dialog open={shipOpen} onOpenChange={setShipOpen}>
-+          <Button onClick={() => {
-+            setFormData({ carrier: '', tracking_no: '', remark: '' })
-+            setShipOpen(true)
-+          }}>
-+            <TruckIcon className="mr-2 size-4" />
-+            立即发货
-+          </Button>
-+          <DialogContent>
-+            <DialogHeader>
-+              <DialogTitle>确认发货</DialogTitle>
-+              <DialogDescription>
-+                发货后库存将会发生对应单据类型的出库扣减，且无法撤销。
-+              </DialogDescription>
-+            </DialogHeader>
-+            <div className="grid gap-4 py-4">
-+              <div className="space-y-2">
-+                <Label>承运商 (选填)</Label>
-+                <Input value={formData.carrier} onChange={e => setFormData(s => ({ ...s, carrier: e.target.value }))} placeholder="例如: 顺丰速运" />
-+              </div>
-+              <div className="space-y-2">
-+                <Label>物流单号 (选填)</Label>
-+                <Input value={formData.tracking_no} onChange={e => setFormData(s => ({ ...s, tracking_no: e.target.value }))} placeholder="输入单号" />
-+              </div>
-+            </div>
-+            <DialogFooter>
-+              <Button variant="outline" onClick={() => setShipOpen(false)}>取消</Button>
-+              <Button onClick={handleShip} disabled={shipMutation.isPending}>确认发货</Button>
-+            </DialogFooter>
-+          </DialogContent>
-+        </Dialog>
-+      )}
-+
-+      {/* Receive Dialog */}
-+      {showReceive && (
-+        <Dialog open={receiveOpen} onOpenChange={setReceiveOpen}>
-+          <Button onClick={() => setReceiveOpen(true)}>
-+            <CheckSquareIcon className="mr-2 size-4" />
-+            确认收货
-+          </Button>
-+          <DialogContent>
-+            <DialogHeader>
-+              <DialogTitle>确认收货</DialogTitle>
-+              <DialogDescription>
-+                请确认您已清点实物数量无误。收货后库存将会入库，且单据变更为已完成状态。
-+              </DialogDescription>
-+            </DialogHeader>
-+            <DialogFooter>
-+              <Button variant="outline" onClick={() => setReceiveOpen(false)}>取消</Button>
-+              <Button onClick={handleReceive} disabled={receiveMutation.isPending}>确认收货</Button>
-+            </DialogFooter>
-+          </DialogContent>
-+        </Dialog>
-+      )}
-+    </div>
-+  )
-+}
-diff --git a/ui/src/features/supply-chain/shared/shipment-timeline.tsx b/ui/src/features/supply-chain/shared/shipment-timeline.tsx
++type CheckRequest = authdomain.CheckRequest
++type CheckResponse = authdomain.CheckResponse
++type Checker = authdomain.Checker
++type PolicyManager = authdomain.PolicyManager
++type PolicyQuerier = authdomain.PolicyQuerier
++type Contract = authdomain.Contract
++type PolicyRule = authdomain.PolicyRule
+diff --git a/backend/internal/infrastructure/support/authorization/engine.go b/backend/internal/infrastructure/support/authorization/engine.go
 new file mode 100644
-index 0000000..99a52d9
+index 0000000..e366c18
 --- /dev/null
-+++ b/ui/src/features/supply-chain/shared/shipment-timeline.tsx
-@@ -0,0 +1,145 @@
-+import { format } from 'date-fns'
-+import { CheckIcon, PackageIcon, TruckIcon, CheckCircle2Icon } from 'lucide-react'
-+import { cn } from '@/lib/utils/cn'
++++ b/backend/internal/infrastructure/support/authorization/engine.go
+@@ -0,0 +1,8 @@
++package authorization
 +
-+export interface ShipmentTimelineProps {
-+  status: string
-+  allocatedBy?: string | undefined
-+  allocatedAt?: string | undefined
-+  shippedBy?: string | undefined
-+  shippedAt?: string | undefined
-+  receivedBy?: string | undefined
-+  receivedAt?: string | undefined
-+  carrier?: string | undefined
-+  trackingNo?: string | undefined
-+  className?: string | undefined
++type Engine interface {
++	AddPolicy(role, resource, action, effect string) error
++	RemovePolicy(role, resource, action, effect string) error
++	Enforce(role, resource, action string) (bool, error)
++	Policies() [][]string
++}
+diff --git a/backend/internal/infrastructure/support/authorization/models.go b/backend/internal/infrastructure/support/authorization/models.go
+new file mode 100644
+index 0000000..6493857
+--- /dev/null
++++ b/backend/internal/infrastructure/support/authorization/models.go
+@@ -0,0 +1,118 @@
++package authorization
++
++import (
++	"strings"
++
++	"cloudpsi-backend/internal/usecase/shared"
++)
++
++const (
++	ResourceDocuments          = "documents"
++	ResourcePurchaseDocuments  = "purchase_documents"
++	ResourceSalesDocuments     = "sales_documents"
++	ResourceInventoryDocuments = "inventory_documents"
++	ResourcePurchaseInbound    = "purchase_inbound"
++	ResourcePurchaseReturn     = "purchase_return"
++	ResourceSalesOutbound      = "sales_outbound"
++	ResourceSalesReturn        = "sales_return"
++	ResourceStockCount         = "stock_count"
++	ResourceStockAdjust        = "stock_adjust"
++	ResourcePurchasePrice      = "purchase_price"
++	ResourceSalesPrice         = "sales_price"
++	ResourceMasterData         = "master_data"
++	ResourceReports            = "reports"
++	ResourceSettlement         = "settlement"
++	ResourceAudit              = "audit"
++	ResourceUsers              = "users"
++	ResourceAssetCategory      = "asset_category"
++	ResourceAsset              = "asset"
++	ResourceAssetClaim         = "asset_claim"
++	ResourceAssetRepair        = "asset_repair"
++	ResourceAssetScrap         = "asset_scrap"
++
++	ActionCreate   = "create"
++	ActionSubmit   = "submit"
++	ActionReview   = "review"
++	ActionCancel   = "cancel"
++	ActionEdit     = "edit"
++	ActionManage   = "manage"
++	ActionExport   = "export"
++	ActionView     = "view"
++	ActionResubmit = "resubmit"
++	ActionReturn   = "return"
++	ActionComplete = "complete"
++)
++
++type PermissionMapping struct {
++	Capability string
++	Resource   string
++	Action     string
 +}
 +
-+export function ShipmentTimeline({
-+  status,
-+  allocatedBy,
-+  allocatedAt,
-+  shippedBy,
-+  shippedAt,
-+  receivedBy,
-+  receivedAt,
-+  carrier,
-+  trackingNo,
-+  className,
-+}: ShipmentTimelineProps) {
-+  if (!status || status === 'submitted' || status === 'rejected') {
-+    return (
-+      <div className={cn("rounded-md border border-dashed p-6 text-center text-sm text-muted-foreground", className)}>
-+        等待审批通过后进入配货
-+      </div>
-+    )
-+  }
-+
-+  const getStepState = (step: string) => {
-+    if (status === 'received') return 'completed'
-+    if (status === 'shipped') {
-+      if (step === 'allocating') return 'completed'
-+      if (step === 'shipped') return 'active'
-+      return 'pending'
-+    }
-+    if (status === 'allocating') {
-+      if (step === 'allocating') return 'active'
-+      return 'pending'
-+    }
-+    return 'pending'
-+  }
-+
-+  const steps = [
-+    {
-+      id: 'allocating',
-+      label: '配货中',
-+      icon: PackageIcon,
-+      state: getStepState('allocating'),
-+      actor: allocatedBy,
-+      time: allocatedAt,
-+    },
-+    {
-+      id: 'shipped',
-+      label: '已发货',
-+      icon: TruckIcon,
-+      state: getStepState('shipped'),
-+      actor: shippedBy,
-+      time: shippedAt,
-+      extra: carrier || trackingNo ? `${carrier || ''} ${trackingNo || ''}` : undefined,
-+    },
-+    {
-+      id: 'received',
-+      label: '已收货',
-+      icon: CheckCircle2Icon,
-+      state: getStepState('received'),
-+      actor: receivedBy,
-+      time: receivedAt,
-+    },
-+  ]
-+
-+  return (
-+    <div className={cn("rounded-md border p-6 bg-card", className)}>
-+      <h3 className="text-sm font-medium mb-6">物流流转</h3>
-+      <div className="flex gap-4">
-+        {steps.map((step, idx) => {
-+          const Icon = step.icon
-+          const isActive = step.state === 'active'
-+          const isCompleted = step.state === 'completed'
-+          const isPending = step.state === 'pending'
-+          
-+          return (
-+            <div key={step.id} className="relative flex-1 flex flex-col gap-2">
-+              {/* Connector line */}
-+              {idx !== steps.length - 1 && (
-+                <div 
-+                  className={cn(
-+                    "absolute top-4 left-[50%] right-[-50%] h-[2px] z-0",
-+                    isCompleted ? "bg-primary" : "bg-muted"
-+                  )} 
-+                />
-+              )}
-+              
-+              <div className="relative z-10 flex flex-col items-center text-center gap-2">
-+                <div 
-+                  className={cn(
-+                    "flex size-8 items-center justify-center rounded-full border-2 bg-background",
-+                    isActive ? "border-primary text-primary" : 
-+                    isCompleted ? "border-primary bg-primary text-primary-foreground" : 
-+                    "border-muted text-muted-foreground"
-+                  )}
-+                >
-+                  {isCompleted ? <CheckIcon className="size-4" /> : <Icon className="size-4" />}
-+                </div>
-+                
-+                <div className="flex flex-col items-center">
-+                  <span className={cn(
-+                    "text-sm font-medium",
-+                    isActive ? "text-primary" : 
-+                    isPending ? "text-muted-foreground" : ""
-+                  )}>
-+                    {step.label}
-+                  </span>
-+                  {step.time && (
-+                    <span className="text-xs text-muted-foreground mt-1">
-+                      {format(new Date(step.time), 'yyyy-MM-dd HH:mm')}
-+                    </span>
-+                  )}
-+                  {step.actor && (
-+                    <span className="text-xs text-muted-foreground">
-+                      操作人: {step.actor}
-+                    </span>
-+                  )}
-+                  {step.extra && (
-+                    <span className="text-xs text-muted-foreground mt-1 px-2 py-0.5 bg-muted rounded-md max-w-[120px] truncate" title={step.extra}>
-+                      {step.extra}
-+                    </span>
-+                  )}
-+                </div>
-+              </div>
-+            </div>
-+          )
-+        })}
-+      </div>
-+    </div>
-+  )
++func PermissionMappings() []PermissionMapping {
++	return []PermissionMapping{
++		{Capability: shared.PermissionReviewDocuments, Resource: ResourceDocuments, Action: ActionReview},
++		{Capability: shared.PermissionCreateDocuments, Resource: ResourceDocuments, Action: ActionCreate},
++		{Capability: shared.PermissionSubmitDocuments, Resource: ResourceDocuments, Action: ActionSubmit},
++		{Capability: shared.PermissionCreatePurchaseDocuments, Resource: ResourcePurchaseDocuments, Action: ActionCreate},
++		{Capability: shared.PermissionCreateSalesDocuments, Resource: ResourceSalesDocuments, Action: ActionCreate},
++		{Capability: shared.PermissionCreateInventoryDocuments, Resource: ResourceInventoryDocuments, Action: ActionCreate},
++		{Capability: shared.PermissionSubmitPurchaseDocuments, Resource: ResourcePurchaseDocuments, Action: ActionSubmit},
++		{Capability: shared.PermissionSubmitSalesDocuments, Resource: ResourceSalesDocuments, Action: ActionSubmit},
++		{Capability: shared.PermissionSubmitInventoryDocuments, Resource: ResourceInventoryDocuments, Action: ActionSubmit},
++		{Capability: shared.PermissionCreatePurchaseInbound, Resource: ResourcePurchaseInbound, Action: ActionCreate},
++		{Capability: shared.PermissionSubmitPurchaseInbound, Resource: ResourcePurchaseInbound, Action: ActionSubmit},
++		{Capability: shared.PermissionCreatePurchaseReturn, Resource: ResourcePurchaseReturn, Action: ActionCreate},
++		{Capability: shared.PermissionSubmitPurchaseReturn, Resource: ResourcePurchaseReturn, Action: ActionSubmit},
++		{Capability: shared.PermissionCreateSalesOutbound, Resource: ResourceSalesOutbound, Action: ActionCreate},
++		{Capability: shared.PermissionSubmitSalesOutbound, Resource: ResourceSalesOutbound, Action: ActionSubmit},
++		{Capability: shared.PermissionCreateSalesReturn, Resource: ResourceSalesReturn, Action: ActionCreate},
++		{Capability: shared.PermissionSubmitSalesReturn, Resource: ResourceSalesReturn, Action: ActionSubmit},
++		{Capability: shared.PermissionCreateStockCount, Resource: ResourceStockCount, Action: ActionCreate},
++		{Capability: shared.PermissionSubmitStockCount, Resource: ResourceStockCount, Action: ActionSubmit},
++		{Capability: shared.PermissionCreateStockAdjust, Resource: ResourceStockAdjust, Action: ActionCreate},
++		{Capability: shared.PermissionSubmitStockAdjust, Resource: ResourceStockAdjust, Action: ActionSubmit},
++		{Capability: shared.PermissionEditPurchasePrice, Resource: ResourcePurchasePrice, Action: ActionEdit},
++		{Capability: shared.PermissionEditSalesPrice, Resource: ResourceSalesPrice, Action: ActionEdit},
++		{Capability: shared.PermissionReviewPurchaseInbound, Resource: ResourcePurchaseInbound, Action: ActionReview},
++		{Capability: shared.PermissionCancelPurchaseInbound, Resource: ResourcePurchaseInbound, Action: ActionCancel},
++		{Capability: shared.PermissionReviewPurchaseReturn, Resource: ResourcePurchaseReturn, Action: ActionReview},
++		{Capability: shared.PermissionCancelPurchaseReturn, Resource: ResourcePurchaseReturn, Action: ActionCancel},
++		{Capability: shared.PermissionReviewSalesOutbound, Resource: ResourceSalesOutbound, Action: ActionReview},
++		{Capability: shared.PermissionCancelSalesOutbound, Resource: ResourceSalesOutbound, Action: ActionCancel},
++		{Capability: shared.PermissionReviewSalesReturn, Resource: ResourceSalesReturn, Action: ActionReview},
++		{Capability: shared.PermissionCancelSalesReturn, Resource: ResourceSalesReturn, Action: ActionCancel},
++		{Capability: shared.PermissionReviewStockCount, Resource: ResourceStockCount, Action: ActionReview},
++		{Capability: shared.PermissionCancelStockCount, Resource: ResourceStockCount, Action: ActionCancel},
++		{Capability: shared.PermissionReviewStockAdjust, Resource: ResourceStockAdjust, Action: ActionReview},
++		{Capability: shared.PermissionCancelStockAdjust, Resource: ResourceStockAdjust, Action: ActionCancel},
++		{Capability: shared.PermissionManageMasterData, Resource: ResourceMasterData, Action: ActionManage},
++		{Capability: shared.PermissionExportReports, Resource: ResourceReports, Action: ActionExport},
++		{Capability: shared.PermissionCancelDocuments, Resource: ResourceDocuments, Action: ActionCancel},
++		{Capability: shared.PermissionViewSettlement, Resource: ResourceSettlement, Action: ActionView},
++		{Capability: shared.PermissionManageSettlement, Resource: ResourceSettlement, Action: ActionManage},
++		{Capability: shared.PermissionViewAudit, Resource: ResourceAudit, Action: ActionView},
++		{Capability: shared.PermissionManageUsers, Resource: ResourceUsers, Action: ActionManage},
++	}
 +}
-diff --git a/ui/src/features/supply-chain/store-transfers/pages/store-transfer-detail-page.tsx b/ui/src/features/supply-chain/store-transfers/pages/store-transfer-detail-page.tsx
-index b265777..18d1bf2 100644
---- a/ui/src/features/supply-chain/store-transfers/pages/store-transfer-detail-page.tsx
-+++ b/ui/src/features/supply-chain/store-transfers/pages/store-transfer-detail-page.tsx
-@@ -10,12 +10,16 @@ import { ErrorState } from '@/components/feedback/error-state'
- import { Skeleton } from '@/components/ui/skeleton'
- import { DocumentStatusBadge } from '@/features/shared/document-status-badge'
- import { getErrorMessage } from '@/lib/api/envelope'
--import { useStoreTransferQuery, useResubmitStoreTransfer } from '@/lib/queries/supply-chain'
-+import { useStoreTransferQuery, useResubmitStoreTransfer, useShipmentByBizQuery } from '@/lib/queries/supply-chain'
-+import { WorkflowTraceTimeline } from '@/features/workflow/components/workflow-trace-timeline'
-+import { ShipmentTimeline } from '../../shared/shipment-timeline'
-+import { ShipmentActions } from '../../shared/shipment-actions'
- 
- export function StoreTransferDetailPage() {
-   const { id } = useParams<{ id: string }>()
-   
-   const { data, isLoading, error, refetch } = useStoreTransferQuery(id)
-+  const { data: shipment, isLoading: isShipmentLoading } = useShipmentByBizQuery('store_transfer', id)
-   const resubmitMutation = useResubmitStoreTransfer()
- 
-   const handleResubmit = () => {
-@@ -59,12 +63,15 @@ export function StoreTransferDetailPage() {
-         title={`门店间调货: ${data.no}`} 
-         
-         actions={
--          data.status === 'draft' ? (
--            <Button onClick={handleResubmit} disabled={resubmitMutation.isPending}>
--              <RefreshCcwIcon className="mr-2 size-4" />
--              重新提交
--            </Button>
--          ) : undefined
-+          <div className="flex items-center gap-2">
-+            <ShipmentActions shipment={shipment ?? null} />
-+            {data.status === 'draft' ? (
-+              <Button onClick={handleResubmit} disabled={resubmitMutation.isPending}>
-+                <RefreshCcwIcon className="mr-2 size-4" />
-+                重新提交
-+              </Button>
-+            ) : undefined}
-+          </div>
-         }
-       />
-       <div className="flex-1 overflow-auto p-4 md:p-6 space-y-6">
-@@ -74,57 +81,86 @@ export function StoreTransferDetailPage() {
-           </div>
-         )}
- 
--        <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4 bg-card p-5 rounded-xl border shadow-sm">
--          <div>
--            <div className="text-sm text-muted-foreground">状态</div>
--            <div className="mt-1"><DocumentStatusBadge status={data.status} /></div>
--          </div>
--          <div>
--            <div className="text-sm text-muted-foreground">调出门店 ID</div>
--            <div className="mt-1 font-medium">{data.from_store_id}</div>
--          </div>
--          <div>
--            <div className="text-sm text-muted-foreground">调入门店 ID</div>
--            <div className="mt-1 font-medium">{data.to_store_id}</div>
--          </div>
--          <div>
--            <div className="text-sm text-muted-foreground">创建时间</div>
--            <div className="mt-1 font-medium"><DateTimeDisplay value={data.created_at} /></div>
--          </div>
--        </div>
-+        <div className="grid gap-6 md:grid-cols-3">
-+          <div className="md:col-span-2 space-y-6">
-+            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4 bg-card p-5 rounded-xl border shadow-sm">
-+              <div>
-+                <div className="text-sm text-muted-foreground">状态</div>
-+                <div className="mt-1"><DocumentStatusBadge status={data.status} /></div>
-+              </div>
-+              <div>
-+                <div className="text-sm text-muted-foreground">调出门店 ID</div>
-+                <div className="mt-1 font-medium">{data.from_store_id}</div>
-+              </div>
-+              <div>
-+                <div className="text-sm text-muted-foreground">调入门店 ID</div>
-+                <div className="mt-1 font-medium">{data.to_store_id}</div>
-+              </div>
-+              <div>
-+                <div className="text-sm text-muted-foreground">创建时间</div>
-+                <div className="mt-1 font-medium"><DateTimeDisplay value={data.created_at} /></div>
-+              </div>
-+            </div>
- 
--        <div className="bg-card rounded-xl border shadow-sm overflow-hidden">
--          <div className="px-5 py-4 border-b bg-muted/20">
--            <h3 className="font-medium">商品明细 ({data.items?.length || 0})</h3>
-+            <div className="bg-card rounded-xl border shadow-sm overflow-hidden">
-+              <div className="px-5 py-4 border-b bg-muted/20">
-+                <h3 className="font-medium">商品明细 ({data.items?.length || 0})</h3>
-+              </div>
-+              <div className="p-0 overflow-x-auto">
-+                <table className="w-full text-sm text-left">
-+                  <thead className="bg-muted/40 text-muted-foreground border-b">
-+                    <tr>
-+                      <th className="px-5 py-3 font-medium">商品 ID</th>
-+                      <th className="px-5 py-3 font-medium text-right">数量</th>
-+                      <th className="px-5 py-3 font-medium text-right">单价</th>
-+                      <th className="px-5 py-3 font-medium">备注</th>
-+                    </tr>
-+                  </thead>
-+                  <tbody className="divide-y">
-+                    {data.items?.map((item) => (
-+                      <tr key={item.id} className="hover:bg-muted/20">
-+                        <td className="px-5 py-3">{item.product_id}</td>
-+                        <td className="px-5 py-3 text-right">{item.quantity}</td>
-+                        <td className="px-5 py-3 text-right">
-+                          {item.unit_price_cents != null ? <AmountDisplay value={item.unit_price_cents} /> : '-'}
-+                        </td>
-+                        <td className="px-5 py-3">{item.remark || '-'}</td>
-+                      </tr>
-+                    ))}
-+                    {!data.items?.length && (
-+                      <tr>
-+                        <td colSpan={4} className="px-5 py-8 text-center text-muted-foreground">无商品明细</td>
-+                      </tr>
-+                    )}
-+                  </tbody>
-+                </table>
-+              </div>
-+            </div>
-           </div>
--          <div className="p-0">
--            <table className="w-full text-sm text-left">
--              <thead className="bg-muted/40 text-muted-foreground border-b">
--                <tr>
--                  <th className="px-5 py-3 font-medium">商品 ID</th>
--                  <th className="px-5 py-3 font-medium text-right">数量</th>
--                  <th className="px-5 py-3 font-medium text-right">单价</th>
--                  <th className="px-5 py-3 font-medium">备注</th>
--                </tr>
--              </thead>
--              <tbody className="divide-y">
--                {data.items?.map((item) => (
--                  <tr key={item.id} className="hover:bg-muted/20">
--                    <td className="px-5 py-3">{item.product_id}</td>
--                    <td className="px-5 py-3 text-right">{item.quantity}</td>
--                    <td className="px-5 py-3 text-right">
--                      {item.unit_price_cents != null ? <AmountDisplay value={item.unit_price_cents} /> : '-'}
--                    </td>
--                    <td className="px-5 py-3">{item.remark || '-'}</td>
--                  </tr>
--                ))}
--                {!data.items?.length && (
--                  <tr>
--                    <td colSpan={4} className="px-5 py-8 text-center text-muted-foreground">无商品明细</td>
--                  </tr>
--                )}
--              </tbody>
--            </table>
 +
-+          <div className="md:col-span-1 space-y-6">
-+            <div className="bg-card rounded-xl border shadow-sm p-5">
-+              <h3 className="font-medium mb-4">审批时间线</h3>
-+              {id && <WorkflowTraceTimeline bizType="store_transfer" bizId={id} />}
-+            </div>
-+            <div className="bg-card rounded-xl border shadow-sm p-5">
-+              {isShipmentLoading ? (
-+                <Skeleton className="h-24 w-full" />
-+              ) : (
-+                <ShipmentTimeline 
-+                  status={shipment?.status ?? data.status}
-+                  allocatedBy={shipment?.allocated_by}
-+                  allocatedAt={shipment?.allocated_at}
-+                  shippedBy={shipment?.shipped_by}
-+                  shippedAt={shipment?.shipped_at}
-+                  receivedBy={shipment?.received_by}
-+                  receivedAt={shipment?.received_at}
-+                  carrier={shipment?.carrier}
-+                  trackingNo={shipment?.tracking_no}
-+                  className="border-none p-0 bg-transparent"
-+                />
-+              )}
-+            </div>
-           </div>
-         </div>
-       </div>
-diff --git a/ui/src/lib/api/resources/supply-chain.ts b/ui/src/lib/api/resources/supply-chain.ts
-index e82a805..6877293 100644
---- a/ui/src/lib/api/resources/supply-chain.ts
-+++ b/ui/src/lib/api/resources/supply-chain.ts
-@@ -101,10 +101,87 @@ export interface StockDamageCreateParam {
-   items: DocumentLineParam[]
++func ResourceActionForCapability(capability string) (string, string, bool) {
++	capability = strings.TrimSpace(capability)
++	for _, mapping := range PermissionMappings() {
++		if mapping.Capability == capability {
++			return mapping.Resource, mapping.Action, true
++		}
++	}
++	return "", "", false
++}
++
++func CapabilityFor(resource, action string) (string, bool) {
++	resource = strings.TrimSpace(resource)
++	action = strings.TrimSpace(action)
++	for _, mapping := range PermissionMappings() {
++		if mapping.Resource == resource && mapping.Action == action {
++			return mapping.Capability, true
++		}
++	}
++	return "", false
++}
+diff --git a/backend/internal/infrastructure/support/authorization/service.go b/backend/internal/infrastructure/support/authorization/service.go
+new file mode 100644
+index 0000000..b8478f2
+--- /dev/null
++++ b/backend/internal/infrastructure/support/authorization/service.go
+@@ -0,0 +1,181 @@
++package authorization
++
++import (
++	"context"
++	"strings"
++
++	authdomain "cloudpsi-backend/internal/domain/auth"
++	"cloudpsi-backend/internal/domain/repositories"
++	casbinengine "cloudpsi-backend/internal/infrastructure/support/authorization/casbin"
++	"cloudpsi-backend/internal/usecase/shared"
++)
++
++type Service struct {
++	q      repositories.Querier
++	engine Engine
++}
++
++func NewService(q repositories.Querier) (authdomain.Contract, error) {
++	engine, err := casbinengine.NewEngine()
++	if err != nil {
++		return nil, err
++	}
++	return NewServiceWithEngine(q, engine), nil
++}
++
++func NewServiceWithEngine(q repositories.Querier, engine Engine) authdomain.Contract {
++	return &Service{q: q, engine: engine}
++}
++
++func SeedDefaultPolicies(ctx context.Context, contract authdomain.Contract) error {
++	if contract == nil {
++		return nil
++	}
++	return contract.SeedPolicies(ctx, DefaultStaticPolicyRules())
++}
++
++func (s *Service) Check(ctx context.Context, req *authdomain.CheckRequest) (*authdomain.CheckResponse, error) {
++	if req == nil {
++		return denied(authdomain.AuthorizationReasonForbidden), nil
++	}
++
++	role := strings.TrimSpace(req.Role)
++	if role == "" {
++		return denied(authdomain.AuthorizationReasonRoleRequired), nil
++	}
++	if !roleAllowed(role, req.AllowedRoles) {
++		return denied(authdomain.AuthorizationReasonForbidden), nil
++	}
++
++	capability := strings.TrimSpace(req.Capability)
++	resource := strings.TrimSpace(req.Resource)
++	action := strings.TrimSpace(req.Action)
++	if capability == "" {
++		if mapped, ok := CapabilityFor(resource, action); ok {
++			capability = mapped
++		}
++	}
++	if resource == "" || action == "" {
++		if mappedResource, mappedAction, ok := ResourceActionForCapability(capability); ok {
++			resource = mappedResource
++			action = mappedAction
++		}
++	}
++
++	if capability != "" {
++		q := repositories.QuerierFromContext(ctx, s.q)
++		settings, err := shared.LoadAdminConsoleSettings(ctx, q)
++		if err != nil {
++			return nil, err
++		}
++		if !shared.HasAdminConsolePermission(settings, role, capability) {
++			return denied(authdomain.AuthorizationReasonForbidden), nil
++		}
++		return allowed(), nil
++	}
++
++	if resource != "" && action != "" && s.engine != nil {
++		ok, err := s.engine.Enforce(role, resource, action)
++		if err != nil {
++			return nil, err
++		}
++		if ok {
++			return allowed(), nil
++		}
++	}
++	return denied(authdomain.AuthorizationReasonForbidden), nil
++}
++
++func (s *Service) BatchCheck(ctx context.Context, reqs []*authdomain.CheckRequest) ([]*authdomain.CheckResponse, error) {
++	responses := make([]*authdomain.CheckResponse, 0, len(reqs))
++	for _, req := range reqs {
++		resp, err := s.Check(ctx, req)
++		if err != nil {
++			return nil, err
++		}
++		responses = append(responses, resp)
++	}
++	return responses, nil
++}
++
++func (s *Service) CheckPublicAccess(context.Context, string, string) (*authdomain.CheckResponse, error) {
++	return denied(authdomain.AuthorizationReasonForbidden), nil
++}
++
++func (s *Service) SeedPolicies(ctx context.Context, rules []*authdomain.PolicyRule) error {
++	for _, rule := range rules {
++		if err := s.AddPolicy(ctx, rule); err != nil {
++			return err
++		}
++	}
++	return nil
++}
++
++func (s *Service) AddPolicy(_ context.Context, rule *authdomain.PolicyRule) error {
++	if rule == nil || s.engine == nil {
++		return nil
++	}
++	role := firstNonEmpty(rule.Role, rule.Subject)
++	return s.engine.AddPolicy(role, rule.Resource, rule.Action, rule.Effect)
++}
++
++func (s *Service) RemovePolicy(_ context.Context, rule *authdomain.PolicyRule) error {
++	if rule == nil || s.engine == nil {
++		return nil
++	}
++	role := firstNonEmpty(rule.Role, rule.Subject)
++	return s.engine.RemovePolicy(role, rule.Resource, rule.Action, rule.Effect)
++}
++
++func (s *Service) ListPolicies(context.Context) ([]*authdomain.PolicyRule, error) {
++	if s == nil || s.engine == nil {
++		return nil, nil
++	}
++	raw := s.engine.Policies()
++	rules := make([]*authdomain.PolicyRule, 0, len(raw))
++	for _, item := range raw {
++		if len(item) < 4 {
++			continue
++		}
++		rules = append(rules, &authdomain.PolicyRule{
++			Subject:  item[0],
++			Role:     item[0],
++			Resource: item[1],
++			Action:   item[2],
++			Effect:   item[3],
++		})
++	}
++	return rules, nil
++}
++
++func allowed() *authdomain.CheckResponse {
++	return &authdomain.CheckResponse{Allowed: true, Reason: authdomain.AuthorizationReasonAllowed}
++}
++
++func denied(reason string) *authdomain.CheckResponse {
++	if strings.TrimSpace(reason) == "" {
++		reason = authdomain.AuthorizationReasonForbidden
++	}
++	return &authdomain.CheckResponse{Allowed: false, Reason: reason}
++}
++
++func roleAllowed(role string, allowedRoles []string) bool {
++	if len(allowedRoles) == 0 {
++		return true
++	}
++	for _, item := range allowedRoles {
++		if strings.TrimSpace(item) == role {
++			return true
++		}
++	}
++	return false
++}
++
++func firstNonEmpty(items ...string) string {
++	for _, item := range items {
++		if v := strings.TrimSpace(item); v != "" {
++			return v
++		}
++	}
++	return ""
++}
+diff --git a/backend/internal/infrastructure/support/authorization/service_test.go b/backend/internal/infrastructure/support/authorization/service_test.go
+new file mode 100644
+index 0000000..9ebfb57
+--- /dev/null
++++ b/backend/internal/infrastructure/support/authorization/service_test.go
+@@ -0,0 +1,171 @@
++package authorization
++
++import (
++	"context"
++	"strings"
++	"testing"
++	"time"
++
++	authdomain "cloudpsi-backend/internal/domain/auth"
++	"cloudpsi-backend/internal/testsupport/sqlitetest"
++	"cloudpsi-backend/internal/usecase/shared"
++)
++
++func TestCheckMatchesAdminConsolePermissionMatrix(t *testing.T) {
++	ctx := context.Background()
++	db := sqlitetest.Open(t, "file:"+t.Name()+"?mode=memory&cache=shared")
++	q := db.Querier()
++	authz, err := NewService(q)
++	if err != nil {
++		t.Fatalf("new authz: %v", err)
++	}
++	if err := SeedDefaultPolicies(ctx, authz); err != nil {
++		t.Fatalf("seed policies: %v", err)
++	}
++
++	roles := []string{"owner", "admin", "buyer", "seller", "warehouse_clerk", "auditor", "unknown", ""}
++	allowedRoleSets := [][]string{
++		nil,
++		{"owner", "admin"},
++		{"owner", "admin", "buyer", "warehouse_clerk"},
++		{"owner", "admin", "auditor"},
++	}
++	settingsVariants := []struct {
++		name   string
++		mutate func(*shared.AdminConsoleSettings)
++	}{
++		{name: "defaults"},
++		{name: "admin_manage_users_disabled", mutate: func(settings *shared.AdminConsoleSettings) {
++			settings.Permissions.Admin.ManageUsers = false
++		}},
++		{name: "auditor_manage_users_enabled_and_buyer_review_enabled", mutate: func(settings *shared.AdminConsoleSettings) {
++			settings.Permissions.Auditor.ManageUsers = true
++			settings.Permissions.Buyer.ReviewPurchaseInbound = true
++			settings.Permissions.Seller.ExportReports = true
++		}},
++		{name: "owner_document_actions_disabled", mutate: func(settings *shared.AdminConsoleSettings) {
++			settings.Permissions.Owner.ReviewDocuments = false
++			settings.Permissions.Owner.CreatePurchaseInbound = false
++			settings.Permissions.Owner.ManageSettlement = false
++		}},
++	}
++
++	for _, variant := range settingsVariants {
++		settings := shared.DefaultAdminConsoleSettings()
++		if variant.mutate != nil {
++			variant.mutate(&settings)
++		}
++		settings.UpdatedAt = time.Now().UTC()
++		settings.UpdatedBy = variant.name
++		if err := shared.SaveAdminConsoleSettings(ctx, q, settings); err != nil {
++			t.Fatalf("save settings %s: %v", variant.name, err)
++		}
++
++		for _, role := range roles {
++			for _, mapping := range PermissionMappings() {
++				for _, allowedRoles := range allowedRoleSets {
++					expectedAllowed, expectedReason := legacyAdminConsoleDecision(&settings, role, mapping.Capability, allowedRoles)
++
++					resp, err := authz.Check(ctx, &authdomain.CheckRequest{
++						Role:         role,
++						Capability:   mapping.Capability,
++						AllowedRoles: allowedRoles,
++					})
++					if err != nil {
++						t.Fatalf("%s capability check role=%q capability=%s allowed=%v: %v", variant.name, role, mapping.Capability, allowedRoles, err)
++					}
++					assertDecision(t, variant.name, "capability", role, mapping.Capability, allowedRoles, expectedAllowed, expectedReason, resp)
++
++					resp, err = authz.Check(ctx, &authdomain.CheckRequest{
++						Role:         role,
++						Resource:     mapping.Resource,
++						Action:       mapping.Action,
++						AllowedRoles: allowedRoles,
++					})
++					if err != nil {
++						t.Fatalf("%s resource check role=%q %s/%s allowed=%v: %v", variant.name, role, mapping.Resource, mapping.Action, allowedRoles, err)
++					}
++					assertDecision(t, variant.name, "resource", role, mapping.Capability, allowedRoles, expectedAllowed, expectedReason, resp)
++				}
++			}
++		}
++	}
++}
++
++func TestSeedDefaultPoliciesIncludesStaticRules(t *testing.T) {
++	ctx := context.Background()
++	authz, err := NewService(nil)
++	if err != nil {
++		t.Fatalf("new authz: %v", err)
++	}
++	if err := SeedDefaultPolicies(ctx, authz); err != nil {
++		t.Fatalf("seed policies: %v", err)
++	}
++
++	policies, err := authz.ListPolicies(ctx)
++	if err != nil {
++		t.Fatalf("list policies: %v", err)
++	}
++	if len(policies) == 0 {
++		t.Fatal("expected seeded policies")
++	}
++	if !hasPolicy(policies, "owner", ResourcePurchaseInbound, ActionReview) {
++		t.Fatalf("expected owner purchase inbound review policy")
++	}
++	if !hasPolicy(policies, "store_clerk", ResourceAssetClaim, ActionCreate) {
++		t.Fatalf("expected asset claim static role policy")
++	}
++
++	resp, err := authz.Check(ctx, &authdomain.CheckRequest{Role: "store_clerk", Resource: ResourceAssetClaim, Action: ActionCreate})
++	if err != nil {
++		t.Fatalf("check asset static policy: %v", err)
++	}
++	if resp == nil || !resp.Allowed {
++		t.Fatalf("expected asset static policy allow, got %#v", resp)
++	}
++}
++
++func legacyAdminConsoleDecision(settings *shared.AdminConsoleSettings, role, capability string, allowedRoles []string) (bool, string) {
++	role = strings.TrimSpace(role)
++	if role == "" {
++		return false, authdomain.AuthorizationReasonRoleRequired
++	}
++	if len(allowedRoles) > 0 {
++		matched := false
++		for _, item := range allowedRoles {
++			if strings.TrimSpace(item) == role {
++				matched = true
++				break
++			}
++		}
++		if !matched {
++			return false, authdomain.AuthorizationReasonForbidden
++		}
++	}
++	if !shared.HasAdminConsolePermission(settings, role, capability) {
++		return false, authdomain.AuthorizationReasonForbidden
++	}
++	return true, authdomain.AuthorizationReasonAllowed
++}
++
++func assertDecision(t *testing.T, variant, mode, role, capability string, allowedRoles []string, expectedAllowed bool, expectedReason string, resp *authdomain.CheckResponse) {
++	t.Helper()
++	if resp == nil {
++		t.Fatalf("%s %s role=%q capability=%s allowed=%v: nil response", variant, mode, role, capability, allowedRoles)
++	}
++	if resp.Allowed != expectedAllowed || resp.Reason != expectedReason {
++		t.Fatalf("%s %s role=%q capability=%s allowed=%v: expected allowed=%v reason=%s, got allowed=%v reason=%s", variant, mode, role, capability, allowedRoles, expectedAllowed, expectedReason, resp.Allowed, resp.Reason)
++	}
++}
++
++func hasPolicy(policies []*authdomain.PolicyRule, role, resource, action string) bool {
++	for _, policy := range policies {
++		if policy == nil {
++			continue
++		}
++		if policy.Role == role && policy.Resource == resource && policy.Action == action && policy.Effect == "allow" {
++			return true
++		}
++	}
++	return false
++}
+diff --git a/backend/internal/infrastructure/support/authorization/static_policies.go b/backend/internal/infrastructure/support/authorization/static_policies.go
+new file mode 100644
+index 0000000..2dae2d3
+--- /dev/null
++++ b/backend/internal/infrastructure/support/authorization/static_policies.go
+@@ -0,0 +1,59 @@
++package authorization
++
++import (
++	authdomain "cloudpsi-backend/internal/domain/auth"
++	"cloudpsi-backend/internal/usecase/shared"
++)
++
++func StaticPolicyRules() []*authdomain.PolicyRule {
++	defaults := shared.DefaultAdminConsoleSettings()
++	roles := []string{"owner", "admin", "buyer", "seller", "warehouse_clerk", "auditor"}
++	mappings := PermissionMappings()
++	rules := make([]*authdomain.PolicyRule, 0, len(roles)*len(mappings))
++	for _, role := range roles {
++		for _, mapping := range mappings {
++			if !shared.HasAdminConsolePermission(&defaults, role, mapping.Capability) {
++				continue
++			}
++			rules = append(rules, &authdomain.PolicyRule{
++				Subject:  role,
++				Role:     role,
++				Resource: mapping.Resource,
++				Action:   mapping.Action,
++				Effect:   "allow",
++			})
++		}
++	}
++	return rules
++}
++
++func AssetStaticPolicyRules() []*authdomain.PolicyRule {
++	return []*authdomain.PolicyRule{
++		{Subject: "owner", Role: "owner", Resource: ResourceAssetCategory, Action: ActionManage, Effect: "allow"},
++		{Subject: "admin", Role: "admin", Resource: ResourceAssetCategory, Action: ActionManage, Effect: "allow"},
++		{Subject: "supply_chain_lead", Role: "supply_chain_lead", Resource: ResourceAssetCategory, Action: ActionManage, Effect: "allow"},
++		{Subject: "owner", Role: "owner", Resource: ResourceAsset, Action: ActionManage, Effect: "allow"},
++		{Subject: "admin", Role: "admin", Resource: ResourceAsset, Action: ActionManage, Effect: "allow"},
++		{Subject: "supply_chain_lead", Role: "supply_chain_lead", Resource: ResourceAsset, Action: ActionManage, Effect: "allow"},
++		{Subject: "owner", Role: "owner", Resource: ResourceAssetClaim, Action: ActionCreate, Effect: "allow"},
++		{Subject: "admin", Role: "admin", Resource: ResourceAssetClaim, Action: ActionCreate, Effect: "allow"},
++		{Subject: "supply_chain_lead", Role: "supply_chain_lead", Resource: ResourceAssetClaim, Action: ActionCreate, Effect: "allow"},
++		{Subject: "store_manager", Role: "store_manager", Resource: ResourceAssetClaim, Action: ActionCreate, Effect: "allow"},
++		{Subject: "store_clerk", Role: "store_clerk", Resource: ResourceAssetClaim, Action: ActionCreate, Effect: "allow"},
++		{Subject: "owner", Role: "owner", Resource: ResourceAssetRepair, Action: ActionCreate, Effect: "allow"},
++		{Subject: "admin", Role: "admin", Resource: ResourceAssetRepair, Action: ActionCreate, Effect: "allow"},
++		{Subject: "supply_chain_lead", Role: "supply_chain_lead", Resource: ResourceAssetRepair, Action: ActionCreate, Effect: "allow"},
++		{Subject: "store_manager", Role: "store_manager", Resource: ResourceAssetRepair, Action: ActionCreate, Effect: "allow"},
++		{Subject: "store_clerk", Role: "store_clerk", Resource: ResourceAssetRepair, Action: ActionCreate, Effect: "allow"},
++		{Subject: "owner", Role: "owner", Resource: ResourceAssetScrap, Action: ActionCreate, Effect: "allow"},
++		{Subject: "admin", Role: "admin", Resource: ResourceAssetScrap, Action: ActionCreate, Effect: "allow"},
++		{Subject: "supply_chain_lead", Role: "supply_chain_lead", Resource: ResourceAssetScrap, Action: ActionCreate, Effect: "allow"},
++		{Subject: "store_manager", Role: "store_manager", Resource: ResourceAssetScrap, Action: ActionCreate, Effect: "allow"},
++	}
++}
++
++func DefaultStaticPolicyRules() []*authdomain.PolicyRule {
++	rules := StaticPolicyRules()
++	rules = append(rules, AssetStaticPolicyRules()...)
++	return rules
++}
+diff --git a/backend/internal/interface/restful/middlewares/authorization.go b/backend/internal/interface/restful/middlewares/authorization.go
+new file mode 100644
+index 0000000..7c87067
+--- /dev/null
++++ b/backend/internal/interface/restful/middlewares/authorization.go
+@@ -0,0 +1,15 @@
++package middlewares
++
++import (
++	authdomain "cloudpsi-backend/internal/domain/auth"
++	"github.com/gin-gonic/gin"
++)
++
++func AuthorizationContext(contract authdomain.Contract) gin.HandlerFunc {
++	return func(c *gin.Context) {
++		if contract != nil {
++			c.Request = c.Request.WithContext(authdomain.WithAuthorization(c.Request.Context(), contract))
++		}
++		c.Next()
++	}
++}
+diff --git a/backend/internal/interface/restful/middlewares/authorization_test.go b/backend/internal/interface/restful/middlewares/authorization_test.go
+new file mode 100644
+index 0000000..a9c97f8
+--- /dev/null
++++ b/backend/internal/interface/restful/middlewares/authorization_test.go
+@@ -0,0 +1,87 @@
++package middlewares
++
++import (
++	"context"
++	"net/http"
++	"net/http/httptest"
++	"testing"
++
++	authdomain "cloudpsi-backend/internal/domain/auth"
++	"cloudpsi-backend/internal/domain/entities"
++	"cloudpsi-backend/internal/usecase/shared"
++	"github.com/gin-gonic/gin"
++)
++
++type stubAuthorizationContract struct {
++	checks int
++	req    *authdomain.CheckRequest
++	resp   *authdomain.CheckResponse
++}
++
++func (s *stubAuthorizationContract) Check(_ context.Context, req *authdomain.CheckRequest) (*authdomain.CheckResponse, error) {
++	s.checks++
++	s.req = req
++	return s.resp, nil
++}
++
++func (s *stubAuthorizationContract) BatchCheck(ctx context.Context, reqs []*authdomain.CheckRequest) ([]*authdomain.CheckResponse, error) {
++	responses := make([]*authdomain.CheckResponse, 0, len(reqs))
++	for _, req := range reqs {
++		resp, err := s.Check(ctx, req)
++		if err != nil {
++			return nil, err
++		}
++		responses = append(responses, resp)
++	}
++	return responses, nil
++}
++
++func (s *stubAuthorizationContract) CheckPublicAccess(context.Context, string, string) (*authdomain.CheckResponse, error) {
++	return &authdomain.CheckResponse{Allowed: false, Reason: authdomain.AuthorizationReasonForbidden}, nil
++}
++
++func (s *stubAuthorizationContract) SeedPolicies(context.Context, []*authdomain.PolicyRule) error {
++	return nil
++}
++func (s *stubAuthorizationContract) AddPolicy(context.Context, *authdomain.PolicyRule) error {
++	return nil
++}
++func (s *stubAuthorizationContract) RemovePolicy(context.Context, *authdomain.PolicyRule) error {
++	return nil
++}
++func (s *stubAuthorizationContract) ListPolicies(context.Context) ([]*authdomain.PolicyRule, error) {
++	return nil, nil
++}
++
++func TestRequireConsolePermissionDelegatesToAuthorizationContext(t *testing.T) {
++	t.Parallel()
++
++	gin.SetMode(gin.TestMode)
++	authz := &stubAuthorizationContract{
++		resp: &authdomain.CheckResponse{Allowed: true, Reason: authdomain.AuthorizationReasonAllowed},
++	}
++
++	router := gin.New()
++	router.Use(func(c *gin.Context) {
++		c.Set("user_id", "u_admin")
++		c.Next()
++	})
++	router.Use(LoadCurrentUser(&stubUserRepo{user: &entities.User{ID: "u_admin", Status: "active", Role: "admin"}}))
++	router.Use(AuthorizationContext(authz))
++	router.Use(RequireConsolePermission(nil, shared.PermissionManageUsers, "owner", "admin"))
++	router.GET("/protected", func(c *gin.Context) { c.Status(http.StatusNoContent) })
++
++	recorder := httptest.NewRecorder()
++	req := httptest.NewRequest(http.MethodGet, "/protected", nil)
++	router.ServeHTTP(recorder, req)
++
++	if recorder.Code != http.StatusNoContent {
++		t.Fatalf("expected 204, got %d", recorder.Code)
++	}
++	if authz.checks != 1 {
++		t.Fatalf("expected one authorization check, got %d", authz.checks)
++	}
++	if authz.req == nil || authz.req.Role != "admin" || authz.req.Capability != shared.PermissionManageUsers {
++		t.Fatalf("unexpected authorization request: %#v", authz.req)
++	}
++}
+diff --git a/backend/internal/interface/restful/router/router_manage.go b/backend/internal/interface/restful/router/router_manage.go
+index 992d7e0..10b670c 100644
+--- a/backend/internal/interface/restful/router/router_manage.go
++++ b/backend/internal/interface/restful/router/router_manage.go
+@@ -18,11 +18,12 @@ type Manager struct {
+ 	tokenManager  *jwt.TokenManager
+ 	userRepo      repositories.User
+ 	scopeResolver authdomain.ScopeResolver
++	authorization authdomain.Contract
+ 	db            *gorm.DB
+ 	engine        *gin.Engine
  }
  
-+export type AdHocPurchaseKind = 'purchase' | 'registration'
-+
-+export interface AdHocPurchaseItem {
-+  id: string
-+  purchase_id: string
-+  product_id: string
-+  quantity: number
-+  unit_price_cents?: number
-+  remark: string
-+}
-+
-+export interface AdHocPurchase {
-+  id: string
-+  no: string
-+  store_id: string
-+  org_node_id: string
-+  kind: AdHocPurchaseKind | string
-+  reason: string
-+  status: string
-+  total_amount_cents: number
-+  remark: string
-+  created_by: string
-+  created_at: string
-+  updated_at: string
-+  items?: AdHocPurchaseItem[]
-+}
-+
-+export interface AdHocPurchaseCreateParam {
-+  kind: AdHocPurchaseKind
-+  store_id: string
-+  reason: string
-+  remark: string
-+  items: DocumentLineParam[]
-+}
-+
-+export interface WorkflowRouteDecision {
-+  when: string
-+  to: string
-+}
-+
-+export interface WorkflowNodeSummary {
-+  id: string
-+  name: string
-+  next?: string
-+  routes?: WorkflowRouteDecision[]
-+}
-+
-+export interface WorkflowDefinitionSummary {
-+  code: string
-+  version: number
-+  start_node: string
-+  nodes: WorkflowNodeSummary[]
-+}
-+
-+export interface WorkflowCurrentNode {
-+  id: string
-+  name?: string
-+}
-+
-+export interface WorkflowInstance {
-+  id: string
-+  definition_id: string
-+  definition_code: string
-+  definition_version: number
-+  definition: WorkflowDefinitionSummary
-+  biz_type: string
-+  biz_id: string
-+  biz_org_node_id: string
-+  current_node: WorkflowCurrentNode
-+  status: string
-+  context: Record<string, unknown>
-+  started_by: string
-+  started_at: string
-+  finished_at?: string
-+}
-+
- export interface WorkflowTask {
-   id: string
-   instance_id: string
-   node: string
-+  node_name?: string
-   assignee_type: string
-   assignee_ref: string
-   candidate_user_id?: string
-@@ -163,7 +240,28 @@ export const stockDamages = {
-   },
+-func NewManager(ctrl *controllers.Controllers, tm *jwt.TokenManager, userRepo repositories.User, scopeResolver authdomain.ScopeResolver, db *gorm.DB, engine *gin.Engine) *Manager {
++func NewManager(ctrl *controllers.Controllers, tm *jwt.TokenManager, userRepo repositories.User, scopeResolver authdomain.ScopeResolver, authorization authdomain.Contract, db *gorm.DB, engine *gin.Engine) *Manager {
+ 	var r *gin.Engine
+ 	if engine != nil {
+ 		r = engine
+@@ -31,7 +32,7 @@ func NewManager(ctrl *controllers.Controllers, tm *jwt.TokenManager, userRepo re
+ 		r.RedirectTrailingSlash = false
+ 		r.Use(gin.Recovery(), gin.Logger())
+ 	}
+-	return &Manager{controllers: ctrl, tokenManager: tm, userRepo: userRepo, scopeResolver: scopeResolver, db: db, engine: r}
++	return &Manager{controllers: ctrl, tokenManager: tm, userRepo: userRepo, scopeResolver: scopeResolver, authorization: authorization, db: db, engine: r}
  }
  
-+export const adHocPurchases = {
-+  list(params?: { status?: string; limit?: number }) {
-+    return api.get<Envelope<ListEnvelope<AdHocPurchase>>>('/ad-hoc-purchases', { params }).then(res => unwrap(res.data))
-+  },
-+  get(id: string) {
-+    return api.get<Envelope<AdHocPurchase>>(`/ad-hoc-purchases/${id}`).then(res => unwrap(res.data))
-+  },
-+  create(data: AdHocPurchaseCreateParam) {
-+    return api.post<Envelope<AdHocPurchase>>('/ad-hoc-purchases', data).then(res => unwrap(res.data))
-+  },
-+  resubmit(id: string) {
-+    return api.post<Envelope<AdHocPurchase>>(`/ad-hoc-purchases/${id}/resubmit`).then(res => unwrap(res.data))
-+  },
-+}
-+
- export const workflow = {
-+  getInstanceByBiz(bizType: string, bizId: string) {
-+    return api.get<Envelope<WorkflowInstance>>(`/workflow/instances/${bizType}/${bizId}`).then(res => unwrap(res.data))
-+  },
-+  listInstanceTasksByBiz(bizType: string, bizId: string) {
-+    return api.get<Envelope<ListEnvelope<WorkflowTask>>>(`/workflow/instances/${bizType}/${bizId}/tasks`).then(res => unwrap(res.data))
-+  },
-   listMyTasks() {
-     return api.get<Envelope<ListEnvelope<WorkflowTask>>>('/workflow/tasks').then(res => unwrap(res.data))
-   },
-@@ -174,3 +272,50 @@ export const workflow = {
-     return api.post<Envelope<{ ok: boolean }>>(`/workflow/tasks/${id}/reject`, { comment }).then(res => unwrap(res.data))
-   },
- }
-+
-+export interface Shipment {
-+  id: string
-+  no: string
-+  biz_type: string
-+  biz_id: string
-+  org_node_id: string
-+  from_store_id?: string
-+  to_store_id: string
-+  status: string
-+  carrier: string
-+  tracking_no: string
-+  remark: string
-+  allocated_by: string
-+  allocated_at?: string
-+  shipped_by: string
-+  shipped_at?: string
-+  received_by: string
-+  received_at?: string
-+  created_by: string
-+  created_at: string
-+  updated_at: string
-+}
-+
-+export interface ShipmentUpdateParams {
-+  carrier?: string
-+  tracking_no?: string
-+  remark?: string
-+}
-+
-+export const shipments = {
-+  list(params?: { status?: string; limit?: number }) {
-+    return api.get<Envelope<ListEnvelope<Shipment>>>('/shipments', { params }).then(res => unwrap(res.data))
-+  },
-+  get(id: string) {
-+    return api.get<Envelope<Shipment>>(`/shipments/${id}`).then(res => unwrap(res.data))
-+  },
-+  allocate(id: string, params: ShipmentUpdateParams) {
-+    return api.post<Envelope<Shipment>>(`/shipments/${id}/allocate`, params).then(res => unwrap(res.data))
-+  },
-+  ship(id: string, params: ShipmentUpdateParams) {
-+    return api.post<Envelope<Shipment>>(`/shipments/${id}/ship`, params).then(res => unwrap(res.data))
-+  },
-+  receive(id: string) {
-+    return api.post<Envelope<Shipment>>(`/shipments/${id}/receive`).then(res => unwrap(res.data))
-+  },
-+}
-diff --git a/ui/src/lib/queries/supply-chain.ts b/ui/src/lib/queries/supply-chain.ts
-index 7e59f9b..fe636f2 100644
---- a/ui/src/lib/queries/supply-chain.ts
-+++ b/ui/src/lib/queries/supply-chain.ts
-@@ -1,6 +1,6 @@
- import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
--import { orderRequests, storeTransfers, stockDamages, workflow } from '../api/resources/supply-chain'
--import type { OrderRequestCreateParam, StoreTransferCreateParam, StockDamageCreateParam } from '../api/resources/supply-chain'
-+import { adHocPurchases, orderRequests, storeTransfers, stockDamages, workflow, shipments } from '../api/resources/supply-chain'
-+import type { AdHocPurchaseCreateParam, OrderRequestCreateParam, StoreTransferCreateParam, StockDamageCreateParam, ShipmentUpdateParams, Shipment } from '../api/resources/supply-chain'
+ func (rm *Manager) SetupRoutes() *gin.Engine {
+@@ -51,7 +52,7 @@ func (rm *Manager) registerAPI(prefix string) {
+ 	routes.RegisterAuthRoutes(api.Group("/auth"), rm.controllers)
  
- // -- Order Requests --
+ 	authed := api.Group("")
+-	authed.Use(middlewares.RequireAuth(), middlewares.LoadCurrentUser(rm.userRepo), middlewares.ScopeMiddleware(rm.scopeResolver))
++	authed.Use(middlewares.RequireAuth(), middlewares.LoadCurrentUser(rm.userRepo), middlewares.AuthorizationContext(rm.authorization), middlewares.ScopeMiddleware(rm.scopeResolver))
+ 	routes.RegisterAIQueryRoutes(authed, rm.controllers)
+ 	routes.RegisterLiveSyncRoutes(authed.Group("/sync"), rm.controllers)
+ 	routes.RegisterConversationRoutes(authed.Group("/conversations"), rm.controllers)
+diff --git a/backend/internal/usecase/shared/admin_console.go b/backend/internal/usecase/shared/admin_console.go
+index bcd71ab..6497884 100644
+--- a/backend/internal/usecase/shared/admin_console.go
++++ b/backend/internal/usecase/shared/admin_console.go
+@@ -7,6 +7,7 @@ import (
+ 	"strings"
+ 	"time"
  
-@@ -110,6 +110,42 @@ export function useResubmitStockDamage() {
-   })
++	authdomain "cloudpsi-backend/internal/domain/auth"
+ 	"cloudpsi-backend/internal/domain/entities"
+ 	"cloudpsi-backend/internal/domain/repositories"
+ )
+@@ -419,6 +420,25 @@ func HasAdminConsolePermission(settings *AdminConsoleSettings, role, capability
  }
  
-+// -- Ad-hoc Purchases --
+ func EnsureAdminConsolePermission(ctx context.Context, q repositories.Querier, role, capability string, allowedRoles ...string) error {
++	if authz := authdomain.AuthorizationFromContext(ctx); authz != nil {
++		resp, err := authz.Check(ctx, &authdomain.CheckRequest{
++			Role:         role,
++			Capability:   capability,
++			AllowedRoles: append([]string(nil), allowedRoles...),
++		})
++		if err != nil {
++			return err
++		}
++		if resp != nil && resp.Allowed {
++			return nil
++		}
++		reason := authdomain.AuthorizationReasonForbidden
++		if resp != nil && strings.TrimSpace(resp.Reason) != "" {
++			reason = resp.Reason
++		}
++		return errors.New(reason)
++	}
 +
-+export function useAdHocPurchasesQuery(params?: { status?: string; limit?: number }) {
-+  return useQuery({
-+    queryKey: ['ad-hoc-purchases', params],
-+    queryFn: () => adHocPurchases.list(params),
-+  })
-+}
-+
-+export function useAdHocPurchaseQuery(id: string | undefined) {
-+  return useQuery({
-+    queryKey: ['ad-hoc-purchases', id],
-+    queryFn: () => (id ? adHocPurchases.get(id) : Promise.reject(new Error('no id'))),
-+    enabled: !!id,
-+  })
-+}
-+
-+export function useCreateAdHocPurchase() {
-+  const qc = useQueryClient()
-+  return useMutation({
-+    mutationFn: (data: AdHocPurchaseCreateParam) => adHocPurchases.create(data),
-+    onSuccess: () => qc.invalidateQueries({ queryKey: ['ad-hoc-purchases'] }),
-+  })
-+}
-+
-+export function useResubmitAdHocPurchase() {
-+  const qc = useQueryClient()
-+  return useMutation({
-+    mutationFn: (id: string) => adHocPurchases.resubmit(id),
-+    onSuccess: (_, id) => {
-+      qc.invalidateQueries({ queryKey: ['ad-hoc-purchases'] })
-+      qc.invalidateQueries({ queryKey: ['ad-hoc-purchases', id] })
-+    },
-+  })
-+}
-+
- // -- Workflow --
+ 	role = strings.TrimSpace(role)
+ 	if role == "" {
+ 		return errors.New("ROLE_REQUIRED")
+diff --git a/backend/internal/wire/app.go b/backend/internal/wire/app.go
+index cf325ca..8f0bfba 100644
+--- a/backend/internal/wire/app.go
++++ b/backend/internal/wire/app.go
+@@ -9,8 +9,10 @@ import (
  
- export function useMyTasksQuery() {
-@@ -131,6 +167,7 @@ export function useApproveTask() {
-       qc.invalidateQueries({ queryKey: ['order-requests'] })
-       qc.invalidateQueries({ queryKey: ['store-transfers'] })
-       qc.invalidateQueries({ queryKey: ['stock-damages'] })
-+      qc.invalidateQueries({ queryKey: ['ad-hoc-purchases'] })
-     },
-   })
+ 	"cloudpsi-backend/configs"
+ 	"cloudpsi-backend/internal/bootstrap"
++	authdomain "cloudpsi-backend/internal/domain/auth"
+ 	"cloudpsi-backend/internal/domain/repositories"
+ 	postgres "cloudpsi-backend/internal/infrastructure/gateways/persistence/postgres"
++	authorization "cloudpsi-backend/internal/infrastructure/support/authorization"
+ 	loggerinfra "cloudpsi-backend/internal/infrastructure/support/logger"
+ 	"cloudpsi-backend/internal/interface/restful/livesync"
+ 	authUC "cloudpsi-backend/internal/usecase/auth"
+@@ -26,11 +28,12 @@ type Application struct {
+ 	Token       *jwt.TokenManager
+ 	OIDCManager *authUC.Manager
+ 
+-	Users       repositories.User
+-	Repos       Repos
+-	LiveSyncBus livesync.Bus
+-	Logger      loggerinfra.Contract
+-	Postgres    *pgxpool.Pool
++	Users         repositories.User
++	Repos         Repos
++	LiveSyncBus   livesync.Bus
++	Logger        loggerinfra.Contract
++	Authorization authdomain.Contract
++	Postgres      *pgxpool.Pool
+ 
+ 	Engine *gin.Engine
+ 	Server *http.Server
+@@ -58,6 +61,14 @@ func NewApplication(ctx context.Context, cfg *configs.Config) (*Application, err
+ 		return nil, err
+ 	}
+ 	repos := ProvideRepositoriesWithPostgres(db, pgPool)
++	authzQ, _ := provideSupplyChainQuery(db, pgPool)
++	authz, err := authorization.NewService(authzQ)
++	if err != nil {
++		return nil, err
++	}
++	if err := authorization.SeedDefaultPolicies(ctx, authz); err != nil {
++		return nil, err
++	}
+ 	services := provideUsecases(cfg, db, pgPool, repos, tm)
+ 	liveSyncBus := ProvideLiveSyncBus()
+ 	if err := bootstrap.SeedSupplyChainData(db); err != nil {
+@@ -72,6 +83,7 @@ func NewApplication(ctx context.Context, cfg *configs.Config) (*Application, err
+ 		db,
+ 		repos,
+ 		liveSyncBus,
++		authz,
+ 	)
+ 
+ 	srv := &http.Server{
+@@ -81,17 +93,18 @@ func NewApplication(ctx context.Context, cfg *configs.Config) (*Application, err
+ 	}
+ 
+ 	return &Application{
+-		Config:      cfg,
+-		DB:          db,
+-		Token:       tm,
+-		OIDCManager: oidcManager,
+-		Users:       repos.Users,
+-		Repos:       repos,
+-		LiveSyncBus: liveSyncBus,
+-		Logger:      appLogger,
+-		Postgres:    pgPool,
+-		Engine:      engine,
+-		Server:      srv,
++		Config:        cfg,
++		DB:            db,
++		Token:         tm,
++		OIDCManager:   oidcManager,
++		Users:         repos.Users,
++		Repos:         repos,
++		LiveSyncBus:   liveSyncBus,
++		Logger:        appLogger,
++		Authorization: authz,
++		Postgres:      pgPool,
++		Engine:        engine,
++		Server:        srv,
+ 	}, nil
  }
-@@ -144,6 +181,72 @@ export function useRejectTask() {
-       qc.invalidateQueries({ queryKey: ['order-requests'] })
-       qc.invalidateQueries({ queryKey: ['store-transfers'] })
-       qc.invalidateQueries({ queryKey: ['stock-damages'] })
-+      qc.invalidateQueries({ queryKey: ['ad-hoc-purchases'] })
-     },
-   })
+ 
+diff --git a/backend/internal/wire/controllers.go b/backend/internal/wire/controllers.go
+index fd65cdd..7003df4 100644
+--- a/backend/internal/wire/controllers.go
++++ b/backend/internal/wire/controllers.go
+@@ -4,6 +4,7 @@ import (
+ 	"log"
+ 
+ 	"cloudpsi-backend/configs"
++	authdomain "cloudpsi-backend/internal/domain/auth"
+ 	sqlite "cloudpsi-backend/internal/infrastructure/gateways/persistence/sqlite"
+ 	"cloudpsi-backend/internal/interface/restful/controllers"
+ 	"cloudpsi-backend/internal/interface/restful/livesync"
+@@ -22,6 +23,7 @@ func provideHTTPHandler(
+ 	db *gorm.DB,
+ 	repos Repos,
+ 	liveSyncBus livesync.Bus,
++	authorization authdomain.Contract,
+ ) *gin.Engine {
+ 	scopeResolver := sqlite.NewScopeResolver(repos.Users, repos.OrgNodes, repos.Stores, repos.UserMemberships)
+ 
+@@ -93,6 +95,6 @@ func provideHTTPHandler(
+ 	engine.RedirectTrailingSlash = false
+ 	engine.Use(gin.Recovery(), gin.Logger())
+ 
+-	rm := appRouter.NewManager(ctrl, tm, repos.Users, scopeResolver, db, engine)
++	rm := appRouter.NewManager(ctrl, tm, repos.Users, scopeResolver, authorization, db, engine)
+ 	return rm.SetupRoutes()
  }
-+
-+export function useWorkflowInstanceQuery(bizType: string, bizId: string) {
-+  return useQuery({
-+    queryKey: ['workflow', 'instances', bizType, bizId],
-+    queryFn: () => workflow.getInstanceByBiz(bizType, bizId),
-+    enabled: !!bizType && !!bizId,
-+  })
-+}
-+
-+export function useWorkflowInstanceTasksQuery(bizType: string, bizId: string) {
-+  return useQuery({
-+    queryKey: ['workflow', 'instances', bizType, bizId, 'tasks'],
-+    queryFn: () => workflow.listInstanceTasksByBiz(bizType, bizId),
-+    enabled: !!bizType && !!bizId,
-+  })
-+}
-+
-+export function useShipmentByBizQuery(bizType: string, bizId: string | undefined) {
-+  return useQuery({
-+  queryKey: ['shipments', 'by-biz', bizType, bizId],
-+  queryFn: async () => {
-+    if (!bizId) return null
-+    // Fallback: list top 500 and filter on client as backend does not support biz_id filter
-+    const all = await shipments.list({ limit: 500 })
-+    return all.items?.find((s: Shipment) => s.biz_type === bizType && s.biz_id === bizId) || null
-+  },
-+  enabled: !!bizId,
-+})
-+}
-+
-+export function useAllocateShipment() {
-+const qc = useQueryClient()
-+return useMutation({
-+  mutationFn: ({ id, params }: { id: string; params: ShipmentUpdateParams }) => shipments.allocate(id, params),
-+  onSuccess: () => {
-+    qc.invalidateQueries({ queryKey: ['shipments'] })
-+    qc.invalidateQueries({ queryKey: ['order-requests'] })
-+    qc.invalidateQueries({ queryKey: ['store-transfers'] })
-+  },
-+})
-+}
-+
-+export function useShipShipment() {
-+const qc = useQueryClient()
-+return useMutation({
-+  mutationFn: ({ id, params }: { id: string; params: ShipmentUpdateParams }) => shipments.ship(id, params),
-+  onSuccess: () => {
-+    qc.invalidateQueries({ queryKey: ['shipments'] })
-+    qc.invalidateQueries({ queryKey: ['order-requests'] })
-+    qc.invalidateQueries({ queryKey: ['store-transfers'] })
-+  },
-+})
-+}
-+
-+export function useReceiveShipment() {
-+const qc = useQueryClient()
-+return useMutation({
-+  mutationFn: (id: string) => shipments.receive(id),
-+  onSuccess: () => {
-+    qc.invalidateQueries({ queryKey: ['shipments'] })
-+    qc.invalidateQueries({ queryKey: ['order-requests'] })
-+    qc.invalidateQueries({ queryKey: ['store-transfers'] })
-+  },
-+})
-+}
 ```

@@ -13,10 +13,3 @@ type Contract interface {
 	UpdateUserStatus(ctx context.Context, actorID, actorRole, targetID, nextStatus string) (*entities.User, error)
 	ResetUserPassword(ctx context.Context, actorID, actorRole, targetID, nextPassword string) (*entities.User, error)
 }
-
-type CreateUserParams struct {
-	Email    string
-	Nickname string
-	Password string
-	Role     string
-}
