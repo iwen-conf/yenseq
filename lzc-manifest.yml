@@ -39,6 +39,8 @@ application:
     - DB_MAX_CONN_LIFETIME=${DB_MAX_CONN_LIFETIME}
     - DB_MAX_CONN_IDLE_TIME=${DB_MAX_CONN_IDLE_TIME}
     - DB_HEALTH_CHECK_PERIOD=${DB_HEALTH_CHECK_PERIOD}
+    - UPLOAD_DIR=/_lzc/files/home/cloudpsi/uploads
+    - BACKUP_DIR=/_lzc/files/home/cloudpsi/backups
   routes:
     - /=file:///lzcapp/pkg/content/web
     - /api/=exec://8115,/lzcapp/pkg/content/backend --db /lzcapp/var/backend.db

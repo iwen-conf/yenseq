@@ -51,6 +51,7 @@ func newBackupController(db *gorm.DB, uploadDir string) *Controllers {
 	return &Controllers{
 		db:                db,
 		uploadDir:         uploadDir,
+		backupDir:         filepath.Join(uploadDir, "backups"),
 		settlementService: setUC.NewService(db),
 		repos: Repos{
 			Users: repo.NewUserRepository(db),
@@ -372,6 +373,88 @@ func TestExportBackupArchiveIncludesBusinessEvidenceAttachments(t *testing.T) {
 	}
 	if got := string(readZipEntry(t, entries[attachmentEntry])); got != content {
 		t.Fatalf("unexpected attachment content: %s", got)
+	}
+}
+
+func TestSaveBackupArchiveWritesConfiguredArchive(t *testing.T) {
+	t.Parallel()
+
+	gin.SetMode(gin.TestMode)
+	db, _ := openFileControllerTestDB(t)
+	uploadDir := t.TempDir()
+	backupDir := filepath.Join(t.TempDir(), "cloudpsi-backups")
+	seedOwnerAndSeller(t, db)
+	storedName, content := seedReferencedOrderRequestEvidence(t, db, uploadDir)
+	ctrl := newBackupController(db, uploadDir)
+	ctrl.backupDir = backupDir
+
+	router := gin.New()
+	router.POST("/admin/backups/save", ctrl.SaveBackupArchive)
+
+	req := httptest.NewRequest(http.MethodPost, "/admin/backups/save", nil)
+	resp := httptest.NewRecorder()
+	router.ServeHTTP(resp, req)
+
+	if resp.Code != http.StatusOK {
+		t.Fatalf("expected 200, got %d, body=%s", resp.Code, resp.Body.String())
+	}
+
+	var payload struct {
+		Data backupSavedArchiveResponse `json:"data"`
+	}
+	if err := json.Unmarshal(resp.Body.Bytes(), &payload); err != nil {
+		t.Fatalf("decode response: %v", err)
+	}
+	if payload.Data.Path == "" || filepath.Dir(payload.Data.Path) != backupDir {
+		t.Fatalf("expected saved path inside %q, got %+v", backupDir, payload.Data)
+	}
+	if payload.Data.Filename == "" || !strings.HasPrefix(payload.Data.Filename, "cloudpsi-backup-") {
+		t.Fatalf("unexpected filename: %+v", payload.Data)
+	}
+	if payload.Data.SizeBytes <= 0 {
+		t.Fatalf("expected archive size > 0, got %+v", payload.Data)
+	}
+	if payload.Data.AttachmentCount != 1 || payload.Data.AttachmentTotalBytes != int64(len(content)) {
+		t.Fatalf("unexpected attachment metadata: %+v", payload.Data)
+	}
+
+	file, err := os.Open(payload.Data.Path)
+	if err != nil {
+		t.Fatalf("open saved archive: %v", err)
+	}
+	defer func() { _ = file.Close() }()
+	info, err := file.Stat()
+	if err != nil {
+		t.Fatalf("stat saved archive: %v", err)
+	}
+	reader, err := zip.NewReader(file, info.Size())
+	if err != nil {
+		t.Fatalf("open saved zip: %v", err)
+	}
+	entries := make(map[string]*zip.File, len(reader.File))
+	for _, file := range reader.File {
+		entries[file.Name] = file
+	}
+	if _, ok := entries[backupDatabaseEntryName]; !ok {
+		t.Fatalf("zip missing %s", backupDatabaseEntryName)
+	}
+	if _, ok := entries[backupManifestEntryName]; !ok {
+		t.Fatalf("zip missing %s", backupManifestEntryName)
+	}
+	attachmentEntry := filepath.ToSlash(filepath.Join("attachments", storedName))
+	if _, ok := entries[attachmentEntry]; !ok {
+		t.Fatalf("zip missing attachment %s", attachmentEntry)
+	}
+	if got := string(readZipEntry(t, entries[attachmentEntry])); got != content {
+		t.Fatalf("unexpected attachment content: %s", got)
+	}
+
+	matches, err := filepath.Glob(filepath.Join(uploadDir, "cloudpsi-backup-*"))
+	if err != nil {
+		t.Fatalf("glob backup workspace: %v", err)
+	}
+	if len(matches) != 0 {
+		t.Fatalf("expected temp backup workspace removed, got %v", matches)
 	}
 }
 

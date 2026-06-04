@@ -9,6 +9,7 @@ import (
 type StockMovement interface {
 	CreateMany(ctx context.Context, items []entities.StockMovement) error
 	ListRecent(ctx context.Context, limit int, productID string) ([]entities.StockMovement, error)
+	ListRecentByWarehouses(ctx context.Context, limit int, productID string, warehouseIDs []string) ([]entities.StockMovement, error)
 	GetInventory(ctx context.Context, warehouseID string, keyword string) ([]InventoryItem, error)
 }
 

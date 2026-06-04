@@ -48,6 +48,25 @@ type backupManifestPreview struct {
 	GeneratedAt          time.Time `json:"generated_at"`
 }
 
+type backupSavedArchiveResponse struct {
+	Path                 string    `json:"path"`
+	DisplayPath          string    `json:"display_path"`
+	Filename             string    `json:"filename"`
+	SizeBytes            int64     `json:"size_bytes"`
+	GeneratedAt          time.Time `json:"generated_at"`
+	AttachmentCount      int       `json:"attachment_count"`
+	AttachmentTotalBytes int64     `json:"attachment_total_bytes"`
+}
+
+type preparedBackupArchive struct {
+	Path                 string
+	Filename             string
+	SizeBytes            int64
+	GeneratedAt          time.Time
+	AttachmentCount      int
+	AttachmentTotalBytes int64
+}
+
 type backupArchiveManifest struct {
 	GeneratedAt time.Time                   `json:"generated_at"`
 	Database    backupArchiveDatabase       `json:"database"`
@@ -119,34 +138,85 @@ func (c *Controllers) GetBackupManifest(ctx *gin.Context) {
 }
 
 func (c *Controllers) ExportBackupArchive(ctx *gin.Context) {
+	archive, cleanup, err := c.prepareBackupArchive(ctx.Request.Context())
+	if err != nil {
+		responses.InternalServerError(ctx, "INTERNAL_SERVER_ERROR", "服务器内部错误")
+		return
+	}
+	defer cleanup()
+
+	file, err := os.Open(archive.Path)
+	if err != nil {
+		responses.InternalServerError(ctx, "INTERNAL_SERVER_ERROR", "服务器内部错误")
+		return
+	}
+	defer func() { _ = file.Close() }()
+
+	ctx.Header("Content-Type", backupArchiveContentType)
+	ctx.Header("Content-Disposition", fmt.Sprintf(`attachment; filename="%s"`, archive.Filename))
+	ctx.DataFromReader(http.StatusOK, archive.SizeBytes, backupArchiveContentType, file, nil)
+}
+
+func (c *Controllers) SaveBackupArchive(ctx *gin.Context) {
+	backupDir := strings.TrimSpace(c.backupDir)
+	if backupDir == "" {
+		responses.InternalServerError(ctx, "BACKUP_DIR_NOT_CONFIGURED", "备份目录未配置")
+		return
+	}
+	if err := os.MkdirAll(backupDir, 0o755); err != nil {
+		responses.InternalServerError(ctx, "BACKUP_STORE_FAILED", "暂时无法创建备份目录")
+		return
+	}
+
+	archive, cleanup, err := c.prepareBackupArchive(ctx.Request.Context())
+	if err != nil {
+		responses.InternalServerError(ctx, "INTERNAL_SERVER_ERROR", "服务器内部错误")
+		return
+	}
+	defer cleanup()
+
+	savedPath, savedFilename, sizeBytes, err := persistBackupArchiveFile(archive.Path, backupDir, archive.Filename)
+	if err != nil {
+		responses.InternalServerError(ctx, "BACKUP_STORE_FAILED", "暂时无法保存备份归档")
+		return
+	}
+
+	responses.Success(ctx, backupSavedArchiveResponse{
+		Path:                 savedPath,
+		DisplayPath:          filepath.ToSlash(savedPath),
+		Filename:             savedFilename,
+		SizeBytes:            sizeBytes,
+		GeneratedAt:          archive.GeneratedAt,
+		AttachmentCount:      archive.AttachmentCount,
+		AttachmentTotalBytes: archive.AttachmentTotalBytes,
+	})
+}
+
+func (c *Controllers) prepareBackupArchive(ctx context.Context) (*preparedBackupArchive, func(), error) {
 	backuper, err := resolveDatabaseBackuper(c.db)
 	if err != nil {
-		responses.InternalServerError(ctx, "INTERNAL_SERVER_ERROR", "服务器内部错误")
-		return
+		return nil, nil, err
 	}
-	dbInfo, err := backuper.Info(ctx.Request.Context())
+	dbInfo, err := backuper.Info(ctx)
 	if err != nil {
-		responses.InternalServerError(ctx, "INTERNAL_SERVER_ERROR", "服务器内部错误")
-		return
+		return nil, nil, err
 	}
-	attachments, err := c.collectBackupAttachments(ctx.Request.Context())
+	attachments, err := c.collectBackupAttachments(ctx)
 	if err != nil {
-		responses.InternalServerError(ctx, "INTERNAL_SERVER_ERROR", "服务器内部错误")
-		return
+		return nil, nil, err
 	}
 
 	workDir, err := c.createBackupWorkspace()
 	if err != nil {
-		responses.InternalServerError(ctx, "INTERNAL_SERVER_ERROR", "服务器内部错误")
-		return
+		return nil, nil, err
 	}
-	defer func() { _ = os.RemoveAll(workDir) }()
+	cleanup := func() { _ = os.RemoveAll(workDir) }
 
 	now := time.Now().UTC()
 	snapshotPath := filepath.Join(workDir, "snapshot.sqlite3")
-	if err := backuper.Snapshot(ctx.Request.Context(), snapshotPath); err != nil {
-		responses.InternalServerError(ctx, "INTERNAL_SERVER_ERROR", "服务器内部错误")
-		return
+	if err := backuper.Snapshot(ctx, snapshotPath); err != nil {
+		cleanup()
+		return nil, nil, err
 	}
 	if info, err := os.Stat(snapshotPath); err == nil {
 		dbInfo.SizeBytes = info.Size()
@@ -155,26 +225,23 @@ func (c *Controllers) ExportBackupArchive(ctx *gin.Context) {
 	filename := buildBackupArchiveFilename(now)
 	archivePath := filepath.Join(workDir, filename)
 	if err := writeBackupArchive(archivePath, dbInfo, snapshotPath, attachments, now); err != nil {
-		responses.InternalServerError(ctx, "INTERNAL_SERVER_ERROR", "服务器内部错误")
-		return
+		cleanup()
+		return nil, nil, err
 	}
-
-	file, err := os.Open(archivePath)
+	info, err := os.Stat(archivePath)
 	if err != nil {
-		responses.InternalServerError(ctx, "INTERNAL_SERVER_ERROR", "服务器内部错误")
-		return
-	}
-	defer func() { _ = file.Close() }()
-
-	info, err := file.Stat()
-	if err != nil {
-		responses.InternalServerError(ctx, "INTERNAL_SERVER_ERROR", "服务器内部错误")
-		return
+		cleanup()
+		return nil, nil, err
 	}
 
-	ctx.Header("Content-Type", backupArchiveContentType)
-	ctx.Header("Content-Disposition", fmt.Sprintf(`attachment; filename="%s"`, filename))
-	ctx.DataFromReader(http.StatusOK, info.Size(), backupArchiveContentType, file, nil)
+	return &preparedBackupArchive{
+		Path:                 archivePath,
+		Filename:             filename,
+		SizeBytes:            info.Size(),
+		GeneratedAt:          now,
+		AttachmentCount:      len(attachments.Items),
+		AttachmentTotalBytes: attachments.TotalBytes,
+	}, cleanup, nil
 }
 
 func resolveDatabaseBackuper(db *gorm.DB) (databaseBackuper, error) {
@@ -332,6 +399,75 @@ func (c *Controllers) createBackupWorkspace() (string, error) {
 
 func buildBackupArchiveFilename(now time.Time) string {
 	return fmt.Sprintf("cloudpsi-backup-%s.zip", now.UTC().Format("20060102T150405Z"))
+}
+
+func persistBackupArchiveFile(sourcePath, backupDir, filename string) (string, string, int64, error) {
+	filename = filepath.Base(strings.TrimSpace(filename))
+	if filename == "" || filename == "." {
+		filename = buildBackupArchiveFilename(time.Now().UTC())
+	}
+
+	source, err := os.Open(sourcePath)
+	if err != nil {
+		return "", "", 0, err
+	}
+	defer func() { _ = source.Close() }()
+
+	tmpFile, err := os.CreateTemp(backupDir, ".cloudpsi-backup-*.tmp")
+	if err != nil {
+		return "", "", 0, err
+	}
+	tmpPath := tmpFile.Name()
+	cleanupTmp := true
+	defer func() {
+		if cleanupTmp {
+			_ = os.Remove(tmpPath)
+		}
+	}()
+
+	sizeBytes, copyErr := io.Copy(tmpFile, source)
+	closeErr := tmpFile.Close()
+	if copyErr != nil {
+		return "", "", 0, copyErr
+	}
+	if closeErr != nil {
+		return "", "", 0, closeErr
+	}
+	_ = os.Chmod(tmpPath, 0o644)
+
+	var lastErr error
+	for attempt := 0; attempt < 100; attempt++ {
+		candidate := backupArchiveFilenameCandidate(filename, attempt)
+		targetPath := filepath.Join(backupDir, candidate)
+		if _, err := os.Stat(targetPath); err == nil {
+			lastErr = os.ErrExist
+			continue
+		} else if !os.IsNotExist(err) {
+			return "", "", 0, err
+		}
+		if err := os.Rename(tmpPath, targetPath); err == nil {
+			cleanupTmp = false
+			return targetPath, candidate, sizeBytes, nil
+		} else if os.IsExist(err) {
+			lastErr = err
+			continue
+		} else {
+			return "", "", 0, err
+		}
+	}
+	if lastErr == nil {
+		lastErr = fmt.Errorf("backup filename exhausted: %s", filename)
+	}
+	return "", "", 0, lastErr
+}
+
+func backupArchiveFilenameCandidate(filename string, attempt int) string {
+	if attempt <= 0 {
+		return filename
+	}
+	ext := filepath.Ext(filename)
+	stem := strings.TrimSuffix(filename, ext)
+	return fmt.Sprintf("%s-%02d%s", stem, attempt, ext)
 }
 
 func writeBackupArchive(

@@ -182,6 +182,9 @@ func (s *Service) Approve(ctx context.Context, documentID, actorID, actorRole st
 			}
 			return err
 		}
+		if err := shared.EnsureWarehouseAllowed(shared.ActorScopeFromContext(ctx), doc.WarehouseID); err != nil {
+			return err
+		}
 		if doc.Status != shared.DocStatusPendingReview {
 			return errors.New("INVALID_STATUS")
 		}
@@ -278,6 +281,9 @@ func (s *Service) Cancel(ctx context.Context, documentID, actorID, actorRole str
 			}
 			return err
 		}
+		if err := shared.EnsureWarehouseAllowed(shared.ActorScopeFromContext(ctx), doc.WarehouseID); err != nil {
+			return err
+		}
 		if doc.Status == shared.DocStatusCompleted || doc.Status == shared.DocStatusCanceled {
 			return errors.New("INVALID_STATUS")
 		}
@@ -308,6 +314,12 @@ func (s *Service) Get(ctx context.Context, id string) (*entities.PurchaseInbound
 		}
 		return nil, err
 	}
+	if err := shared.EnsureWarehouseAllowed(shared.ActorScopeFromContext(ctx), doc.WarehouseID); err != nil {
+		if err.Error() == "FORBIDDEN" {
+			return nil, nil
+		}
+		return nil, err
+	}
 	return &doc, nil
 }
 
@@ -322,6 +334,7 @@ func (s *Service) List(ctx context.Context, status string, limit int) ([]entitie
 	if status = strings.TrimSpace(status); status != "" {
 		q = q.Where("status = ?", status)
 	}
+	q = shared.ScopeWarehouseQuery(q, shared.ActorScopeFromContext(ctx), "warehouse_id")
 	var docs []entities.PurchaseInbound
 	if err := q.Find(&docs).Error; err != nil {
 		return nil, err
@@ -347,6 +360,9 @@ func (s *Service) transition(
 			if errors.Is(err, gorm.ErrRecordNotFound) {
 				return errors.New("NOT_FOUND")
 			}
+			return err
+		}
+		if err := shared.EnsureWarehouseAllowed(shared.ActorScopeFromContext(ctx), doc.WarehouseID); err != nil {
 			return err
 		}
 		if doc.Status != fromStatus {

@@ -66,7 +66,8 @@ func (c *Controllers) CreatePurchaseInbound(ctx *gin.Context) {
 }
 
 func (c *Controllers) ListPurchaseInbounds(ctx *gin.Context) {
-	items, err := c.piService.List(ctx, ctx.Query("status"), 100)
+	requestCtx := shared.WithActorScope(ctx.Request.Context(), actorScopeFromGin(ctx))
+	items, err := c.piService.List(requestCtx, ctx.Query("status"), 100)
 	if err != nil {
 		responses.InternalServerError(ctx, "INTERNAL_SERVER_ERROR", "服务器内部错误")
 		return
@@ -75,7 +76,8 @@ func (c *Controllers) ListPurchaseInbounds(ctx *gin.Context) {
 }
 
 func (c *Controllers) GetPurchaseInbound(ctx *gin.Context) {
-	doc, err := c.piService.Get(ctx, ctx.Param("id"))
+	requestCtx := shared.WithActorScope(ctx.Request.Context(), actorScopeFromGin(ctx))
+	doc, err := c.piService.Get(requestCtx, ctx.Param("id"))
 	if err != nil {
 		responses.InternalServerError(ctx, "INTERNAL_SERVER_ERROR", "服务器内部错误")
 		return
@@ -93,7 +95,9 @@ func (c *Controllers) GetPurchaseInbound(ctx *gin.Context) {
 }
 
 func (c *Controllers) SubmitPurchaseInbound(ctx *gin.Context) {
-	doc, err := c.piService.Submit(shared.WithActorRole(ctx.Request.Context(), ctx.GetString("user_role")), ctx.Param("id"), ctx.GetString("user_id"))
+	requestCtx := shared.WithActorRole(ctx.Request.Context(), ctx.GetString("user_role"))
+	requestCtx = shared.WithActorScope(requestCtx, actorScopeFromGin(ctx))
+	doc, err := c.piService.Submit(requestCtx, ctx.Param("id"), ctx.GetString("user_id"))
 	if err != nil {
 		handleDocumentActionError(ctx, err)
 		return
@@ -103,7 +107,8 @@ func (c *Controllers) SubmitPurchaseInbound(ctx *gin.Context) {
 }
 
 func (c *Controllers) ApprovePurchaseInbound(ctx *gin.Context) {
-	doc, err := c.piService.Approve(ctx, ctx.Param("id"), ctx.GetString("user_id"), ctx.GetString("user_role"))
+	requestCtx := shared.WithActorScope(ctx.Request.Context(), actorScopeFromGin(ctx))
+	doc, err := c.piService.Approve(requestCtx, ctx.Param("id"), ctx.GetString("user_id"), ctx.GetString("user_role"))
 	if err != nil {
 		handleDocumentActionError(ctx, err)
 		return
@@ -113,7 +118,8 @@ func (c *Controllers) ApprovePurchaseInbound(ctx *gin.Context) {
 }
 
 func (c *Controllers) CancelPurchaseInbound(ctx *gin.Context) {
-	doc, err := c.piService.Cancel(ctx, ctx.Param("id"), ctx.GetString("user_id"), ctx.GetString("user_role"))
+	requestCtx := shared.WithActorScope(ctx.Request.Context(), actorScopeFromGin(ctx))
+	doc, err := c.piService.Cancel(requestCtx, ctx.Param("id"), ctx.GetString("user_id"), ctx.GetString("user_role"))
 	if err != nil {
 		handleDocumentActionError(ctx, err)
 		return

@@ -8,6 +8,7 @@ import (
 
 	"cloudpsi-backend/internal/domain/repositories"
 	"cloudpsi-backend/internal/interface/restful/dto/responses"
+	"cloudpsi-backend/internal/usecase/shared"
 	"github.com/gin-gonic/gin"
 )
 
@@ -26,19 +27,24 @@ type inventoryMovementRow struct {
 }
 
 func (c *Controllers) ExportInventorySummary(ctx *gin.Context) {
-	wh, err := c.ensureDefaultWarehouse(ctx)
+	wh, err := c.resolveInventoryWarehouse(ctx)
 	if err != nil {
 		responses.InternalServerError(ctx, "INTERNAL_SERVER_ERROR", "服务器内部错误")
 		return
 	}
 	keyword := strings.TrimSpace(ctx.Query("keyword"))
-	items, err := c.repos.StockMovements.GetInventory(ctx, wh.ID, keyword)
-	if err != nil {
-		responses.InternalServerError(ctx, "INTERNAL_SERVER_ERROR", "服务器内部错误")
-		return
+	warehouseName := "无可用仓库"
+	items := []repositories.InventoryItem{}
+	if wh != nil {
+		warehouseName = wh.Name
+		items, err = c.repos.StockMovements.GetInventory(ctx, wh.ID, keyword)
+		if err != nil {
+			responses.InternalServerError(ctx, "INTERNAL_SERVER_ERROR", "服务器内部错误")
+			return
+		}
 	}
 
-	workbook, filename, err := buildInventorySummaryWorkbook(keyword, wh.Name, items, time.Now())
+	workbook, filename, err := buildInventorySummaryWorkbook(keyword, warehouseName, items, time.Now())
 	if err != nil {
 		responses.InternalServerError(ctx, "INTERNAL_SERVER_ERROR", "服务器内部错误")
 		return
@@ -89,6 +95,7 @@ func (c *Controllers) loadMovementExportRows(ctx *gin.Context, limit int, produc
 	if productID != "" {
 		q = q.Where("sm.product_id = ?", productID)
 	}
+	q = shared.ScopeWarehouseQuery(q, actorScopeFromGin(ctx), "sm.warehouse_id")
 
 	var rows []row
 	if err := q.Scan(&rows).Error; err != nil {

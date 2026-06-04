@@ -77,3 +77,26 @@ func ResolveWarehouseScope(tx *gorm.DB, warehouseID string) (*string, *string, e
 	orgNodeID := store.OrgNodeID
 	return &storeID, &orgNodeID, nil
 }
+
+func EnsureWarehouseAllowed(actor *authdomain.ActorScope, warehouseID string) error {
+	if actor == nil || actor.Mode == authdomain.ScopeModeGlobal {
+		return nil
+	}
+	warehouseID = strings.TrimSpace(warehouseID)
+	for _, item := range actor.WarehouseIDs {
+		if strings.TrimSpace(item) == warehouseID {
+			return nil
+		}
+	}
+	return errors.New("FORBIDDEN")
+}
+
+func ScopeWarehouseQuery(q *gorm.DB, actor *authdomain.ActorScope, column string) *gorm.DB {
+	if actor == nil || actor.Mode == authdomain.ScopeModeGlobal {
+		return q
+	}
+	if len(actor.WarehouseIDs) == 0 {
+		return q.Where("1=0")
+	}
+	return q.Where(strings.TrimSpace(column)+" IN ?", actor.WarehouseIDs)
+}

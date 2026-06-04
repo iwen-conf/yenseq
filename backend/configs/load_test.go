@@ -21,6 +21,9 @@ sqlite_dsn = "file-db.sqlite3"
 [jwt]
 secret = "file-secret"
 
+[backup]
+dir = "file-backups"
+
 [ai_query]
 llm_provider = "file-provider"
 llm_endpoint = "https://file.example.com"
@@ -33,11 +36,13 @@ llm_api_key = "file-key"
 			"-addr=:9001",
 			"-db=flag-db.sqlite3",
 			"-jwt-secret=flag-secret",
+			"-backup-dir=flag-backups",
 			"-ai-query-llm-endpoint=https://flag.example.com",
 		}, map[string]string{
 			envAddr:            ":8001",
 			envSQLiteDSN:       "env-db.sqlite3",
 			envJWTSecret:       "env-secret",
+			envBackupDir:       "env-backups",
 			envAIQueryEndpoint: "https://env.example.com",
 		}, configPath)
 
@@ -50,6 +55,9 @@ llm_api_key = "file-key"
 		if cfg.JWT.Secret != "flag-secret" {
 			t.Fatalf("expected flag jwt, got %q", cfg.JWT.Secret)
 		}
+		if cfg.Backup.Dir != "flag-backups" {
+			t.Fatalf("expected flag backup dir, got %q", cfg.Backup.Dir)
+		}
 		if cfg.AIQuery.Endpoint != "https://flag.example.com" {
 			t.Fatalf("expected flag ai endpoint, got %q", cfg.AIQuery.Endpoint)
 		}
@@ -60,6 +68,7 @@ llm_api_key = "file-key"
 			envAddr:      ":8002",
 			envSQLiteDSN: "env-db-2.sqlite3",
 			envJWTSecret: "env-secret-2",
+			envBackupDir: "env-backups-2",
 		}, configPath)
 
 		if cfg.Server.Addr != ":8002" {
@@ -70,6 +79,9 @@ llm_api_key = "file-key"
 		}
 		if cfg.JWT.Secret != "env-secret-2" {
 			t.Fatalf("expected env jwt, got %q", cfg.JWT.Secret)
+		}
+		if cfg.Backup.Dir != "env-backups-2" {
+			t.Fatalf("expected env backup dir, got %q", cfg.Backup.Dir)
 		}
 	})
 
@@ -86,6 +98,9 @@ llm_api_key = "file-key"
 		}
 		if cfg.JWT.Secret != "file-secret" {
 			t.Fatalf("expected file jwt, got %q", cfg.JWT.Secret)
+		}
+		if cfg.Backup.Dir != "file-backups" {
+			t.Fatalf("expected file backup dir, got %q", cfg.Backup.Dir)
 		}
 		if cfg.Upload.Dir != filepath.Join(".", "cloudpsi-uploads") && cfg.Upload.Dir != "cloudpsi-uploads" {
 			t.Fatalf("unexpected derived upload dir: %q", cfg.Upload.Dir)
@@ -113,6 +128,7 @@ func TestLoadWithDurationAndEnvFields(t *testing.T) {
 
 	cfg := mustLoadForTest(t, nil, map[string]string{
 		envUploadDir:               "/tmp/cloudpsi",
+		envBackupDir:               "/tmp/cloudpsi/backups",
 		envUploadMaxBytes:          "4096",
 		envUploadOrphanTTL:         "2h",
 		envFreightOverdueThreshold: "48h",
@@ -122,6 +138,9 @@ func TestLoadWithDurationAndEnvFields(t *testing.T) {
 
 	if cfg.Upload.Dir != "/tmp/cloudpsi" {
 		t.Fatalf("expected upload dir from env, got %q", cfg.Upload.Dir)
+	}
+	if cfg.Backup.Dir != "/tmp/cloudpsi/backups" {
+		t.Fatalf("expected backup dir from env, got %q", cfg.Backup.Dir)
 	}
 	if cfg.Upload.MaxSizeBytes != 4096 {
 		t.Fatalf("expected upload max bytes from env, got %d", cfg.Upload.MaxSizeBytes)
