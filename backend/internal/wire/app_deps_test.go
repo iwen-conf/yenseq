@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"cloudpsi-backend/configs"
+	"cloudpsi-backend/internal/bootstrap"
 	authdomain "cloudpsi-backend/internal/domain/auth"
 	"cloudpsi-backend/internal/domain/repositories"
 	cacheinfra "cloudpsi-backend/internal/infrastructure/support/cache"
@@ -57,7 +58,7 @@ func testApplicationDeps(cfg *configs.Config) applicationDeps {
 		provideLiveSyncBus: func() livesync.Bus {
 			return livesync.NewHub()
 		},
-		seedSupplyChainData: func(*gorm.DB) error {
+		seedSupplyChainData: func(context.Context, bootstrap.SupplyChainSeedRepos) error {
 			return nil
 		},
 		provideHTTPServer: func(server *http.Server, _ *configs.Config, _ usecaseSet, _ *security.JWTService, _ *authUC.Manager, _ *gorm.DB, _ Repos, _ livesync.Bus, _ authdomain.Contract) *http.Server {

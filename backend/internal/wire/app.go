@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"cloudpsi-backend/configs"
+	"cloudpsi-backend/internal/bootstrap"
 	authdomain "cloudpsi-backend/internal/domain/auth"
 	"cloudpsi-backend/internal/domain/repositories"
 	postgres "cloudpsi-backend/internal/infrastructure/gateways/persistence/postgres"
@@ -77,7 +78,7 @@ func newApplicationWithDeps(ctx context.Context, cfg *configs.Config, deps appli
 	}
 	services := deps.provideUsecases(cfg, db, repos, tm)
 	liveSyncBus := deps.provideLiveSyncBus()
-	if err := deps.seedSupplyChainData(db); err != nil {
+	if err := deps.seedSupplyChainData(ctx, supplyChainSeedRepos(repos)); err != nil {
 		log.Printf("警告：供应链 seed 失败: %v", err)
 	}
 
@@ -112,6 +113,18 @@ func newApplicationWithDeps(ctx context.Context, cfg *configs.Config, deps appli
 		closeCache:    closeCache,
 		Server:        srv,
 	}, nil
+}
+
+func supplyChainSeedRepos(repos Repos) bootstrap.SupplyChainSeedRepos {
+	return bootstrap.SupplyChainSeedRepos{
+		WorkflowDefs:    repos.WorkflowDefs,
+		Warehouses:      repos.Warehouses,
+		Products:        repos.Products,
+		OrgNodes:        repos.OrgNodes,
+		Stores:          repos.Stores,
+		Users:           repos.Users,
+		UserMemberships: repos.UserMemberships,
+	}
 }
 
 func (a *Application) Start() error {

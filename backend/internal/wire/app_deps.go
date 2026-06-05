@@ -35,7 +35,7 @@ type applicationDeps struct {
 	seedAuthorizationPolicies func(context.Context, authdomain.Contract) error
 	provideCache              func(configs.CacheConfig) (cacheinfra.Contract, func() error, error)
 	provideLiveSyncBus        func() livesync.Bus
-	seedSupplyChainData       func(*gorm.DB) error
+	seedSupplyChainData       func(context.Context, bootstrap.SupplyChainSeedRepos) error
 	provideHTTPServer         func(*http.Server, *configs.Config, usecaseSet, *security.JWTService, *authUC.Manager, *gorm.DB, Repos, livesync.Bus, authdomain.Contract) *http.Server
 }
 
