@@ -47,7 +47,7 @@ func TestRequireRolesRejectsForbiddenRole(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 	router := gin.New()
 	router.Use(func(c *gin.Context) {
-		c.Set("user_id", "u_buyer")
+		c.Set(ContextUserIDKey, "u_buyer")
 		c.Next()
 	})
 	router.Use(LoadCurrentUser(&stubUserRepo{user: &entities.User{ID: "u_buyer", Status: "active", Role: "buyer"}}))
@@ -69,7 +69,7 @@ func TestRequireRolesAllowsAdmin(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 	router := gin.New()
 	router.Use(func(c *gin.Context) {
-		c.Set("user_id", "u_admin")
+		c.Set(ContextUserIDKey, "u_admin")
 		c.Next()
 	})
 	router.Use(LoadCurrentUser(&stubUserRepo{user: &entities.User{ID: "u_admin", Status: "active", Role: "admin"}}))
@@ -108,7 +108,7 @@ func TestRequireConsolePermissionRejectsDisabledCapability(t *testing.T) {
 
 	router := gin.New()
 	router.Use(func(c *gin.Context) {
-		c.Set("user_id", "u_admin")
+		c.Set(ContextUserIDKey, "u_admin")
 		c.Next()
 	})
 	router.Use(LoadCurrentUser(&stubUserRepo{user: &entities.User{ID: "u_admin", Status: "active", Role: "admin"}}))
@@ -132,7 +132,7 @@ func TestRequireConsolePermissionAllowsConfiguredRole(t *testing.T) {
 
 	router := gin.New()
 	router.Use(func(c *gin.Context) {
-		c.Set("user_id", "u_auditor")
+		c.Set(ContextUserIDKey, "u_auditor")
 		c.Next()
 	})
 	router.Use(LoadCurrentUser(&stubUserRepo{user: &entities.User{ID: "u_auditor", Status: "active", Role: "auditor"}}))

@@ -8,7 +8,7 @@ import (
 
 func ScopeMiddleware(resolver authdomain.ScopeResolver) gin.HandlerFunc {
 	return func(c *gin.Context) {
-		userID := c.GetString("user_id")
+		userID := c.GetString(ContextUserIDKey)
 		if userID == "" || resolver == nil {
 			c.Next()
 			return

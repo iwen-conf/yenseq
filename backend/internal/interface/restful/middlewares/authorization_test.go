@@ -96,7 +96,7 @@ func TestRequireConsolePermissionDelegatesToAuthorizationContext(t *testing.T) {
 
 	router := gin.New()
 	router.Use(func(c *gin.Context) {
-		c.Set("user_id", "u_admin")
+		c.Set(ContextUserIDKey, "u_admin")
 		c.Next()
 	})
 	router.Use(LoadCurrentUser(&stubUserRepo{user: &entities.User{ID: "u_admin", Status: "active", Role: "admin"}}))

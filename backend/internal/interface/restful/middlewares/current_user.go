@@ -11,7 +11,7 @@ import (
 
 func LoadCurrentUser(users repositories.User) gin.HandlerFunc {
 	return func(c *gin.Context) {
-		userID := strings.TrimSpace(c.GetString("user_id"))
+		userID := strings.TrimSpace(c.GetString(ContextUserIDKey))
 		if userID == "" || users == nil {
 			c.Next()
 			return
@@ -34,9 +34,9 @@ func LoadCurrentUser(users repositories.User) gin.HandlerFunc {
 			return
 		}
 
-		c.Set("user_role", strings.TrimSpace(user.Role))
-		c.Set("user_email", strings.TrimSpace(user.Email))
-		c.Set("user_nickname", strings.TrimSpace(user.Nickname))
+		c.Set(ContextCurrentRoleKey, strings.TrimSpace(user.Role))
+		c.Set(ContextUserEmailKey, strings.TrimSpace(user.Email))
+		c.Set(ContextUserNicknameKey, strings.TrimSpace(user.Nickname))
 		c.Next()
 	}
 }
@@ -49,7 +49,7 @@ func RequireRoles(roles ...string) gin.HandlerFunc {
 		}
 	}
 	return func(c *gin.Context) {
-		role := strings.TrimSpace(c.GetString("user_role"))
+		role := strings.TrimSpace(c.GetString(ContextCurrentRoleKey))
 		if role == "" {
 			responses.Forbidden(c, "ROLE_REQUIRED", "当前账号未配置角色，无法执行该操作")
 			c.Abort()
@@ -66,7 +66,7 @@ func RequireRoles(roles ...string) gin.HandlerFunc {
 
 func RequireConsolePermission(q repositories.Querier, capability string, roles ...string) gin.HandlerFunc {
 	return func(c *gin.Context) {
-		role := strings.TrimSpace(c.GetString("user_role"))
+		role := strings.TrimSpace(c.GetString(ContextCurrentRoleKey))
 		if err := shared.EnsureAdminConsolePermission(c.Request.Context(), q, role, capability, roles...); err != nil {
 			if err.Error() == "ROLE_REQUIRED" || err.Error() == "FORBIDDEN" {
 				responses.Forbidden(c, err.Error(), "当前账号没有执行该操作的权限")
