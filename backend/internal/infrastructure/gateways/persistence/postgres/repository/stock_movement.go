@@ -20,12 +20,19 @@ func NewStockMovementRepository(pool *pgxpool.Pool) repositories.StockMovement {
 }
 
 func (r *StockMovementRepository) CreateMany(ctx context.Context, items []entities.StockMovement) error {
+	return r.CreateManyWithQuerier(ctx, NewPoolQuerier(r.pool), items)
+}
+
+func (r *StockMovementRepository) CreateManyWithQuerier(ctx context.Context, q repositories.Querier, items []entities.StockMovement) error {
 	if len(items) == 0 {
 		return nil
 	}
+	if q == nil {
+		return errors.New("nil querier")
+	}
 	for i := range items {
 		item := &items[i]
-		if _, err := r.pool.Exec(ctx, `
+		if err := q.Exec(ctx, `
 			INSERT INTO stock_movements (
 				id, movement_type, store_id, org_node_id, warehouse_id, product_id,
 				qty_delta, unit_cost_cents, doc_type, doc_id, doc_no, occurred_at,

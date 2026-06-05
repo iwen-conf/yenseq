@@ -1,0 +1,287 @@
+package repository
+
+import (
+	"context"
+	"errors"
+	"strings"
+
+	"cloudpsi-backend/internal/domain/entities"
+	"cloudpsi-backend/internal/domain/repositories"
+	"github.com/jackc/pgx/v5/pgxpool"
+)
+
+type PurchaseReturnRepository struct {
+	q repositories.Querier
+}
+
+func NewPurchaseReturnRepository(pool *pgxpool.Pool) repositories.PurchaseReturn {
+	return &PurchaseReturnRepository{q: NewPoolQuerier(pool)}
+}
+
+func (r *PurchaseReturnRepository) Create(ctx context.Context, q repositories.Querier, doc *entities.PurchaseReturn) error {
+	if doc == nil {
+		return errors.New("nil purchase return")
+	}
+	q = r.querier(q)
+	if q == nil {
+		return errors.New("nil querier")
+	}
+	if err := insertPurchaseReturn(ctx, q, doc); err != nil {
+		return err
+	}
+	return insertPurchaseReturnLines(ctx, q, doc.Lines)
+}
+
+func (r *PurchaseReturnRepository) Update(ctx context.Context, q repositories.Querier, doc *entities.PurchaseReturn) error {
+	if doc == nil {
+		return errors.New("nil purchase return")
+	}
+	if strings.TrimSpace(doc.ID) == "" {
+		return errors.New("missing id")
+	}
+	q = r.querier(q)
+	if q == nil {
+		return errors.New("nil querier")
+	}
+	var id string
+	err := q.QueryRow(ctx, `
+		UPDATE purchase_returns
+		SET no = $2,
+		    status = $3,
+		    source_doc_type = $4,
+		    source_doc_id = $5,
+		    source_doc_no = $6,
+		    supplier_id = $7,
+		    supplier_name = $8,
+		    store_id = $9,
+		    org_node_id = $10,
+		    warehouse_id = $11,
+		    warehouse_name = $12,
+		    amount_excl_tax_cents = $13,
+		    amount_tax_cents = $14,
+		    amount_total_cents = $15,
+		    due_at = $16,
+		    occurred_at = $17,
+		    remark = $18,
+		    created_by = $19,
+		    created_at = $20,
+		    submitted_by = $21,
+		    submitted_at = $22,
+		    approved_by = $23,
+		    approved_at = $24,
+		    canceled_by = $25,
+		    canceled_at = $26,
+		    completed_at = $27
+		WHERE id = $1
+		RETURNING id
+	`, doc.ID, doc.No, doc.Status, doc.SourceDocType, doc.SourceDocID, doc.SourceDocNo, doc.SupplierID, doc.SupplierName, doc.StoreID, doc.OrgNodeID, doc.WarehouseID, doc.WarehouseName, doc.AmountExclTaxCents, doc.AmountTaxCents, doc.AmountTotalCents, doc.DueAt, doc.OccurredAt, doc.Remark, doc.CreatedBy, doc.CreatedAt, doc.SubmittedBy, doc.SubmittedAt, doc.ApprovedBy, doc.ApprovedAt, doc.CanceledBy, doc.CanceledAt, doc.CompletedAt).Scan(&id)
+	if err != nil {
+		if isNoRows(err) {
+			return errors.New("NOT_FOUND")
+		}
+		return err
+	}
+	return nil
+}
+
+func (r *PurchaseReturnRepository) GetByID(ctx context.Context, id string) (*entities.PurchaseReturn, error) {
+	id = strings.TrimSpace(id)
+	if id == "" {
+		return nil, nil
+	}
+	q := r.querier(nil)
+	if q == nil {
+		return nil, errors.New("nil querier")
+	}
+	var doc entities.PurchaseReturn
+	if err := scanPurchaseReturn(q.QueryRow(ctx, purchaseReturnSelectSQL()+`
+		WHERE id = $1
+	`, id), &doc); err != nil {
+		if isNoRows(err) {
+			return nil, nil
+		}
+		return nil, err
+	}
+	lines, err := loadPurchaseReturnLines(ctx, q, []string{doc.ID})
+	if err != nil {
+		return nil, err
+	}
+	doc.Lines = lines[doc.ID]
+	return &doc, nil
+}
+
+func (r *PurchaseReturnRepository) List(ctx context.Context, status string, limit int) ([]entities.PurchaseReturn, error) {
+	if limit <= 0 {
+		limit = 100
+	}
+	q := r.querier(nil)
+	if q == nil {
+		return nil, errors.New("nil querier")
+	}
+	query := purchaseReturnSelectSQL() + `
+		WHERE 1 = 1
+	`
+	args := make([]any, 0, 2)
+	if status = strings.TrimSpace(status); status != "" {
+		args = append(args, status)
+		query += " AND status = $" + itoa(len(args))
+	}
+	args = append(args, limit)
+	query += " ORDER BY created_at DESC, id DESC LIMIT $" + itoa(len(args))
+
+	rows, err := q.Query(ctx, query, args...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	docs := make([]entities.PurchaseReturn, 0)
+	for rows.Next() {
+		var doc entities.PurchaseReturn
+		if err := scanPurchaseReturn(rows, &doc); err != nil {
+			return nil, err
+		}
+		docs = append(docs, doc)
+	}
+	return docs, rows.Err()
+}
+
+func (r *PurchaseReturnRepository) ReturnedQtyForSourceLine(ctx context.Context, q repositories.Querier, sourceDocID, sourceLineID string) (int64, error) {
+	q = r.querier(q)
+	if q == nil {
+		return 0, errors.New("nil querier")
+	}
+	var qty int64
+	err := q.QueryRow(ctx, `
+		SELECT COALESCE(SUM(prl.qty), 0)
+		FROM purchase_return_lines AS prl
+		JOIN purchase_returns AS pr ON pr.id = prl.purchase_return_id
+		WHERE pr.source_doc_id = $1
+		  AND prl.source_line_id = $2
+		  AND pr.status <> 'CANCELED'
+	`, strings.TrimSpace(sourceDocID), strings.TrimSpace(sourceLineID)).Scan(&qty)
+	return qty, err
+}
+
+func (r *PurchaseReturnRepository) querier(q repositories.Querier) repositories.Querier {
+	if q != nil {
+		return q
+	}
+	if r == nil {
+		return nil
+	}
+	return r.q
+}
+
+func insertPurchaseReturn(ctx context.Context, q repositories.Querier, doc *entities.PurchaseReturn) error {
+	return q.Exec(ctx, `
+		INSERT INTO purchase_returns (
+			id, no, status, source_doc_type, source_doc_id, source_doc_no,
+			supplier_id, supplier_name, store_id, org_node_id, warehouse_id,
+			warehouse_name, amount_excl_tax_cents, amount_tax_cents,
+			amount_total_cents, due_at, occurred_at, remark, created_by,
+			created_at, submitted_by, submitted_at, approved_by, approved_at,
+			canceled_by, canceled_at, completed_at
+		)
+		VALUES (
+			$1, $2, $3, $4, $5, $6,
+			$7, $8, $9, $10, $11,
+			$12, $13, $14,
+			$15, $16, $17, $18, $19,
+			$20, $21, $22, $23, $24,
+			$25, $26, $27
+		)
+	`, doc.ID, doc.No, doc.Status, doc.SourceDocType, doc.SourceDocID, doc.SourceDocNo, doc.SupplierID, doc.SupplierName, doc.StoreID, doc.OrgNodeID, doc.WarehouseID, doc.WarehouseName, doc.AmountExclTaxCents, doc.AmountTaxCents, doc.AmountTotalCents, doc.DueAt, doc.OccurredAt, doc.Remark, doc.CreatedBy, doc.CreatedAt, doc.SubmittedBy, doc.SubmittedAt, doc.ApprovedBy, doc.ApprovedAt, doc.CanceledBy, doc.CanceledAt, doc.CompletedAt)
+}
+
+func insertPurchaseReturnLines(ctx context.Context, q repositories.Querier, lines []entities.PurchaseReturnLine) error {
+	for i := range lines {
+		line := &lines[i]
+		if err := q.Exec(ctx, `
+			INSERT INTO purchase_return_lines (
+				id, purchase_return_id, source_line_id, product_id, product_name,
+				qty, unit_price_cents, tax_mode, tax_rate_bps,
+				line_subtotal_cents, line_tax_cents, line_total_cents, created_at
+			)
+			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
+		`, line.ID, line.PurchaseReturnID, line.SourceLineID, line.ProductID, line.ProductName, line.Qty, line.UnitPriceCents, line.TaxMode, line.TaxRateBps, line.LineSubtotalCents, line.LineTaxCents, line.LineTotalCents, line.CreatedAt); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func purchaseReturnSelectSQL() string {
+	return `
+		SELECT id, no, status, source_doc_type, source_doc_id, source_doc_no,
+		       supplier_id, supplier_name, store_id, org_node_id, warehouse_id,
+		       warehouse_name, amount_excl_tax_cents, amount_tax_cents,
+		       amount_total_cents, due_at, occurred_at, remark, created_by,
+		       created_at, submitted_by, submitted_at, approved_by, approved_at,
+		       canceled_by, canceled_at, completed_at
+		FROM purchase_returns
+	`
+}
+
+func scanPurchaseReturn(row repositories.Row, doc *entities.PurchaseReturn) error {
+	if row == nil {
+		return errors.New("nil row")
+	}
+	return row.Scan(
+		&doc.ID,
+		&doc.No,
+		&doc.Status,
+		&doc.SourceDocType,
+		&doc.SourceDocID,
+		&doc.SourceDocNo,
+		&doc.SupplierID,
+		&doc.SupplierName,
+		&doc.StoreID,
+		&doc.OrgNodeID,
+		&doc.WarehouseID,
+		&doc.WarehouseName,
+		&doc.AmountExclTaxCents,
+		&doc.AmountTaxCents,
+		&doc.AmountTotalCents,
+		&doc.DueAt,
+		&doc.OccurredAt,
+		&doc.Remark,
+		&doc.CreatedBy,
+		&doc.CreatedAt,
+		&doc.SubmittedBy,
+		&doc.SubmittedAt,
+		&doc.ApprovedBy,
+		&doc.ApprovedAt,
+		&doc.CanceledBy,
+		&doc.CanceledAt,
+		&doc.CompletedAt,
+	)
+}
+
+func loadPurchaseReturnLines(ctx context.Context, q repositories.Querier, docIDs []string) (map[string][]entities.PurchaseReturnLine, error) {
+	result := make(map[string][]entities.PurchaseReturnLine)
+	ids := trimmedStrings(docIDs)
+	if len(ids) == 0 {
+		return result, nil
+	}
+	rows, err := q.Query(ctx, `
+		SELECT id, purchase_return_id, source_line_id, product_id, product_name,
+		       qty, unit_price_cents, tax_mode, tax_rate_bps,
+		       line_subtotal_cents, line_tax_cents, line_total_cents, created_at
+		FROM purchase_return_lines
+		WHERE purchase_return_id = ANY($1::text[])
+		ORDER BY purchase_return_id, id
+	`, ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var line entities.PurchaseReturnLine
+		if err := rows.Scan(&line.ID, &line.PurchaseReturnID, &line.SourceLineID, &line.ProductID, &line.ProductName, &line.Qty, &line.UnitPriceCents, &line.TaxMode, &line.TaxRateBps, &line.LineSubtotalCents, &line.LineTaxCents, &line.LineTotalCents, &line.CreatedAt); err != nil {
+			return nil, err
+		}
+		result[line.PurchaseReturnID] = append(result[line.PurchaseReturnID], line)
+	}
+	return result, rows.Err()
+}

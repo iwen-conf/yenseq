@@ -5,35 +5,86 @@ import (
 	"errors"
 	"strings"
 
+	authdomain "cloudpsi-backend/internal/domain/auth"
 	"cloudpsi-backend/internal/domain/entities"
 	"cloudpsi-backend/internal/domain/repositories"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
 type PurchaseInboundRepository struct {
-	pool *pgxpool.Pool
+	q repositories.Querier
 }
 
 func NewPurchaseInboundRepository(pool *pgxpool.Pool) repositories.PurchaseInbound {
-	return &PurchaseInboundRepository{pool: pool}
+	return &PurchaseInboundRepository{q: NewPoolQuerier(pool)}
 }
 
-func (r *PurchaseInboundRepository) Create(ctx context.Context, doc *entities.PurchaseInbound) error {
+func (r *PurchaseInboundRepository) Create(ctx context.Context, q repositories.Querier, doc *entities.PurchaseInbound) error {
 	if doc == nil {
 		return errors.New("nil purchase inbound")
 	}
-	tx, err := r.pool.Begin(ctx)
+	q = r.querier(q)
+	if q == nil {
+		return errors.New("nil querier")
+	}
+	if err := insertPurchaseInbound(ctx, q, doc); err != nil {
+		return err
+	}
+	return insertPurchaseInboundLines(ctx, q, doc.Lines)
+}
+
+func (r *PurchaseInboundRepository) Update(ctx context.Context, q repositories.Querier, doc *entities.PurchaseInbound) error {
+	if doc == nil {
+		return errors.New("nil purchase inbound")
+	}
+	if strings.TrimSpace(doc.ID) == "" {
+		return errors.New("missing id")
+	}
+	q = r.querier(q)
+	if q == nil {
+		return errors.New("nil querier")
+	}
+	attachments, err := documentAttachmentsValue(doc.EvidenceAttachments)
 	if err != nil {
 		return err
 	}
-	defer func() { _ = tx.Rollback(ctx) }()
-	if err := insertPurchaseInbound(ctx, tx, doc); err != nil {
+	var id string
+	err = q.QueryRow(ctx, `
+		UPDATE purchase_inbounds
+		SET no = $2,
+		    status = $3,
+		    supplier_id = $4,
+		    supplier_name = $5,
+		    store_id = $6,
+		    org_node_id = $7,
+		    warehouse_id = $8,
+		    warehouse_name = $9,
+		    amount_excl_tax_cents = $10,
+		    amount_tax_cents = $11,
+		    amount_total_cents = $12,
+		    due_at = $13,
+		    occurred_at = $14,
+		    remark = $15,
+		    evidence_attachments = $16,
+		    created_by = $17,
+		    created_at = $18,
+		    submitted_by = $19,
+		    submitted_at = $20,
+		    approved_by = $21,
+		    approved_at = $22,
+		    canceled_by = $23,
+		    canceled_at = $24,
+		    completed_at = $25
+		WHERE id = $1
+		RETURNING id
+	`, doc.ID, doc.No, doc.Status, doc.SupplierID, doc.SupplierName, doc.StoreID, doc.OrgNodeID, doc.WarehouseID, doc.WarehouseName, doc.AmountExclTaxCents, doc.AmountTaxCents, doc.AmountTotalCents, doc.DueAt, doc.OccurredAt, doc.Remark, attachments, doc.CreatedBy, doc.CreatedAt, doc.SubmittedBy, doc.SubmittedAt, doc.ApprovedBy, doc.ApprovedAt, doc.CanceledBy, doc.CanceledAt, doc.CompletedAt).Scan(&id)
+	if err != nil {
+		if isNoRows(err) {
+			return errors.New("NOT_FOUND")
+		}
 		return err
 	}
-	if err := insertPurchaseInboundLines(ctx, tx, doc.Lines); err != nil {
-		return err
-	}
-	return tx.Commit(ctx)
+	return nil
 }
 
 func (r *PurchaseInboundRepository) GetByID(ctx context.Context, id string) (*entities.PurchaseInbound, error) {
@@ -41,8 +92,12 @@ func (r *PurchaseInboundRepository) GetByID(ctx context.Context, id string) (*en
 	if id == "" {
 		return nil, nil
 	}
+	q := r.querier(nil)
+	if q == nil {
+		return nil, errors.New("nil querier")
+	}
 	var doc entities.PurchaseInbound
-	if err := scanPurchaseInbound(r.pool.QueryRow(ctx, purchaseInboundSelectSQL()+`
+	if err := scanPurchaseInbound(q.QueryRow(ctx, purchaseInboundSelectSQL()+`
 		WHERE id = $1
 	`, id), &doc); err != nil {
 		if isNoRows(err) {
@@ -50,7 +105,7 @@ func (r *PurchaseInboundRepository) GetByID(ctx context.Context, id string) (*en
 		}
 		return nil, err
 	}
-	lines, err := loadPurchaseInboundLines(ctx, r.pool, []string{doc.ID})
+	lines, err := loadPurchaseInboundLines(ctx, q, []string{doc.ID})
 	if err != nil {
 		return nil, err
 	}
@@ -58,11 +113,56 @@ func (r *PurchaseInboundRepository) GetByID(ctx context.Context, id string) (*en
 	return &doc, nil
 }
 
+func (r *PurchaseInboundRepository) List(ctx context.Context, actor *authdomain.ActorScope, status string, limit int) ([]entities.PurchaseInbound, error) {
+	if limit <= 0 {
+		limit = 100
+	}
+	q := r.querier(nil)
+	if q == nil {
+		return nil, errors.New("nil querier")
+	}
+	query := purchaseInboundSelectSQL() + `
+		WHERE 1 = 1
+	`
+	args := make([]any, 0, 3)
+	var blocked bool
+	query, args, blocked = appendWarehouseScopeSQL(query, args, actor, "warehouse_id")
+	if blocked {
+		return []entities.PurchaseInbound{}, nil
+	}
+	if status = strings.TrimSpace(status); status != "" {
+		args = append(args, status)
+		query += " AND status = $" + itoa(len(args))
+	}
+	args = append(args, limit)
+	query += " ORDER BY created_at DESC, id DESC LIMIT $" + itoa(len(args))
+
+	rows, err := q.Query(ctx, query, args...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	docs := make([]entities.PurchaseInbound, 0)
+	for rows.Next() {
+		var doc entities.PurchaseInbound
+		if err := scanPurchaseInbound(rows, &doc); err != nil {
+			return nil, err
+		}
+		docs = append(docs, doc)
+	}
+	return docs, rows.Err()
+}
+
 func (r *PurchaseInboundRepository) ListRecent(ctx context.Context, limit int) ([]entities.PurchaseInbound, error) {
 	if limit <= 0 {
 		limit = 50
 	}
-	rows, err := r.pool.Query(ctx, purchaseInboundSelectSQL()+`
+	q := r.querier(nil)
+	if q == nil {
+		return nil, errors.New("nil querier")
+	}
+	rows, err := q.Query(ctx, purchaseInboundSelectSQL()+`
 		ORDER BY created_at DESC, id DESC
 		LIMIT $1
 	`, limit)
@@ -82,12 +182,22 @@ func (r *PurchaseInboundRepository) ListRecent(ctx context.Context, limit int) (
 	return docs, rows.Err()
 }
 
-func insertPurchaseInbound(ctx context.Context, q pgxQuerier, doc *entities.PurchaseInbound) error {
+func (r *PurchaseInboundRepository) querier(q repositories.Querier) repositories.Querier {
+	if q != nil {
+		return q
+	}
+	if r == nil {
+		return nil
+	}
+	return r.q
+}
+
+func insertPurchaseInbound(ctx context.Context, q repositories.Querier, doc *entities.PurchaseInbound) error {
 	attachments, err := documentAttachmentsValue(doc.EvidenceAttachments)
 	if err != nil {
 		return err
 	}
-	_, err = q.Exec(ctx, `
+	return q.Exec(ctx, `
 		INSERT INTO purchase_inbounds (
 			id, no, status, supplier_id, supplier_name, store_id, org_node_id,
 			warehouse_id, warehouse_name, amount_excl_tax_cents, amount_tax_cents,
@@ -101,13 +211,12 @@ func insertPurchaseInbound(ctx context.Context, q pgxQuerier, doc *entities.Purc
 			$17, $18, $19, $20, $21, $22, $23, $24, $25
 		)
 	`, doc.ID, doc.No, doc.Status, doc.SupplierID, doc.SupplierName, doc.StoreID, doc.OrgNodeID, doc.WarehouseID, doc.WarehouseName, doc.AmountExclTaxCents, doc.AmountTaxCents, doc.AmountTotalCents, doc.DueAt, doc.OccurredAt, doc.Remark, attachments, doc.CreatedBy, doc.CreatedAt, doc.SubmittedBy, doc.SubmittedAt, doc.ApprovedBy, doc.ApprovedAt, doc.CanceledBy, doc.CanceledAt, doc.CompletedAt)
-	return err
 }
 
-func insertPurchaseInboundLines(ctx context.Context, q pgxQuerier, lines []entities.PurchaseInboundLine) error {
+func insertPurchaseInboundLines(ctx context.Context, q repositories.Querier, lines []entities.PurchaseInboundLine) error {
 	for i := range lines {
 		line := &lines[i]
-		if _, err := q.Exec(ctx, `
+		if err := q.Exec(ctx, `
 			INSERT INTO purchase_inbound_lines (
 				id, purchase_inbound_id, product_id, product_name, qty, unit_price_cents,
 				tax_mode, tax_rate_bps, line_subtotal_cents, line_tax_cents,
@@ -165,7 +274,7 @@ func scanPurchaseInbound(row repositories.Row, doc *entities.PurchaseInbound) er
 	)
 }
 
-func loadPurchaseInboundLines(ctx context.Context, q pgxQuerier, docIDs []string) (map[string][]entities.PurchaseInboundLine, error) {
+func loadPurchaseInboundLines(ctx context.Context, q repositories.Querier, docIDs []string) (map[string][]entities.PurchaseInboundLine, error) {
 	result := make(map[string][]entities.PurchaseInboundLine)
 	ids := trimmedStrings(docIDs)
 	if len(ids) == 0 {

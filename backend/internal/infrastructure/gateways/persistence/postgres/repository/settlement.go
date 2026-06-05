@@ -1,0 +1,278 @@
+package repository
+
+import (
+	"context"
+	"errors"
+	"strings"
+
+	"cloudpsi-backend/internal/domain/entities"
+	"cloudpsi-backend/internal/domain/repositories"
+	"github.com/jackc/pgx/v5/pgxpool"
+)
+
+const (
+	settlementDirectionReceivable = "RECEIVABLE"
+	settlementDirectionPayable    = "PAYABLE"
+)
+
+type SettlementRepository struct {
+	q repositories.Querier
+}
+
+func NewSettlementRepository(pool *pgxpool.Pool) repositories.Settlement {
+	return &SettlementRepository{q: NewPoolQuerier(pool)}
+}
+
+func (r *SettlementRepository) ListLedgers(ctx context.Context, filter repositories.SettlementLedgerFilter) ([]entities.SettlementLedger, error) {
+	limit := filter.Limit
+	if limit <= 0 {
+		limit = 100
+	}
+	q := r.querier()
+	if q == nil {
+		return nil, errors.New("nil querier")
+	}
+	query := settlementLedgerSelectSQL() + `
+		WHERE 1 = 1
+	`
+	args := make([]any, 0, 5)
+	if v := strings.TrimSpace(filter.Direction); v != "" {
+		args = append(args, v)
+		query += " AND direction = $" + itoa(len(args))
+	}
+	if v := strings.TrimSpace(filter.CounterpartyType); v != "" {
+		args = append(args, v)
+		query += " AND counterparty_type = $" + itoa(len(args))
+	}
+	if v := strings.TrimSpace(filter.Status); v != "" {
+		args = append(args, v)
+		query += " AND status = $" + itoa(len(args))
+	}
+	if v := strings.TrimSpace(filter.CounterpartyName); v != "" {
+		args = append(args, "%"+v+"%")
+		query += " AND counterparty_name LIKE $" + itoa(len(args))
+	}
+	args = append(args, limit)
+	query += " ORDER BY occurred_at DESC LIMIT $" + itoa(len(args))
+
+	rows, err := q.Query(ctx, query, args...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	items := make([]entities.SettlementLedger, 0)
+	for rows.Next() {
+		var item entities.SettlementLedger
+		if err := scanSettlementLedger(rows, &item); err != nil {
+			return nil, err
+		}
+		items = append(items, item)
+	}
+	return items, rows.Err()
+}
+
+func (r *SettlementRepository) GetLedger(ctx context.Context, id string) (*entities.SettlementLedger, error) {
+	id = strings.TrimSpace(id)
+	if id == "" {
+		return nil, nil
+	}
+	q := r.querier()
+	if q == nil {
+		return nil, errors.New("nil querier")
+	}
+	var item entities.SettlementLedger
+	if err := scanSettlementLedger(q.QueryRow(ctx, settlementLedgerSelectSQL()+`
+		WHERE id = $1
+	`, id), &item); err != nil {
+		if isNoRows(err) {
+			return nil, nil
+		}
+		return nil, err
+	}
+	return &item, nil
+}
+
+func (r *SettlementRepository) ListTransactions(ctx context.Context, filter repositories.SettlementTransactionFilter) ([]entities.SettlementTransaction, error) {
+	limit := filter.Limit
+	if limit <= 0 {
+		limit = 100
+	}
+	q := r.querier()
+	if q == nil {
+		return nil, errors.New("nil querier")
+	}
+	query := settlementTransactionSelectSQL() + `
+		WHERE 1 = 1
+	`
+	args := make([]any, 0, 2)
+	if v := strings.TrimSpace(filter.LedgerID); v != "" {
+		args = append(args, v)
+		query += " AND ledger_id = $" + itoa(len(args))
+	}
+	args = append(args, limit)
+	query += " ORDER BY occurred_at DESC LIMIT $" + itoa(len(args))
+
+	rows, err := q.Query(ctx, query, args...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	items := make([]entities.SettlementTransaction, 0)
+	for rows.Next() {
+		var item entities.SettlementTransaction
+		if err := scanSettlementTransaction(rows, &item); err != nil {
+			return nil, err
+		}
+		items = append(items, item)
+	}
+	return items, rows.Err()
+}
+
+func (r *SettlementRepository) ListCounterpartySummary(ctx context.Context, filter repositories.SettlementSummaryFilter) ([]repositories.SettlementCounterpartySummary, error) {
+	limit := filter.Limit
+	if limit <= 0 {
+		limit = 100
+	}
+	q := r.querier()
+	if q == nil {
+		return nil, errors.New("nil querier")
+	}
+	args := []any{settlementDirectionReceivable, settlementDirectionPayable}
+	query := `
+		SELECT counterparty_id,
+		       counterparty_name,
+		       SUM(CASE WHEN amount_outstanding_cents > 0 THEN 1 ELSE 0 END) AS open_ledger_count,
+		       SUM(CASE WHEN direction = $1 AND amount_outstanding_cents > 0 THEN 1 ELSE 0 END) AS receivable_open_ledger_count,
+		       SUM(CASE WHEN direction = $2 AND amount_outstanding_cents > 0 THEN 1 ELSE 0 END) AS payable_open_ledger_count,
+		       COALESCE(SUM(amount_due_cents), 0) AS amount_due_cents,
+		       COALESCE(SUM(amount_settled_cents), 0) AS amount_settled_cents,
+		       COALESCE(SUM(amount_outstanding_cents), 0) AS amount_outstanding_cents,
+		       COALESCE(SUM(CASE WHEN direction = $1 THEN amount_due_cents ELSE 0 END), 0) AS receivable_due_cents,
+		       COALESCE(SUM(CASE WHEN direction = $1 THEN amount_settled_cents ELSE 0 END), 0) AS receivable_settled_cents,
+		       COALESCE(SUM(CASE WHEN direction = $1 THEN amount_outstanding_cents ELSE 0 END), 0) AS receivable_outstanding_cents,
+		       COALESCE(SUM(CASE WHEN direction = $2 THEN amount_due_cents ELSE 0 END), 0) AS payable_due_cents,
+		       COALESCE(SUM(CASE WHEN direction = $2 THEN amount_settled_cents ELSE 0 END), 0) AS payable_settled_cents,
+		       COALESCE(SUM(CASE WHEN direction = $2 THEN amount_outstanding_cents ELSE 0 END), 0) AS payable_outstanding_cents,
+		       COALESCE(SUM(CASE WHEN direction = $1 THEN amount_outstanding_cents ELSE 0 END), 0) -
+		       COALESCE(SUM(CASE WHEN direction = $2 THEN amount_outstanding_cents ELSE 0 END), 0) AS net_outstanding_cents
+		FROM settlement_ledgers
+		WHERE 1 = 1
+	`
+	if v := strings.TrimSpace(filter.CounterpartyType); v != "" {
+		args = append(args, v)
+		query += " AND counterparty_type = $" + itoa(len(args))
+	}
+	if v := strings.TrimSpace(filter.Keyword); v != "" {
+		args = append(args, "%"+v+"%")
+		query += " AND counterparty_name LIKE $" + itoa(len(args))
+	}
+	args = append(args, limit)
+	query += `
+		GROUP BY counterparty_id, counterparty_name
+		ORDER BY amount_outstanding_cents DESC, counterparty_name ASC
+		LIMIT $` + itoa(len(args))
+
+	rows, err := q.Query(ctx, query, args...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	items := make([]repositories.SettlementCounterpartySummary, 0)
+	for rows.Next() {
+		var item repositories.SettlementCounterpartySummary
+		if err := rows.Scan(
+			&item.CounterpartyID,
+			&item.CounterpartyName,
+			&item.OpenLedgerCount,
+			&item.ReceivableOpenLedgerCount,
+			&item.PayableOpenLedgerCount,
+			&item.AmountDueCents,
+			&item.AmountSettledCents,
+			&item.AmountOutstandingCents,
+			&item.ReceivableDueCents,
+			&item.ReceivableSettledCents,
+			&item.ReceivableOutstandingCents,
+			&item.PayableDueCents,
+			&item.PayableSettledCents,
+			&item.PayableOutstandingCents,
+			&item.NetOutstandingCents,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, item)
+	}
+	return items, rows.Err()
+}
+
+func (r *SettlementRepository) querier() repositories.Querier {
+	if r == nil {
+		return nil
+	}
+	return r.q
+}
+
+func settlementLedgerSelectSQL() string {
+	return `
+		SELECT id, direction, counterparty_type, counterparty_id, counterparty_name,
+		       source_doc_type, source_doc_id, source_doc_no, currency, amount_due_cents,
+		       amount_settled_cents, amount_outstanding_cents, status, due_at, occurred_at,
+		       last_settled_at, created_by, created_at, updated_at
+		FROM settlement_ledgers
+	`
+}
+
+func settlementTransactionSelectSQL() string {
+	return `
+		SELECT id, ledger_id, direction, idempotency_key, amount_cents, occurred_at,
+		       remark, attachments, created_by, created_at
+		FROM settlement_transactions
+	`
+}
+
+func scanSettlementLedger(row repositories.Row, item *entities.SettlementLedger) error {
+	if row == nil {
+		return errors.New("nil row")
+	}
+	return row.Scan(
+		&item.ID,
+		&item.Direction,
+		&item.CounterpartyType,
+		&item.CounterpartyID,
+		&item.CounterpartyName,
+		&item.SourceDocType,
+		&item.SourceDocID,
+		&item.SourceDocNo,
+		&item.Currency,
+		&item.AmountDueCents,
+		&item.AmountSettledCents,
+		&item.AmountOutstandingCents,
+		&item.Status,
+		&item.DueAt,
+		&item.OccurredAt,
+		&item.LastSettledAt,
+		&item.CreatedBy,
+		&item.CreatedAt,
+		&item.UpdatedAt,
+	)
+}
+
+func scanSettlementTransaction(row repositories.Row, item *entities.SettlementTransaction) error {
+	if row == nil {
+		return errors.New("nil row")
+	}
+	return row.Scan(
+		&item.ID,
+		&item.LedgerID,
+		&item.Direction,
+		&item.IdempotencyKey,
+		&item.AmountCents,
+		&item.OccurredAt,
+		&item.Remark,
+		&item.Attachments,
+		&item.CreatedBy,
+		&item.CreatedAt,
+	)
+}

@@ -7,6 +7,7 @@ import (
 
 	"cloudpsi-backend/internal/domain/entities"
 	"cloudpsi-backend/internal/domain/repositories"
+	sqlitepersist "cloudpsi-backend/internal/infrastructure/gateways/persistence/sqlite"
 	"gorm.io/gorm"
 )
 
@@ -19,10 +20,30 @@ func NewStockMovementRepository(db *gorm.DB) repositories.StockMovement {
 }
 
 func (r *StockMovement) CreateMany(ctx context.Context, items []entities.StockMovement) error {
+	return r.CreateManyWithQuerier(ctx, sqlitepersist.NewGormQuerier(r.db), items)
+}
+
+func (r *StockMovement) CreateManyWithQuerier(ctx context.Context, q repositories.Querier, items []entities.StockMovement) error {
 	if len(items) == 0 {
 		return nil
 	}
-	return r.db.WithContext(ctx).Create(&items).Error
+	if q == nil {
+		return errors.New("nil querier")
+	}
+	for i := range items {
+		item := &items[i]
+		if err := q.Exec(ctx, `
+			INSERT INTO stock_movements (
+				id, movement_type, store_id, org_node_id, warehouse_id, product_id,
+				qty_delta, unit_cost_cents, doc_type, doc_id, doc_no, occurred_at,
+				created_by, created_at
+			)
+			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)
+		`, item.ID, item.MovementType, item.StoreID, item.OrgNodeID, item.WarehouseID, item.ProductID, item.QtyDelta, item.UnitCostCents, item.DocType, item.DocID, item.DocNo, item.OccurredAt, item.CreatedBy, item.CreatedAt); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 func (r *StockMovement) ListRecent(ctx context.Context, limit int, productID string) ([]entities.StockMovement, error) {
