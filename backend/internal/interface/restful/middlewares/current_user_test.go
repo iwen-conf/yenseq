@@ -112,7 +112,7 @@ func TestRequireConsolePermissionRejectsDisabledCapability(t *testing.T) {
 		c.Next()
 	})
 	router.Use(LoadCurrentUser(&stubUserRepo{user: &entities.User{ID: "u_admin", Status: "active", Role: "admin"}}))
-	router.Use(RequireConsolePermission(db, shared.PermissionManageUsers, "owner", "admin"))
+	router.Use(RequireConsolePermission(sqlite.NewGormQuerier(db), shared.PermissionManageUsers, "owner", "admin"))
 	router.GET("/protected", func(c *gin.Context) { c.Status(http.StatusNoContent) })
 
 	recorder := httptest.NewRecorder()
@@ -136,7 +136,7 @@ func TestRequireConsolePermissionAllowsConfiguredRole(t *testing.T) {
 		c.Next()
 	})
 	router.Use(LoadCurrentUser(&stubUserRepo{user: &entities.User{ID: "u_auditor", Status: "active", Role: "auditor"}}))
-	router.Use(RequireConsolePermission(db, shared.PermissionViewAudit, "owner", "admin", "auditor"))
+	router.Use(RequireConsolePermission(sqlite.NewGormQuerier(db), shared.PermissionViewAudit, "owner", "admin", "auditor"))
 	router.GET("/protected", func(c *gin.Context) { c.Status(http.StatusNoContent) })
 
 	recorder := httptest.NewRecorder()

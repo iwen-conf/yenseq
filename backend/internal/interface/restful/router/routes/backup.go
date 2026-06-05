@@ -4,10 +4,9 @@ import (
 	"cloudpsi-backend/internal/interface/restful/controllers"
 	"cloudpsi-backend/internal/interface/restful/middlewares"
 	"github.com/gin-gonic/gin"
-	"gorm.io/gorm"
 )
 
-func RegisterBackupRoutes(r *gin.RouterGroup, c *controllers.Controllers, _ *gorm.DB) {
+func RegisterBackupRoutes(r *gin.RouterGroup, c *controllers.Controllers) {
 	writer := r.Group("/admin/backups")
 	writer.Use(middlewares.RequireRoles("owner", "admin"))
 	writer.POST("", c.ExportBackupArchive)

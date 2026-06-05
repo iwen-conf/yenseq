@@ -1,14 +1,14 @@
 package routes
 
 import (
+	"cloudpsi-backend/internal/domain/repositories"
 	"cloudpsi-backend/internal/interface/restful/controllers"
 	"cloudpsi-backend/internal/interface/restful/middlewares"
 	"cloudpsi-backend/internal/usecase/shared"
 	"github.com/gin-gonic/gin"
-	"gorm.io/gorm"
 )
 
-func RegisterMasterDataRoutes(r *gin.RouterGroup, c *controllers.Controllers, db *gorm.DB) {
+func RegisterMasterDataRoutes(r *gin.RouterGroup, c *controllers.Controllers, q repositories.Querier) {
 	reader := r.Group("")
 	reader.GET("/warehouses", c.ListWarehouses)
 	reader.GET("/product-categories", c.ListProductCategories)
@@ -23,7 +23,7 @@ func RegisterMasterDataRoutes(r *gin.RouterGroup, c *controllers.Controllers, db
 	reader.GET("/customers/import-template", c.DownloadCustomerImportTemplate)
 
 	writer := r.Group("")
-	writer.Use(middlewares.RequireConsolePermission(db, shared.PermissionManageMasterData, "owner", "admin", "buyer", "seller"))
+	writer.Use(middlewares.RequireConsolePermission(q, shared.PermissionManageMasterData, "owner", "admin", "buyer", "seller"))
 	writer.POST("/product-categories", c.CreateProductCategory)
 	writer.PATCH("/product-categories/:id", c.UpdateProductCategory)
 	writer.DELETE("/product-categories/:id", c.DeleteProductCategory)

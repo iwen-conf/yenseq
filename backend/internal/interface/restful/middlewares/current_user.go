@@ -1,14 +1,12 @@
 package middlewares
 
 import (
-	sqlitepersist "cloudpsi-backend/internal/infrastructure/gateways/persistence/sqlite"
 	"strings"
 
 	"cloudpsi-backend/internal/domain/repositories"
 	"cloudpsi-backend/internal/interface/restful/dto/responses"
 	"cloudpsi-backend/internal/usecase/shared"
 	"github.com/gin-gonic/gin"
-	"gorm.io/gorm"
 )
 
 func LoadCurrentUser(users repositories.User) gin.HandlerFunc {
@@ -66,10 +64,10 @@ func RequireRoles(roles ...string) gin.HandlerFunc {
 	}
 }
 
-func RequireConsolePermission(db *gorm.DB, capability string, roles ...string) gin.HandlerFunc {
+func RequireConsolePermission(q repositories.Querier, capability string, roles ...string) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		role := strings.TrimSpace(c.GetString("user_role"))
-		if err := shared.EnsureAdminConsolePermission(c.Request.Context(), sqlitepersist.NewGormQuerier(db), role, capability, roles...); err != nil {
+		if err := shared.EnsureAdminConsolePermission(c.Request.Context(), q, role, capability, roles...); err != nil {
 			if err.Error() == "ROLE_REQUIRED" || err.Error() == "FORBIDDEN" {
 				responses.Forbidden(c, err.Error(), "当前账号没有执行该操作的权限")
 				c.Abort()
