@@ -2,6 +2,7 @@ package postgres
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -55,7 +56,7 @@ func applyMigrationsWithDB(ctx context.Context, db migrationDB, dir string, dire
 
 	for _, file := range files {
 		key := migrationKey(filepath.Base(file))
-		applied, err := isMigrationApplied(ctx, db, key)
+		applied, err := isMigrationAppliedForDirection(ctx, db, key, direction)
 		if err != nil {
 			return fmt.Errorf("check migration %s: %w", key, err)
 		}
@@ -95,6 +96,13 @@ func applyMigrationFile(ctx context.Context, db migrationDB, file string, direct
 	}
 
 	if _, err := tx.Exec(ctx, sqlText); err != nil {
+		if direction == MigrationUp && hasDuplicateObjectError(err) {
+			_ = tx.Rollback(ctx)
+			if err := applyMigrationStatementsIndividually(ctx, db, sqlText, key, direction); err != nil {
+				return err
+			}
+			return nil
+		}
 		_ = tx.Rollback(ctx)
 		return fmt.Errorf("apply migration %s: %w", key, err)
 	}
@@ -113,6 +121,69 @@ func applyMigrationFile(ctx context.Context, db migrationDB, file string, direct
 	return nil
 }
 
+func applyMigrationStatementsIndividually(ctx context.Context, db migrationDB, sqlText, key string, direction MigrationDirection) error {
+	statements := splitMigrationStatements(sqlText)
+	if len(statements) == 0 {
+		if err := markMigration(ctx, db, key, direction); err != nil {
+			return fmt.Errorf("mark migration %s: %w", key, err)
+		}
+		return nil
+	}
+
+	tx, err := db.Begin(ctx)
+	if err != nil {
+		return fmt.Errorf("begin migration %s: %w", key, err)
+	}
+
+	for _, stmt := range statements {
+		if _, err := tx.Exec(ctx, stmt); err != nil {
+			if hasDuplicateObjectError(err) {
+				continue
+			}
+			_ = tx.Rollback(ctx)
+			return fmt.Errorf("apply migration %s: %w", key, err)
+		}
+	}
+
+	if err := markMigrationTx(ctx, tx, key, direction); err != nil {
+		_ = tx.Rollback(ctx)
+		return fmt.Errorf("mark migration %s: %w", key, err)
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return fmt.Errorf("commit migration %s: %w", key, err)
+	}
+	return nil
+}
+
+func hasDuplicateObjectError(err error) bool {
+	var pgErr *pgconn.PgError
+	if !errors.As(err, &pgErr) {
+		return false
+	}
+
+	switch pgErr.Code {
+	case "42P07", // duplicate_table
+		"42710", // duplicate_object
+		"42P16": // invalid_table_definition, e.g. multiple primary keys
+		return true
+	default:
+		return false
+	}
+}
+
+func splitMigrationStatements(sqlText string) []string {
+	parts := strings.Split(sqlText, ";")
+	statements := make([]string, 0, len(parts))
+	for _, part := range parts {
+		stmt := strings.TrimSpace(part)
+		if stmt == "" {
+			continue
+		}
+		statements = append(statements, stmt)
+	}
+	return statements
+}
+
 func ensureSchemaMigrationsTable(ctx context.Context, db migrationDB) error {
 	_, err := db.Exec(ctx, `
 		CREATE TABLE IF NOT EXISTS schema_migrations (
@@ -129,6 +200,27 @@ func ensureSchemaMigrationsTable(ctx context.Context, db migrationDB) error {
 func isMigrationApplied(ctx context.Context, db migrationDB, filename string) (bool, error) {
 	var exists bool
 	if err := db.QueryRow(ctx, "SELECT EXISTS(SELECT 1 FROM schema_migrations WHERE filename = $1)", filename).Scan(&exists); err != nil {
+		return false, err
+	}
+	return exists, nil
+}
+
+func isMigrationAppliedForDirection(ctx context.Context, db migrationDB, filename string, direction MigrationDirection) (bool, error) {
+	if direction != MigrationDown {
+		return isMigrationApplied(ctx, db, filename)
+	}
+	version := migrationVersion(filename)
+	if version == "" {
+		return isMigrationApplied(ctx, db, filename)
+	}
+	var exists bool
+	if err := db.QueryRow(ctx, `
+		SELECT EXISTS(
+			SELECT 1
+			FROM schema_migrations
+			WHERE filename = $1 OR split_part(filename, '_', 1) = $2
+		)
+	`, filename, version).Scan(&exists); err != nil {
 		return false, err
 	}
 	return exists, nil
@@ -177,7 +269,12 @@ func markMigrationTx(ctx context.Context, tx pgx.Tx, filename string, direction 
 		_, err := tx.Exec(ctx, "INSERT INTO schema_migrations(filename) VALUES ($1) ON CONFLICT (filename) DO NOTHING", filename)
 		return err
 	case MigrationDown:
-		_, err := tx.Exec(ctx, "DELETE FROM schema_migrations WHERE filename = $1", filename)
+		version := migrationVersion(filename)
+		if version == "" {
+			_, err := tx.Exec(ctx, "DELETE FROM schema_migrations WHERE filename = $1", filename)
+			return err
+		}
+		_, err := tx.Exec(ctx, "DELETE FROM schema_migrations WHERE filename = $1 OR split_part(filename, '_', 1) = $2", filename, version)
 		return err
 	default:
 		return fmt.Errorf("invalid migration direction: %s", direction)
@@ -190,9 +287,26 @@ func migrationKey(filename string) string {
 		return strings.TrimSuffix(filename, ".up.sql")
 	case strings.HasSuffix(filename, ".down.sql"):
 		return strings.TrimSuffix(filename, ".down.sql")
+	case strings.HasSuffix(filename, ".sql"):
+		return strings.TrimSuffix(filename, ".sql")
 	default:
 		return filename
 	}
+}
+
+func migrationVersion(filename string) string {
+	filename = migrationKey(filename)
+	idx := strings.Index(filename, "_")
+	if idx <= 0 {
+		return ""
+	}
+	version := filename[:idx]
+	for _, r := range version {
+		if r < '0' || r > '9' {
+			return ""
+		}
+	}
+	return version
 }
 
 func collectMigrationFiles(dir string, direction MigrationDirection) ([]string, error) {
