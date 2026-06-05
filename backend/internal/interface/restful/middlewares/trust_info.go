@@ -3,11 +3,11 @@ package middlewares
 import (
 	"strings"
 
+	"cloudpsi-backend/internal/infrastructure/support/security"
 	"github.com/gin-gonic/gin"
-	jwt "github.com/iwen-conf/utils-pkg/jwt"
 )
 
-func GetTrustInfo(tm *jwt.TokenManager) gin.HandlerFunc {
+func GetTrustInfo(jwtService *security.JWTService) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		var tokenStr string
 		if authz := c.GetHeader("Authorization"); authz != "" {
@@ -26,8 +26,8 @@ func GetTrustInfo(tm *jwt.TokenManager) gin.HandlerFunc {
 				}
 			}
 		}
-		if tm != nil && tokenStr != "" {
-			if claims, err := tm.ValidateToken(tokenStr); err == nil && claims != nil && claims.Subject != "" {
+		if jwtService != nil && tokenStr != "" {
+			if claims, err := jwtService.ValidateToken(tokenStr); err == nil && claims != nil && claims.Subject != "" {
 				c.Set("user_id", claims.Subject)
 			}
 		}

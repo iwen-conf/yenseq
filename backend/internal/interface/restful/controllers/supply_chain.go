@@ -179,8 +179,8 @@ func (c *Controllers) GetStoreTransfer(ctx *gin.Context) {
 		responses.NotFound(ctx, "NOT_FOUND", "单据不存在")
 		return
 	}
-	if c.repos.FreightRecords != nil {
-		if summary, err := c.repos.FreightRecords.Summarize(ctx, actorScopeFromGin(ctx), "StoreTransfer", doc.ID); err == nil {
+	if c.freightService != nil {
+		if summary, err := c.freightService.GetFreightSummary(ctx, actorScopeFromGin(ctx), "StoreTransfer", doc.ID); err == nil {
 			doc.FreightSummary = summary
 		}
 	}
@@ -441,11 +441,11 @@ func (c *Controllers) ReceiveShipment(ctx *gin.Context) {
 }
 
 func (c *Controllers) ListWorkflowDefinitions(ctx *gin.Context) {
-	if c.repos.WorkflowDefs == nil {
+	if c.workflowEngine == nil {
 		responses.InternalServerError(ctx, "INTERNAL_SERVER_ERROR", "服务器内部错误")
 		return
 	}
-	items, err := c.repos.WorkflowDefs.List(ctx, strings.TrimSpace(ctx.Query("code")))
+	items, err := c.workflowEngine.ListDefinitions(ctx, strings.TrimSpace(ctx.Query("code")))
 	if err != nil {
 		responses.InternalServerError(ctx, "INTERNAL_SERVER_ERROR", "服务器内部错误")
 		return

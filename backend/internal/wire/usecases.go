@@ -8,13 +8,19 @@ import (
 	"cloudpsi-backend/internal/domain/entities"
 	workflowdomain "cloudpsi-backend/internal/domain/workflow"
 	llmclient "cloudpsi-backend/internal/infrastructure/gateways/llm"
+	"cloudpsi-backend/internal/infrastructure/support/security"
 	ahpUC "cloudpsi-backend/internal/usecase/adhocpurchase"
+	adminconsoleUC "cloudpsi-backend/internal/usecase/adminconsole"
 	aiqueryUC "cloudpsi-backend/internal/usecase/aiquery"
 	assetUC "cloudpsi-backend/internal/usecase/asset"
 	auditUC "cloudpsi-backend/internal/usecase/auditlog"
 	authUC "cloudpsi-backend/internal/usecase/auth"
+	biUC "cloudpsi-backend/internal/usecase/bi"
 	convUC "cloudpsi-backend/internal/usecase/conversation"
+	dashboardUC "cloudpsi-backend/internal/usecase/dashboard"
 	fnUC "cloudpsi-backend/internal/usecase/freightnotification"
+	inventoryUC "cloudpsi-backend/internal/usecase/inventory"
+	masterdataUC "cloudpsi-backend/internal/usecase/masterdata"
 	orUC "cloudpsi-backend/internal/usecase/orderrequest"
 	piUC "cloudpsi-backend/internal/usecase/purchaseinbound"
 	prUC "cloudpsi-backend/internal/usecase/purchasereturn"
@@ -28,12 +34,16 @@ import (
 	stUC "cloudpsi-backend/internal/usecase/storetransfer"
 	useradminUC "cloudpsi-backend/internal/usecase/useradmin"
 	wfUC "cloudpsi-backend/internal/usecase/workflow"
-	jwt "github.com/iwen-conf/utils-pkg/jwt"
 	"gorm.io/gorm"
 )
 
 type usecaseSet struct {
 	authSvc          authUC.Contract
+	adminConsoleSvc  adminconsoleUC.Contract
+	dashboardSvc     dashboardUC.Contract
+	biSvc            biUC.Contract
+	inventorySvc     inventoryUC.Contract
+	masterDataSvc    masterdataUC.Contract
 	aiQuerySvc       aiqueryUC.Contract
 	convSvc          convUC.Contract
 	piSvc            piUC.Contract
@@ -55,10 +65,10 @@ type usecaseSet struct {
 	userAdminSvc     useradminUC.Contract
 }
 
-func provideUsecases(cfg *configs.Config, db *gorm.DB, repos Repos, tm *jwt.TokenManager) usecaseSet {
+func provideUsecases(cfg *configs.Config, db *gorm.DB, repos Repos, tm *security.JWTService) usecaseSet {
 	authSvc := authUC.NewService(repos.Users)
 	if srv, ok := authSvc.(*authUC.Service); ok {
-		srv.WithTokenManager(tm)
+		srv.WithJWTService(tm)
 	}
 	guard := domainai.NewVitessSQLGuard(nil)
 	aiLLM, err := llmclient.NewClient(cfg.AIQuery.LLMConfig(), nil)
@@ -66,6 +76,11 @@ func provideUsecases(cfg *configs.Config, db *gorm.DB, repos Repos, tm *jwt.Toke
 		aiLLM = nil
 	}
 	aiQuerySvc := aiqueryUC.NewService(db, aiLLM, guard)
+	adminConsoleSvc := adminconsoleUC.NewService(db)
+	dashboardSvc := dashboardUC.NewService(db, adminConsoleSvc)
+	biSvc := biUC.NewService(db)
+	inventorySvc := inventoryUC.NewService(db, repos.Warehouses, repos.StockMovements)
+	masterDataSvc := masterdataUC.NewService(repos.Products, repos.ProductCategories, repos.Suppliers, repos.Customers)
 	piSvc := piUC.NewService(db)
 	prSvc := prUC.NewService(db)
 	soSvc := soUC.NewService(db)
@@ -152,11 +167,17 @@ func provideUsecases(cfg *configs.Config, db *gorm.DB, repos Repos, tm *jwt.Toke
 	userAdminSvc := useradminUC.NewService(repos.Users)
 	if srv, ok := userAdminSvc.(*useradminUC.Service); ok {
 		srv.WithDB(db)
+		srv.WithStores(repos.Stores)
 	}
 	convSvc := convUC.NewService(db, piSvc, prSvc, soSvc, srSvc, scSvc, saSvc)
 
 	return usecaseSet{
 		authSvc:          authSvc,
+		adminConsoleSvc:  adminConsoleSvc,
+		dashboardSvc:     dashboardSvc,
+		biSvc:            biSvc,
+		inventorySvc:     inventorySvc,
+		masterDataSvc:    masterDataSvc,
 		aiQuerySvc:       aiQuerySvc,
 		convSvc:          convSvc,
 		piSvc:            piSvc,

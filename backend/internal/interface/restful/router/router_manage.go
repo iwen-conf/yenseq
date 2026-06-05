@@ -5,49 +5,49 @@ import (
 
 	authdomain "cloudpsi-backend/internal/domain/auth"
 	"cloudpsi-backend/internal/domain/repositories"
+	"cloudpsi-backend/internal/infrastructure/support/security"
 	"cloudpsi-backend/internal/interface/restful/controllers"
 	"cloudpsi-backend/internal/interface/restful/middlewares"
 	"cloudpsi-backend/internal/interface/restful/router/routes"
 	"github.com/gin-gonic/gin"
-	jwt "github.com/iwen-conf/utils-pkg/jwt"
 	"gorm.io/gorm"
 )
 
 type Manager struct {
+	server        *http.Server
 	controllers   *controllers.Controllers
-	tokenManager  *jwt.TokenManager
+	tokenManager  *security.JWTService
 	userRepo      repositories.User
 	scopeResolver authdomain.ScopeResolver
 	db            *gorm.DB
-	engine        *gin.Engine
 }
 
-func NewManager(ctrl *controllers.Controllers, tm *jwt.TokenManager, userRepo repositories.User, scopeResolver authdomain.ScopeResolver, db *gorm.DB, engine *gin.Engine) *Manager {
-	var r *gin.Engine
-	if engine != nil {
-		r = engine
-	} else {
-		r = gin.New()
-		r.RedirectTrailingSlash = false
-		r.Use(gin.Recovery(), gin.Logger())
+func NewManager(server *http.Server, ctrl *controllers.Controllers, tm *security.JWTService, userRepo repositories.User, scopeResolver authdomain.ScopeResolver, db *gorm.DB) *Manager {
+	if server == nil {
+		server = &http.Server{}
 	}
-	return &Manager{controllers: ctrl, tokenManager: tm, userRepo: userRepo, scopeResolver: scopeResolver, db: db, engine: r}
+	return &Manager{server: server, controllers: ctrl, tokenManager: tm, userRepo: userRepo, scopeResolver: scopeResolver, db: db}
 }
 
-func (rm *Manager) SetupRoutes() *gin.Engine {
-	rm.engine.Use(middlewares.CORS())
-	rm.engine.Use(middlewares.GetTrustInfo(rm.tokenManager))
+func (rm *Manager) Setup() *http.Server {
+	engine := gin.New()
+	engine.RedirectTrailingSlash = false
+	engine.Use(gin.Recovery(), gin.Logger())
+	engine.Use(middlewares.CORS())
+	engine.Use(middlewares.GetTrustInfo(rm.tokenManager))
 
-	rm.registerAPI("/v1")
-	rm.registerAPI("/api/v1")
+	rm.registerAPI(engine, "/v1")
+	rm.registerAPI(engine, "/api/v1")
 
-	rm.engine.GET("/health", func(c *gin.Context) { c.JSON(http.StatusOK, gin.H{"status": "ok"}) })
-	rm.engine.GET("/ping", func(c *gin.Context) { c.JSON(http.StatusOK, gin.H{"message": "pong"}) })
-	return rm.engine
+	engine.GET("/health", func(c *gin.Context) { c.JSON(http.StatusOK, gin.H{"status": "ok"}) })
+	engine.GET("/ping", func(c *gin.Context) { c.JSON(http.StatusOK, gin.H{"message": "pong"}) })
+
+	rm.server.Handler = engine
+	return rm.server
 }
 
-func (rm *Manager) registerAPI(prefix string) {
-	api := rm.engine.Group(prefix)
+func (rm *Manager) registerAPI(engine *gin.Engine, prefix string) {
+	api := engine.Group(prefix)
 	routes.RegisterAuthRoutes(api.Group("/auth"), rm.controllers)
 
 	authed := api.Group("")

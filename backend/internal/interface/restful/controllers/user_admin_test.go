@@ -20,13 +20,14 @@ import (
 
 func newUserAdminController(db *gorm.DB) *Controllers {
 	userRepo := repo.NewUserRepository(db)
+	storeRepo := repo.NewStoreRepository(db)
 	userSvc := useradminUC.NewService(userRepo)
 	if srv, ok := userSvc.(*useradminUC.Service); ok {
 		srv.WithDB(db)
+		srv.WithStores(storeRepo)
 	}
 	return &Controllers{
 		db:               db,
-		repos:            Repos{Users: userRepo, Stores: repo.NewStoreRepository(db)},
 		userAdminService: userSvc,
 	}
 }

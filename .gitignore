@@ -32,3 +32,7 @@ ui/playwright-report/
 .ace-tool/
 node-compile-cache/
 playwright-transform-cache-501/
+
+# Local code index artifacts
+.ai-code-index/index/
+.ai-code-index/tags

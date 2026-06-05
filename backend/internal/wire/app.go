@@ -8,14 +8,12 @@ import (
 	"time"
 
 	"cloudpsi-backend/configs"
-	"cloudpsi-backend/internal/bootstrap"
 	"cloudpsi-backend/internal/domain/repositories"
 	postgres "cloudpsi-backend/internal/infrastructure/gateways/persistence/postgres"
 	loggerinfra "cloudpsi-backend/internal/infrastructure/support/logger"
+	"cloudpsi-backend/internal/infrastructure/support/security"
 	"cloudpsi-backend/internal/interface/restful/livesync"
 	authUC "cloudpsi-backend/internal/usecase/auth"
-	"github.com/gin-gonic/gin"
-	jwt "github.com/iwen-conf/utils-pkg/jwt"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"gorm.io/gorm"
 )
@@ -23,7 +21,7 @@ import (
 type Application struct {
 	Config      *configs.Config
 	DB          *gorm.DB
-	Token       *jwt.TokenManager
+	Token       *security.JWTService
 	OIDCManager *authUC.Manager
 
 	Users       repositories.User
@@ -32,39 +30,47 @@ type Application struct {
 	Logger      loggerinfra.Contract
 	Postgres    *pgxpool.Pool
 
-	Engine *gin.Engine
 	Server *http.Server
 }
 
 func NewApplication(ctx context.Context, cfg *configs.Config) (*Application, error) {
+	return newApplicationWithDeps(ctx, cfg, defaultApplicationDeps())
+}
+
+func newApplicationWithDeps(ctx context.Context, cfg *configs.Config, deps applicationDeps) (*Application, error) {
 	if cfg == nil {
-		cfg = configs.Load()
+		cfg = deps.loadConfig()
 	}
-	db, err := ProvideDB(cfg)
+	db, err := deps.provideDB(cfg)
 	if err != nil {
 		return nil, err
 	}
-	appLogger, err := ProvideLogger()
+	appLogger, err := deps.provideLogger()
 	if err != nil {
 		return nil, err
 	}
-	pgPool, err := ProvidePostgresPool(ctx, cfg)
+	pgPool, err := deps.providePostgresPool(ctx, cfg)
 	if err != nil {
 		return nil, err
 	}
-	tm := ProvideTokenManager(cfg)
-	oidcManager, err := ProvideOIDCManager(ctx, cfg)
+	tm := deps.provideJWTService(cfg)
+	oidcManager, err := deps.provideOIDCManager(ctx, cfg)
 	if err != nil {
 		return nil, err
 	}
-	repos := ProvideRepositories(db)
-	services := provideUsecases(cfg, db, repos, tm)
-	liveSyncBus := ProvideLiveSyncBus()
-	if err := bootstrap.SeedSupplyChainData(db); err != nil {
+	repos := deps.provideRepositories(db)
+	services := deps.provideUsecases(cfg, db, repos, tm)
+	liveSyncBus := deps.provideLiveSyncBus()
+	if err := deps.seedSupplyChainData(db); err != nil {
 		log.Printf("警告：供应链 seed 失败: %v", err)
 	}
 
-	engine := provideHTTPHandler(
+	srv := &http.Server{
+		Addr:              cfg.Server.Addr,
+		ReadHeaderTimeout: 10 * time.Second,
+	}
+	srv = deps.provideHTTPServer(
+		srv,
 		cfg,
 		services,
 		tm,
@@ -73,12 +79,6 @@ func NewApplication(ctx context.Context, cfg *configs.Config) (*Application, err
 		repos,
 		liveSyncBus,
 	)
-
-	srv := &http.Server{
-		Addr:              cfg.Server.Addr,
-		Handler:           engine,
-		ReadHeaderTimeout: 10 * time.Second,
-	}
 
 	return &Application{
 		Config:      cfg,
@@ -90,7 +90,6 @@ func NewApplication(ctx context.Context, cfg *configs.Config) (*Application, err
 		LiveSyncBus: liveSyncBus,
 		Logger:      appLogger,
 		Postgres:    pgPool,
-		Engine:      engine,
 		Server:      srv,
 	}, nil
 }

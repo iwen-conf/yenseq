@@ -6,7 +6,6 @@ import (
 	"cloudpsi-backend/internal/interface/restful/dto/responses"
 	authUC "cloudpsi-backend/internal/usecase/auth"
 	"github.com/gin-gonic/gin"
-	jwt "github.com/iwen-conf/utils-pkg/jwt"
 )
 
 func (c *Controllers) Register(ctx *gin.Context) {
@@ -82,22 +81,18 @@ func (c *Controllers) Refresh(ctx *gin.Context) {
 		responses.InternalServerError(ctx, "TOKEN_DISABLED", "当前环境暂时不支持续登，请重新登录")
 		return
 	}
-	claims, err := c.tokenManager.ValidateToken(b.RefreshToken)
+	claims, err := c.tokenManager.ParseRefreshToken(b.RefreshToken)
 	if err != nil || claims == nil || claims.Subject == "" {
 		responses.Unauthorized(ctx, "INVALID_TOKEN", "登录信息已失效，请重新登录")
 		return
 	}
-	if claims.TokenType != jwt.RefreshToken {
-		responses.Unauthorized(ctx, "INVALID_TOKEN", "登录信息已失效，请重新登录")
-		return
-	}
-	access, err := c.tokenManager.GenerateToken(claims.Subject, nil)
+	access, err := c.tokenManager.SignAccessToken(claims.Subject)
 	if err != nil {
 		responses.InternalServerError(ctx, "TOKEN_GENERATION_ERROR", "刷新登录状态失败，请重新登录")
 		return
 	}
 	var exp int64
-	if c2, err2 := c.tokenManager.ValidateToken(access); err2 == nil && c2 != nil && c2.ExpiresAt != nil {
+	if c2, err2 := c.tokenManager.ParseAccessToken(access); err2 == nil && c2 != nil && c2.ExpiresAt != nil {
 		d := time.Until(c2.ExpiresAt.Time)
 		if d < 0 {
 			d = 0

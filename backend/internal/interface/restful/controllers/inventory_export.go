@@ -8,43 +8,28 @@ import (
 
 	"cloudpsi-backend/internal/domain/repositories"
 	"cloudpsi-backend/internal/interface/restful/dto/responses"
-	"cloudpsi-backend/internal/usecase/shared"
+	inventoryUC "cloudpsi-backend/internal/usecase/inventory"
 	"github.com/gin-gonic/gin"
 )
 
 const inventoryWorkbookContentType = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
 
-type inventoryMovementRow struct {
-	MovementType string
-	WarehouseID  string
-	ProductID    string
-	ProductName  string
-	QtyDelta     int64
-	DocType      string
-	DocNo        string
-	OccurredAt   time.Time
-	CreatedBy    string
-}
+type inventoryMovementRow = inventoryUC.MovementRow
 
 func (c *Controllers) ExportInventorySummary(ctx *gin.Context) {
-	wh, err := c.resolveInventoryWarehouse(ctx)
+	keyword := strings.TrimSpace(ctx.Query("keyword"))
+	service, err := c.inventoryServiceOrError()
 	if err != nil {
 		responses.InternalServerError(ctx, "INTERNAL_SERVER_ERROR", "服务器内部错误")
 		return
 	}
-	keyword := strings.TrimSpace(ctx.Query("keyword"))
-	warehouseName := "无可用仓库"
-	items := []repositories.InventoryItem{}
-	if wh != nil {
-		warehouseName = wh.Name
-		items, err = c.repos.StockMovements.GetInventory(ctx, wh.ID, keyword)
-		if err != nil {
-			responses.InternalServerError(ctx, "INTERNAL_SERVER_ERROR", "服务器内部错误")
-			return
-		}
+	summary, err := service.Summary(ctx.Request.Context(), actorScopeFromGin(ctx), keyword)
+	if err != nil {
+		responses.InternalServerError(ctx, "INTERNAL_SERVER_ERROR", "服务器内部错误")
+		return
 	}
 
-	workbook, filename, err := buildInventorySummaryWorkbook(keyword, warehouseName, items, time.Now())
+	workbook, filename, err := buildInventorySummaryWorkbook(keyword, summary.WarehouseName, summary.Items, time.Now())
 	if err != nil {
 		responses.InternalServerError(ctx, "INTERNAL_SERVER_ERROR", "服务器内部错误")
 		return
@@ -74,49 +59,11 @@ func (c *Controllers) ExportStockMovements(ctx *gin.Context) {
 }
 
 func (c *Controllers) loadMovementExportRows(ctx *gin.Context, limit int, productID string) ([]inventoryMovementRow, error) {
-	type row struct {
-		MovementType string
-		WarehouseID  string
-		ProductID    string
-		ProductName  string
-		QtyDelta     int64
-		DocType      string
-		DocNo        string
-		OccurredAt   time.Time
-		CreatedBy    string
-	}
-
-	q := c.db.WithContext(ctx).
-		Table("stock_movements as sm").
-		Select("sm.movement_type as movement_type, sm.warehouse_id as warehouse_id, sm.product_id as product_id, p.name as product_name, sm.qty_delta as qty_delta, sm.doc_type as doc_type, sm.doc_no as doc_no, sm.occurred_at as occurred_at, sm.created_by as created_by").
-		Joins("left join products p on p.id = sm.product_id").
-		Order("sm.occurred_at desc").
-		Limit(limit)
-	if productID != "" {
-		q = q.Where("sm.product_id = ?", productID)
-	}
-	q = shared.ScopeWarehouseQuery(q, actorScopeFromGin(ctx), "sm.warehouse_id")
-
-	var rows []row
-	if err := q.Scan(&rows).Error; err != nil {
+	service, err := c.inventoryServiceOrError()
+	if err != nil {
 		return nil, err
 	}
-
-	items := make([]inventoryMovementRow, 0, len(rows))
-	for _, item := range rows {
-		items = append(items, inventoryMovementRow{
-			MovementType: item.MovementType,
-			WarehouseID:  item.WarehouseID,
-			ProductID:    item.ProductID,
-			ProductName:  item.ProductName,
-			QtyDelta:     item.QtyDelta,
-			DocType:      item.DocType,
-			DocNo:        item.DocNo,
-			OccurredAt:   item.OccurredAt,
-			CreatedBy:    item.CreatedBy,
-		})
-	}
-	return items, nil
+	return service.MovementExportRows(ctx.Request.Context(), actorScopeFromGin(ctx), limit, productID)
 }
 
 func buildInventorySummaryWorkbook(keyword, warehouseName string, items []repositories.InventoryItem, now time.Time) ([]byte, string, error) {

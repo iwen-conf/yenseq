@@ -12,9 +12,9 @@ import (
 	sqlite "cloudpsi-backend/internal/infrastructure/gateways/persistence/sqlite"
 	loggerinfra "cloudpsi-backend/internal/infrastructure/support/logger"
 	loggerzap "cloudpsi-backend/internal/infrastructure/support/logger/zap"
+	"cloudpsi-backend/internal/infrastructure/support/security"
 	"cloudpsi-backend/internal/interface/restful/livesync"
 	authUC "cloudpsi-backend/internal/usecase/auth"
-	jwt "github.com/iwen-conf/utils-pkg/jwt"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"gorm.io/gorm"
 )
@@ -85,21 +85,18 @@ func ProvideDB(cfg *configs.Config) (*gorm.DB, error) {
 	return db, nil
 }
 
-func ProvideTokenManager(cfg *configs.Config) *jwt.TokenManager {
+func ProvideJWTService(cfg *configs.Config) *security.JWTService {
 	secret := ensureJWTSecret(cfg.JWT.Secret)
 	if secret == "" {
 		log.Printf("警告：未提供JWT密钥，使用默认密钥。请勿在生产环境使用！")
 		secret = ensureJWTSecret("CloudPSI-Dev-Secret-ChangeMe-0123456789")
 	}
 
-	opts := jwt.DefaultJWTOptions()
-	opts.AccessTokenExpiry = 1 * time.Hour
-	opts.RefreshTokenExpiry = 30 * 24 * time.Hour
-	tm, err := jwt.NewTokenManager(secret, opts)
+	svc, err := security.NewJWTService(secret, 1*time.Hour, 30*24*time.Hour)
 	if err != nil {
-		log.Fatalf("创建Token管理器失败: %v", err)
+		log.Fatalf("创建JWT服务失败: %v", err)
 	}
-	return tm
+	return svc
 }
 
 func ProvideOIDCManager(ctx context.Context, cfg *configs.Config) (*authUC.Manager, error) {

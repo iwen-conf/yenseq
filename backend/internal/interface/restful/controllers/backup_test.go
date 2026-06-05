@@ -16,10 +16,16 @@ import (
 	"time"
 
 	"cloudpsi-backend/internal/domain/entities"
+	backupgateway "cloudpsi-backend/internal/infrastructure/gateways/backup"
+	sqlitebackup "cloudpsi-backend/internal/infrastructure/gateways/backup/sqlite"
 	sqlite "cloudpsi-backend/internal/infrastructure/gateways/persistence/sqlite"
 	repo "cloudpsi-backend/internal/infrastructure/gateways/persistence/sqlite/repository"
+	storagegateway "cloudpsi-backend/internal/infrastructure/gateways/storage"
+	localstorage "cloudpsi-backend/internal/infrastructure/gateways/storage/local"
 	"cloudpsi-backend/internal/interface/restful/middlewares"
+	backupUC "cloudpsi-backend/internal/usecase/backup"
 	setUC "cloudpsi-backend/internal/usecase/settlement"
+	setattachmentUC "cloudpsi-backend/internal/usecase/settlementattachment"
 	"cloudpsi-backend/internal/usecase/shared"
 	"github.com/gin-gonic/gin"
 	"gorm.io/gorm"
@@ -47,16 +53,44 @@ func openSQLiteFileDB(path string) (*gorm.DB, error) {
 	return db, nil
 }
 
-func newBackupController(db *gorm.DB, uploadDir string) *Controllers {
-	return &Controllers{
-		db:                db,
-		uploadDir:         uploadDir,
-		backupDir:         filepath.Join(uploadDir, "backups"),
-		settlementService: setUC.NewService(db),
-		repos: Repos{
-			Users: repo.NewUserRepository(db),
-		},
+func newBackupController(t *testing.T, db *gorm.DB, uploadDir string) *Controllers {
+	t.Helper()
+
+	return newBackupControllerWithBackupDir(t, db, uploadDir, filepath.Join(uploadDir, "backups"))
+}
+
+func newBackupControllerWithBackupDir(t *testing.T, db *gorm.DB, uploadDir string, backupDir string) *Controllers {
+	t.Helper()
+
+	backupSvc := newBackupGateway(t, db)
+	fileStorage, err := storagegateway.NewService(localstorage.NewSettlementVoucherStorage(localstorage.SettlementVoucherConfig{
+		UploadDir: uploadDir,
+		BackupDir: backupDir,
+	}))
+	if err != nil {
+		t.Fatalf("new storage service: %v", err)
 	}
+	backupService := backupUC.NewService(db, backupSvc, fileStorage)
+	return &Controllers{
+		db:                      db,
+		settlementService:       setUC.NewService(db),
+		backupService:           backupService,
+		settlementAttachmentSvc: setattachmentUC.NewService(fileStorage, backupService),
+	}
+}
+
+func newBackupGateway(t *testing.T, db *gorm.DB) backupgateway.Contract {
+	t.Helper()
+
+	backupEngine, err := sqlitebackup.NewEngine(db)
+	if err != nil {
+		t.Fatalf("new backup engine: %v", err)
+	}
+	backupSvc, err := backupgateway.NewService(backupEngine)
+	if err != nil {
+		t.Fatalf("new backup service: %v", err)
+	}
+	return backupSvc
 }
 
 func seedOwnerAndSeller(t *testing.T, db *gorm.DB) {
@@ -173,24 +207,21 @@ func TestGetBackupManifestReturnsCountsAndSizes(t *testing.T) {
 	uploadDir := t.TempDir()
 	seedOwnerAndSeller(t, db)
 	storedName, content := seedReferencedSettlementAttachment(t, db, uploadDir)
-	ctrl := newBackupController(db, uploadDir)
-	backuper, err := resolveDatabaseBackuper(db)
-	if err != nil {
-		t.Fatalf("resolve backuper: %v", err)
-	}
-	info, err := backuper.Info(context.Background())
+	ctrl := newBackupController(t, db, uploadDir)
+	backupSvc := newBackupGateway(t, db)
+	info, err := backupSvc.Info(context.Background())
 	if err != nil {
 		t.Fatalf("load backup info: %v", err)
 	}
 	if info.DisplayPath != filepath.Base(dbPath) {
 		t.Fatalf("unexpected backuper display path: %+v", info)
 	}
-	attachments, err := ctrl.collectBackupAttachments(context.Background())
+	manifest, err := ctrl.backupService.Manifest(context.Background())
 	if err != nil {
-		t.Fatalf("collect attachments: %v", err)
+		t.Fatalf("load manifest: %v", err)
 	}
-	if len(attachments.Items) != 1 {
-		t.Fatalf("expected 1 attachment item, got %+v", attachments.Items)
+	if manifest.AttachmentCount != 1 {
+		t.Fatalf("expected 1 attachment item, got %+v", manifest)
 	}
 
 	router := gin.New()
@@ -205,7 +236,7 @@ func TestGetBackupManifestReturnsCountsAndSizes(t *testing.T) {
 	}
 
 	var payload struct {
-		Data backupManifestPreview `json:"data"`
+		Data backupUC.ManifestPreview `json:"data"`
 	}
 	if err := json.Unmarshal(resp.Body.Bytes(), &payload); err != nil {
 		t.Fatalf("decode response: %v", err)
@@ -235,16 +266,13 @@ func TestExportBackupArchiveContainsSnapshotAndManifest(t *testing.T) {
 	uploadDir := t.TempDir()
 	seedOwnerAndSeller(t, db)
 	storedName, content := seedReferencedSettlementAttachment(t, db, uploadDir)
-	ctrl := newBackupController(db, uploadDir)
-	backuper, err := resolveDatabaseBackuper(db)
-	if err != nil {
-		t.Fatalf("resolve backuper: %v", err)
-	}
-	if _, err := backuper.Info(context.Background()); err != nil {
+	ctrl := newBackupController(t, db, uploadDir)
+	backupSvc := newBackupGateway(t, db)
+	if _, err := backupSvc.Info(context.Background()); err != nil {
 		t.Fatalf("load backup info: %v", err)
 	}
 	probeSnapshot := filepath.Join(t.TempDir(), "probe.sqlite3")
-	if err := backuper.Snapshot(context.Background(), probeSnapshot); err != nil {
+	if err := backupSvc.Snapshot(context.Background(), probeSnapshot); err != nil {
 		t.Fatalf("snapshot probe: %v", err)
 	}
 	if err := validateSQLiteSnapshot(probeSnapshot); err != nil {
@@ -274,23 +302,23 @@ func TestExportBackupArchiveContainsSnapshotAndManifest(t *testing.T) {
 	for _, file := range reader.File {
 		entries[file.Name] = file
 	}
-	if _, ok := entries[backupDatabaseEntryName]; !ok {
-		t.Fatalf("zip missing %s", backupDatabaseEntryName)
+	if _, ok := entries[backupUC.DatabaseEntryName]; !ok {
+		t.Fatalf("zip missing %s", backupUC.DatabaseEntryName)
 	}
-	if _, ok := entries[backupManifestEntryName]; !ok {
-		t.Fatalf("zip missing %s", backupManifestEntryName)
+	if _, ok := entries[backupUC.ManifestEntryName]; !ok {
+		t.Fatalf("zip missing %s", backupUC.ManifestEntryName)
 	}
 	attachmentEntry := filepath.ToSlash(filepath.Join("attachments", storedName))
 	if _, ok := entries[attachmentEntry]; !ok {
 		t.Fatalf("zip missing attachment %s", attachmentEntry)
 	}
 
-	manifestData := readZipEntry(t, entries[backupManifestEntryName])
-	var manifest backupArchiveManifest
+	manifestData := readZipEntry(t, entries[backupUC.ManifestEntryName])
+	var manifest backupUC.ArchiveManifest
 	if err := json.Unmarshal(manifestData, &manifest); err != nil {
 		t.Fatalf("decode manifest: %v", err)
 	}
-	if manifest.Database.EntryName != backupDatabaseEntryName || manifest.Database.DriverName != "sqlite" {
+	if manifest.Database.EntryName != backupUC.DatabaseEntryName || manifest.Database.DriverName != "sqlite" {
 		t.Fatalf("unexpected database manifest: %+v", manifest.Database)
 	}
 	if len(manifest.Attachments) != 1 {
@@ -305,7 +333,7 @@ func TestExportBackupArchiveContainsSnapshotAndManifest(t *testing.T) {
 		t.Fatalf("unexpected attachment content: %s", string(attachmentData))
 	}
 
-	snapshotBytes := readZipEntry(t, entries[backupDatabaseEntryName])
+	snapshotBytes := readZipEntry(t, entries[backupUC.DatabaseEntryName])
 	snapshotPath := filepath.Join(t.TempDir(), "snapshot.sqlite3")
 	if err := os.WriteFile(snapshotPath, snapshotBytes, 0o644); err != nil {
 		t.Fatalf("write snapshot: %v", err)
@@ -331,7 +359,7 @@ func TestExportBackupArchiveIncludesBusinessEvidenceAttachments(t *testing.T) {
 	uploadDir := t.TempDir()
 	seedOwnerAndSeller(t, db)
 	storedName, content := seedReferencedOrderRequestEvidence(t, db, uploadDir)
-	ctrl := newBackupController(db, uploadDir)
+	ctrl := newBackupController(t, db, uploadDir)
 
 	router := gin.New()
 	router.POST("/admin/backups", ctrl.ExportBackupArchive)
@@ -356,8 +384,8 @@ func TestExportBackupArchiveIncludesBusinessEvidenceAttachments(t *testing.T) {
 		t.Fatalf("zip missing attachment %s", attachmentEntry)
 	}
 
-	manifestData := readZipEntry(t, entries[backupManifestEntryName])
-	var manifest backupArchiveManifest
+	manifestData := readZipEntry(t, entries[backupUC.ManifestEntryName])
+	var manifest backupUC.ArchiveManifest
 	if err := json.Unmarshal(manifestData, &manifest); err != nil {
 		t.Fatalf("decode manifest: %v", err)
 	}
@@ -385,8 +413,7 @@ func TestSaveBackupArchiveWritesConfiguredArchive(t *testing.T) {
 	backupDir := filepath.Join(t.TempDir(), "cloudpsi-backups")
 	seedOwnerAndSeller(t, db)
 	storedName, content := seedReferencedOrderRequestEvidence(t, db, uploadDir)
-	ctrl := newBackupController(db, uploadDir)
-	ctrl.backupDir = backupDir
+	ctrl := newBackupControllerWithBackupDir(t, db, uploadDir, backupDir)
 
 	router := gin.New()
 	router.POST("/admin/backups/save", ctrl.SaveBackupArchive)
@@ -400,7 +427,7 @@ func TestSaveBackupArchiveWritesConfiguredArchive(t *testing.T) {
 	}
 
 	var payload struct {
-		Data backupSavedArchiveResponse `json:"data"`
+		Data backupUC.SavedArchive `json:"data"`
 	}
 	if err := json.Unmarshal(resp.Body.Bytes(), &payload); err != nil {
 		t.Fatalf("decode response: %v", err)
@@ -435,11 +462,11 @@ func TestSaveBackupArchiveWritesConfiguredArchive(t *testing.T) {
 	for _, file := range reader.File {
 		entries[file.Name] = file
 	}
-	if _, ok := entries[backupDatabaseEntryName]; !ok {
-		t.Fatalf("zip missing %s", backupDatabaseEntryName)
+	if _, ok := entries[backupUC.DatabaseEntryName]; !ok {
+		t.Fatalf("zip missing %s", backupUC.DatabaseEntryName)
 	}
-	if _, ok := entries[backupManifestEntryName]; !ok {
-		t.Fatalf("zip missing %s", backupManifestEntryName)
+	if _, ok := entries[backupUC.ManifestEntryName]; !ok {
+		t.Fatalf("zip missing %s", backupUC.ManifestEntryName)
 	}
 	attachmentEntry := filepath.ToSlash(filepath.Join("attachments", storedName))
 	if _, ok := entries[attachmentEntry]; !ok {
@@ -465,7 +492,7 @@ func TestBackupRoutesRejectNonAdmin(t *testing.T) {
 	db, _ := openFileControllerTestDB(t)
 	uploadDir := t.TempDir()
 	seedOwnerAndSeller(t, db)
-	ctrl := newBackupController(db, uploadDir)
+	ctrl := newBackupController(t, db, uploadDir)
 	engine := gin.New()
 	engine.Use(func(c *gin.Context) {
 		c.Set("user_id", "seller-1")

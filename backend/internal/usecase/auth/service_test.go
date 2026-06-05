@@ -3,9 +3,10 @@ package auth
 import (
 	"context"
 	"testing"
+	"time"
 
 	"cloudpsi-backend/internal/domain/entities"
-	jwt "github.com/iwen-conf/utils-pkg/jwt"
+	"cloudpsi-backend/internal/infrastructure/support/security"
 )
 
 type fakeUserRepo struct {
@@ -126,10 +127,13 @@ func TestRegisterAndLoginIssueRefreshToken(t *testing.T) {
 	t.Parallel()
 
 	repo := newFakeUserRepo()
-	tm := jwt.MustNewTokenManager("Cloudpsi-Test-Secret-2026!Refresh")
-	t.Cleanup(tm.Shutdown)
+	jwtService, err := security.NewJWTService("Cloudpsi-Test-Secret-2026!Refresh", time.Hour, 30*24*time.Hour)
+	if err != nil {
+		t.Fatalf("new jwt service: %v", err)
+	}
+	t.Cleanup(jwtService.Shutdown)
 	service := NewService(repo).(*Service)
-	service.WithTokenManager(tm)
+	service.WithJWTService(jwtService)
 
 	registered, err := service.Register(context.Background(), RegisterParams{
 		Email:    "owner@example.com",

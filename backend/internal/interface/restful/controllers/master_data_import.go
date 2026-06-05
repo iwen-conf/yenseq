@@ -10,33 +10,19 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
-	"time"
 
-	"cloudpsi-backend/internal/domain/entities"
 	"cloudpsi-backend/internal/interface/restful/dto/responses"
+	masterdataUC "cloudpsi-backend/internal/usecase/masterdata"
 	"github.com/gin-gonic/gin"
-	"github.com/google/uuid"
 	"github.com/xuri/excelize/v2"
 )
 
-type importSummary struct {
-	CreatedCount int                `json:"created_count"`
-	UpdatedCount int                `json:"updated_count"`
-	FailedCount  int                `json:"failed_count"`
-	SkippedCount int                `json:"skipped_count"`
-	TotalRows    int                `json:"total_rows"`
-	Items        []importResultItem `json:"items"`
-}
-
-type importResultItem struct {
-	RowNo   int               `json:"row_no"`
-	Action  string            `json:"action"`
-	Name    string            `json:"name"`
-	Message string            `json:"message"`
-	Cells   map[string]string `json:"cells,omitempty"`
-}
-
 func (c *Controllers) ImportProducts(ctx *gin.Context) {
+	service, err := c.masterDataServiceOrError()
+	if err != nil {
+		responses.InternalServerError(ctx, "INTERNAL_SERVER_ERROR", "服务器内部错误")
+		return
+	}
 	fileHeader, err := ctx.FormFile("file")
 	if err != nil {
 		responses.BadRequest(ctx, "FILE_REQUIRED", "请上传商品导入文件")
@@ -55,56 +41,10 @@ func (c *Controllers) ImportProducts(ctx *gin.Context) {
 		return
 	}
 
-	now := time.Now().UTC()
-	summary := importSummary{TotalRows: len(rows), Items: make([]importResultItem, 0, len(rows))}
-	for _, row := range rows {
-		if row.empty {
-			summary.SkippedCount++
-			summary.Items = append(summary.Items, importResultItem{RowNo: row.rowNo, Action: "SKIPPED", Message: "空行，已跳过", Cells: cloneImportCells(row.cells)})
-			continue
-		}
-		body, err := buildImportedProductBody(row)
-		if err != nil {
-			appendImportFailure(&summary, row.rowNo, row.cells["name"], err.Error(), row.cells)
-			continue
-		}
-		current, matchedBy, err := c.findProductForImport(ctx, body)
-		if err != nil {
-			responses.InternalServerError(ctx, "INTERNAL_SERVER_ERROR", "服务器内部错误")
-			return
-		}
-		item, err := c.buildProductEntity(ctx, current, body)
-		if err != nil {
-			appendImportFailure(&summary, row.rowNo, body.Name, err.Error(), row.cells)
-			continue
-		}
-		if current == nil {
-			item.ID = uuid.NewString()
-			item.CreatedAt = now
-			item.UpdatedAt = now
-			if err := c.repos.Products.Create(ctx, item); err != nil {
-				if isUniqueConstraintText(err) {
-					appendImportFailure(&summary, row.rowNo, body.Name, "名称或编码冲突", row.cells)
-					continue
-				}
-				responses.InternalServerError(ctx, "INTERNAL_SERVER_ERROR", "服务器内部错误")
-				return
-			}
-			summary.CreatedCount++
-			summary.Items = append(summary.Items, importResultItem{RowNo: row.rowNo, Action: "CREATED", Name: body.Name, Message: "新增成功", Cells: cloneImportCells(row.cells)})
-			continue
-		}
-		item.UpdatedAt = now
-		if err := c.repos.Products.Update(ctx, item); err != nil {
-			if isUniqueConstraintText(err) {
-				appendImportFailure(&summary, row.rowNo, body.Name, "名称或编码冲突", row.cells)
-				continue
-			}
-			responses.InternalServerError(ctx, "INTERNAL_SERVER_ERROR", "服务器内部错误")
-			return
-		}
-		summary.UpdatedCount++
-		summary.Items = append(summary.Items, importResultItem{RowNo: row.rowNo, Action: "UPDATED", Name: body.Name, Message: updateMessageBy(matchedBy), Cells: cloneImportCells(row.cells)})
+	summary, err := service.ImportProducts(ctx.Request.Context(), buildProductImportRows(rows))
+	if err != nil {
+		responses.InternalServerError(ctx, "INTERNAL_SERVER_ERROR", "服务器内部错误")
+		return
 	}
 
 	c.publishLiveSync(scopeMasterdata, scopeInventory, scopeDashboard, scopeSettlement)
@@ -112,6 +52,11 @@ func (c *Controllers) ImportProducts(ctx *gin.Context) {
 }
 
 func (c *Controllers) ImportSuppliers(ctx *gin.Context) {
+	service, err := c.masterDataServiceOrError()
+	if err != nil {
+		responses.InternalServerError(ctx, "INTERNAL_SERVER_ERROR", "服务器内部错误")
+		return
+	}
 	fileHeader, err := ctx.FormFile("file")
 	if err != nil {
 		responses.BadRequest(ctx, "FILE_REQUIRED", "请上传供应商导入文件")
@@ -130,56 +75,10 @@ func (c *Controllers) ImportSuppliers(ctx *gin.Context) {
 		return
 	}
 
-	now := time.Now().UTC()
-	summary := importSummary{TotalRows: len(rows), Items: make([]importResultItem, 0, len(rows))}
-	for _, row := range rows {
-		if row.empty {
-			summary.SkippedCount++
-			summary.Items = append(summary.Items, importResultItem{RowNo: row.rowNo, Action: "SKIPPED", Message: "空行，已跳过", Cells: cloneImportCells(row.cells)})
-			continue
-		}
-		body, err := buildImportedPartyBody(row)
-		if err != nil {
-			appendImportFailure(&summary, row.rowNo, row.cells["name"], err.Error(), row.cells)
-			continue
-		}
-		current, err := c.repos.Suppliers.GetByName(ctx, strings.TrimSpace(body.Name))
-		if err != nil {
-			responses.InternalServerError(ctx, "INTERNAL_SERVER_ERROR", "服务器内部错误")
-			return
-		}
-		item, err := buildSupplierEntity(current, body)
-		if err != nil {
-			appendImportFailure(&summary, row.rowNo, body.Name, err.Error(), row.cells)
-			continue
-		}
-		if current == nil {
-			item.ID = uuid.NewString()
-			item.CreatedAt = now
-			item.UpdatedAt = now
-			if err := c.repos.Suppliers.Create(ctx, item); err != nil {
-				if isUniqueConstraintText(err) {
-					appendImportFailure(&summary, row.rowNo, body.Name, "名称冲突", row.cells)
-					continue
-				}
-				responses.InternalServerError(ctx, "INTERNAL_SERVER_ERROR", "服务器内部错误")
-				return
-			}
-			summary.CreatedCount++
-			summary.Items = append(summary.Items, importResultItem{RowNo: row.rowNo, Action: "CREATED", Name: body.Name, Message: "新增成功", Cells: cloneImportCells(row.cells)})
-			continue
-		}
-		item.UpdatedAt = now
-		if err := c.repos.Suppliers.Update(ctx, item); err != nil {
-			if isUniqueConstraintText(err) {
-				appendImportFailure(&summary, row.rowNo, body.Name, "名称冲突", row.cells)
-				continue
-			}
-			responses.InternalServerError(ctx, "INTERNAL_SERVER_ERROR", "服务器内部错误")
-			return
-		}
-		summary.UpdatedCount++
-		summary.Items = append(summary.Items, importResultItem{RowNo: row.rowNo, Action: "UPDATED", Name: body.Name, Message: "按名称更新", Cells: cloneImportCells(row.cells)})
+	summary, err := service.ImportSuppliers(ctx.Request.Context(), buildPartyImportRows(rows))
+	if err != nil {
+		responses.InternalServerError(ctx, "INTERNAL_SERVER_ERROR", "服务器内部错误")
+		return
 	}
 
 	c.publishLiveSync(scopeMasterdata, scopeInventory, scopeDashboard, scopeSettlement)
@@ -187,6 +86,11 @@ func (c *Controllers) ImportSuppliers(ctx *gin.Context) {
 }
 
 func (c *Controllers) ImportCustomers(ctx *gin.Context) {
+	service, err := c.masterDataServiceOrError()
+	if err != nil {
+		responses.InternalServerError(ctx, "INTERNAL_SERVER_ERROR", "服务器内部错误")
+		return
+	}
 	fileHeader, err := ctx.FormFile("file")
 	if err != nil {
 		responses.BadRequest(ctx, "FILE_REQUIRED", "请上传客户导入文件")
@@ -205,56 +109,10 @@ func (c *Controllers) ImportCustomers(ctx *gin.Context) {
 		return
 	}
 
-	now := time.Now().UTC()
-	summary := importSummary{TotalRows: len(rows), Items: make([]importResultItem, 0, len(rows))}
-	for _, row := range rows {
-		if row.empty {
-			summary.SkippedCount++
-			summary.Items = append(summary.Items, importResultItem{RowNo: row.rowNo, Action: "SKIPPED", Message: "空行，已跳过", Cells: cloneImportCells(row.cells)})
-			continue
-		}
-		body, err := buildImportedPartyBody(row)
-		if err != nil {
-			appendImportFailure(&summary, row.rowNo, row.cells["name"], err.Error(), row.cells)
-			continue
-		}
-		current, err := c.repos.Customers.GetByName(ctx, strings.TrimSpace(body.Name))
-		if err != nil {
-			responses.InternalServerError(ctx, "INTERNAL_SERVER_ERROR", "服务器内部错误")
-			return
-		}
-		item, err := buildCustomerEntity(current, body)
-		if err != nil {
-			appendImportFailure(&summary, row.rowNo, body.Name, err.Error(), row.cells)
-			continue
-		}
-		if current == nil {
-			item.ID = uuid.NewString()
-			item.CreatedAt = now
-			item.UpdatedAt = now
-			if err := c.repos.Customers.Create(ctx, item); err != nil {
-				if isUniqueConstraintText(err) {
-					appendImportFailure(&summary, row.rowNo, body.Name, "名称冲突", row.cells)
-					continue
-				}
-				responses.InternalServerError(ctx, "INTERNAL_SERVER_ERROR", "服务器内部错误")
-				return
-			}
-			summary.CreatedCount++
-			summary.Items = append(summary.Items, importResultItem{RowNo: row.rowNo, Action: "CREATED", Name: body.Name, Message: "新增成功", Cells: cloneImportCells(row.cells)})
-			continue
-		}
-		item.UpdatedAt = now
-		if err := c.repos.Customers.Update(ctx, item); err != nil {
-			if isUniqueConstraintText(err) {
-				appendImportFailure(&summary, row.rowNo, body.Name, "名称冲突", row.cells)
-				continue
-			}
-			responses.InternalServerError(ctx, "INTERNAL_SERVER_ERROR", "服务器内部错误")
-			return
-		}
-		summary.UpdatedCount++
-		summary.Items = append(summary.Items, importResultItem{RowNo: row.rowNo, Action: "UPDATED", Name: body.Name, Message: "按名称更新", Cells: cloneImportCells(row.cells)})
+	summary, err := service.ImportCustomers(ctx.Request.Context(), buildPartyImportRows(rows))
+	if err != nil {
+		responses.InternalServerError(ctx, "INTERNAL_SERVER_ERROR", "服务器内部错误")
+		return
 	}
 
 	c.publishLiveSync(scopeMasterdata, scopeInventory, scopeDashboard, scopeSettlement)
@@ -474,24 +332,50 @@ func buildImportedPartyBody(row importedSheetRow) (partyBody, error) {
 	return body, nil
 }
 
-func (c *Controllers) findProductForImport(ctx *gin.Context, body productBody) (*entities.Product, string, error) {
-	if sku := strings.TrimSpace(body.SKUCode); sku != "" {
-		item, err := c.repos.Products.GetBySKUCode(ctx, sku)
-		if err != nil {
-			return nil, "", err
+func buildProductImportRows(rows []importedSheetRow) []masterdataUC.ProductImportRow {
+	items := make([]masterdataUC.ProductImportRow, 0, len(rows))
+	for _, row := range rows {
+		item := masterdataUC.ProductImportRow{
+			RowNo: row.rowNo,
+			Empty: row.empty,
+			Name:  row.cells["name"],
+			Cells: cloneImportCells(row.cells),
 		}
-		if item != nil {
-			return item, "sku_code", nil
+		if !row.empty {
+			body, err := buildImportedProductBody(row)
+			if err != nil {
+				item.ParseError = err.Error()
+			} else {
+				item.Name = body.Name
+				item.Params = productParamsFromBody(body)
+			}
 		}
+		items = append(items, item)
 	}
-	item, err := c.repos.Products.GetByName(ctx, strings.TrimSpace(body.Name))
-	if err != nil {
-		return nil, "", err
+	return items
+}
+
+func buildPartyImportRows(rows []importedSheetRow) []masterdataUC.PartyImportRow {
+	items := make([]masterdataUC.PartyImportRow, 0, len(rows))
+	for _, row := range rows {
+		item := masterdataUC.PartyImportRow{
+			RowNo: row.rowNo,
+			Empty: row.empty,
+			Name:  row.cells["name"],
+			Cells: cloneImportCells(row.cells),
+		}
+		if !row.empty {
+			body, err := buildImportedPartyBody(row)
+			if err != nil {
+				item.ParseError = err.Error()
+			} else {
+				item.Name = body.Name
+				item.Params = partyParamsFromBody(body)
+			}
+		}
+		items = append(items, item)
 	}
-	if item != nil {
-		return item, "name", nil
-	}
-	return nil, "", nil
+	return items
 }
 
 func parseMoneyCell(raw string) (int64, error) {
@@ -535,31 +419,6 @@ func defaultIfEmpty(value, fallback string) string {
 		return fallback
 	}
 	return strings.TrimSpace(value)
-}
-
-func updateMessageBy(matchedBy string) string {
-	switch matchedBy {
-	case "sku_code":
-		return "按 SKU 更新"
-	case "name":
-		return "按名称更新"
-	default:
-		return "已更新"
-	}
-}
-
-func appendImportFailure(summary *importSummary, rowNo int, name, message string, cells map[string]string) {
-	if summary == nil {
-		return
-	}
-	summary.FailedCount++
-	summary.Items = append(summary.Items, importResultItem{
-		RowNo:   rowNo,
-		Action:  "FAILED",
-		Name:    strings.TrimSpace(name),
-		Message: strings.TrimSpace(message),
-		Cells:   cloneImportCells(cells),
-	})
 }
 
 func cloneImportCells(source map[string]string) map[string]string {

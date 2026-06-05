@@ -2,23 +2,20 @@ package controllers
 
 import (
 	"context"
+	"errors"
 	"fmt"
-	"io"
 	"mime"
 	"net/url"
-	"os"
 	"path/filepath"
 	"strings"
-	"time"
 
+	storagegateway "cloudpsi-backend/internal/infrastructure/gateways/storage"
 	"cloudpsi-backend/internal/interface/restful/dto/responses"
+	setattachmentUC "cloudpsi-backend/internal/usecase/settlementattachment"
 	"github.com/gin-gonic/gin"
-	"github.com/google/uuid"
 )
 
 const maxSettlementAttachmentSize = 10 << 20
-const defaultSettlementAttachmentStorageMaxBytes int64 = 200 << 20
-const defaultSettlementAttachmentOrphanTTL = 24 * time.Hour
 
 var allowedSettlementAttachmentExts = map[string]struct{}{
 	".jpg":  {},
@@ -54,55 +51,30 @@ func (c *Controllers) UploadSettlementAttachment(ctx *gin.Context) {
 		return
 	}
 
-	src, err := fileHeader.Open()
-	if err != nil {
-		responses.BadRequest(ctx, "FILE_OPEN_FAILED", "凭证文件无法读取")
-		return
-	}
-	defer func() { _ = src.Close() }()
-
-	targetDir := c.settlementAttachmentDir()
-	if err := c.cleanupSettlementAttachmentStorage(ctx, time.Now().UTC()); err != nil {
-		responses.InternalServerError(ctx, "ATTACHMENT_STORE_FAILED", "暂时无法整理凭证目录")
-		return
-	}
-	if err := os.MkdirAll(targetDir, 0o755); err != nil {
+	if c.settlementAttachmentSvc == nil {
 		responses.InternalServerError(ctx, "ATTACHMENT_STORE_FAILED", "暂时无法保存凭证文件")
 		return
 	}
-	if exceeds, err := c.exceedsSettlementAttachmentCapacity(targetDir, fileHeader.Size); err != nil {
-		responses.InternalServerError(ctx, "ATTACHMENT_STORE_FAILED", "暂时无法检查凭证目录容量")
-		return
-	} else if exceeds {
+	stored, err := c.settlementAttachmentSvc.Store(ctx.Request.Context(), setattachmentUC.StoreParams{
+		Header:       fileHeader,
+		OriginalName: originalName,
+		Extension:    ext,
+	})
+	if errors.Is(err, storagegateway.ErrCapacityExceeded) {
 		responses.Conflict(ctx, "ATTACHMENT_STORAGE_LIMIT_EXCEEDED", "凭证目录空间不足，请稍后清理后再试")
 		return
 	}
-
-	storedName := fmt.Sprintf("voucher-%s%s", uuid.NewString(), ext)
-	targetPath := filepath.Join(targetDir, storedName)
-	dst, err := os.Create(targetPath)
 	if err != nil {
-		responses.InternalServerError(ctx, "ATTACHMENT_STORE_FAILED", "暂时无法保存凭证文件")
-		return
-	}
-	if _, err := io.Copy(dst, src); err != nil {
-		_ = dst.Close()
-		_ = os.Remove(targetPath)
-		responses.InternalServerError(ctx, "ATTACHMENT_STORE_FAILED", "暂时无法保存凭证文件")
-		return
-	}
-	if err := dst.Close(); err != nil {
-		_ = os.Remove(targetPath)
 		responses.InternalServerError(ctx, "ATTACHMENT_STORE_FAILED", "暂时无法保存凭证文件")
 		return
 	}
 
 	basePath := strings.TrimSuffix(ctx.FullPath(), "/attachments")
-	attachmentURL := fmt.Sprintf("%s/attachments/%s?name=%s", basePath, storedName, url.QueryEscape(originalName))
+	attachmentURL := fmt.Sprintf("%s/attachments/%s?name=%s", basePath, stored.StoredName, url.QueryEscape(originalName))
 	responses.Success(ctx, gin.H{
 		"url":  attachmentURL,
 		"name": originalName,
-		"size": fileHeader.Size,
+		"size": stored.SizeBytes,
 	})
 }
 
@@ -113,152 +85,45 @@ func (c *Controllers) DownloadSettlementAttachment(ctx *gin.Context) {
 		return
 	}
 
-	targetPath := filepath.Join(c.settlementAttachmentDir(), fileName)
-	info, err := os.Stat(targetPath)
-	if err != nil || info.IsDir() {
+	if c.settlementAttachmentSvc == nil {
+		responses.InternalServerError(ctx, "INTERNAL_SERVER_ERROR", "服务器内部错误")
+		return
+	}
+	file, err := c.settlementAttachmentSvc.Get(ctx.Request.Context(), fileName)
+	if errors.Is(err, storagegateway.ErrNotFound) {
 		responses.NotFound(ctx, "NOT_FOUND", "凭证文件不存在")
+		return
+	}
+	if err != nil {
+		responses.InternalServerError(ctx, "INTERNAL_SERVER_ERROR", "服务器内部错误")
 		return
 	}
 
 	displayName := sanitizeUploadedFilename(ctx.Query("name"))
 	if displayName == "" {
-		displayName = fileName
+		displayName = file.StoredName
 	}
-	contentType := mime.TypeByExtension(strings.ToLower(filepath.Ext(fileName)))
+	contentType := mime.TypeByExtension(strings.ToLower(filepath.Ext(file.StoredName)))
 	if contentType == "" {
 		contentType = "application/octet-stream"
 	}
 	ctx.Header("Content-Type", contentType)
 	ctx.Header("Content-Disposition", buildInlineDisposition(displayName))
-	ctx.File(targetPath)
+	ctx.File(file.Path)
 }
 
 func (c *Controllers) settlementAttachmentDir() string {
-	baseDir := strings.TrimSpace(c.uploadDir)
-	if baseDir == "" {
-		baseDir = filepath.Join(os.TempDir(), "cloudpsi-uploads")
+	if c.settlementAttachmentSvc == nil {
+		return ""
 	}
-	return filepath.Join(baseDir, "settlement-vouchers")
-}
-
-func (c *Controllers) settlementAttachmentMaxBytes() int64 {
-	if c.uploadMaxBytes > 0 {
-		return c.uploadMaxBytes
-	}
-	return defaultSettlementAttachmentStorageMaxBytes
-}
-
-func (c *Controllers) settlementAttachmentOrphanTTL() time.Duration {
-	if c.uploadOrphanTTL > 0 {
-		return c.uploadOrphanTTL
-	}
-	return defaultSettlementAttachmentOrphanTTL
+	return c.settlementAttachmentSvc.Directory()
 }
 
 func (c *Controllers) SweepSettlementAttachmentStorage() error {
-	return c.cleanupSettlementAttachmentStorage(context.Background(), time.Now().UTC())
-}
-
-func (c *Controllers) cleanupSettlementAttachmentStorage(ctx context.Context, now time.Time) error {
-	targetDir := c.settlementAttachmentDir()
-	entries, err := os.ReadDir(targetDir)
-	if err != nil {
-		if os.IsNotExist(err) {
-			return nil
-		}
-		return err
+	if c.settlementAttachmentSvc == nil {
+		return errors.New("missing settlement attachment service")
 	}
-	referenced, err := c.listReferencedSettlementAttachmentFiles(ctx)
-	if err != nil {
-		return err
-	}
-	ttl := c.settlementAttachmentOrphanTTL()
-	for _, entry := range entries {
-		if entry.IsDir() {
-			continue
-		}
-		name := entry.Name()
-		if _, ok := referenced[name]; ok {
-			continue
-		}
-		info, err := entry.Info()
-		if err != nil {
-			return err
-		}
-		if now.Sub(info.ModTime()) < ttl {
-			continue
-		}
-		if err := os.Remove(filepath.Join(targetDir, name)); err != nil && !os.IsNotExist(err) {
-			return err
-		}
-	}
-	return nil
-}
-
-func (c *Controllers) exceedsSettlementAttachmentCapacity(targetDir string, incomingSize int64) (bool, error) {
-	limit := c.settlementAttachmentMaxBytes()
-	if limit <= 0 {
-		return false, nil
-	}
-	var total int64
-	entries, err := os.ReadDir(targetDir)
-	if err != nil {
-		if os.IsNotExist(err) {
-			return incomingSize > limit, nil
-		}
-		return false, err
-	}
-	for _, entry := range entries {
-		if entry.IsDir() {
-			continue
-		}
-		info, err := entry.Info()
-		if err != nil {
-			return false, err
-		}
-		total += info.Size()
-	}
-	return total+incomingSize > limit, nil
-}
-
-func (c *Controllers) listReferencedSettlementAttachmentFiles(ctx context.Context) (map[string]struct{}, error) {
-	referenced := make(map[string]struct{})
-	if c.db == nil {
-		return referenced, nil
-	}
-	items, err := c.listReferencedBackupAttachments(ctx)
-	if err != nil {
-		return nil, err
-	}
-	for _, item := range items {
-		referenced[item.StoredName] = struct{}{}
-	}
-	return referenced, nil
-}
-
-func settlementAttachmentStoredName(raw string) (string, bool) {
-	raw = strings.TrimSpace(raw)
-	if raw == "" {
-		return "", false
-	}
-	target := raw
-	if !strings.HasPrefix(target, "/") {
-		parsed, err := url.Parse(target)
-		if err != nil {
-			return "", false
-		}
-		target = parsed.Path
-	}
-	const marker = "/settlements/attachments/"
-	idx := strings.Index(target, marker)
-	if idx < 0 {
-		return "", false
-	}
-	name := filepath.Base(target[idx+len(marker):])
-	if name == "" || name == "." {
-		return "", false
-	}
-	return name, true
+	return c.settlementAttachmentSvc.Sweep(context.Background())
 }
 
 func sanitizeUploadedFilename(name string) string {

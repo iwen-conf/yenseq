@@ -6,6 +6,7 @@ import (
 	"strings"
 	"time"
 
+	authdomain "cloudpsi-backend/internal/domain/auth"
 	"cloudpsi-backend/internal/domain/entities"
 	"cloudpsi-backend/internal/domain/repositories"
 	"cloudpsi-backend/internal/usecase/shared"
@@ -34,8 +35,9 @@ var allowedStatuses = map[string]struct{}{
 }
 
 type Service struct {
-	users repositories.User
-	db    *gorm.DB
+	users  repositories.User
+	stores repositories.Store
+	db     *gorm.DB
 }
 
 func NewService(users repositories.User) Contract {
@@ -45,6 +47,54 @@ func NewService(users repositories.User) Contract {
 func (s *Service) WithDB(db *gorm.DB) *Service {
 	s.db = db
 	return s
+}
+
+func (s *Service) WithStores(stores repositories.Store) *Service {
+	s.stores = stores
+	return s
+}
+
+func (s *Service) GetCurrentUser(ctx context.Context, userID string) (*entities.User, error) {
+	if s.users == nil {
+		return nil, errors.New("nil users repo")
+	}
+	return s.users.GetByID(ctx, strings.TrimSpace(userID))
+}
+
+func (s *Service) GetCurrentUserScope(ctx context.Context, scope *authdomain.ActorScope) (*CurrentUserScope, error) {
+	if scope == nil {
+		return &CurrentUserScope{
+			Mode:       string(authdomain.ScopeModeOrg),
+			StoreIDs:   []string{},
+			OrgNodeIDs: []string{},
+			Stores:     []CurrentUserScopeStoreItem{},
+		}, nil
+	}
+	if s.stores == nil {
+		return nil, errors.New("nil stores repo")
+	}
+
+	var (
+		stores []entities.Store
+		err    error
+	)
+	switch scope.Mode {
+	case authdomain.ScopeModeGlobal:
+		stores, err = s.stores.List(ctx)
+	default:
+		stores, err = s.stores.ListByIDs(ctx, scope.StoreIDs)
+	}
+	if err != nil {
+		return nil, err
+	}
+
+	return &CurrentUserScope{
+		Mode:       string(scope.Mode),
+		BaseRole:   strings.TrimSpace(scope.BaseRole),
+		StoreIDs:   append([]string(nil), scope.StoreIDs...),
+		OrgNodeIDs: append([]string(nil), scope.OrgNodeIDs...),
+		Stores:     buildCurrentUserScopeStores(stores),
+	}, nil
 }
 
 func (s *Service) ListUsers(ctx context.Context, actorRole string, limit int, keyword string) ([]entities.User, error) {
@@ -374,4 +424,19 @@ func defaultUserNickname(email string) string {
 		return "user"
 	}
 	return prefix
+}
+
+func buildCurrentUserScopeStores(items []entities.Store) []CurrentUserScopeStoreItem {
+	stores := make([]CurrentUserScopeStoreItem, 0, len(items))
+	for _, item := range items {
+		name := strings.TrimSpace(item.Contact)
+		if name == "" {
+			name = item.ID
+		}
+		stores = append(stores, CurrentUserScopeStoreItem{
+			ID:   item.ID,
+			Name: name,
+		})
+	}
+	return stores
 }

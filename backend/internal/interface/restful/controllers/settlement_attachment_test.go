@@ -12,14 +12,31 @@ import (
 	"testing"
 	"time"
 
+	storagegateway "cloudpsi-backend/internal/infrastructure/gateways/storage"
+	localstorage "cloudpsi-backend/internal/infrastructure/gateways/storage/local"
+	backupUC "cloudpsi-backend/internal/usecase/backup"
+	setattachmentUC "cloudpsi-backend/internal/usecase/settlementattachment"
 	"github.com/gin-gonic/gin"
 	"gorm.io/gorm"
 )
 
 func newSettlementAttachmentController(db *gorm.DB, uploadDir string) *Controllers {
+	return newSettlementAttachmentControllerWithConfig(db, uploadDir, 0, 0)
+}
+
+func newSettlementAttachmentControllerWithConfig(db *gorm.DB, uploadDir string, maxBytes int64, orphanTTL time.Duration) *Controllers {
 	ctrl := newSettlementController(db)
 	ctrl.db = db
-	ctrl.uploadDir = uploadDir
+	storageSvc, err := storagegateway.NewService(localstorage.NewSettlementVoucherStorage(localstorage.SettlementVoucherConfig{
+		UploadDir:    uploadDir,
+		MaxSizeBytes: maxBytes,
+		OrphanTTL:    orphanTTL,
+	}))
+	if err != nil {
+		panic(err)
+	}
+	references := backupUC.NewService(db, nil, storageSvc)
+	ctrl.settlementAttachmentSvc = setattachmentUC.NewService(storageSvc, references)
 	return ctrl
 }
 
@@ -123,9 +140,7 @@ func TestUploadSettlementAttachmentCleansExpiredOrphansBeforeCapacityCheck(t *te
 
 	gin.SetMode(gin.TestMode)
 	db := openControllerTestDB(t)
-	ctrl := newSettlementAttachmentController(db, t.TempDir())
-	ctrl.uploadMaxBytes = 20
-	ctrl.uploadOrphanTTL = time.Hour
+	ctrl := newSettlementAttachmentControllerWithConfig(db, t.TempDir(), 20, time.Hour)
 
 	targetDir := ctrl.settlementAttachmentDir()
 	if err := os.MkdirAll(targetDir, 0o755); err != nil {
@@ -174,8 +189,7 @@ func TestSweepSettlementAttachmentStorageKeepsBusinessEvidence(t *testing.T) {
 
 	db := openControllerTestDB(t)
 	uploadDir := t.TempDir()
-	ctrl := newSettlementAttachmentController(db, uploadDir)
-	ctrl.uploadOrphanTTL = time.Hour
+	ctrl := newSettlementAttachmentControllerWithConfig(db, uploadDir, 0, time.Hour)
 	storedName, _ := seedReferencedOrderRequestEvidence(t, db, uploadDir)
 	targetPath := filepath.Join(ctrl.settlementAttachmentDir(), storedName)
 	oldTime := time.Now().Add(-2 * time.Hour)
@@ -196,9 +210,7 @@ func TestUploadSettlementAttachmentRejectsWhenStorageLimitExceeded(t *testing.T)
 
 	gin.SetMode(gin.TestMode)
 	db := openControllerTestDB(t)
-	ctrl := newSettlementAttachmentController(db, t.TempDir())
-	ctrl.uploadMaxBytes = 20
-	ctrl.uploadOrphanTTL = 24 * time.Hour
+	ctrl := newSettlementAttachmentControllerWithConfig(db, t.TempDir(), 20, 24*time.Hour)
 
 	targetDir := ctrl.settlementAttachmentDir()
 	if err := os.MkdirAll(targetDir, 0o755); err != nil {

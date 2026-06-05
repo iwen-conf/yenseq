@@ -2,6 +2,7 @@ package controllers
 
 import (
 	"context"
+	"errors"
 	"strings"
 	"time"
 
@@ -27,24 +28,43 @@ func (c *Controllers) UpdateAdminConsoleSettings(ctx *gin.Context) {
 	}
 	payload.UpdatedBy = strings.TrimSpace(ctx.GetString("user_id"))
 	payload.UpdatedAt = time.Now().UTC()
-	if err := shared.ValidateAdminConsoleSettings(payload); err != nil {
-		responses.BadRequest(ctx, err.Error(), validationMessageForAdminConsole(err))
-		return
-	}
-	if err := c.saveAdminConsoleSettings(ctx, payload); err != nil {
+	updated, err := c.updateAdminConsoleSettings(ctx.Request.Context(), payload)
+	if err != nil {
+		if isAdminConsoleValidationError(err) {
+			responses.BadRequest(ctx, err.Error(), validationMessageForAdminConsole(err))
+			return
+		}
 		responses.InternalServerError(ctx, "INTERNAL_SERVER_ERROR", "服务器内部错误")
 		return
 	}
 	c.publishLiveSync(scopeConsole, scopeDashboard)
-	responses.Success(ctx, payload)
+	responses.Success(ctx, updated)
 }
 
 func (c *Controllers) loadAdminConsoleSettings(ctx context.Context) (*shared.AdminConsoleSettings, error) {
-	return shared.LoadAdminConsoleSettings(ctx, c.db)
+	if c.adminConsoleService == nil {
+		return nil, errors.New("missing admin console service")
+	}
+	return c.adminConsoleService.Get(ctx)
 }
 
-func (c *Controllers) saveAdminConsoleSettings(ctx *gin.Context, settings shared.AdminConsoleSettings) error {
-	return shared.SaveAdminConsoleSettings(ctx, c.db, settings)
+func (c *Controllers) updateAdminConsoleSettings(ctx context.Context, settings shared.AdminConsoleSettings) (*shared.AdminConsoleSettings, error) {
+	if c.adminConsoleService == nil {
+		return nil, errors.New("missing admin console service")
+	}
+	return c.adminConsoleService.Update(ctx, settings)
+}
+
+func isAdminConsoleValidationError(err error) bool {
+	if err == nil {
+		return false
+	}
+	switch err.Error() {
+	case "INVALID_SETTLEMENT_OVERDUE_GRACE_DAYS":
+		return true
+	default:
+		return false
+	}
 }
 
 func validationMessageForAdminConsole(err error) string {

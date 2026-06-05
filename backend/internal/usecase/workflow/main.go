@@ -204,6 +204,13 @@ func (s *Service) Cancel(ctx context.Context, instanceID string, actor string, r
 	return s.tasks.UpdateStatusesByNode(ctx, inst.ID, inst.CurrentNode, "pending", "canceled", "")
 }
 
+func (s *Service) ListDefinitions(ctx context.Context, code string) ([]entities.WorkflowDefinition, error) {
+	if s.defs == nil {
+		return nil, errors.New("workflow dependencies unavailable")
+	}
+	return s.defs.List(ctx, strings.TrimSpace(code))
+}
+
 func (s *Service) GetMyTasks(ctx context.Context, userID string, actor *authdomain.ActorScope) ([]workflowdomain.TaskView, error) {
 	items, err := s.tasks.ListPendingByCandidate(ctx, strings.TrimSpace(userID))
 	if err != nil {

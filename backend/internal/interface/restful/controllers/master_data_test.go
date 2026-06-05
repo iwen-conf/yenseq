@@ -14,6 +14,11 @@ import (
 	"cloudpsi-backend/internal/domain/entities"
 	sqlite "cloudpsi-backend/internal/infrastructure/gateways/persistence/sqlite"
 	repo "cloudpsi-backend/internal/infrastructure/gateways/persistence/sqlite/repository"
+	adminconsoleUC "cloudpsi-backend/internal/usecase/adminconsole"
+	biUC "cloudpsi-backend/internal/usecase/bi"
+	dashboardUC "cloudpsi-backend/internal/usecase/dashboard"
+	inventoryUC "cloudpsi-backend/internal/usecase/inventory"
+	masterdataUC "cloudpsi-backend/internal/usecase/masterdata"
 	piUC "cloudpsi-backend/internal/usecase/purchaseinbound"
 	soUC "cloudpsi-backend/internal/usecase/salesoutbound"
 	"github.com/gin-gonic/gin"
@@ -34,16 +39,20 @@ func openControllerTestDB(t *testing.T) *gorm.DB {
 }
 
 func newDataController(db *gorm.DB) *Controllers {
+	adminConsoleService := adminconsoleUC.NewService(db)
+	warehouses := repo.NewWarehouseRepository(db)
+	stockMovements := repo.NewStockMovementRepository(db)
+	productCategories := repo.NewProductCategoryRepository(db)
+	products := repo.NewProductRepository(db)
+	suppliers := repo.NewSupplierRepository(db)
+	customers := repo.NewCustomerRepository(db)
 	return &Controllers{
-		db: db,
-		repos: Repos{
-			Warehouses:        repo.NewWarehouseRepository(db),
-			ProductCategories: repo.NewProductCategoryRepository(db),
-			Products:          repo.NewProductRepository(db),
-			Suppliers:         repo.NewSupplierRepository(db),
-			Customers:         repo.NewCustomerRepository(db),
-			StockMovements:    repo.NewStockMovementRepository(db),
-		},
+		db:                  db,
+		adminConsoleService: adminConsoleService,
+		dashboardService:    dashboardUC.NewService(db, adminConsoleService),
+		biService:           biUC.NewService(db),
+		inventoryService:    inventoryUC.NewService(db, warehouses, stockMovements),
+		masterDataService:   masterdataUC.NewService(products, productCategories, suppliers, customers),
 	}
 }
 

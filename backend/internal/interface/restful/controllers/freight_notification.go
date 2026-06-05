@@ -7,11 +7,8 @@ import (
 
 	"cloudpsi-backend/internal/interface/restful/dto/responses"
 	fnUC "cloudpsi-backend/internal/usecase/freightnotification"
-	"cloudpsi-backend/internal/usecase/shared"
 	"github.com/gin-gonic/gin"
 )
-
-const freightDocType = "FreightRecord"
 
 func (c *Controllers) CreateFreightRecord(ctx *gin.Context) {
 	type body struct {
@@ -41,12 +38,6 @@ func (c *Controllers) CreateFreightRecord(ctx *gin.Context) {
 		handleFreightError(ctx, err)
 		return
 	}
-	_ = shared.WriteAuditLog(c.db.WithContext(ctx), "freight_record.created", freightDocType, item.ID, item.No, item.CreatedBy, map[string]any{
-		"biz_type": item.BizType,
-		"biz_id":   item.BizID,
-		"status":   item.PaymentStatus,
-		"amount":   item.AmountCents,
-	})
 	c.publishLiveSync(scopeSettlement, scopeDashboard, scopeAudit)
 	responses.SuccessCreated(ctx, item)
 }
@@ -93,7 +84,7 @@ func (c *Controllers) UpdateFreightRecord(ctx *gin.Context) {
 		responses.BadRequest(ctx, "INVALID_REQUEST_BODY", "请求体格式错误")
 		return
 	}
-	item, err := c.freightService.UpdateFreightRecord(ctx, actorScopeFromGin(ctx), ctx.Param("id"), fnUC.UpdateFreightRecordParams{
+	item, err := c.freightService.UpdateFreightRecord(ctx, actorScopeFromGin(ctx), strings.TrimSpace(ctx.GetString("user_id")), ctx.Param("id"), fnUC.UpdateFreightRecordParams{
 		Carrier:       b.Carrier,
 		TrackingNo:    b.TrackingNo,
 		AmountCents:   b.AmountCents,
@@ -108,10 +99,6 @@ func (c *Controllers) UpdateFreightRecord(ctx *gin.Context) {
 		responses.NotFound(ctx, "NOT_FOUND", "运费记录不存在")
 		return
 	}
-	_ = shared.WriteAuditLog(c.db.WithContext(ctx), "freight_record.updated", freightDocType, item.ID, item.No, strings.TrimSpace(ctx.GetString("user_id")), map[string]any{
-		"status": item.PaymentStatus,
-		"amount": item.AmountCents,
-	})
 	c.publishLiveSync(scopeSettlement, scopeDashboard, scopeAudit)
 	responses.Success(ctx, item)
 }
@@ -127,17 +114,13 @@ func (c *Controllers) MarkFreightRecordPaid(ctx *gin.Context) {
 		return
 	}
 	if changed {
-		_ = shared.WriteAuditLog(c.db.WithContext(ctx), "freight_record.paid", freightDocType, item.ID, item.No, strings.TrimSpace(ctx.GetString("user_id")), map[string]any{
-			"status":  item.PaymentStatus,
-			"paid_at": item.PaidAt,
-		})
 		c.publishLiveSync(scopeSettlement, scopeDashboard, scopeAudit)
 	}
 	responses.Success(ctx, item)
 }
 
 func (c *Controllers) DeleteFreightRecord(ctx *gin.Context) {
-	item, err := c.freightService.DeleteFreightRecord(ctx, actorScopeFromGin(ctx), ctx.Param("id"))
+	item, err := c.freightService.DeleteFreightRecord(ctx, actorScopeFromGin(ctx), strings.TrimSpace(ctx.GetString("user_id")), ctx.Param("id"))
 	if err != nil {
 		handleFreightError(ctx, err)
 		return
@@ -146,9 +129,6 @@ func (c *Controllers) DeleteFreightRecord(ctx *gin.Context) {
 		responses.NotFound(ctx, "NOT_FOUND", "运费记录不存在")
 		return
 	}
-	_ = shared.WriteAuditLog(c.db.WithContext(ctx), "freight_record.deleted", freightDocType, item.ID, item.No, strings.TrimSpace(ctx.GetString("user_id")), map[string]any{
-		"deleted_at": item.DeletedAt,
-	})
 	c.publishLiveSync(scopeSettlement, scopeDashboard, scopeAudit)
 	responses.Success(ctx, gin.H{"deleted": true})
 }

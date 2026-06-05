@@ -57,19 +57,6 @@ func newFreightNotificationController(t *testing.T, db *gorm.DB, threshold time.
 			engine,
 			threshold,
 		),
-		repos: Repos{
-			Users:             repo.NewUserRepository(db),
-			OrderRequests:     repo.NewOrderRequestRepository(db),
-			StoreTransfers:    repo.NewStoreTransferRepository(db),
-			StockDamages:      repo.NewStockDamageRepository(db),
-			AssetClaims:       repo.NewAssetClaimRepository(db),
-			AssetRepairs:      repo.NewAssetRepairRepository(db),
-			AssetScraps:       repo.NewAssetScrapRepository(db),
-			FreightRecords:    repo.NewFreightRecordRepository(db),
-			NotificationState: repo.NewNotificationStateRepository(db),
-			WorkflowInsts:     repo.NewWorkflowInstanceRepository(db),
-			WorkflowTasks:     repo.NewWorkflowTaskRepository(db),
-		},
 	}
 }
 
@@ -333,6 +320,90 @@ func TestFreightRecordSoftDeleteAndScopeIsolation(t *testing.T) {
 	routerB.ServeHTTP(managerBResp, managerBReq)
 	if bytes.Contains(managerBResp.Body.Bytes(), []byte("pi_store_a")) {
 		t.Fatalf("store B should not see store A freight: %s", managerBResp.Body.String())
+	}
+}
+
+func TestFreightRecordMutationsWriteAuditInUsecase(t *testing.T) {
+	t.Parallel()
+
+	gin.SetMode(gin.TestMode)
+	db := openControllerTestDB(t)
+	ctrl := newFreightNotificationController(t, db, time.Hour, nil)
+	seedFreightBizDocs(t, db)
+
+	router := gin.New()
+	router.Use(func(c *gin.Context) {
+		c.Set("user_id", supplychaintest.UserManagerA)
+		c.Set(authdomain.CtxKeyActorScope, &authdomain.ActorScope{
+			UserID:     supplychaintest.UserManagerA,
+			BaseRole:   "store_manager",
+			Mode:       authdomain.ScopeModeOrg,
+			StoreIDs:   []string{supplychaintest.StoreAID},
+			OrgNodeIDs: []string{supplychaintest.OrgStoreAID},
+		})
+		c.Next()
+	})
+	router.POST("/freight-records", ctrl.CreateFreightRecord)
+	router.PATCH("/freight-records/:id", ctrl.UpdateFreightRecord)
+	router.POST("/freight-records/:id/mark-paid", ctrl.MarkFreightRecordPaid)
+	router.DELETE("/freight-records/:id", ctrl.DeleteFreightRecord)
+
+	createReq := httptest.NewRequest(http.MethodPost, "/freight-records", bytes.NewBufferString(`{"biz_type":"PurchaseInbound","biz_id":"pi_store_a","carrier":"SF","tracking_no":"trk-audit","amount_cents":1200}`))
+	createReq.Header.Set("Content-Type", "application/json")
+	createResp := httptest.NewRecorder()
+	router.ServeHTTP(createResp, createReq)
+	if createResp.Code != http.StatusCreated {
+		t.Fatalf("create freight expected 201, got %d body=%s", createResp.Code, createResp.Body.String())
+	}
+	var created struct {
+		Data entities.FreightRecord `json:"data"`
+	}
+	if err := json.Unmarshal(createResp.Body.Bytes(), &created); err != nil {
+		t.Fatalf("decode create freight: %v", err)
+	}
+
+	updateReq := httptest.NewRequest(http.MethodPatch, "/freight-records/"+created.Data.ID, bytes.NewBufferString(`{"carrier":"JD","tracking_no":"trk-audit-2","amount_cents":1500,"remark":"updated"}`))
+	updateReq.Header.Set("Content-Type", "application/json")
+	updateResp := httptest.NewRecorder()
+	router.ServeHTTP(updateResp, updateReq)
+	if updateResp.Code != http.StatusOK {
+		t.Fatalf("update freight expected 200, got %d body=%s", updateResp.Code, updateResp.Body.String())
+	}
+
+	paidReq := httptest.NewRequest(http.MethodPost, "/freight-records/"+created.Data.ID+"/mark-paid", nil)
+	paidResp := httptest.NewRecorder()
+	router.ServeHTTP(paidResp, paidReq)
+	if paidResp.Code != http.StatusOK {
+		t.Fatalf("mark paid expected 200, got %d body=%s", paidResp.Code, paidResp.Body.String())
+	}
+
+	deleteReq := httptest.NewRequest(http.MethodDelete, "/freight-records/"+created.Data.ID, nil)
+	deleteResp := httptest.NewRecorder()
+	router.ServeHTTP(deleteResp, deleteReq)
+	if deleteResp.Code != http.StatusOK {
+		t.Fatalf("delete freight expected 200, got %d body=%s", deleteResp.Code, deleteResp.Body.String())
+	}
+
+	var logs []entities.AuditLog
+	if err := db.Where("doc_type = ? AND doc_id = ?", "FreightRecord", created.Data.ID).Order("created_at ASC").Find(&logs).Error; err != nil {
+		t.Fatalf("load freight audit logs: %v", err)
+	}
+	if len(logs) != 4 {
+		t.Fatalf("expected 4 freight audit logs, got %+v", logs)
+	}
+	gotActions := make([]string, 0, len(logs))
+	for _, item := range logs {
+		if item.ActorID != supplychaintest.UserManagerA {
+			t.Fatalf("expected audit actor %q, got %+v", supplychaintest.UserManagerA, item)
+		}
+		gotActions = append(gotActions, item.Action)
+	}
+	wantActions := []string{"freight_record.created", "freight_record.updated", "freight_record.paid", "freight_record.deleted"}
+	if !reflect.DeepEqual(gotActions, wantActions) {
+		t.Fatalf("unexpected freight audit actions: got=%v want=%v", gotActions, wantActions)
+	}
+	if !strings.Contains(logs[1].DetailJSON, `"amount":1500`) {
+		t.Fatalf("expected update audit detail to include new amount, got %s", logs[1].DetailJSON)
 	}
 }
 

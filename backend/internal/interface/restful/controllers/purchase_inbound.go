@@ -11,8 +11,8 @@ import (
 
 func (c *Controllers) CreatePurchaseInbound(ctx *gin.Context) {
 	type line struct {
-		ProductID       string `json:"product_id"`
-		ProductCode     string `json:"product_code"`
+		ProductID      string `json:"product_id"`
+		ProductCode    string `json:"product_code"`
 		ProductName    string `json:"product_name"`
 		Qty            int64  `json:"qty"`
 		UnitPriceCents int64  `json:"unit_price_cents"`
@@ -33,8 +33,8 @@ func (c *Controllers) CreatePurchaseInbound(ctx *gin.Context) {
 	lines := make([]piUC.LineParam, 0, len(b.Lines))
 	for _, ln := range b.Lines {
 		lines = append(lines, piUC.LineParam{
-			ProductID:       ln.ProductID,
-			ProductCode:     ln.ProductCode,
+			ProductID:      ln.ProductID,
+			ProductCode:    ln.ProductCode,
 			ProductName:    ln.ProductName,
 			Qty:            ln.Qty,
 			UnitPriceCents: ln.UnitPriceCents,
@@ -43,12 +43,12 @@ func (c *Controllers) CreatePurchaseInbound(ctx *gin.Context) {
 	requestCtx := shared.WithActorRole(ctx.Request.Context(), ctx.GetString("user_role"))
 	requestCtx = shared.WithActorScope(requestCtx, actorScopeFromGin(ctx))
 	doc, err := c.piService.CreateDraft(requestCtx, piUC.CreateDraftParams{
-		CreatedBy:    ctx.GetString("user_id"),
-		SupplierName: b.SupplierName,
-		Remark:       b.Remark,
-		OccurredAt:   b.OccurredAt,
+		CreatedBy:           ctx.GetString("user_id"),
+		SupplierName:        b.SupplierName,
+		Remark:              b.Remark,
+		OccurredAt:          b.OccurredAt,
 		EvidenceAttachments: b.EvidenceAttachments,
-		Lines:        lines,
+		Lines:               lines,
 	})
 	if err != nil {
 		switch err.Error() {
@@ -86,8 +86,8 @@ func (c *Controllers) GetPurchaseInbound(ctx *gin.Context) {
 		responses.NotFound(ctx, "NOT_FOUND", "单据不存在")
 		return
 	}
-	if c.repos.FreightRecords != nil {
-		if summary, err := c.repos.FreightRecords.Summarize(ctx, actorScopeFromGin(ctx), "PurchaseInbound", doc.ID); err == nil {
+	if c.freightService != nil {
+		if summary, err := c.freightService.GetFreightSummary(ctx, actorScopeFromGin(ctx), "PurchaseInbound", doc.ID); err == nil {
 			doc.FreightSummary = summary
 		}
 	}

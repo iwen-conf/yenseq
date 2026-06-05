@@ -6,8 +6,8 @@ import (
 	"strings"
 	"time"
 
+	"cloudpsi-backend/internal/infrastructure/support/security"
 	"github.com/google/uuid"
-	jwt "github.com/iwen-conf/utils-pkg/jwt"
 	"golang.org/x/crypto/bcrypt"
 
 	"cloudpsi-backend/internal/domain/entities"
@@ -16,7 +16,7 @@ import (
 
 type Service struct {
 	users repositories.User
-	tm    *jwt.TokenManager
+	jwt   *security.JWTService
 }
 
 const (
@@ -28,7 +28,10 @@ func NewService(users repositories.User) Contract {
 	return &Service{users: users}
 }
 
-func (s *Service) WithTokenManager(tm *jwt.TokenManager) *Service { s.tm = tm; return s }
+func (s *Service) WithJWTService(jwtService *security.JWTService) *Service {
+	s.jwt = jwtService
+	return s
+}
 
 func (s *Service) Register(ctx context.Context, p RegisterParams) (*AuthResult, error) {
 	email := normalizeEmail(p.Email)
@@ -207,10 +210,10 @@ func (s *Service) nextDefaultRole(ctx context.Context) (string, error) {
 
 func (s *Service) issueAuthResult(u *entities.User) (*AuthResult, error) {
 	res := &AuthResult{User: buildCurrentUser(u)}
-	if s.tm == nil {
+	if s.jwt == nil {
 		return res, nil
 	}
-	access, accessExp, refresh, refreshExp, err := issueTokens(s.tm, u.ID)
+	access, accessExp, refresh, refreshExp, err := issueTokens(s.jwt, u.ID)
 	if err != nil {
 		return nil, err
 	}
@@ -274,13 +277,13 @@ func hashPassword(p string) (string, error) {
 	return string(b), nil
 }
 
-func issueTokens(tm *jwt.TokenManager, userID string) (access string, accessTTL time.Duration, refresh string, refreshTTL time.Duration, err error) {
-	accessTTL = 1 * time.Hour
-	refreshTTL = 30 * 24 * time.Hour
-	access, err = tm.GenerateToken(userID, &jwt.TokenOptions{TokenType: jwt.AccessToken})
+func issueTokens(jwtService *security.JWTService, userID string) (access string, accessTTL time.Duration, refresh string, refreshTTL time.Duration, err error) {
+	accessTTL = jwtService.AccessTokenTTL()
+	refreshTTL = jwtService.RefreshTokenTTL()
+	access, err = jwtService.SignAccessToken(userID)
 	if err != nil {
 		return
 	}
-	refresh, err = tm.GenerateToken(userID, &jwt.TokenOptions{TokenType: jwt.RefreshToken})
+	refresh, err = jwtService.SignRefreshToken(userID)
 	return
 }

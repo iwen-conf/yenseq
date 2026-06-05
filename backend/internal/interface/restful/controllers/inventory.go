@@ -2,60 +2,40 @@ package controllers
 
 import (
 	"errors"
-	"strconv"
 	"strings"
-	"time"
 
-	authdomain "cloudpsi-backend/internal/domain/auth"
 	"cloudpsi-backend/internal/domain/entities"
-	"cloudpsi-backend/internal/domain/repositories"
 	"cloudpsi-backend/internal/interface/restful/dto/responses"
+	inventoryUC "cloudpsi-backend/internal/usecase/inventory"
 	"github.com/gin-gonic/gin"
 )
 
-const defaultWarehouseName = "默认仓库"
-
 func (c *Controllers) GetInventory(ctx *gin.Context) {
-	wh, err := c.resolveInventoryWarehouse(ctx)
+	service, err := c.inventoryServiceOrError()
 	if err != nil {
 		responses.InternalServerError(ctx, "INTERNAL_SERVER_ERROR", "服务器内部错误")
 		return
 	}
-	if wh == nil {
-		responses.Success(ctx, gin.H{"warehouse_id": "", "items": []repositories.InventoryItem{}})
-		return
-	}
-	keyword := strings.TrimSpace(ctx.Query("keyword"))
-
-	items, err := c.repos.StockMovements.GetInventory(ctx, wh.ID, keyword)
+	summary, err := service.Summary(ctx.Request.Context(), actorScopeFromGin(ctx), ctx.Query("keyword"))
 	if err != nil {
 		responses.InternalServerError(ctx, "INTERNAL_SERVER_ERROR", "服务器内部错误")
 		return
 	}
-	responses.Success(ctx, gin.H{"warehouse_id": wh.ID, "items": items})
+	responses.Success(ctx, gin.H{"warehouse_id": summary.WarehouseID, "items": summary.Items})
 }
 
 func (c *Controllers) ListStockMovements(ctx *gin.Context) {
-	limit := 100
-	if v := strings.TrimSpace(ctx.Query("limit")); v != "" {
-		if n, err := strconv.Atoi(v); err == nil && n > 0 {
-			if n > 500 {
-				n = 500
-			}
-			limit = n
-		}
+	service, err := c.inventoryServiceOrError()
+	if err != nil {
+		responses.InternalServerError(ctx, "INTERNAL_SERVER_ERROR", "服务器内部错误")
+		return
 	}
-	productID := strings.TrimSpace(ctx.Query("product_id"))
-	actor := actorScopeFromGin(ctx)
-	var (
-		items []entities.StockMovement
-		err   error
+	items, err := service.ListMovements(
+		ctx.Request.Context(),
+		actorScopeFromGin(ctx),
+		parsePositiveInt(ctx.Query("limit"), 100, 500),
+		strings.TrimSpace(ctx.Query("product_id")),
 	)
-	if actor != nil && actor.Mode != authdomain.ScopeModeGlobal {
-		items, err = c.repos.StockMovements.ListRecentByWarehouses(ctx, limit, productID, actor.WarehouseIDs)
-	} else {
-		items, err = c.repos.StockMovements.ListRecent(ctx, limit, productID)
-	}
 	if err != nil {
 		responses.InternalServerError(ctx, "INTERNAL_SERVER_ERROR", "服务器内部错误")
 		return
@@ -64,55 +44,24 @@ func (c *Controllers) ListStockMovements(ctx *gin.Context) {
 }
 
 func (c *Controllers) resolveInventoryWarehouse(ctx *gin.Context) (*entities.Warehouse, error) {
-	actor := actorScopeFromGin(ctx)
-	if actor == nil || actor.Mode == authdomain.ScopeModeGlobal {
-		return c.ensureDefaultWarehouse(ctx)
-	}
-	for _, id := range actor.WarehouseIDs {
-		id = strings.TrimSpace(id)
-		if id == "" {
-			continue
-		}
-		if c.repos.Warehouses != nil {
-			wh, err := c.repos.Warehouses.GetByID(ctx, id)
-			if err != nil {
-				return nil, err
-			}
-			if wh != nil {
-				return wh, nil
-			}
-		}
-		return &entities.Warehouse{ID: id, Name: id}, nil
-	}
-	return nil, nil
-}
-
-func (c *Controllers) ensureDefaultWarehouse(ctx *gin.Context) (*entities.Warehouse, error) {
-	if c.repos.Warehouses == nil {
-		return nil, errors.New("warehouses repo disabled")
-	}
-	wh, err := c.repos.Warehouses.GetByName(ctx, defaultWarehouseName)
+	service, err := c.inventoryServiceOrError()
 	if err != nil {
 		return nil, err
 	}
-	if wh != nil {
-		return wh, nil
-	}
+	return service.ResolveWarehouse(ctx.Request.Context(), actorScopeFromGin(ctx))
+}
 
-	now := time.Now().UTC()
-	wh = &entities.Warehouse{
-		ID:        "wh_default",
-		Status:    "active",
-		Name:      defaultWarehouseName,
-		CreatedAt: now,
-		UpdatedAt: now,
-	}
-	if err := c.repos.Warehouses.Create(ctx, wh); err != nil {
-		// concurrent create: try re-fetch once
-		if wh2, err2 := c.repos.Warehouses.GetByName(ctx, defaultWarehouseName); err2 == nil && wh2 != nil {
-			return wh2, nil
-		}
+func (c *Controllers) ensureDefaultWarehouse(ctx *gin.Context) (*entities.Warehouse, error) {
+	service, err := c.inventoryServiceOrError()
+	if err != nil {
 		return nil, err
 	}
-	return wh, nil
+	return service.EnsureDefaultWarehouse(ctx.Request.Context())
+}
+
+func (c *Controllers) inventoryServiceOrError() (inventoryUC.Contract, error) {
+	if c.inventoryService == nil {
+		return nil, errors.New("missing inventory service")
+	}
+	return c.inventoryService, nil
 }

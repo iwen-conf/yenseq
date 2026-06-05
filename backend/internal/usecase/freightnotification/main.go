@@ -114,6 +114,12 @@ func (s *Service) CreateFreightRecord(ctx context.Context, actor *authdomain.Act
 	if err := s.freightRecords.Create(ctx, item); err != nil {
 		return nil, err
 	}
+	s.writeAudit(ctx, "freight_record.created", item.ID, item.No, item.CreatedBy, map[string]any{
+		"biz_type": item.BizType,
+		"biz_id":   item.BizID,
+		"status":   item.PaymentStatus,
+		"amount":   item.AmountCents,
+	})
 	return item, nil
 }
 
@@ -125,7 +131,7 @@ func (s *Service) GetFreightRecord(ctx context.Context, actor *authdomain.ActorS
 	return s.freightRecords.GetByID(ctx, actor, strings.TrimSpace(id))
 }
 
-func (s *Service) UpdateFreightRecord(ctx context.Context, actor *authdomain.ActorScope, id string, p UpdateFreightRecordParams) (*entities.FreightRecord, error) {
+func (s *Service) UpdateFreightRecord(ctx context.Context, actor *authdomain.ActorScope, userID, id string, p UpdateFreightRecordParams) (*entities.FreightRecord, error) {
 	if err := ensureFreightWriteRole(actor); err != nil {
 		return nil, err
 	}
@@ -147,6 +153,10 @@ func (s *Service) UpdateFreightRecord(ctx context.Context, actor *authdomain.Act
 	if err := s.freightRecords.Update(ctx, item); err != nil {
 		return nil, err
 	}
+	s.writeAudit(ctx, "freight_record.updated", item.ID, item.No, userID, map[string]any{
+		"status": item.PaymentStatus,
+		"amount": item.AmountCents,
+	})
 	return item, nil
 }
 
@@ -172,10 +182,14 @@ func (s *Service) MarkFreightRecordPaid(ctx context.Context, actor *authdomain.A
 	if err := s.freightRecords.Update(ctx, item); err != nil {
 		return nil, false, err
 	}
+	s.writeAudit(ctx, "freight_record.paid", item.ID, item.No, userID, map[string]any{
+		"status":  item.PaymentStatus,
+		"paid_at": item.PaidAt,
+	})
 	return item, true, nil
 }
 
-func (s *Service) DeleteFreightRecord(ctx context.Context, actor *authdomain.ActorScope, id string) (*entities.FreightRecord, error) {
+func (s *Service) DeleteFreightRecord(ctx context.Context, actor *authdomain.ActorScope, userID, id string) (*entities.FreightRecord, error) {
 	if err := ensureFreightWriteRole(actor); err != nil {
 		return nil, err
 	}
@@ -192,7 +206,24 @@ func (s *Service) DeleteFreightRecord(ctx context.Context, actor *authdomain.Act
 	if err := s.freightRecords.Update(ctx, item); err != nil {
 		return nil, err
 	}
+	s.writeAudit(ctx, "freight_record.deleted", item.ID, item.No, userID, map[string]any{
+		"deleted_at": item.DeletedAt,
+	})
 	return item, nil
+}
+
+func (s *Service) GetFreightSummary(ctx context.Context, actor *authdomain.ActorScope, bizType, bizID string) (*entities.FreightSummary, error) {
+	if s.freightRecords == nil {
+		return nil, errors.New("service unavailable")
+	}
+	return s.freightRecords.Summarize(ctx, actor, normalizeFreightBizType(bizType), strings.TrimSpace(bizID))
+}
+
+func (s *Service) writeAudit(ctx context.Context, action, docID, docNo, actorID string, detail any) {
+	if s.db == nil {
+		return
+	}
+	_ = shared.WriteAuditLog(s.db.WithContext(ctx), action, freightDocType, docID, docNo, strings.TrimSpace(actorID), detail)
 }
 
 func ensureFreightWriteRole(actor *authdomain.ActorScope) error {

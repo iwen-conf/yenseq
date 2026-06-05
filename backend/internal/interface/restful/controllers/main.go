@@ -2,29 +2,35 @@ package controllers
 
 import (
 	authdomain "cloudpsi-backend/internal/domain/auth"
-	"cloudpsi-backend/internal/domain/repositories"
 	workflowdomain "cloudpsi-backend/internal/domain/workflow"
+	"cloudpsi-backend/internal/infrastructure/support/security"
 	"cloudpsi-backend/internal/interface/restful/livesync"
 	ahpUC "cloudpsi-backend/internal/usecase/adhocpurchase"
+	adminconsoleUC "cloudpsi-backend/internal/usecase/adminconsole"
 	aiqueryUC "cloudpsi-backend/internal/usecase/aiquery"
 	assetUC "cloudpsi-backend/internal/usecase/asset"
 	auditUC "cloudpsi-backend/internal/usecase/auditlog"
 	authUC "cloudpsi-backend/internal/usecase/auth"
+	backupUC "cloudpsi-backend/internal/usecase/backup"
+	biUC "cloudpsi-backend/internal/usecase/bi"
 	convUC "cloudpsi-backend/internal/usecase/conversation"
+	dashboardUC "cloudpsi-backend/internal/usecase/dashboard"
 	fnUC "cloudpsi-backend/internal/usecase/freightnotification"
+	inventoryUC "cloudpsi-backend/internal/usecase/inventory"
+	masterdataUC "cloudpsi-backend/internal/usecase/masterdata"
 	orUC "cloudpsi-backend/internal/usecase/orderrequest"
 	piUC "cloudpsi-backend/internal/usecase/purchaseinbound"
 	prUC "cloudpsi-backend/internal/usecase/purchasereturn"
 	soUC "cloudpsi-backend/internal/usecase/salesoutbound"
 	srUC "cloudpsi-backend/internal/usecase/salesreturn"
 	setUC "cloudpsi-backend/internal/usecase/settlement"
+	setattachmentUC "cloudpsi-backend/internal/usecase/settlementattachment"
 	shipUC "cloudpsi-backend/internal/usecase/shipment"
 	saUC "cloudpsi-backend/internal/usecase/stockadjust"
 	scUC "cloudpsi-backend/internal/usecase/stockcount"
 	sdUC "cloudpsi-backend/internal/usecase/stockdamage"
 	stUC "cloudpsi-backend/internal/usecase/storetransfer"
 	useradminUC "cloudpsi-backend/internal/usecase/useradmin"
-	jwt "github.com/iwen-conf/utils-pkg/jwt"
 	"gorm.io/gorm"
 	"time"
 )
@@ -50,47 +56,19 @@ type Controllers struct {
 	auditService            auditUC.Contract
 	settlementService       setUC.Contract
 	userAdminService        useradminUC.Contract
-	tokenManager            *jwt.TokenManager
+	tokenManager            *security.JWTService
 	oidcManager             *authUC.Manager
 	db                      *gorm.DB
-	uploadDir               string
-	backupDir               string
-	uploadMaxBytes          int64
-	uploadOrphanTTL         time.Duration
 	freightOverdueThreshold time.Duration
 	liveSyncHub             livesync.Bus
+	adminConsoleService     adminconsoleUC.Contract
+	dashboardService        dashboardUC.Contract
+	biService               biUC.Contract
+	inventoryService        inventoryUC.Contract
+	masterDataService       masterdataUC.Contract
+	backupService           backupUC.Contract
+	settlementAttachmentSvc setattachmentUC.Contract
 	scopeResolver           authdomain.ScopeResolver
-	repos                   Repos
-}
-
-type Repos struct {
-	Users             repositories.User
-	OrgNodes          repositories.OrgNode
-	Stores            repositories.Store
-	UserMemberships   repositories.UserStoreMembership
-	Warehouses        repositories.Warehouse
-	ProductCategories repositories.ProductCategory
-	Products          repositories.Product
-	Suppliers         repositories.Supplier
-	Customers         repositories.Customer
-	AssetCategories   repositories.AssetCategory
-	Assets            repositories.Asset
-	AssetEvents       repositories.AssetEvent
-	AssetClaims       repositories.AssetClaim
-	AssetRepairs      repositories.AssetRepair
-	AssetScraps       repositories.AssetScrap
-	PurchaseInbounds  repositories.PurchaseInbound
-	StockMovements    repositories.StockMovement
-	OrderRequests     repositories.OrderRequest
-	StoreTransfers    repositories.StoreTransfer
-	StockDamages      repositories.StockDamage
-	AdHocPurchases    repositories.AdHocPurchase
-	Shipments         repositories.Shipment
-	FreightRecords    repositories.FreightRecord
-	NotificationState repositories.NotificationState
-	WorkflowDefs      repositories.WorkflowDefinition
-	WorkflowInsts     repositories.WorkflowInstance
-	WorkflowTasks     repositories.WorkflowTask
 }
 
 func NewControllers(
@@ -114,17 +92,19 @@ func NewControllers(
 	auditSvc auditUC.Contract,
 	settlementSvc setUC.Contract,
 	userAdminSvc useradminUC.Contract,
-	tm *jwt.TokenManager,
+	tm *security.JWTService,
 	oidcManager *authUC.Manager,
 	db *gorm.DB,
-	uploadDir string,
-	backupDir string,
-	uploadMaxBytes int64,
-	uploadOrphanTTL time.Duration,
 	freightOverdueThreshold time.Duration,
 	liveSyncHub livesync.Bus,
+	adminConsoleSvc adminconsoleUC.Contract,
+	dashboardSvc dashboardUC.Contract,
+	biSvc biUC.Contract,
+	inventorySvc inventoryUC.Contract,
+	masterDataSvc masterdataUC.Contract,
+	backupSvc backupUC.Contract,
+	settlementAttachmentSvc setattachmentUC.Contract,
 	scopeResolver authdomain.ScopeResolver,
-	repos Repos,
 ) *Controllers {
 	return &Controllers{
 		authService:             authSvc,
@@ -150,13 +130,15 @@ func NewControllers(
 		tokenManager:            tm,
 		oidcManager:             oidcManager,
 		db:                      db,
-		uploadDir:               uploadDir,
-		backupDir:               backupDir,
-		uploadMaxBytes:          uploadMaxBytes,
-		uploadOrphanTTL:         uploadOrphanTTL,
 		freightOverdueThreshold: freightOverdueThreshold,
 		liveSyncHub:             liveSyncHub,
+		adminConsoleService:     adminConsoleSvc,
+		dashboardService:        dashboardSvc,
+		biService:               biSvc,
+		inventoryService:        inventorySvc,
+		masterDataService:       masterDataSvc,
+		backupService:           backupSvc,
+		settlementAttachmentSvc: settlementAttachmentSvc,
 		scopeResolver:           scopeResolver,
-		repos:                   repos,
 	}
 }
