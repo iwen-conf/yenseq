@@ -5,8 +5,12 @@ import (
 	"errors"
 	"net/http"
 	"testing"
+	"time"
 
 	"cloudpsi-backend/configs"
+	authdomain "cloudpsi-backend/internal/domain/auth"
+	"cloudpsi-backend/internal/domain/repositories"
+	cacheinfra "cloudpsi-backend/internal/infrastructure/support/cache"
 	"cloudpsi-backend/internal/infrastructure/support/logger"
 	"cloudpsi-backend/internal/infrastructure/support/security"
 	"cloudpsi-backend/internal/interface/restful/livesync"
@@ -41,13 +45,22 @@ func testApplicationDeps(cfg *configs.Config) applicationDeps {
 		provideUsecases: func(*configs.Config, *gorm.DB, Repos, *security.JWTService) usecaseSet {
 			return usecaseSet{}
 		},
+		provideAuthorization: func(repositories.Querier) (authdomain.Contract, error) {
+			return nil, nil
+		},
+		seedAuthorizationPolicies: func(context.Context, authdomain.Contract) error {
+			return nil
+		},
+		provideCache: func(configs.CacheConfig) (cacheinfra.Contract, func() error, error) {
+			return nil, nil, nil
+		},
 		provideLiveSyncBus: func() livesync.Bus {
 			return livesync.NewHub()
 		},
 		seedSupplyChainData: func(*gorm.DB) error {
 			return nil
 		},
-		provideHTTPServer: func(server *http.Server, _ *configs.Config, _ usecaseSet, _ *security.JWTService, _ *authUC.Manager, _ *gorm.DB, _ Repos, _ livesync.Bus) *http.Server {
+		provideHTTPServer: func(server *http.Server, _ *configs.Config, _ usecaseSet, _ *security.JWTService, _ *authUC.Manager, _ *gorm.DB, _ Repos, _ livesync.Bus, _ authdomain.Contract) *http.Server {
 			server.Handler = http.NewServeMux()
 			return server
 		},
@@ -116,6 +129,26 @@ func TestNewApplicationWithDepsFailureBranches(t *testing.T) {
 				deps.provideOIDCManager = func(context.Context, *configs.Config) (*authUC.Manager, error) { return nil, err }
 			},
 		},
+		{
+			name: "authorization",
+			patch: func(deps *applicationDeps, err error) {
+				deps.provideAuthorization = func(repositories.Querier) (authdomain.Contract, error) { return nil, err }
+			},
+		},
+		{
+			name: "authorization-seed",
+			patch: func(deps *applicationDeps, err error) {
+				deps.seedAuthorizationPolicies = func(context.Context, authdomain.Contract) error { return err }
+			},
+		},
+		{
+			name: "cache",
+			patch: func(deps *applicationDeps, err error) {
+				deps.provideCache = func(configs.CacheConfig) (cacheinfra.Contract, func() error, error) {
+					return nil, nil, err
+				}
+			},
+		},
 	}
 
 	for _, tc := range cases {
@@ -141,9 +174,55 @@ func TestDefaultApplicationDepsAreWired(t *testing.T) {
 		deps.provideOIDCManager == nil ||
 		deps.provideRepositories == nil ||
 		deps.provideUsecases == nil ||
+		deps.provideAuthorization == nil ||
+		deps.seedAuthorizationPolicies == nil ||
+		deps.provideCache == nil ||
 		deps.provideLiveSyncBus == nil ||
 		deps.seedSupplyChainData == nil ||
 		deps.provideHTTPServer == nil {
 		t.Fatal("expected all default application deps to be initialized")
+	}
+}
+
+func TestApplicationStopClosesCache(t *testing.T) {
+	closed := false
+	app := &Application{
+		Server: &http.Server{},
+		closeCache: func() error {
+			closed = true
+			return nil
+		},
+	}
+
+	if err := app.Stop(); err != nil {
+		t.Fatalf("stop app: %v", err)
+	}
+	if !closed {
+		t.Fatal("expected cache closer to be called")
+	}
+}
+
+func TestNewCacheServiceUsesMemoryWhenHostEmpty(t *testing.T) {
+	t.Parallel()
+
+	cacheSvc, closeCache, err := newCacheService(configs.CacheConfig{
+		Namespace:         "cloudpsi-test",
+		DefaultTTLSeconds: 1,
+	})
+	if err != nil {
+		t.Fatalf("new cache service: %v", err)
+	}
+	t.Cleanup(func() { _ = closeCache() })
+
+	ctx := context.Background()
+	if err := cacheSvc.Set(ctx, "key", []byte("value"), time.Second); err != nil {
+		t.Fatalf("set cache: %v", err)
+	}
+	got, err := cacheSvc.Get(ctx, "key")
+	if err != nil {
+		t.Fatalf("get cache: %v", err)
+	}
+	if string(got) != "value" {
+		t.Fatalf("unexpected cache value %q", string(got))
 	}
 }

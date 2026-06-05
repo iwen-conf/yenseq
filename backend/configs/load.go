@@ -38,6 +38,13 @@ const (
 	envDBMaxConnLifetime       = "DB_MAX_CONN_LIFETIME"
 	envDBMaxConnIdleTime       = "DB_MAX_CONN_IDLE_TIME"
 	envDBHealthCheckPeriod     = "DB_HEALTH_CHECK_PERIOD"
+	envCacheNamespace          = "CACHE_NAMESPACE"
+	envCacheDefaultTTLSeconds  = "CACHE_DEFAULT_TTL_SECONDS"
+	envCacheHost               = "CACHE_HOST"
+	envCachePort               = "CACHE_PORT"
+	envCachePassword           = "CACHE_PASSWORD"
+	envCacheDB                 = "CACHE_DB"
+	envCacheSessionTTLSeconds  = "CACHE_SESSION_TTL_SECONDS"
 )
 
 type envLookup func(string) (string, bool)
@@ -107,6 +114,13 @@ func loadWith(fs *flag.FlagSet, args []string, lookup envLookup, configPath stri
 	cfg.Database.MaxConnIdleTime = chooseDuration(false, 0, parseDurationWithDefault(firstEnv(lookup, envDBMaxConnIdleTime), 0), fileV.GetDuration("database.max_conn_idle_time"))
 	cfg.Database.HealthCheckPeriod = chooseDuration(false, 0, parseDurationWithDefault(firstEnv(lookup, envDBHealthCheckPeriod), 0), fileV.GetDuration("database.health_check_period"))
 	cfg.JWT.Secret = chooseString(visited["jwt-secret"], *jwtFlag, firstEnv(lookup, envJWTSecret), fileV.GetString("jwt.secret"))
+	cfg.Cache.Namespace = chooseString(false, "", firstEnv(lookup, envCacheNamespace), fileV.GetString("cache.namespace"))
+	cfg.Cache.DefaultTTLSeconds = chooseInt(false, 0, parseIntWithDefault(firstEnv(lookup, envCacheDefaultTTLSeconds), 0), fileV.GetInt("cache.default_ttl_seconds"))
+	cfg.Cache.Host = chooseString(false, "", firstEnv(lookup, envCacheHost), fileV.GetString("cache.host"))
+	cfg.Cache.Port = chooseInt(false, 0, parseIntWithDefault(firstEnv(lookup, envCachePort), 0), fileV.GetInt("cache.port"))
+	cfg.Cache.Password = chooseString(false, "", firstEnv(lookup, envCachePassword), fileV.GetString("cache.password"))
+	cfg.Cache.DB = chooseInt(false, 0, parseIntWithDefault(firstEnv(lookup, envCacheDB), 0), fileV.GetInt("cache.db"))
+	cfg.Cache.SessionTTLSeconds = chooseInt(false, 0, parseIntWithDefault(firstEnv(lookup, envCacheSessionTTLSeconds), 0), fileV.GetInt("cache.session_ttl_seconds"))
 
 	cfg.Upload.Dir = chooseString(visited["upload-dir"], *uploadDirFlag, firstEnv(lookup, envUploadDir), "")
 	cfg.Upload.MaxSizeBytes = chooseInt64(

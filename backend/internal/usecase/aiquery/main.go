@@ -9,9 +9,8 @@ import (
 
 	domainai "cloudpsi-backend/internal/domain/aiquery"
 	authdomain "cloudpsi-backend/internal/domain/auth"
-	"cloudpsi-backend/internal/domain/entities"
+	"cloudpsi-backend/internal/domain/repositories"
 	"github.com/google/uuid"
-	"gorm.io/gorm"
 )
 
 const (
@@ -27,7 +26,7 @@ const (
 var ()
 
 type Service struct {
-	db         *gorm.DB
+	q          repositories.Querier
 	llm        domainai.LLMClient
 	guard      domainai.SQLGuard
 	rowLimit   int
@@ -35,9 +34,9 @@ type Service struct {
 	schemaHint string
 }
 
-func NewService(db *gorm.DB, llm domainai.LLMClient, guard domainai.SQLGuard) Contract {
+func NewService(q repositories.Querier, llm domainai.LLMClient, guard domainai.SQLGuard) Contract {
 	return &Service{
-		db:         db,
+		q:          q,
 		llm:        llm,
 		guard:      guard,
 		rowLimit:   defaultRowLimit,
@@ -98,8 +97,8 @@ func (s *Service) Run(ctx context.Context, actor *authdomain.ActorScope, userID,
 }
 
 func (s *Service) executeReadOnly(ctx context.Context, safeSQL string) (*Result, error) {
-	if s.db == nil {
-		return nil, errors.New("nil db")
+	if s.q == nil {
+		return nil, errors.New("nil querier")
 	}
 	query := strings.TrimSpace(safeSQL)
 	if query == "" {
@@ -108,11 +107,11 @@ func (s *Service) executeReadOnly(ctx context.Context, safeSQL string) (*Result,
 	query = strings.TrimSuffix(query, ";")
 	limitedSQL := fmt.Sprintf("SELECT * FROM (%s) AS aiq LIMIT %d", query, positiveLimit(s.rowLimit, defaultRowLimit))
 
-	rows, err := s.db.WithContext(ctx).Raw(limitedSQL).Rows()
+	rows, err := s.q.Query(ctx, limitedSQL)
 	if err != nil {
 		return nil, err
 	}
-	defer func() { _ = rows.Close() }()
+	defer rows.Close()
 
 	columns, err := rows.Columns()
 	if err != nil {
@@ -156,22 +155,26 @@ func normalizeSQLValue(value interface{}) interface{} {
 }
 
 func (s *Service) writeLog(ctx context.Context, userID, question, generatedSQL, executedSQL, status, rejectReason string, rowCount int64, duration time.Duration) {
-	if s.db == nil {
+	if s.q == nil {
 		return
 	}
-	log := &entities.AIQueryLog{
-		ID:           uuid.NewString(),
-		UserID:       userID,
-		Question:     question,
-		GeneratedSQL: generatedSQL,
-		ExecutedSQL:  executedSQL,
-		Status:       status,
-		RejectReason: strings.TrimSpace(rejectReason),
-		RowCount:     rowCount,
-		DurationMs:   duration.Milliseconds(),
-		CreatedAt:    time.Now().UTC(),
-	}
-	_ = s.db.WithContext(ctx).Create(log).Error
+	_ = s.q.Exec(ctx, `
+		INSERT INTO ai_query_logs (
+			id, user_id, question, generated_sql, executed_sql, status, reject_reason, row_count, duration_ms, created_at
+		)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+	`,
+		uuid.NewString(),
+		userID,
+		question,
+		generatedSQL,
+		executedSQL,
+		status,
+		strings.TrimSpace(rejectReason),
+		rowCount,
+		duration.Milliseconds(),
+		time.Now().UTC(),
+	)
 }
 
 func mapGuardError(err error) error {

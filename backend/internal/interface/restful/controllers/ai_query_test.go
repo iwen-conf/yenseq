@@ -13,8 +13,8 @@ import (
 	domainai "cloudpsi-backend/internal/domain/aiquery"
 	authdomain "cloudpsi-backend/internal/domain/auth"
 	"cloudpsi-backend/internal/domain/entities"
-	"cloudpsi-backend/internal/interface/restful/dto/responses"
 	sqliteinfra "cloudpsi-backend/internal/infrastructure/gateways/persistence/sqlite"
+	"cloudpsi-backend/internal/interface/restful/dto/responses"
 	aiqueryUC "cloudpsi-backend/internal/usecase/aiquery"
 	"github.com/gin-gonic/gin"
 	"gorm.io/gorm"
@@ -86,7 +86,7 @@ func seedAIQueryFacts(t *testing.T, db *gorm.DB) {
 func newAIQueryController(db *gorm.DB, llm domainai.LLMClient) *Controllers {
 	return &Controllers{
 		db:             db,
-		aiQueryService: aiqueryUC.NewService(db, llm, domainai.NewVitessSQLGuard(nil)),
+		aiQueryService: aiqueryUC.NewService(sqliteinfra.NewGormQuerier(db), llm, domainai.NewVitessSQLGuard(nil)),
 	}
 }
 
@@ -293,7 +293,7 @@ func TestRunAIQueryFailsClosedWhenLLMNotConfigured(t *testing.T) {
 	seedAIQueryFacts(t, db)
 	ctrl := &Controllers{
 		db:             db,
-		aiQueryService: aiqueryUC.NewService(db, nil, domainai.NewVitessSQLGuard(nil)),
+		aiQueryService: aiqueryUC.NewService(sqliteinfra.NewGormQuerier(db), nil, domainai.NewVitessSQLGuard(nil)),
 	}
 
 	router := gin.New()

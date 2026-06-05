@@ -21,16 +21,16 @@ type Overview struct {
 }
 
 type Metrics struct {
-	PendingReviewCount         int64 `json:"pending_review_count" gorm:"column:pending_review_count"`
-	CompletedDocumentCount     int64 `json:"completed_document_count" gorm:"column:completed_document_count"`
-	InventorySKUCount          int64 `json:"inventory_sku_count" gorm:"column:inventory_sku_count"`
-	InventoryQtyTotal          int64 `json:"inventory_qty_total" gorm:"column:inventory_qty_total"`
-	PurchaseAmount30dCents     int64 `json:"purchase_amount_30d_cents" gorm:"column:purchase_amount_30d_cents"`
-	SalesAmount30dCents        int64 `json:"sales_amount_30d_cents" gorm:"column:sales_amount_30d_cents"`
-	GrossProfit30dCents        int64 `json:"gross_profit_30d_cents" gorm:"column:gross_profit_30d_cents"`
-	ReceivableOutstandingCents int64 `json:"receivable_outstanding_cents" gorm:"column:receivable_outstanding_cents"`
-	PayableOutstandingCents    int64 `json:"payable_outstanding_cents" gorm:"column:payable_outstanding_cents"`
-	LowStockCount              int64 `json:"low_stock_count" gorm:"column:low_stock_count"`
+	PendingReviewCount         int64 `json:"pending_review_count"`
+	CompletedDocumentCount     int64 `json:"completed_document_count"`
+	InventorySKUCount          int64 `json:"inventory_sku_count"`
+	InventoryQtyTotal          int64 `json:"inventory_qty_total"`
+	PurchaseAmount30dCents     int64 `json:"purchase_amount_30d_cents"`
+	SalesAmount30dCents        int64 `json:"sales_amount_30d_cents"`
+	GrossProfit30dCents        int64 `json:"gross_profit_30d_cents"`
+	ReceivableOutstandingCents int64 `json:"receivable_outstanding_cents"`
+	PayableOutstandingCents    int64 `json:"payable_outstanding_cents"`
+	LowStockCount              int64 `json:"low_stock_count"`
 }
 
 type HotProduct struct {

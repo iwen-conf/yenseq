@@ -6,17 +6,17 @@ import (
 	"fmt"
 	"time"
 
+	"cloudpsi-backend/internal/domain/repositories"
 	adminconsoleUC "cloudpsi-backend/internal/usecase/adminconsole"
-	"gorm.io/gorm"
 )
 
 type Service struct {
-	db           *gorm.DB
+	q            repositories.Querier
 	adminConsole adminconsoleUC.Contract
 }
 
-func NewService(db *gorm.DB, adminConsole adminconsoleUC.Contract) Contract {
-	return &Service{db: db, adminConsole: adminConsole}
+func NewService(q repositories.Querier, adminConsole adminconsoleUC.Contract) Contract {
+	return &Service{q: q, adminConsole: adminConsole}
 }
 
 func (s *Service) Overview(ctx context.Context) (*Overview, error) {
@@ -40,7 +40,7 @@ func (s *Service) Overview(ctx context.Context) (*Overview, error) {
 }
 
 func (s *Service) Trends(ctx context.Context, days int) ([]TrendPoint, error) {
-	if s == nil || s.db == nil {
+	if s == nil || s.q == nil {
 		return nil, errors.New("missing dashboard database")
 	}
 	start := time.Now().UTC().AddDate(0, 0, -(days - 1))
@@ -51,15 +51,8 @@ func (s *Service) Trends(ctx context.Context, days int) ([]TrendPoint, error) {
 		points[key] = &TrendPoint{Date: key}
 	}
 
-	type row struct {
-		Date     string
-		Amount   int64
-		DocCount int64
-		Profit   int64
-	}
-	var purchaseRows []row
-	if err := s.db.WithContext(ctx).Raw(`
-		SELECT date(pi.occurred_at) AS date,
+	purchaseRows, err := s.queryTrendRows(ctx, fmt.Sprintf(`
+		SELECT %s AS date,
 		       COALESCE(SUM(
 		       	CASE
 		       		WHEN pi.amount_total_cents > 0 THEN pi.amount_total_cents
@@ -70,12 +63,14 @@ func (s *Service) Trends(ctx context.Context, days int) ([]TrendPoint, error) {
 		       		)
 		       	END
 		       ), 0) AS amount,
-		       COUNT(*) AS doc_count
+		       COUNT(*) AS doc_count,
+		       0 AS profit
 		FROM purchase_inbounds pi
-		WHERE pi.status = ? AND pi.occurred_at >= ?
-		GROUP BY date(pi.occurred_at)
-		ORDER BY date(pi.occurred_at)
-	`, "COMPLETED", start).Scan(&purchaseRows).Error; err != nil {
+		WHERE pi.status = $1 AND pi.occurred_at >= $2
+		GROUP BY 1
+		ORDER BY 1
+	`, s.dateExpression("pi.occurred_at")), "COMPLETED", start)
+	if err != nil {
 		return nil, err
 	}
 	for _, item := range purchaseRows {
@@ -84,16 +79,17 @@ func (s *Service) Trends(ctx context.Context, days int) ([]TrendPoint, error) {
 			point.PurchaseDocCount = item.DocCount
 		}
 	}
-	var purchaseReturnRows []row
-	if err := s.db.WithContext(ctx).Raw(`
-		SELECT date(pr.occurred_at) AS date,
+	purchaseReturnRows, err := s.queryTrendRows(ctx, fmt.Sprintf(`
+		SELECT %s AS date,
 		       COALESCE(SUM(pr.amount_total_cents), 0) AS amount,
-		       COUNT(*) AS doc_count
+		       COUNT(*) AS doc_count,
+		       0 AS profit
 		FROM purchase_returns pr
-		WHERE pr.status = ? AND pr.occurred_at >= ?
-		GROUP BY date(pr.occurred_at)
-		ORDER BY date(pr.occurred_at)
-	`, "COMPLETED", start).Scan(&purchaseReturnRows).Error; err != nil {
+		WHERE pr.status = $1 AND pr.occurred_at >= $2
+		GROUP BY 1
+		ORDER BY 1
+	`, s.dateExpression("pr.occurred_at")), "COMPLETED", start)
+	if err != nil {
 		return nil, err
 	}
 	for _, item := range purchaseReturnRows {
@@ -102,9 +98,8 @@ func (s *Service) Trends(ctx context.Context, days int) ([]TrendPoint, error) {
 		}
 	}
 
-	var salesRows []row
-	if err := s.db.WithContext(ctx).Raw(`
-		SELECT date(so.occurred_at) AS date,
+	salesRows, err := s.queryTrendRows(ctx, fmt.Sprintf(`
+		SELECT %s AS date,
 		       COALESCE(SUM(
 		       	CASE
 		       		WHEN so.amount_total_cents > 0 THEN so.amount_total_cents
@@ -119,10 +114,11 @@ func (s *Service) Trends(ctx context.Context, days int) ([]TrendPoint, error) {
 		       COALESCE(SUM(COALESCE(sol.line_gross_profit_cents, sol.line_subtotal_cents - sol.line_cost_cents)), 0) AS profit
 		FROM sales_outbounds so
 		JOIN sales_outbound_lines sol ON sol.sales_outbound_id = so.id
-		WHERE so.status = ? AND so.occurred_at >= ?
-		GROUP BY date(so.occurred_at)
-		ORDER BY date(so.occurred_at)
-	`, "COMPLETED", start).Scan(&salesRows).Error; err != nil {
+		WHERE so.status = $1 AND so.occurred_at >= $2
+		GROUP BY 1
+		ORDER BY 1
+	`, s.dateExpression("so.occurred_at")), "COMPLETED", start)
+	if err != nil {
 		return nil, err
 	}
 	for _, item := range salesRows {
@@ -132,18 +128,18 @@ func (s *Service) Trends(ctx context.Context, days int) ([]TrendPoint, error) {
 			point.GrossProfitCents = item.Profit
 		}
 	}
-	var salesReturnRows []row
-	if err := s.db.WithContext(ctx).Raw(`
-		SELECT date(sr.occurred_at) AS date,
+	salesReturnRows, err := s.queryTrendRows(ctx, fmt.Sprintf(`
+		SELECT %s AS date,
 		       COALESCE(SUM(sr.amount_total_cents), 0) AS amount,
 		       COUNT(*) AS doc_count,
 		       COALESCE(SUM(COALESCE(srl.line_subtotal_cents - srl.line_cost_cents, 0)), 0) AS profit
 		FROM sales_returns sr
 		JOIN sales_return_lines srl ON srl.sales_return_id = sr.id
-		WHERE sr.status = ? AND sr.occurred_at >= ?
-		GROUP BY date(sr.occurred_at)
-		ORDER BY date(sr.occurred_at)
-	`, "COMPLETED", start).Scan(&salesReturnRows).Error; err != nil {
+		WHERE sr.status = $1 AND sr.occurred_at >= $2
+		GROUP BY 1
+		ORDER BY 1
+	`, s.dateExpression("sr.occurred_at")), "COMPLETED", start)
+	if err != nil {
 		return nil, err
 	}
 	for _, item := range salesReturnRows {
@@ -164,12 +160,12 @@ func (s *Service) Trends(ctx context.Context, days int) ([]TrendPoint, error) {
 }
 
 func (s *Service) Metrics(ctx context.Context) (*Metrics, error) {
-	if s == nil || s.db == nil {
+	if s == nil || s.q == nil {
 		return nil, errors.New("missing dashboard database")
 	}
 	var metrics Metrics
 	windowStart := time.Now().UTC().AddDate(0, 0, -30)
-	if err := s.db.WithContext(ctx).Raw(`
+	err := s.q.QueryRow(ctx, `
 		SELECT
 			(
 				SELECT COALESCE(COUNT(*), 0) FROM (
@@ -184,7 +180,7 @@ func (s *Service) Metrics(ctx context.Context) (*Metrics, error) {
 					SELECT id FROM stock_counts WHERE status = 'PENDING_REVIEW'
 					UNION ALL
 					SELECT id FROM stock_adjusts WHERE status = 'PENDING_REVIEW'
-				)
+				) AS pending_review_docs
 			) AS pending_review_count,
 			(
 				SELECT COALESCE(COUNT(*), 0) FROM (
@@ -199,7 +195,7 @@ func (s *Service) Metrics(ctx context.Context) (*Metrics, error) {
 					SELECT id FROM stock_counts WHERE status = 'COMPLETED'
 					UNION ALL
 					SELECT id FROM stock_adjusts WHERE status = 'COMPLETED'
-				)
+				) AS completed_docs
 			) AS completed_document_count,
 			(
 				SELECT COALESCE(COUNT(*), 0) FROM (
@@ -207,7 +203,7 @@ func (s *Service) Metrics(ctx context.Context) (*Metrics, error) {
 					FROM stock_movements
 					GROUP BY product_id
 					HAVING COALESCE(SUM(qty_delta), 0) <> 0
-				)
+				) AS stocked_products
 			) AS inventory_sku_count,
 			(
 				SELECT COALESCE(SUM(on_hand_qty), 0) FROM (
@@ -215,7 +211,7 @@ func (s *Service) Metrics(ctx context.Context) (*Metrics, error) {
 					FROM stock_movements
 					GROUP BY product_id
 					HAVING COALESCE(SUM(qty_delta), 0) <> 0
-				)
+				) AS inventory_totals
 			) AS inventory_qty_total,
 			(
 				SELECT COALESCE(SUM(
@@ -229,11 +225,11 @@ func (s *Service) Metrics(ctx context.Context) (*Metrics, error) {
 					END
 				), 0)
 				FROM purchase_inbounds pi
-				WHERE pi.status = 'COMPLETED' AND pi.occurred_at >= ?
+				WHERE pi.status = 'COMPLETED' AND pi.occurred_at >= $1
 			) - (
 				SELECT COALESCE(SUM(pr.amount_total_cents), 0)
 				FROM purchase_returns pr
-				WHERE pr.status = 'COMPLETED' AND pr.occurred_at >= ?
+				WHERE pr.status = 'COMPLETED' AND pr.occurred_at >= $2
 			) AS purchase_amount_30d_cents,
 			(
 				SELECT COALESCE(SUM(
@@ -247,22 +243,22 @@ func (s *Service) Metrics(ctx context.Context) (*Metrics, error) {
 					END
 				), 0)
 				FROM sales_outbounds so
-				WHERE so.status = 'COMPLETED' AND so.occurred_at >= ?
+				WHERE so.status = 'COMPLETED' AND so.occurred_at >= $3
 			) - (
 				SELECT COALESCE(SUM(sr.amount_total_cents), 0)
 				FROM sales_returns sr
-				WHERE sr.status = 'COMPLETED' AND sr.occurred_at >= ?
+				WHERE sr.status = 'COMPLETED' AND sr.occurred_at >= $4
 			) AS sales_amount_30d_cents,
 			(
 				SELECT COALESCE(SUM(COALESCE(sol.line_gross_profit_cents, sol.line_subtotal_cents - sol.line_cost_cents)), 0)
 				FROM sales_outbounds so
 				JOIN sales_outbound_lines sol ON sol.sales_outbound_id = so.id
-				WHERE so.status = 'COMPLETED' AND so.occurred_at >= ?
+				WHERE so.status = 'COMPLETED' AND so.occurred_at >= $5
 			) - (
 				SELECT COALESCE(SUM(COALESCE(srl.line_subtotal_cents - srl.line_cost_cents, 0)), 0)
 				FROM sales_returns sr
 				JOIN sales_return_lines srl ON srl.sales_return_id = sr.id
-				WHERE sr.status = 'COMPLETED' AND sr.occurred_at >= ?
+				WHERE sr.status = 'COMPLETED' AND sr.occurred_at >= $6
 			) AS gross_profit_30d_cents,
 			(
 				SELECT COALESCE(SUM(amount_outstanding_cents), 0)
@@ -285,18 +281,29 @@ func (s *Service) Metrics(ctx context.Context) (*Metrics, error) {
 				WHERE p.low_stock_threshold > 0
 				  AND COALESCE(inventory.on_hand_qty, 0) <= p.low_stock_threshold
 			) AS low_stock_count
-	`, windowStart, windowStart, windowStart, windowStart, windowStart, windowStart).Scan(&metrics).Error; err != nil {
+	`, windowStart, windowStart, windowStart, windowStart, windowStart, windowStart).Scan(
+		&metrics.PendingReviewCount,
+		&metrics.CompletedDocumentCount,
+		&metrics.InventorySKUCount,
+		&metrics.InventoryQtyTotal,
+		&metrics.PurchaseAmount30dCents,
+		&metrics.SalesAmount30dCents,
+		&metrics.GrossProfit30dCents,
+		&metrics.ReceivableOutstandingCents,
+		&metrics.PayableOutstandingCents,
+		&metrics.LowStockCount,
+	)
+	if err != nil {
 		return nil, err
 	}
 	return &metrics, nil
 }
 
 func (s *Service) HotProducts(ctx context.Context) ([]HotProduct, error) {
-	if s == nil || s.db == nil {
+	if s == nil || s.q == nil {
 		return nil, errors.New("missing dashboard database")
 	}
-	var items []HotProduct
-	err := s.db.WithContext(ctx).Raw(`
+	rows, err := s.q.Query(ctx, `
 		SELECT
 			sol.product_id,
 			sol.product_name,
@@ -324,16 +331,31 @@ func (s *Service) HotProducts(ctx context.Context) ([]HotProduct, error) {
 		GROUP BY sol.product_id, sol.product_name
 		ORDER BY sold_qty DESC, sales_amount_cents DESC, sol.product_name ASC
 		LIMIT 5
-	`).Scan(&items).Error
-	return items, err
+	`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	items := make([]HotProduct, 0)
+	for rows.Next() {
+		var item HotProduct
+		if err := rows.Scan(&item.ProductID, &item.ProductName, &item.SoldQty, &item.SalesAmountCents, &item.GrossProfitCents); err != nil {
+			return nil, err
+		}
+		items = append(items, item)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 func (s *Service) RecentDocuments(ctx context.Context) ([]RecentDocument, error) {
-	if s == nil || s.db == nil {
+	if s == nil || s.q == nil {
 		return nil, errors.New("missing dashboard database")
 	}
-	var items []RecentDocument
-	err := s.db.WithContext(ctx).Raw(`
+	rows, err := s.q.Query(ctx, `
 		SELECT doc_type, doc_id, doc_no, status, counterparty_name, occurred_at
 		FROM (
 			SELECT 'purchase_inbound' AS doc_type, id AS doc_id, no AS doc_no, status, supplier_name AS counterparty_name, occurred_at
@@ -356,12 +378,28 @@ func (s *Service) RecentDocuments(ctx context.Context) ([]RecentDocument, error)
 		) docs
 		ORDER BY occurred_at DESC
 		LIMIT 8
-	`).Scan(&items).Error
-	return items, err
+	`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	items := make([]RecentDocument, 0)
+	for rows.Next() {
+		var item RecentDocument
+		if err := rows.Scan(&item.DocType, &item.DocID, &item.DocNo, &item.Status, &item.CounterpartyName, &item.OccurredAt); err != nil {
+			return nil, err
+		}
+		items = append(items, item)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 func (s *Service) Alerts(ctx context.Context, limit int) ([]Alert, error) {
-	if s == nil || s.db == nil {
+	if s == nil || s.q == nil {
 		return nil, errors.New("missing dashboard database")
 	}
 	if s.adminConsole == nil {
@@ -380,9 +418,8 @@ func (s *Service) Alerts(ctx context.Context, limit int) ([]Alert, error) {
 		LowStockThreshold int64
 		UpdatedAt         time.Time
 	}
-	var lowStock []lowStockRow
 	if settings.Alerts.LowStockEnabled {
-		if err := s.db.WithContext(ctx).Raw(`
+		rows, err := s.q.Query(ctx, `
 		SELECT
 			p.id AS product_id,
 			p.name AS product_name,
@@ -398,10 +435,25 @@ func (s *Service) Alerts(ctx context.Context, limit int) ([]Alert, error) {
 		WHERE p.low_stock_threshold > 0
 		  AND COALESCE(inventory.on_hand_qty, 0) <= p.low_stock_threshold
 		ORDER BY (p.low_stock_threshold - COALESCE(inventory.on_hand_qty, 0)) DESC, p.name ASC
-		LIMIT ?
-		`, limit).Scan(&lowStock).Error; err != nil {
+		LIMIT $1
+		`, limit)
+		if err != nil {
 			return nil, err
 		}
+		lowStock := make([]lowStockRow, 0)
+		for rows.Next() {
+			var item lowStockRow
+			if err := rows.Scan(&item.ProductID, &item.ProductName, &item.OnHandQty, &item.LowStockThreshold, &item.UpdatedAt); err != nil {
+				rows.Close()
+				return nil, err
+			}
+			lowStock = append(lowStock, item)
+		}
+		if err := rows.Err(); err != nil {
+			rows.Close()
+			return nil, err
+		}
+		rows.Close()
 		for _, item := range lowStock {
 			alerts = append(alerts, Alert{
 				Type:       "LOW_STOCK",
@@ -431,17 +483,31 @@ func (s *Service) Alerts(ctx context.Context, limit int) ([]Alert, error) {
 			CounterpartyName string
 			DueAt            time.Time
 		}
-		var overdue []overdueRow
 		graceDays := settings.Alerts.SettlementOverdueGraceDays
-		if err := s.db.WithContext(ctx).Raw(`
+		rows, err := s.q.Query(ctx, `
 			SELECT id, source_doc_no, counterparty_name, due_at
 			FROM settlement_ledgers
-			WHERE amount_outstanding_cents > 0 AND due_at < ?
+			WHERE amount_outstanding_cents > 0 AND due_at < $1
 			ORDER BY due_at ASC
-			LIMIT ?
-		`, time.Now().UTC().AddDate(0, 0, -graceDays), remaining).Scan(&overdue).Error; err != nil {
+			LIMIT $2
+		`, time.Now().UTC().AddDate(0, 0, -graceDays), remaining)
+		if err != nil {
 			return nil, err
 		}
+		overdue := make([]overdueRow, 0)
+		for rows.Next() {
+			var item overdueRow
+			if err := rows.Scan(&item.ID, &item.SourceDocNo, &item.CounterpartyName, &item.DueAt); err != nil {
+				rows.Close()
+				return nil, err
+			}
+			overdue = append(overdue, item)
+		}
+		if err := rows.Err(); err != nil {
+			rows.Close()
+			return nil, err
+		}
+		rows.Close()
 		for _, item := range overdue {
 			alerts = append(alerts, Alert{
 				Type:       "SETTLEMENT_OVERDUE",
@@ -457,7 +523,7 @@ func (s *Service) Alerts(ctx context.Context, limit int) ([]Alert, error) {
 
 	remaining = limit - len(alerts)
 	if remaining > 0 && settings.Alerts.PendingReviewEnabled {
-		if err := s.db.WithContext(ctx).Raw(`
+		rows, err := s.q.Query(ctx, `
 			SELECT doc_type, doc_id, doc_no, counterparty_name, occurred_at
 			FROM (
 				SELECT 'purchase_inbound' AS doc_type, id AS doc_id, no AS doc_no, supplier_name AS counterparty_name, occurred_at
@@ -485,10 +551,24 @@ func (s *Service) Alerts(ctx context.Context, limit int) ([]Alert, error) {
 				WHERE status = 'PENDING_REVIEW'
 			) docs
 			ORDER BY occurred_at ASC
-			LIMIT ?
-		`, remaining).Scan(&pending).Error; err != nil {
+			LIMIT $1
+		`, remaining)
+		if err != nil {
 			return nil, err
 		}
+		for rows.Next() {
+			var item pendingRow
+			if err := rows.Scan(&item.DocType, &item.DocID, &item.DocNo, &item.CounterpartyName, &item.OccurredAt); err != nil {
+				rows.Close()
+				return nil, err
+			}
+			pending = append(pending, item)
+		}
+		if err := rows.Err(); err != nil {
+			rows.Close()
+			return nil, err
+		}
+		rows.Close()
 		for _, item := range pending {
 			alerts = append(alerts, Alert{
 				Type:       "PENDING_REVIEW",
@@ -503,4 +583,39 @@ func (s *Service) Alerts(ctx context.Context, limit int) ([]Alert, error) {
 	}
 
 	return alerts, nil
+}
+
+type trendRow struct {
+	Date     string
+	Amount   int64
+	DocCount int64
+	Profit   int64
+}
+
+func (s *Service) queryTrendRows(ctx context.Context, query string, args ...any) ([]trendRow, error) {
+	rows, err := s.q.Query(ctx, query, args...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	items := make([]trendRow, 0)
+	for rows.Next() {
+		var item trendRow
+		if err := rows.Scan(&item.Date, &item.Amount, &item.DocCount, &item.Profit); err != nil {
+			return nil, err
+		}
+		items = append(items, item)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+func (s *Service) dateExpression(column string) string {
+	if s != nil && s.q != nil && s.q.Dialect() == repositories.DialectPostgres {
+		return fmt.Sprintf("TO_CHAR(%s, 'YYYY-MM-DD')", column)
+	}
+	return fmt.Sprintf("date(%s)", column)
 }

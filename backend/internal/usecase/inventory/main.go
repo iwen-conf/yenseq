@@ -3,23 +3,23 @@ package inventory
 import (
 	"context"
 	"errors"
+	"strconv"
 	"strings"
 	"time"
 
 	authdomain "cloudpsi-backend/internal/domain/auth"
 	"cloudpsi-backend/internal/domain/entities"
 	"cloudpsi-backend/internal/domain/repositories"
-	"gorm.io/gorm"
 )
 
 type Service struct {
-	db             *gorm.DB
+	q              repositories.Querier
 	warehouses     repositories.Warehouse
 	stockMovements repositories.StockMovement
 }
 
-func NewService(db *gorm.DB, warehouses repositories.Warehouse, stockMovements repositories.StockMovement) Contract {
-	return &Service{db: db, warehouses: warehouses, stockMovements: stockMovements}
+func NewService(q repositories.Querier, warehouses repositories.Warehouse, stockMovements repositories.StockMovement) Contract {
+	return &Service{q: q, warehouses: warehouses, stockMovements: stockMovements}
 }
 
 func (s *Service) Summary(ctx context.Context, actor *authdomain.ActorScope, keyword string) (*Summary, error) {
@@ -60,61 +60,79 @@ func (s *Service) ListMovements(ctx context.Context, actor *authdomain.ActorScop
 }
 
 func (s *Service) MovementExportRows(ctx context.Context, actor *authdomain.ActorScope, limit int, productID string) ([]MovementRow, error) {
-	if s == nil || s.db == nil {
+	if s == nil || s.q == nil {
 		return nil, errors.New("missing inventory database")
 	}
 	if limit <= 0 {
 		limit = 1000
 	}
 	productID = strings.TrimSpace(productID)
-
-	type row struct {
-		MovementType string
-		WarehouseID  string
-		ProductID    string
-		ProductName  string
-		QtyDelta     int64
-		DocType      string
-		DocNo        string
-		OccurredAt   time.Time
-		CreatedBy    string
+	query := strings.Builder{}
+	query.WriteString(`
+		SELECT sm.movement_type,
+		       sm.warehouse_id,
+		       sm.product_id,
+		       COALESCE(p.name, '') AS product_name,
+		       sm.qty_delta,
+		       sm.doc_type,
+		       sm.doc_no,
+		       sm.occurred_at,
+		       sm.created_by
+		FROM stock_movements AS sm
+		LEFT JOIN products p ON p.id = sm.product_id
+		WHERE 1 = 1
+	`)
+	args := make([]any, 0, 4)
+	addArg := func(value any) string {
+		args = append(args, value)
+		return "$" + strconv.Itoa(len(args))
 	}
-
-	q := s.db.WithContext(ctx).
-		Table("stock_movements as sm").
-		Select("sm.movement_type as movement_type, sm.warehouse_id as warehouse_id, sm.product_id as product_id, p.name as product_name, sm.qty_delta as qty_delta, sm.doc_type as doc_type, sm.doc_no as doc_no, sm.occurred_at as occurred_at, sm.created_by as created_by").
-		Joins("left join products p on p.id = sm.product_id").
-		Order("sm.occurred_at desc").
-		Limit(limit)
 	if productID != "" {
-		q = q.Where("sm.product_id = ?", productID)
+		query.WriteString(" AND sm.product_id = ")
+		query.WriteString(addArg(productID))
 	}
 	if actor != nil && actor.Mode != authdomain.ScopeModeGlobal {
 		if len(actor.WarehouseIDs) == 0 {
-			q = q.Where("1=0")
+			return []MovementRow{}, nil
 		} else {
-			q = q.Where("sm.warehouse_id IN ?", actor.WarehouseIDs)
+			query.WriteString(" AND sm.warehouse_id IN (")
+			written := 0
+			for _, id := range actor.WarehouseIDs {
+				id = strings.TrimSpace(id)
+				if id == "" {
+					continue
+				}
+				if written > 0 {
+					query.WriteString(", ")
+				}
+				query.WriteString(addArg(id))
+				written++
+			}
+			if written == 0 {
+				return []MovementRow{}, nil
+			}
+			query.WriteString(")")
 		}
 	}
+	query.WriteString(" ORDER BY sm.occurred_at DESC, sm.id DESC LIMIT ")
+	query.WriteString(addArg(limit))
 
-	var rows []row
-	if err := q.Scan(&rows).Error; err != nil {
+	rows, err := s.q.Query(ctx, query.String(), args...)
+	if err != nil {
 		return nil, err
 	}
+	defer rows.Close()
 
-	items := make([]MovementRow, 0, len(rows))
-	for _, item := range rows {
-		items = append(items, MovementRow{
-			MovementType: item.MovementType,
-			WarehouseID:  item.WarehouseID,
-			ProductID:    item.ProductID,
-			ProductName:  item.ProductName,
-			QtyDelta:     item.QtyDelta,
-			DocType:      item.DocType,
-			DocNo:        item.DocNo,
-			OccurredAt:   item.OccurredAt,
-			CreatedBy:    item.CreatedBy,
-		})
+	items := make([]MovementRow, 0)
+	for rows.Next() {
+		var item MovementRow
+		if err := rows.Scan(&item.MovementType, &item.WarehouseID, &item.ProductID, &item.ProductName, &item.QtyDelta, &item.DocType, &item.DocNo, &item.OccurredAt, &item.CreatedBy); err != nil {
+			return nil, err
+		}
+		items = append(items, item)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
 	}
 	return items, nil
 }

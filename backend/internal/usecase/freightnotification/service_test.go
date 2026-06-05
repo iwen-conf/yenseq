@@ -7,6 +7,7 @@ import (
 
 	authdomain "cloudpsi-backend/internal/domain/auth"
 	"cloudpsi-backend/internal/domain/entities"
+	sqlitepersist "cloudpsi-backend/internal/infrastructure/gateways/persistence/sqlite"
 	repo "cloudpsi-backend/internal/infrastructure/gateways/persistence/sqlite/repository"
 	"cloudpsi-backend/internal/usecase/supplychaintest"
 	"gorm.io/gorm"
@@ -17,7 +18,7 @@ func newFreightServiceForTest(t *testing.T) (*Service, *gorm.DB) {
 	db := supplychaintest.OpenDB(t, t.Name())
 	supplychaintest.Seed(t, db)
 	return NewService(
-		db,
+		sqlitepersist.NewGormQuerier(db),
 		repo.NewFreightRecordRepository(db),
 		repo.NewNotificationStateRepository(db),
 		repo.NewUserRepository(db),

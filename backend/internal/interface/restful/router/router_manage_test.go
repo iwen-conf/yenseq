@@ -13,7 +13,7 @@ func TestNewManagerSetupAssignsServerHandler(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 
 	server := &http.Server{Addr: ":0"}
-	manager := NewManager(server, &controllers.Controllers{}, nil, nil, nil, nil)
+	manager := NewManager(server, &controllers.Controllers{}, nil, nil, nil, nil, nil)
 
 	if manager.server != server {
 		t.Fatal("expected manager to keep the provided server")
@@ -39,7 +39,7 @@ func TestNewManagerSetupAssignsServerHandler(t *testing.T) {
 func TestNewManagerSetupCreatesServerWhenNil(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 
-	manager := NewManager(nil, &controllers.Controllers{}, nil, nil, nil, nil)
+	manager := NewManager(nil, &controllers.Controllers{}, nil, nil, nil, nil, nil)
 	server := manager.Setup()
 
 	if server == nil {

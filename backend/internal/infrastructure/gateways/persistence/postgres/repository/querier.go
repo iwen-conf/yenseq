@@ -67,6 +67,18 @@ type pgxRows struct {
 	rows pgx.Rows
 }
 
+func (r *pgxRows) Columns() ([]string, error) {
+	if r == nil || r.rows == nil {
+		return nil, nil
+	}
+	fields := r.rows.FieldDescriptions()
+	columns := make([]string, 0, len(fields))
+	for _, field := range fields {
+		columns = append(columns, string(field.Name))
+	}
+	return columns, nil
+}
+
 func (r *pgxRows) Next() bool {
 	return r != nil && r.rows != nil && r.rows.Next()
 }

@@ -24,6 +24,15 @@ secret = "file-secret"
 [backup]
 dir = "file-backups"
 
+[cache]
+namespace = "file-cache"
+default_ttl_seconds = 120
+host = "file-redis"
+port = 6380
+password = "file-cache-secret"
+db = 2
+session_ttl_seconds = 1800
+
 [ai_query]
 llm_provider = "file-provider"
 llm_endpoint = "https://file.example.com"
@@ -43,6 +52,7 @@ llm_api_key = "file-key"
 			envSQLiteDSN:       "env-db.sqlite3",
 			envJWTSecret:       "env-secret",
 			envBackupDir:       "env-backups",
+			envCacheNamespace:  "env-cache",
 			envAIQueryEndpoint: "https://env.example.com",
 		}, configPath)
 
@@ -58,6 +68,9 @@ llm_api_key = "file-key"
 		if cfg.Backup.Dir != "flag-backups" {
 			t.Fatalf("expected flag backup dir, got %q", cfg.Backup.Dir)
 		}
+		if cfg.Cache.Namespace != "env-cache" {
+			t.Fatalf("expected env cache namespace, got %q", cfg.Cache.Namespace)
+		}
 		if cfg.AIQuery.Endpoint != "https://flag.example.com" {
 			t.Fatalf("expected flag ai endpoint, got %q", cfg.AIQuery.Endpoint)
 		}
@@ -69,6 +82,8 @@ llm_api_key = "file-key"
 			envSQLiteDSN: "env-db-2.sqlite3",
 			envJWTSecret: "env-secret-2",
 			envBackupDir: "env-backups-2",
+			envCacheHost: "env-redis",
+			envCachePort: "6379",
 		}, configPath)
 
 		if cfg.Server.Addr != ":8002" {
@@ -82,6 +97,9 @@ llm_api_key = "file-key"
 		}
 		if cfg.Backup.Dir != "env-backups-2" {
 			t.Fatalf("expected env backup dir, got %q", cfg.Backup.Dir)
+		}
+		if cfg.Cache.Host != "env-redis" || cfg.Cache.Port != 6379 {
+			t.Fatalf("expected env cache connection, got %#v", cfg.Cache)
 		}
 	})
 
@@ -114,6 +132,12 @@ llm_api_key = "file-key"
 		if cfg.Freight.OverdueThreshold != defaultFreightOverdueThreshold {
 			t.Fatalf("expected default freight threshold, got %s", cfg.Freight.OverdueThreshold)
 		}
+		if cfg.Cache.Namespace != "file-cache" || cfg.Cache.DefaultTTLSeconds != 120 || cfg.Cache.SessionTTLSeconds != 1800 {
+			t.Fatalf("expected file cache config, got %#v", cfg.Cache)
+		}
+		if cfg.Cache.Host != "file-redis" || cfg.Cache.Port != 6380 || cfg.Cache.Password != "file-cache-secret" || cfg.Cache.DB != 2 {
+			t.Fatalf("expected file cache connection config, got %#v", cfg.Cache)
+		}
 		if cfg.OIDC.ClientID != "lazycat-client" {
 			t.Fatalf("expected lazycat fallback client id, got %q", cfg.OIDC.ClientID)
 		}
@@ -132,6 +156,9 @@ func TestLoadWithDurationAndEnvFields(t *testing.T) {
 		envUploadMaxBytes:          "4096",
 		envUploadOrphanTTL:         "2h",
 		envFreightOverdueThreshold: "48h",
+		envCacheNamespace:          "env-cache",
+		envCacheDefaultTTLSeconds:  "600",
+		envCacheSessionTTLSeconds:  "7200",
 		"FRONTEND_BASE_URL":        "https://app.example.com/",
 		"OIDC_SCOPES":              "openid,profile,custom",
 	}, "")
@@ -150,6 +177,9 @@ func TestLoadWithDurationAndEnvFields(t *testing.T) {
 	}
 	if cfg.Freight.OverdueThreshold != 48*time.Hour {
 		t.Fatalf("expected freight threshold from env, got %s", cfg.Freight.OverdueThreshold)
+	}
+	if cfg.Cache.Namespace != "env-cache" || cfg.Cache.DefaultTTLSeconds != 600 || cfg.Cache.SessionTTLSeconds != 7200 {
+		t.Fatalf("expected cache env fields, got %#v", cfg.Cache)
 	}
 	if cfg.OIDC.FrontendBaseURL != "https://app.example.com" {
 		t.Fatalf("expected trimmed frontend base url, got %q", cfg.OIDC.FrontendBaseURL)
@@ -191,6 +221,41 @@ func TestLoadWithPostgresEnv(t *testing.T) {
 	}
 	if cfg.Database.HealthCheckPeriod != 45*time.Second {
 		t.Fatalf("expected health check 45s, got %s", cfg.Database.HealthCheckPeriod)
+	}
+}
+
+func TestConfigValidateAppliesCacheMemoryDefaults(t *testing.T) {
+	t.Parallel()
+
+	cfg := &Config{}
+	if err := cfg.Validate(); err != nil {
+		t.Fatalf("validate default config: %v", err)
+	}
+	if cfg.Cache.Namespace != defaultCacheNamespace {
+		t.Fatalf("expected default cache namespace, got %q", cfg.Cache.Namespace)
+	}
+	if cfg.Cache.DefaultTTLSeconds != defaultCacheTTLSeconds {
+		t.Fatalf("expected default cache ttl, got %d", cfg.Cache.DefaultTTLSeconds)
+	}
+	if cfg.Cache.Host != "" {
+		t.Fatalf("expected empty cache host for memory engine, got %q", cfg.Cache.Host)
+	}
+	if cfg.Cache.SessionTTLSeconds != defaultCacheSessionTTLSeconds {
+		t.Fatalf("expected default session ttl, got %d", cfg.Cache.SessionTTLSeconds)
+	}
+}
+
+func TestConfigValidateRejectsInvalidRedisCacheConfig(t *testing.T) {
+	t.Parallel()
+
+	cfg := &Config{}
+	if err := cfg.Validate(); err != nil {
+		t.Fatalf("validate default config: %v", err)
+	}
+	cfg.Cache.Host = "127.0.0.1"
+	cfg.Cache.Port = 0
+	if err := cfg.Validate(); err == nil {
+		t.Fatal("expected invalid redis cache port error")
 	}
 }
 

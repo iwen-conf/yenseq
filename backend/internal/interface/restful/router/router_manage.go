@@ -19,14 +19,15 @@ type Manager struct {
 	tokenManager  *security.JWTService
 	userRepo      repositories.User
 	scopeResolver authdomain.ScopeResolver
+	authorization authdomain.Contract
 	db            *gorm.DB
 }
 
-func NewManager(server *http.Server, ctrl *controllers.Controllers, tm *security.JWTService, userRepo repositories.User, scopeResolver authdomain.ScopeResolver, db *gorm.DB) *Manager {
+func NewManager(server *http.Server, ctrl *controllers.Controllers, tm *security.JWTService, userRepo repositories.User, scopeResolver authdomain.ScopeResolver, authorization authdomain.Contract, db *gorm.DB) *Manager {
 	if server == nil {
 		server = &http.Server{}
 	}
-	return &Manager{server: server, controllers: ctrl, tokenManager: tm, userRepo: userRepo, scopeResolver: scopeResolver, db: db}
+	return &Manager{server: server, controllers: ctrl, tokenManager: tm, userRepo: userRepo, scopeResolver: scopeResolver, authorization: authorization, db: db}
 }
 
 func (rm *Manager) Setup() *http.Server {
@@ -51,7 +52,7 @@ func (rm *Manager) registerAPI(engine *gin.Engine, prefix string) {
 	routes.RegisterAuthRoutes(api.Group("/auth"), rm.controllers)
 
 	authed := api.Group("")
-	authed.Use(middlewares.RequireAuth(), middlewares.LoadCurrentUser(rm.userRepo), middlewares.ScopeMiddleware(rm.scopeResolver))
+	authed.Use(middlewares.RequireAuth(), middlewares.LoadCurrentUser(rm.userRepo), middlewares.AuthorizationContext(rm.authorization), middlewares.ScopeMiddleware(rm.scopeResolver))
 	routes.RegisterAIQueryRoutes(authed, rm.controllers)
 	routes.RegisterLiveSyncRoutes(authed.Group("/sync"), rm.controllers)
 	routes.RegisterConversationRoutes(authed.Group("/conversations"), rm.controllers)

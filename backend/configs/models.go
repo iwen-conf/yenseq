@@ -16,6 +16,9 @@ const (
 	defaultUploadMaxBytes          = 200 << 20
 	defaultUploadOrphanTTL         = 24 * time.Hour
 	defaultFreightOverdueThreshold = 72 * time.Hour
+	defaultCacheNamespace          = "cloudpsi"
+	defaultCacheTTLSeconds         = 300
+	defaultCacheSessionTTLSeconds  = 3600
 )
 
 var defaultOIDCScopes = []string{"openid", "profile", "email"}
@@ -27,6 +30,7 @@ type Config struct {
 	Upload   UploadConfig   `mapstructure:"upload"`
 	Backup   BackupConfig   `mapstructure:"backup"`
 	Freight  FreightConfig  `mapstructure:"freight"`
+	Cache    CacheConfig    `mapstructure:"cache"`
 	OIDC     OIDCConfig     `mapstructure:"oidc"`
 	AIQuery  AIQueryConfig  `mapstructure:"ai_query"`
 }
@@ -67,6 +71,16 @@ type BackupConfig struct {
 
 type FreightConfig struct {
 	OverdueThreshold time.Duration `mapstructure:"overdue_threshold"`
+}
+
+type CacheConfig struct {
+	Namespace         string `mapstructure:"namespace" toml:"namespace"`
+	DefaultTTLSeconds int    `mapstructure:"default_ttl_seconds" toml:"default_ttl_seconds"`
+	Host              string `mapstructure:"host" toml:"host"`
+	Port              int    `mapstructure:"port" toml:"port"`
+	Password          string `mapstructure:"password" toml:"password"`
+	DB                int    `mapstructure:"db" toml:"db"`
+	SessionTTLSeconds int    `mapstructure:"session_ttl_seconds" toml:"session_ttl_seconds"`
 }
 
 type OIDCConfig struct {
@@ -156,6 +170,25 @@ func (c *Config) Validate() error {
 
 	if c.Freight.OverdueThreshold <= 0 {
 		c.Freight.OverdueThreshold = defaultFreightOverdueThreshold
+	}
+
+	c.Cache.Namespace = strings.TrimSpace(c.Cache.Namespace)
+	if c.Cache.Namespace == "" {
+		c.Cache.Namespace = defaultCacheNamespace
+	}
+	if c.Cache.DefaultTTLSeconds <= 0 {
+		c.Cache.DefaultTTLSeconds = defaultCacheTTLSeconds
+	}
+	c.Cache.Host = strings.TrimSpace(c.Cache.Host)
+	c.Cache.Password = strings.TrimSpace(c.Cache.Password)
+	if c.Cache.Host != "" && (c.Cache.Port < 1 || c.Cache.Port > 65535) {
+		return fmt.Errorf("invalid cache port: %d", c.Cache.Port)
+	}
+	if c.Cache.DB < 0 {
+		return fmt.Errorf("cache db must be non-negative")
+	}
+	if c.Cache.SessionTTLSeconds <= 0 {
+		c.Cache.SessionTTLSeconds = defaultCacheSessionTTLSeconds
 	}
 
 	c.OIDC.FrontendBaseURL = strings.TrimRight(strings.TrimSpace(c.OIDC.FrontendBaseURL), "/")

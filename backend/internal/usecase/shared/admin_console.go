@@ -7,6 +7,7 @@ import (
 	"strings"
 	"time"
 
+	authdomain "cloudpsi-backend/internal/domain/auth"
 	"cloudpsi-backend/internal/domain/entities"
 	"cloudpsi-backend/internal/domain/repositories"
 )
@@ -488,6 +489,26 @@ func HasAdminConsolePermission(settings *AdminConsoleSettings, role, capability 
 }
 
 func EnsureAdminConsolePermission(ctx context.Context, q repositories.Querier, role, capability string, allowedRoles ...string) error {
+	if authz := authdomain.AuthorizationFromContext(ctx); authz != nil {
+		checkCtx := repositories.WithQuerier(ctx, q)
+		resp, err := authz.Check(checkCtx, &authdomain.CheckRequest{
+			Role:         role,
+			Capability:   capability,
+			AllowedRoles: append([]string(nil), allowedRoles...),
+		})
+		if err != nil {
+			return err
+		}
+		if resp != nil && resp.Allowed {
+			return nil
+		}
+		reason := authdomain.AuthorizationReasonForbidden
+		if resp != nil && strings.TrimSpace(resp.Reason) != "" {
+			reason = resp.Reason
+		}
+		return errors.New(reason)
+	}
+
 	role = strings.TrimSpace(role)
 	if role == "" {
 		return errors.New("ROLE_REQUIRED")

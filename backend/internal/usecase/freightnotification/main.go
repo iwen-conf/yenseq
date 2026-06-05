@@ -2,9 +2,11 @@ package freightnotification
 
 import (
 	"context"
+	"database/sql"
 	"errors"
 	"fmt"
 	"sort"
+	"strconv"
 	"strings"
 	"time"
 
@@ -12,11 +14,9 @@ import (
 	"cloudpsi-backend/internal/domain/entities"
 	"cloudpsi-backend/internal/domain/repositories"
 	workflowdomain "cloudpsi-backend/internal/domain/workflow"
-	sqlitepersist "cloudpsi-backend/internal/infrastructure/gateways/persistence/sqlite"
-	"cloudpsi-backend/internal/infrastructure/support/scopes"
 	"cloudpsi-backend/internal/usecase/shared"
 	"github.com/google/uuid"
-	"gorm.io/gorm"
+	"github.com/jackc/pgx/v5"
 )
 
 const (
@@ -28,7 +28,7 @@ const (
 )
 
 type Service struct {
-	db                      *gorm.DB
+	q                       repositories.Querier
 	freightRecords          repositories.FreightRecord
 	notificationStates      repositories.NotificationState
 	users                   repositories.User
@@ -53,7 +53,7 @@ type bizMeta struct {
 }
 
 func NewService(
-	db *gorm.DB,
+	q repositories.Querier,
 	freightRecords repositories.FreightRecord,
 	notificationStates repositories.NotificationState,
 	users repositories.User,
@@ -68,7 +68,7 @@ func NewService(
 	freightOverdueThreshold time.Duration,
 ) Contract {
 	return &Service{
-		db:                      db,
+		q:                       q,
 		freightRecords:          freightRecords,
 		notificationStates:      notificationStates,
 		users:                   users,
@@ -221,10 +221,10 @@ func (s *Service) GetFreightSummary(ctx context.Context, actor *authdomain.Actor
 }
 
 func (s *Service) writeAudit(ctx context.Context, action, docID, docNo, actorID string, detail any) {
-	if s.db == nil {
+	if s.q == nil {
 		return
 	}
-	_ = shared.WriteAuditLog(ctx, sqlitepersist.NewGormQuerier(s.db), action, freightDocType, docID, docNo, strings.TrimSpace(actorID), detail)
+	_ = shared.WriteAuditLog(ctx, s.q, action, freightDocType, docID, docNo, strings.TrimSpace(actorID), detail)
 }
 
 func ensureFreightWriteRole(actor *authdomain.ActorScope) error {
@@ -232,34 +232,49 @@ func ensureFreightWriteRole(actor *authdomain.ActorScope) error {
 }
 
 func (s *Service) SummarizeFreightRecords(ctx context.Context, actor *authdomain.ActorScope, bizType, bizID string) ([]FreightSummaryRow, error) {
-	if s.db == nil {
+	if s.q == nil {
 		return nil, errors.New("service unavailable")
 	}
-	type row struct {
-		BizType           string
-		BizID             string
-		Count             int64
-		TotalAmountCents  int64
-		UnpaidAmountCents int64
-	}
-	q := s.db.WithContext(ctx).
-		Model(&entities.FreightRecord{}).
-		Scopes(scopes.ApplyOrgScope(actor, "org_node_id")).
-		Where("deleted_at IS NULL")
+	args := sqlArgs{}
+	query := strings.Builder{}
+	query.WriteString(`
+		SELECT biz_type,
+		       biz_id,
+		       COUNT(*) AS count,
+		       COALESCE(SUM(amount_cents), 0) AS total_amount_cents,
+		       COALESCE(SUM(CASE WHEN payment_status = 'unpaid' THEN amount_cents ELSE 0 END), 0) AS unpaid_amount_cents
+		FROM freight_records
+		WHERE deleted_at IS NULL
+	`)
+	query.WriteString(args.orgScope(actor, "org_node_id"))
 	if bizType = normalizeFreightBizType(bizType); bizType != "" {
-		q = q.Where("biz_type = ?", bizType)
+		query.WriteString(" AND biz_type = ")
+		query.WriteString(args.add(bizType))
 	}
 	if bizID = strings.TrimSpace(bizID); bizID != "" {
-		q = q.Where("biz_id = ?", bizID)
+		query.WriteString(" AND biz_id = ")
+		query.WriteString(args.add(bizID))
 	}
-	var rows []row
-	if err := q.Select(
-		"biz_type, biz_id, count(*) as count, coalesce(sum(amount_cents), 0) as total_amount_cents, coalesce(sum(case when payment_status = 'unpaid' then amount_cents else 0 end), 0) as unpaid_amount_cents",
-	).Group("biz_type, biz_id").Order("biz_type asc, biz_id asc").Scan(&rows).Error; err != nil {
+	query.WriteString(" GROUP BY biz_type, biz_id ORDER BY biz_type ASC, biz_id ASC")
+
+	rows, err := s.q.Query(ctx, query.String(), args.values...)
+	if err != nil {
 		return nil, err
 	}
-	items := make([]FreightSummaryRow, 0, len(rows))
-	for _, row := range rows {
+	defer rows.Close()
+
+	items := make([]FreightSummaryRow, 0)
+	for rows.Next() {
+		var row struct {
+			BizType           string
+			BizID             string
+			Count             int64
+			TotalAmountCents  int64
+			UnpaidAmountCents int64
+		}
+		if err := rows.Scan(&row.BizType, &row.BizID, &row.Count, &row.TotalAmountCents, &row.UnpaidAmountCents); err != nil {
+			return nil, err
+		}
 		items = append(items, FreightSummaryRow{
 			Key:               row.BizType + ":" + row.BizID,
 			BizType:           row.BizType,
@@ -268,6 +283,9 @@ func (s *Service) SummarizeFreightRecords(ctx context.Context, actor *authdomain
 			TotalAmountCents:  row.TotalAmountCents,
 			UnpaidAmountCents: row.UnpaidAmountCents,
 		})
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
 	}
 	return items, nil
 }
@@ -281,65 +299,75 @@ func (s *Service) ListNotifications(ctx context.Context, actor *authdomain.Actor
 }
 
 func (s *Service) GetNotificationUnreadCount(ctx context.Context, actor *authdomain.ActorScope, userID string) (int64, error) {
-	if s.db == nil {
+	if s.q == nil {
 		return 0, nil
 	}
-	args := make([]any, 0, 16)
-	args = append(args, userID, userID)
-	workflowScope := buildActorScopeSQL(actor, "wi.biz_org_node_id", &args)
-	args = append(args, userID, userID)
-	rejectScopeOrder := buildActorScopeSQL(actor, "d.org_node_id", &args)
-	args = append(args, userID, userID)
-	rejectScopeTransfer := buildActorScopeSQL(actor, "st.org_node_id", &args)
-	args = append(args, userID, userID)
-	rejectScopeDamage := buildActorScopeSQL(actor, "sd.org_node_id", &args)
+	args := sqlArgs{}
+	workflowUserState := args.add(userID)
+	workflowUserCandidate := args.add(userID)
+	workflowScope := args.orgScope(actor, "wi.biz_org_node_id")
+	orderUserState := args.add(userID)
+	orderCreatedBy := args.add(userID)
+	rejectScopeOrder := args.orgScope(actor, "d.org_node_id")
+	transferUserState := args.add(userID)
+	transferCreatedBy := args.add(userID)
+	rejectScopeTransfer := args.orgScope(actor, "st.org_node_id")
+	damageUserState := args.add(userID)
+	damageCreatedBy := args.add(userID)
+	rejectScopeDamage := args.orgScope(actor, "sd.org_node_id")
 	threshold := s.overdueThreshold()
-	args = append(args, userID, userID, time.Now().UTC().Add(-threshold))
-	freightScope := buildActorScopeSQL(actor, "f.org_node_id", &args)
+	freightUserState := args.add(userID)
+	freightCreatedBy := args.add(userID)
+	freightCreatedBefore := args.add(time.Now().UTC().Add(-threshold))
+	freightScope := args.orgScope(actor, "f.org_node_id")
 	query := fmt.Sprintf(`
 SELECT COALESCE(SUM(cnt), 0) FROM (
 	SELECT COUNT(*) AS cnt
 	FROM workflow_tasks wt
 	JOIN workflow_instances wi ON wi.id = wt.instance_id
-	LEFT JOIN notification_states ns ON ns.user_id = ? AND ns.source_type = '%s' AND ns.source_id = wt.id
-	WHERE wt.candidate_user_id = ? AND wt.status = 'pending' %s
+	LEFT JOIN notification_states ns ON ns.user_id = %s AND ns.source_type = '%s' AND ns.source_id = wt.id
+	WHERE wt.candidate_user_id = %s AND wt.status = 'pending' %s
 	  AND ns.dismissed_at IS NULL
 	  AND ns.read_at IS NULL
 	UNION ALL
 	SELECT COUNT(*) AS cnt
 	FROM audit_logs a
 	JOIN order_requests d ON d.id = a.doc_id
-	LEFT JOIN notification_states ns ON ns.user_id = ? AND ns.source_type = '%s' AND ns.source_id = a.id
-	WHERE a.action = 'order_request.rejected' AND d.created_by = ? %s
+	LEFT JOIN notification_states ns ON ns.user_id = %s AND ns.source_type = '%s' AND ns.source_id = a.id
+	WHERE a.action = 'order_request.rejected' AND d.created_by = %s %s
 	  AND ns.dismissed_at IS NULL
 	  AND ns.read_at IS NULL
 	UNION ALL
 	SELECT COUNT(*) AS cnt
 	FROM audit_logs a
 	JOIN store_transfers st ON st.id = a.doc_id
-	LEFT JOIN notification_states ns ON ns.user_id = ? AND ns.source_type = '%s' AND ns.source_id = a.id
-	WHERE a.action = 'store_transfer.rejected' AND st.created_by = ? %s
+	LEFT JOIN notification_states ns ON ns.user_id = %s AND ns.source_type = '%s' AND ns.source_id = a.id
+	WHERE a.action = 'store_transfer.rejected' AND st.created_by = %s %s
 	  AND ns.dismissed_at IS NULL
 	  AND ns.read_at IS NULL
 	UNION ALL
 	SELECT COUNT(*) AS cnt
 	FROM audit_logs a
 	JOIN stock_damages sd ON sd.id = a.doc_id
-	LEFT JOIN notification_states ns ON ns.user_id = ? AND ns.source_type = '%s' AND ns.source_id = a.id
-	WHERE a.action = 'stock_damage.rejected' AND sd.created_by = ? %s
+	LEFT JOIN notification_states ns ON ns.user_id = %s AND ns.source_type = '%s' AND ns.source_id = a.id
+	WHERE a.action = 'stock_damage.rejected' AND sd.created_by = %s %s
 	  AND ns.dismissed_at IS NULL
 	  AND ns.read_at IS NULL
 	UNION ALL
 	SELECT COUNT(*) AS cnt
 	FROM freight_records f
-	LEFT JOIN notification_states ns ON ns.user_id = ? AND ns.source_type = '%s' AND ns.source_id = f.id
-	WHERE f.created_by = ? AND f.payment_status = 'unpaid' AND f.deleted_at IS NULL AND f.created_at <= ? %s
+	LEFT JOIN notification_states ns ON ns.user_id = %s AND ns.source_type = '%s' AND ns.source_id = f.id
+	WHERE f.created_by = %s AND f.payment_status = 'unpaid' AND f.deleted_at IS NULL AND f.created_at <= %s %s
 	  AND ns.dismissed_at IS NULL
 	  AND ns.read_at IS NULL
 ) unread
-`, notificationSourceWorkflowTask, workflowScope, notificationSourceRejected, rejectScopeOrder, notificationSourceRejected, rejectScopeTransfer, notificationSourceRejected, rejectScopeDamage, notificationSourceFreightDue, freightScope)
+`, workflowUserState, notificationSourceWorkflowTask, workflowUserCandidate, workflowScope,
+		orderUserState, notificationSourceRejected, orderCreatedBy, rejectScopeOrder,
+		transferUserState, notificationSourceRejected, transferCreatedBy, rejectScopeTransfer,
+		damageUserState, notificationSourceRejected, damageCreatedBy, rejectScopeDamage,
+		freightUserState, notificationSourceFreightDue, freightCreatedBy, freightCreatedBefore, freightScope)
 	var count int64
-	return count, s.db.WithContext(ctx).Raw(query, args...).Scan(&count).Error
+	return count, s.q.QueryRow(ctx, query, args.values...).Scan(&count)
 }
 
 func (s *Service) MarkNotificationRead(ctx context.Context, userID, sourceType, sourceID string, at time.Time) error {
@@ -460,7 +488,7 @@ func (s *Service) buildWorkflowTaskNotifications(ctx context.Context, actor *aut
 }
 
 func (s *Service) buildRejectedNotifications(ctx context.Context, actor *authdomain.ActorScope, userID string) ([]NotificationFeedItem, error) {
-	if s.db == nil {
+	if s.q == nil {
 		return []NotificationFeedItem{}, nil
 	}
 	type rejectedRow struct {
@@ -482,19 +510,43 @@ func (s *Service) buildRejectedNotifications(ctx context.Context, actor *authdom
 		{Action: "stock_damage.rejected", Table: "stock_damages", OrgCol: "org_node_id", UserCol: "created_by"},
 	}
 	items := make([]NotificationFeedItem, 0)
-	for _, query := range queries {
-		rows := make([]rejectedRow, 0)
-		tx := s.db.WithContext(ctx).Table("audit_logs AS a").
-			Select(fmt.Sprintf("a.id AS source_id, a.action, a.doc_id, a.doc_no, a.actor_id, a.created_at")).
-			Joins(fmt.Sprintf("JOIN %s AS d ON d.id = a.doc_id", query.Table)).
-			Where("a.action = ?", query.Action).
-			Where(fmt.Sprintf("d.%s = ?", query.UserCol), userID).
-			Order("a.created_at desc")
-		tx = tx.Scopes(scopes.ApplyOrgScope(actor, "d."+query.OrgCol))
-		if err := tx.Scan(&rows).Error; err != nil {
+	for _, spec := range queries {
+		args := sqlArgs{}
+		action := args.add(spec.Action)
+		createdBy := args.add(userID)
+		scope := args.orgScope(actor, "d."+spec.OrgCol)
+		rows, err := s.q.Query(ctx, fmt.Sprintf(`
+			SELECT a.id AS source_id,
+			       a.action,
+			       a.doc_id,
+			       a.doc_no,
+			       a.actor_id,
+			       a.created_at
+			FROM audit_logs AS a
+			JOIN %s AS d ON d.id = a.doc_id
+			WHERE a.action = %s
+			  AND d.%s = %s
+			  %s
+			ORDER BY a.created_at DESC
+		`, spec.Table, action, spec.UserCol, createdBy, scope), args.values...)
+		if err != nil {
 			return nil, err
 		}
-		for _, row := range rows {
+		rejected := make([]rejectedRow, 0)
+		for rows.Next() {
+			var row rejectedRow
+			if err := rows.Scan(&row.SourceID, &row.Action, &row.DocID, &row.DocNo, &row.ActorID, &row.CreatedAt); err != nil {
+				rows.Close()
+				return nil, err
+			}
+			rejected = append(rejected, row)
+		}
+		if err := rows.Err(); err != nil {
+			rows.Close()
+			return nil, err
+		}
+		rows.Close()
+		for _, row := range rejected {
 			meta, err := s.loadBizMeta(ctx, actor, auditActionToBizType(row.Action), row.DocID)
 			if err != nil || meta == nil {
 				if err != nil {
@@ -570,25 +622,9 @@ func (s *Service) loadFreightBizMeta(ctx context.Context, actor *authdomain.Acto
 func (s *Service) loadBizMeta(ctx context.Context, actor *authdomain.ActorScope, bizType, bizID string) (*bizMeta, error) {
 	switch normalizeFreightBizType(bizType) {
 	case "PurchaseInbound":
-		var doc entities.PurchaseInbound
-		tx := s.db.WithContext(ctx).Model(&entities.PurchaseInbound{}).Scopes(scopes.ApplyOrgScope(actor, "org_node_id"))
-		if err := tx.First(&doc, "id = ?", bizID).Error; err != nil {
-			if errors.Is(err, gorm.ErrRecordNotFound) {
-				return nil, nil
-			}
-			return nil, err
-		}
-		return &bizMeta{RefType: "PurchaseInbound", RefID: doc.ID, No: doc.No, OrgNodeID: stringValue(doc.OrgNodeID), CreatedBy: doc.CreatedBy, Title: "采购入库单"}, nil
+		return s.loadPurchaseInboundMeta(ctx, actor, bizID)
 	case "SalesOutbound":
-		var doc entities.SalesOutbound
-		tx := s.db.WithContext(ctx).Model(&entities.SalesOutbound{}).Scopes(scopes.ApplyOrgScope(actor, "org_node_id"))
-		if err := tx.First(&doc, "id = ?", bizID).Error; err != nil {
-			if errors.Is(err, gorm.ErrRecordNotFound) {
-				return nil, nil
-			}
-			return nil, err
-		}
-		return &bizMeta{RefType: "SalesOutbound", RefID: doc.ID, No: doc.No, OrgNodeID: stringValue(doc.OrgNodeID), CreatedBy: doc.CreatedBy, Title: "销售出库单"}, nil
+		return s.loadSalesOutboundMeta(ctx, actor, bizID)
 	case "StoreTransfer", "store_transfer":
 		doc, err := s.storeTransfers.GetByID(ctx, actor, bizID)
 		if err != nil || doc == nil {
@@ -630,40 +666,92 @@ func (s *Service) loadBizMeta(ctx context.Context, actor *authdomain.ActorScope,
 	}
 }
 
+func (s *Service) loadPurchaseInboundMeta(ctx context.Context, actor *authdomain.ActorScope, bizID string) (*bizMeta, error) {
+	return s.loadDocumentMeta(ctx, actor, "purchase_inbounds", "PurchaseInbound", "采购入库单", bizID)
+}
+
+func (s *Service) loadSalesOutboundMeta(ctx context.Context, actor *authdomain.ActorScope, bizID string) (*bizMeta, error) {
+	return s.loadDocumentMeta(ctx, actor, "sales_outbounds", "SalesOutbound", "销售出库单", bizID)
+}
+
+func (s *Service) loadDocumentMeta(ctx context.Context, actor *authdomain.ActorScope, table, refType, title, bizID string) (*bizMeta, error) {
+	if s.q == nil {
+		return nil, errors.New("service unavailable")
+	}
+	args := sqlArgs{}
+	idArg := args.add(strings.TrimSpace(bizID))
+	scope := args.orgScope(actor, "org_node_id")
+	var id, no, createdBy string
+	var orgNodeID sql.NullString
+	err := s.q.QueryRow(ctx, fmt.Sprintf(`
+		SELECT id, no, org_node_id, created_by
+		FROM %s
+		WHERE id = %s
+		  %s
+		LIMIT 1
+	`, table, idArg, scope), args.values...).Scan(&id, &no, &orgNodeID, &createdBy)
+	if err != nil {
+		if isNoRows(err) {
+			return nil, nil
+		}
+		return nil, err
+	}
+	return &bizMeta{
+		RefType:   refType,
+		RefID:     id,
+		No:        no,
+		OrgNodeID: nullStringValue(orgNodeID),
+		CreatedBy: createdBy,
+		Title:     title,
+	}, nil
+}
+
 func (s *Service) loadRejectComment(ctx context.Context, bizType, bizID string) (string, error) {
-	if s.db == nil {
+	if s.q == nil {
 		return "", nil
 	}
 	normalizedBizType := workflowBizType(bizType)
-	var inst entities.WorkflowInstance
-	err := s.db.WithContext(ctx).
-		Where("biz_type = ? AND biz_id = ? AND status = ?", normalizedBizType, bizID, "rejected").
-		Order("finished_at desc, started_at desc").
-		First(&inst).Error
-	if errors.Is(err, gorm.ErrRecordNotFound) {
-		err = s.db.WithContext(ctx).
-			Where("biz_type = ? AND biz_id = ?", normalizedBizType, bizID).
-			Order("started_at desc").
-			First(&inst).Error
+	var instID string
+	err := s.q.QueryRow(ctx, `
+		SELECT id
+		FROM workflow_instances
+		WHERE biz_type = $1 AND biz_id = $2 AND status = $3
+		ORDER BY finished_at DESC, started_at DESC
+		LIMIT 1
+	`, normalizedBizType, bizID, "rejected").Scan(&instID)
+	if isNoRows(err) {
+		err = s.q.QueryRow(ctx, `
+			SELECT id
+			FROM workflow_instances
+			WHERE biz_type = $1 AND biz_id = $2
+			ORDER BY started_at DESC
+			LIMIT 1
+		`, normalizedBizType, bizID).Scan(&instID)
 	}
 	if err != nil {
-		if errors.Is(err, gorm.ErrRecordNotFound) {
+		if isNoRows(err) {
 			return "", nil
 		}
 		return "", err
 	}
-	type row struct {
-		Comment string
+	var comment sql.NullString
+	err = s.q.QueryRow(ctx, `
+		SELECT comment
+		FROM workflow_tasks
+		WHERE instance_id = $1 AND action = $2 AND status = $3
+		ORDER BY acted_at DESC, created_at DESC
+		LIMIT 1
+	`, instID, "reject", "done").Scan(&comment)
+	if err != nil {
+		if isNoRows(err) {
+			return "", nil
+		}
+		return "", err
 	}
-	var result row
-	err = s.db.WithContext(ctx).
-		Table("workflow_tasks").
-		Select("comment").
-		Where("instance_id = ? AND action = ? AND status = ?", inst.ID, "reject", "done").
-		Order("acted_at desc, created_at desc").
-		Limit(1).
-		Scan(&result).Error
-	return strings.TrimSpace(result.Comment), err
+	if !comment.Valid {
+		return "", nil
+	}
+	return strings.TrimSpace(comment.String), nil
 }
 
 func (s *Service) overdueThreshold() time.Duration {
@@ -735,19 +823,37 @@ func workflowBizType(value string) string {
 	}
 }
 
-func buildActorScopeSQL(actor *authdomain.ActorScope, column string, args *[]any) string {
+type sqlArgs struct {
+	values []any
+}
+
+func (a *sqlArgs) add(value any) string {
+	a.values = append(a.values, value)
+	return "$" + strconv.Itoa(len(a.values))
+}
+
+func (a *sqlArgs) orgScope(actor *authdomain.ActorScope, column string) string {
 	if actor == nil || actor.Mode == authdomain.ScopeModeGlobal {
 		return ""
 	}
-	if len(actor.OrgNodeIDs) == 0 {
-		return " AND 1=0"
+	ids := make([]string, 0, len(actor.OrgNodeIDs))
+	for _, id := range actor.OrgNodeIDs {
+		if id = strings.TrimSpace(id); id != "" {
+			ids = append(ids, id)
+		}
+	}
+	if len(ids) == 0 {
+		return " AND 1 = 0"
 	}
 	placeholders := make([]string, 0, len(actor.OrgNodeIDs))
-	for _, id := range actor.OrgNodeIDs {
-		placeholders = append(placeholders, "?")
-		*args = append(*args, id)
+	for _, id := range ids {
+		placeholders = append(placeholders, a.add(id))
 	}
-	return fmt.Sprintf(" AND %s IN (%s)", column, strings.Join(placeholders, ","))
+	return fmt.Sprintf(" AND %s IN (%s)", strings.TrimSpace(column), strings.Join(placeholders, ", "))
+}
+
+func isNoRows(err error) bool {
+	return errors.Is(err, sql.ErrNoRows) || errors.Is(err, pgx.ErrNoRows)
 }
 
 func firstNonEmpty(values ...string) string {
@@ -759,11 +865,11 @@ func firstNonEmpty(values ...string) string {
 	return ""
 }
 
-func stringValue(value *string) string {
-	if value == nil {
+func nullStringValue(value sql.NullString) string {
+	if !value.Valid {
 		return ""
 	}
-	return strings.TrimSpace(*value)
+	return strings.TrimSpace(value.String)
 }
 
 func stringPtr(value string) *string {

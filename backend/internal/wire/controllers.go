@@ -5,6 +5,7 @@ import (
 	"net/http"
 
 	"cloudpsi-backend/configs"
+	authdomain "cloudpsi-backend/internal/domain/auth"
 	backupgateway "cloudpsi-backend/internal/infrastructure/gateways/backup"
 	sqlitebackup "cloudpsi-backend/internal/infrastructure/gateways/backup/sqlite"
 	sqlite "cloudpsi-backend/internal/infrastructure/gateways/persistence/sqlite"
@@ -29,6 +30,7 @@ func provideHTTPServer(
 	db *gorm.DB,
 	repos Repos,
 	liveSyncBus livesync.Bus,
+	authorization authdomain.Contract,
 ) *http.Server {
 	scopeResolver := sqlite.NewScopeResolver(repos.Users, repos.OrgNodes, repos.Stores, repos.UserMemberships)
 	fileStorage, err := storagegateway.NewService(localstorage.NewSettlementVoucherStorage(localstorage.SettlementVoucherConfig{
@@ -90,6 +92,6 @@ func provideHTTPServer(
 		log.Printf("警告：启动时清理结算凭证目录失败: %v", err)
 	}
 
-	rm := appRouter.NewManager(server, ctrl, tm, repos.Users, scopeResolver, db)
+	rm := appRouter.NewManager(server, ctrl, tm, repos.Users, scopeResolver, authorization, db)
 	return rm.Setup()
 }

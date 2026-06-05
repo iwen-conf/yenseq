@@ -8,8 +8,10 @@ import (
 	"time"
 
 	"cloudpsi-backend/configs"
+	authdomain "cloudpsi-backend/internal/domain/auth"
 	"cloudpsi-backend/internal/domain/repositories"
 	postgres "cloudpsi-backend/internal/infrastructure/gateways/persistence/postgres"
+	cacheinfra "cloudpsi-backend/internal/infrastructure/support/cache"
 	loggerinfra "cloudpsi-backend/internal/infrastructure/support/logger"
 	"cloudpsi-backend/internal/infrastructure/support/security"
 	"cloudpsi-backend/internal/interface/restful/livesync"
@@ -24,11 +26,14 @@ type Application struct {
 	Token       *security.JWTService
 	OIDCManager *authUC.Manager
 
-	Users       repositories.User
-	Repos       Repos
-	LiveSyncBus livesync.Bus
-	Logger      loggerinfra.Contract
-	Postgres    *pgxpool.Pool
+	Users         repositories.User
+	Repos         Repos
+	LiveSyncBus   livesync.Bus
+	Logger        loggerinfra.Contract
+	Authorization authdomain.Contract
+	Cache         cacheinfra.Contract
+	Postgres      *pgxpool.Pool
+	closeCache    func() error
 
 	Server *http.Server
 }
@@ -59,6 +64,17 @@ func newApplicationWithDeps(ctx context.Context, cfg *configs.Config, deps appli
 		return nil, err
 	}
 	repos := deps.provideRepositories(db, pgPool)
+	authz, err := deps.provideAuthorization(repos.Querier)
+	if err != nil {
+		return nil, err
+	}
+	if err := deps.seedAuthorizationPolicies(ctx, authz); err != nil {
+		return nil, err
+	}
+	cacheSvc, closeCache, err := deps.provideCache(cfg.Cache)
+	if err != nil {
+		return nil, err
+	}
 	services := deps.provideUsecases(cfg, db, repos, tm)
 	liveSyncBus := deps.provideLiveSyncBus()
 	if err := deps.seedSupplyChainData(db); err != nil {
@@ -78,19 +94,23 @@ func newApplicationWithDeps(ctx context.Context, cfg *configs.Config, deps appli
 		db,
 		repos,
 		liveSyncBus,
+		authz,
 	)
 
 	return &Application{
-		Config:      cfg,
-		DB:          db,
-		Token:       tm,
-		OIDCManager: oidcManager,
-		Users:       repos.Users,
-		Repos:       repos,
-		LiveSyncBus: liveSyncBus,
-		Logger:      appLogger,
-		Postgres:    pgPool,
-		Server:      srv,
+		Config:        cfg,
+		DB:            db,
+		Token:         tm,
+		OIDCManager:   oidcManager,
+		Users:         repos.Users,
+		Repos:         repos,
+		LiveSyncBus:   liveSyncBus,
+		Logger:        appLogger,
+		Authorization: authz,
+		Cache:         cacheSvc,
+		Postgres:      pgPool,
+		closeCache:    closeCache,
+		Server:        srv,
 	}, nil
 }
 
@@ -125,6 +145,11 @@ func (a *Application) Stop() error {
 	}
 	if a.Postgres != nil {
 		postgres.Close(a.Postgres)
+	}
+	if a.closeCache != nil {
+		if err := a.closeCache(); err != nil && result == nil {
+			result = err
+		}
 	}
 	return result
 }

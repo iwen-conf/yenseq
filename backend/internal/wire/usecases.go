@@ -75,11 +75,11 @@ func provideUsecases(cfg *configs.Config, db *gorm.DB, repos Repos, tm *security
 	if err != nil {
 		aiLLM = nil
 	}
-	aiQuerySvc := aiqueryUC.NewService(db, aiLLM, guard)
-	adminConsoleSvc := adminconsoleUC.NewService(db)
-	dashboardSvc := dashboardUC.NewService(db, adminConsoleSvc)
-	biSvc := biUC.NewService(db)
-	inventorySvc := inventoryUC.NewService(db, repos.Warehouses, repos.StockMovements)
+	aiQuerySvc := aiqueryUC.NewService(repos.Querier, aiLLM, guard)
+	adminConsoleSvc := adminconsoleUC.NewService(repos.Querier)
+	dashboardSvc := dashboardUC.NewService(repos.Querier, adminConsoleSvc)
+	biSvc := biUC.NewService(repos.Querier)
+	inventorySvc := inventoryUC.NewService(repos.Querier, repos.Warehouses, repos.StockMovements)
 	masterDataSvc := masterdataUC.NewService(repos.Products, repos.ProductCategories, repos.Suppliers, repos.Customers)
 	piSvc := piUC.NewService(repos.Querier, repos.TxManager, repos.PurchaseInbounds, repos.StockMovements)
 	prSvc := prUC.NewService(repos.Querier, repos.TxManager, repos.PurchaseInbounds, repos.PurchaseReturns, repos.StockMovements)
@@ -95,7 +95,7 @@ func provideUsecases(cfg *configs.Config, db *gorm.DB, repos Repos, tm *security
 	shipmentSvc := shipUC.NewService(repos.Querier, repos.Shipments, repos.OrderRequests, repos.StoreTransfers, repos.Stores, repos.Products, repos.StockMovements, piSvc)
 	workflowEngine := wfUC.NewService(repos.WorkflowDefs, repos.WorkflowInsts, repos.WorkflowTasks, repos.OrgNodes, repos.Stores, repos.UserMemberships)
 	freightSvc := fnUC.NewService(
-		db,
+		repos.Querier,
 		repos.FreightRecords,
 		repos.NotificationState,
 		repos.Users,
@@ -162,7 +162,7 @@ func provideUsecases(cfg *configs.Config, db *gorm.DB, repos Repos, tm *security
 	if srv, ok := assetSvc.(*assetUC.Service); ok {
 		srv.WithWorkflowEngine(workflowEngine)
 	}
-	auditSvc := auditUC.NewService(db)
+	auditSvc := auditUC.NewService(repos.Querier)
 	settlementSvc := setUC.NewService(repos.Querier, repos.TxManager, repos.Settlements)
 	userAdminSvc := useradminUC.NewService(repos.Users)
 	if srv, ok := userAdminSvc.(*useradminUC.Service); ok {

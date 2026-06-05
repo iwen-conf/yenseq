@@ -13,6 +13,7 @@ import (
 
 	authdomain "cloudpsi-backend/internal/domain/auth"
 	"cloudpsi-backend/internal/domain/entities"
+	sqlitepersist "cloudpsi-backend/internal/infrastructure/gateways/persistence/sqlite"
 	repo "cloudpsi-backend/internal/infrastructure/gateways/persistence/sqlite/repository"
 	"cloudpsi-backend/internal/interface/restful/livesync"
 	fnUC "cloudpsi-backend/internal/usecase/freightnotification"
@@ -43,7 +44,7 @@ func newFreightNotificationController(t *testing.T, db *gorm.DB, threshold time.
 		workflowEngine: engine,
 		liveSyncHub:    hub,
 		freightService: fnUC.NewService(
-			db,
+			sqlitepersist.NewGormQuerier(db),
 			repo.NewFreightRecordRepository(db),
 			repo.NewNotificationStateRepository(db),
 			repo.NewUserRepository(db),

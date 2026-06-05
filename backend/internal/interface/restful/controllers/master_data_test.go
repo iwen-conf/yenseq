@@ -39,7 +39,7 @@ func openControllerTestDB(t *testing.T) *gorm.DB {
 }
 
 func newDataController(db *gorm.DB) *Controllers {
-	adminConsoleService := adminconsoleUC.NewService(db)
+	adminConsoleService := adminconsoleUC.NewService(sqlite.NewGormQuerier(db))
 	warehouses := repo.NewWarehouseRepository(db)
 	stockMovements := repo.NewStockMovementRepository(db)
 	productCategories := repo.NewProductCategoryRepository(db)
@@ -49,9 +49,9 @@ func newDataController(db *gorm.DB) *Controllers {
 	return &Controllers{
 		db:                  db,
 		adminConsoleService: adminConsoleService,
-		dashboardService:    dashboardUC.NewService(db, adminConsoleService),
-		biService:           biUC.NewService(db),
-		inventoryService:    inventoryUC.NewService(db, warehouses, stockMovements),
+		dashboardService:    dashboardUC.NewService(sqlite.NewGormQuerier(db), adminConsoleService),
+		biService:           biUC.NewService(sqlite.NewGormQuerier(db)),
+		inventoryService:    inventoryUC.NewService(sqlite.NewGormQuerier(db), warehouses, stockMovements),
 		masterDataService:   masterdataUC.NewService(products, productCategories, suppliers, customers),
 	}
 }

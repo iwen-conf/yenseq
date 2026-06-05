@@ -4,15 +4,16 @@ import (
 	"context"
 	"fmt"
 	"sort"
+	"strconv"
+	"strings"
 	"time"
 
 	authdomain "cloudpsi-backend/internal/domain/auth"
-	"cloudpsi-backend/internal/infrastructure/support/scopes"
-	"gorm.io/gorm"
+	"cloudpsi-backend/internal/domain/repositories"
 )
 
 type Service struct {
-	db *gorm.DB
+	q repositories.Querier
 }
 
 type aggRow struct {
@@ -24,17 +25,42 @@ type aggRow struct {
 	Count      int64
 }
 
-func NewService(db *gorm.DB) Contract {
-	return &Service{db: db}
+type aggregationSpec struct {
+	selectSQL string
+	joinSQL   string
+	groupSQL  string
+	orderSQL  string
+}
+
+func NewService(q repositories.Querier) Contract {
+	return &Service{q: q}
 }
 
 func (s *Service) Sales(ctx context.Context, actor *authdomain.ActorScope, params QueryParams) (*SeriesResponse, error) {
-	base := s.db.WithContext(ctx).Table("sales_outbounds AS so").
-		Joins("JOIN sales_outbound_lines sol ON sol.sales_outbound_id = so.id").
-		Where("so.status = ?", "COMPLETED").
-		Where("so.occurred_at >= ? AND so.occurred_at < ?", params.From, params.To)
-	base = base.Scopes(scopes.ApplyStoreScope(actor, "so.store_id"))
-	rows, err := s.runAggregation(base, "sales", params)
+	if s == nil || s.q == nil {
+		return nil, fmt.Errorf("missing bi database")
+	}
+	spec, err := s.aggregationSpec("sales", params)
+	if err != nil {
+		return nil, err
+	}
+	args := sqlArgs{}
+	fromArg := args.add(params.From)
+	toArg := args.add(params.To)
+	query := fmt.Sprintf(`
+		SELECT %s
+		FROM sales_outbounds AS so
+		JOIN sales_outbound_lines sol ON sol.sales_outbound_id = so.id
+		%s
+		WHERE so.status = 'COMPLETED'
+		  AND so.occurred_at >= %s
+		  AND so.occurred_at < %s
+		  %s
+		GROUP BY %s
+		ORDER BY %s
+	`, spec.selectSQL, spec.joinSQL, fromArg, toArg, args.storeScope(actor, "so.store_id"), spec.groupSQL, spec.orderSQL)
+
+	rows, err := s.queryAggRows(ctx, query, args.values...)
 	if err != nil {
 		return nil, err
 	}
@@ -42,12 +68,30 @@ func (s *Service) Sales(ctx context.Context, actor *authdomain.ActorScope, param
 }
 
 func (s *Service) Purchase(ctx context.Context, actor *authdomain.ActorScope, params QueryParams) (*SeriesResponse, error) {
-	base := s.db.WithContext(ctx).Table("purchase_inbounds AS pi").
-		Joins("JOIN purchase_inbound_lines pil ON pil.purchase_inbound_id = pi.id").
-		Where("pi.status = ?", "COMPLETED").
-		Where("pi.occurred_at >= ? AND pi.occurred_at < ?", params.From, params.To)
-	base = base.Scopes(scopes.ApplyStoreScope(actor, "pi.store_id"))
-	rows, err := s.runAggregation(base, "purchase", params)
+	if s == nil || s.q == nil {
+		return nil, fmt.Errorf("missing bi database")
+	}
+	spec, err := s.aggregationSpec("purchase", params)
+	if err != nil {
+		return nil, err
+	}
+	args := sqlArgs{}
+	fromArg := args.add(params.From)
+	toArg := args.add(params.To)
+	query := fmt.Sprintf(`
+		SELECT %s
+		FROM purchase_inbounds AS pi
+		JOIN purchase_inbound_lines pil ON pil.purchase_inbound_id = pi.id
+		%s
+		WHERE pi.status = 'COMPLETED'
+		  AND pi.occurred_at >= %s
+		  AND pi.occurred_at < %s
+		  %s
+		GROUP BY %s
+		ORDER BY %s
+	`, spec.selectSQL, spec.joinSQL, fromArg, toArg, args.storeScope(actor, "pi.store_id"), spec.groupSQL, spec.orderSQL)
+
+	rows, err := s.queryAggRows(ctx, query, args.values...)
 	if err != nil {
 		return nil, err
 	}
@@ -55,113 +99,151 @@ func (s *Service) Purchase(ctx context.Context, actor *authdomain.ActorScope, pa
 }
 
 func (s *Service) Inventory(ctx context.Context, actor *authdomain.ActorScope, params QueryParams) (*SeriesResponse, error) {
-	base := s.db.WithContext(ctx).Table("stock_movements AS sm").
-		Where("sm.occurred_at >= ? AND sm.occurred_at < ?", params.From, params.To)
-	base = base.Scopes(scopes.ApplyStoreScope(actor, "sm.store_id"))
-	rows, err := s.runInventoryAggregation(base, params)
+	if s == nil || s.q == nil {
+		return nil, fmt.Errorf("missing bi database")
+	}
+	spec, err := s.inventoryAggregationSpec(params)
+	if err != nil {
+		return nil, err
+	}
+	args := sqlArgs{}
+	fromArg := args.add(params.From)
+	toArg := args.add(params.To)
+	query := fmt.Sprintf(`
+		SELECT %s
+		FROM stock_movements AS sm
+		%s
+		WHERE sm.occurred_at >= %s
+		  AND sm.occurred_at < %s
+		  %s
+		GROUP BY %s
+		ORDER BY %s
+	`, spec.selectSQL, spec.joinSQL, fromArg, toArg, args.storeScope(actor, "sm.store_id"), spec.groupSQL, spec.orderSQL)
+
+	rows, err := s.queryAggRows(ctx, query, args.values...)
 	if err != nil {
 		return nil, err
 	}
 	return buildResponse(actor, params, rows), nil
 }
 
-func (s *Service) runAggregation(base *gorm.DB, domain string, params QueryParams) ([]aggRow, error) {
-	query := base
-	selectSQL := ""
-	groupSQL := ""
-	orderSQL := ""
-
+func (s *Service) aggregationSpec(domain string, params QueryParams) (aggregationSpec, error) {
+	domainAlias := domainAlias(domain)
+	lineAlias := lineAlias(domain)
 	switch params.GroupBy {
 	case GroupByStore:
-		query = query.Joins("LEFT JOIN stores s ON s.id = " + domainAlias(domain) + ".store_id")
-		selectSQL = "COALESCE(" + domainAlias(domain) + ".store_id, '') AS key, COALESCE(s.contact, " + domainAlias(domain) + ".store_id, '未绑定门店') AS label, '' AS bucket, SUM(" + lineAlias(domain) + ".line_total_cents) AS value_cents, SUM(" + lineAlias(domain) + ".qty) AS qty, COUNT(DISTINCT " + domainAlias(domain) + ".id) AS count"
-		groupSQL = domainAlias(domain) + ".store_id, s.contact"
-		orderSQL = "value_cents DESC, key ASC"
+		return aggregationSpec{
+			selectSQL: fmt.Sprintf("COALESCE(%s.store_id, '') AS key, COALESCE(s.contact, %s.store_id, '未绑定门店') AS label, '' AS bucket, SUM(%s.line_total_cents) AS value_cents, SUM(%s.qty) AS qty, COUNT(DISTINCT %s.id) AS count", domainAlias, domainAlias, lineAlias, lineAlias, domainAlias),
+			joinSQL:   fmt.Sprintf("LEFT JOIN stores s ON s.id = %s.store_id", domainAlias),
+			groupSQL:  fmt.Sprintf("%s.store_id, s.contact", domainAlias),
+			orderSQL:  "value_cents DESC, key ASC",
+		}, nil
 	case GroupByRegion:
-		query = query.Joins("LEFT JOIN org_nodes org ON org.id = " + domainAlias(domain) + ".org_node_id")
-		selectSQL = "COALESCE(org.parent_id, " + domainAlias(domain) + ".org_node_id, '') AS key, COALESCE(org.name, '未绑定区域') AS label, '' AS bucket, SUM(" + lineAlias(domain) + ".line_total_cents) AS value_cents, SUM(" + lineAlias(domain) + ".qty) AS qty, COUNT(DISTINCT " + domainAlias(domain) + ".id) AS count"
-		groupSQL = "COALESCE(org.parent_id, " + domainAlias(domain) + ".org_node_id, ''), org.name"
-		orderSQL = "value_cents DESC, key ASC"
+		return aggregationSpec{
+			selectSQL: fmt.Sprintf("COALESCE(org.parent_id, %s.org_node_id, '') AS key, COALESCE(org.name, '未绑定区域') AS label, '' AS bucket, SUM(%s.line_total_cents) AS value_cents, SUM(%s.qty) AS qty, COUNT(DISTINCT %s.id) AS count", domainAlias, lineAlias, lineAlias, domainAlias),
+			joinSQL:   fmt.Sprintf("LEFT JOIN org_nodes org ON org.id = %s.org_node_id", domainAlias),
+			groupSQL:  fmt.Sprintf("COALESCE(org.parent_id, %s.org_node_id, ''), org.name", domainAlias),
+			orderSQL:  "value_cents DESC, key ASC",
+		}, nil
 	case GroupByTime:
-		bucketExpr := bucketExpression(domainAlias(domain)+".occurred_at", params.Bucket)
-		selectSQL = bucketExpr + " AS key, " + bucketExpr + " AS label, " + bucketExpr + " AS bucket, SUM(" + lineAlias(domain) + ".line_total_cents) AS value_cents, SUM(" + lineAlias(domain) + ".qty) AS qty, COUNT(DISTINCT " + domainAlias(domain) + ".id) AS count"
-		groupSQL = bucketExpr
-		orderSQL = "bucket ASC"
+		bucketExpr := s.bucketExpression(domainAlias+".occurred_at", params.Bucket)
+		return aggregationSpec{
+			selectSQL: fmt.Sprintf("%s AS key, %s AS label, %s AS bucket, SUM(%s.line_total_cents) AS value_cents, SUM(%s.qty) AS qty, COUNT(DISTINCT %s.id) AS count", bucketExpr, bucketExpr, bucketExpr, lineAlias, lineAlias, domainAlias),
+			groupSQL:  bucketExpr,
+			orderSQL:  "bucket ASC",
+		}, nil
 	case GroupByProduct:
-		query = query.Joins("LEFT JOIN products p ON p.id = " + lineAlias(domain) + ".product_id")
-		selectSQL = lineAlias(domain) + ".product_id AS key, COALESCE(p.name, " + lineAlias(domain) + ".product_name, '未命名商品') AS label, '' AS bucket, SUM(" + lineAlias(domain) + ".line_total_cents) AS value_cents, SUM(" + lineAlias(domain) + ".qty) AS qty, COUNT(DISTINCT " + domainAlias(domain) + ".id) AS count"
-		groupSQL = lineAlias(domain) + ".product_id, p.name, " + lineAlias(domain) + ".product_name"
-		orderSQL = "value_cents DESC, key ASC"
+		return aggregationSpec{
+			selectSQL: fmt.Sprintf("COALESCE(%s.product_id, '') AS key, COALESCE(p.name, %s.product_name, '未命名商品') AS label, '' AS bucket, SUM(%s.line_total_cents) AS value_cents, SUM(%s.qty) AS qty, COUNT(DISTINCT %s.id) AS count", lineAlias, lineAlias, lineAlias, lineAlias, domainAlias),
+			joinSQL:   fmt.Sprintf("LEFT JOIN products p ON p.id = %s.product_id", lineAlias),
+			groupSQL:  fmt.Sprintf("%s.product_id, p.name, %s.product_name", lineAlias, lineAlias),
+			orderSQL:  "value_cents DESC, key ASC",
+		}, nil
 	case GroupByCategory:
-		query = query.Joins("LEFT JOIN products p ON p.id = " + lineAlias(domain) + ".product_id").
-			Joins("LEFT JOIN product_categories pc ON pc.id = p.category_id")
-		selectSQL = "COALESCE(pc.id, '') AS key, COALESCE(pc.name, p.category_name, '未分类') AS label, '' AS bucket, SUM(" + lineAlias(domain) + ".line_total_cents) AS value_cents, SUM(" + lineAlias(domain) + ".qty) AS qty, COUNT(DISTINCT " + domainAlias(domain) + ".id) AS count"
-		groupSQL = "pc.id, pc.name, p.category_name"
-		orderSQL = "value_cents DESC, label ASC"
+		return aggregationSpec{
+			selectSQL: fmt.Sprintf("COALESCE(pc.id, '') AS key, COALESCE(pc.name, p.category_name, '未分类') AS label, '' AS bucket, SUM(%s.line_total_cents) AS value_cents, SUM(%s.qty) AS qty, COUNT(DISTINCT %s.id) AS count", lineAlias, lineAlias, domainAlias),
+			joinSQL:   fmt.Sprintf("LEFT JOIN products p ON p.id = %s.product_id LEFT JOIN product_categories pc ON pc.id = p.category_id", lineAlias),
+			groupSQL:  "pc.id, pc.name, p.category_name",
+			orderSQL:  "value_cents DESC, label ASC",
+		}, nil
 	case GroupBySupplier:
 		if domain != "purchase" {
-			return nil, fmt.Errorf("UNSUPPORTED_DIMENSION")
+			return aggregationSpec{}, fmt.Errorf("UNSUPPORTED_DIMENSION")
 		}
-		selectSQL = domainAlias(domain) + ".supplier_id AS key, " + domainAlias(domain) + ".supplier_name AS label, '' AS bucket, SUM(" + lineAlias(domain) + ".line_total_cents) AS value_cents, SUM(" + lineAlias(domain) + ".qty) AS qty, COUNT(DISTINCT " + domainAlias(domain) + ".id) AS count"
-		groupSQL = domainAlias(domain) + ".supplier_id, " + domainAlias(domain) + ".supplier_name"
-		orderSQL = "value_cents DESC, key ASC"
+		return aggregationSpec{
+			selectSQL: "COALESCE(pi.supplier_id, '') AS key, COALESCE(pi.supplier_name, '未绑定供应商') AS label, '' AS bucket, SUM(pil.line_total_cents) AS value_cents, SUM(pil.qty) AS qty, COUNT(DISTINCT pi.id) AS count",
+			groupSQL:  "pi.supplier_id, pi.supplier_name",
+			orderSQL:  "value_cents DESC, key ASC",
+		}, nil
 	case GroupByCustomer:
 		if domain != "sales" {
-			return nil, fmt.Errorf("UNSUPPORTED_DIMENSION")
+			return aggregationSpec{}, fmt.Errorf("UNSUPPORTED_DIMENSION")
 		}
-		selectSQL = domainAlias(domain) + ".customer_id AS key, " + domainAlias(domain) + ".customer_name AS label, '' AS bucket, SUM(" + lineAlias(domain) + ".line_total_cents) AS value_cents, SUM(" + lineAlias(domain) + ".qty) AS qty, COUNT(DISTINCT " + domainAlias(domain) + ".id) AS count"
-		groupSQL = domainAlias(domain) + ".customer_id, " + domainAlias(domain) + ".customer_name"
-		orderSQL = "value_cents DESC, key ASC"
+		return aggregationSpec{
+			selectSQL: "COALESCE(so.customer_id, '') AS key, COALESCE(so.customer_name, '未绑定客户') AS label, '' AS bucket, SUM(sol.line_total_cents) AS value_cents, SUM(sol.qty) AS qty, COUNT(DISTINCT so.id) AS count",
+			groupSQL:  "so.customer_id, so.customer_name",
+			orderSQL:  "value_cents DESC, key ASC",
+		}, nil
 	default:
-		return nil, fmt.Errorf("UNSUPPORTED_DIMENSION")
+		return aggregationSpec{}, fmt.Errorf("UNSUPPORTED_DIMENSION")
 	}
-
-	var rows []aggRow
-	if err := query.Select(selectSQL).Group(groupSQL).Order(orderSQL).Scan(&rows).Error; err != nil {
-		return nil, err
-	}
-	normalizeRows(rows)
-	return rows, nil
 }
 
-func (s *Service) runInventoryAggregation(base *gorm.DB, params QueryParams) ([]aggRow, error) {
-	query := base
-	selectSQL := ""
-	groupSQL := ""
-	orderSQL := ""
-
+func (s *Service) inventoryAggregationSpec(params QueryParams) (aggregationSpec, error) {
 	switch params.GroupBy {
 	case GroupByStore:
-		query = query.Joins("LEFT JOIN stores s ON s.id = sm.store_id")
-		selectSQL = "COALESCE(sm.store_id, '') AS key, COALESCE(s.contact, sm.store_id, '未绑定门店') AS label, '' AS bucket, SUM(sm.qty_delta * sm.unit_cost_cents) AS value_cents, SUM(sm.qty_delta) AS qty, COUNT(*) AS count"
-		groupSQL = "sm.store_id, s.contact"
-		orderSQL = "qty DESC, key ASC"
+		return aggregationSpec{
+			selectSQL: "COALESCE(sm.store_id, '') AS key, COALESCE(s.contact, sm.store_id, '未绑定门店') AS label, '' AS bucket, SUM(sm.qty_delta * sm.unit_cost_cents) AS value_cents, SUM(sm.qty_delta) AS qty, COUNT(*) AS count",
+			joinSQL:   "LEFT JOIN stores s ON s.id = sm.store_id",
+			groupSQL:  "sm.store_id, s.contact",
+			orderSQL:  "qty DESC, key ASC",
+		}, nil
 	case GroupByRegion:
-		query = query.Joins("LEFT JOIN org_nodes org ON org.id = sm.org_node_id")
-		selectSQL = "COALESCE(org.parent_id, sm.org_node_id, '') AS key, COALESCE(org.name, '未绑定区域') AS label, '' AS bucket, SUM(sm.qty_delta * sm.unit_cost_cents) AS value_cents, SUM(sm.qty_delta) AS qty, COUNT(*) AS count"
-		groupSQL = "COALESCE(org.parent_id, sm.org_node_id, ''), org.name"
-		orderSQL = "qty DESC, key ASC"
+		return aggregationSpec{
+			selectSQL: "COALESCE(org.parent_id, sm.org_node_id, '') AS key, COALESCE(org.name, '未绑定区域') AS label, '' AS bucket, SUM(sm.qty_delta * sm.unit_cost_cents) AS value_cents, SUM(sm.qty_delta) AS qty, COUNT(*) AS count",
+			joinSQL:   "LEFT JOIN org_nodes org ON org.id = sm.org_node_id",
+			groupSQL:  "COALESCE(org.parent_id, sm.org_node_id, ''), org.name",
+			orderSQL:  "qty DESC, key ASC",
+		}, nil
 	case GroupByProduct:
-		query = query.Joins("LEFT JOIN products p ON p.id = sm.product_id")
-		selectSQL = "sm.product_id AS key, COALESCE(p.name, '未命名商品') AS label, '' AS bucket, SUM(sm.qty_delta * sm.unit_cost_cents) AS value_cents, SUM(sm.qty_delta) AS qty, COUNT(*) AS count"
-		groupSQL = "sm.product_id, p.name"
-		orderSQL = "qty DESC, key ASC"
+		return aggregationSpec{
+			selectSQL: "COALESCE(sm.product_id, '') AS key, COALESCE(p.name, '未命名商品') AS label, '' AS bucket, SUM(sm.qty_delta * sm.unit_cost_cents) AS value_cents, SUM(sm.qty_delta) AS qty, COUNT(*) AS count",
+			joinSQL:   "LEFT JOIN products p ON p.id = sm.product_id",
+			groupSQL:  "sm.product_id, p.name",
+			orderSQL:  "qty DESC, key ASC",
+		}, nil
 	case GroupByCategory:
-		query = query.Joins("LEFT JOIN products p ON p.id = sm.product_id").
-			Joins("LEFT JOIN product_categories pc ON pc.id = p.category_id")
-		selectSQL = "COALESCE(pc.id, '') AS key, COALESCE(pc.name, p.category_name, '未分类') AS label, '' AS bucket, SUM(sm.qty_delta * sm.unit_cost_cents) AS value_cents, SUM(sm.qty_delta) AS qty, COUNT(*) AS count"
-		groupSQL = "pc.id, pc.name, p.category_name"
-		orderSQL = "qty DESC, label ASC"
+		return aggregationSpec{
+			selectSQL: "COALESCE(pc.id, '') AS key, COALESCE(pc.name, p.category_name, '未分类') AS label, '' AS bucket, SUM(sm.qty_delta * sm.unit_cost_cents) AS value_cents, SUM(sm.qty_delta) AS qty, COUNT(*) AS count",
+			joinSQL:   "LEFT JOIN products p ON p.id = sm.product_id LEFT JOIN product_categories pc ON pc.id = p.category_id",
+			groupSQL:  "pc.id, pc.name, p.category_name",
+			orderSQL:  "qty DESC, label ASC",
+		}, nil
 	default:
-		return nil, fmt.Errorf("UNSUPPORTED_DIMENSION")
+		return aggregationSpec{}, fmt.Errorf("UNSUPPORTED_DIMENSION")
 	}
+}
 
-	var rows []aggRow
-	if err := query.Select(selectSQL).Group(groupSQL).Order(orderSQL).Scan(&rows).Error; err != nil {
+func (s *Service) queryAggRows(ctx context.Context, query string, args ...any) ([]aggRow, error) {
+	rows, err := s.q.Query(ctx, query, args...)
+	if err != nil {
 		return nil, err
 	}
-	normalizeRows(rows)
-	return rows, nil
+	defer rows.Close()
+
+	items := make([]aggRow, 0)
+	for rows.Next() {
+		var item aggRow
+		if err := rows.Scan(&item.Key, &item.Label, &item.Bucket, &item.ValueCents, &item.Qty, &item.Count); err != nil {
+			return nil, err
+		}
+		items = append(items, item)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	normalizeRows(items)
+	return items, nil
 }
 
 func buildResponse(actor *authdomain.ActorScope, params QueryParams, rows []aggRow) *SeriesResponse {
@@ -210,7 +292,17 @@ func normalizeRows(rows []aggRow) {
 	})
 }
 
-func bucketExpression(column string, bucket string) string {
+func (s *Service) bucketExpression(column string, bucket string) string {
+	if s != nil && s.q != nil && s.q.Dialect() == repositories.DialectPostgres {
+		unit := "day"
+		switch bucket {
+		case BucketWeek:
+			unit = "week"
+		case BucketMonth:
+			unit = "month"
+		}
+		return fmt.Sprintf("to_char(date_trunc('%s', %s), 'YYYY-MM-DD\"T\"HH24:MI:SS\"Z\"')", unit, column)
+	}
 	switch bucket {
 	case BucketWeek:
 		return "strftime('%Y-%m-%dT00:00:00Z', date(" + column + ", 'weekday 1', '-7 days'))"
@@ -219,6 +311,29 @@ func bucketExpression(column string, bucket string) string {
 	default:
 		return "strftime('%Y-%m-%dT00:00:00Z', " + column + ")"
 	}
+}
+
+type sqlArgs struct {
+	values []any
+}
+
+func (a *sqlArgs) add(value any) string {
+	a.values = append(a.values, value)
+	return "$" + strconv.Itoa(len(a.values))
+}
+
+func (a *sqlArgs) storeScope(actor *authdomain.ActorScope, column string) string {
+	if actor == nil || actor.Mode == authdomain.ScopeModeGlobal {
+		return ""
+	}
+	if len(actor.StoreIDs) == 0 {
+		return "AND 1 = 0"
+	}
+	placeholders := make([]string, 0, len(actor.StoreIDs))
+	for _, id := range actor.StoreIDs {
+		placeholders = append(placeholders, a.add(id))
+	}
+	return fmt.Sprintf("AND %s IN (%s)", column, strings.Join(placeholders, ", "))
 }
 
 func domainAlias(domain string) string {

@@ -2,33 +2,72 @@ package auditlog
 
 import (
 	"context"
+	"errors"
+	"strconv"
 	"strings"
 
 	"cloudpsi-backend/internal/domain/entities"
-	"gorm.io/gorm"
+	"cloudpsi-backend/internal/domain/repositories"
 )
 
-type Service struct{ db *gorm.DB }
+type Service struct{ q repositories.Querier }
 
-func NewService(db *gorm.DB) Contract { return &Service{db: db} }
+func NewService(q repositories.Querier) Contract { return &Service{q: q} }
 
 func (s *Service) List(ctx context.Context, p ListParams) ([]entities.AuditLog, error) {
+	if s == nil || s.q == nil {
+		return nil, errors.New("nil db")
+	}
 	limit := p.Limit
 	if limit <= 0 {
 		limit = 100
 	}
-	q := s.db.WithContext(ctx).Order("created_at desc").Limit(limit)
+	query := strings.Builder{}
+	query.WriteString(`
+		SELECT id, action, doc_type, doc_id, doc_no, actor_id, detail_json, created_at
+		FROM audit_logs
+		WHERE 1 = 1
+	`)
+	args := make([]any, 0, 4)
+	addFilter := func(column string, value string) {
+		value = strings.TrimSpace(value)
+		if value == "" {
+			return
+		}
+		args = append(args, value)
+		query.WriteString(" AND ")
+		query.WriteString(column)
+		query.WriteString(" = $")
+		query.WriteString(strconv.Itoa(len(args)))
+	}
 	if v := strings.TrimSpace(p.DocType); v != "" {
-		q = q.Where("doc_type = ?", v)
+		addFilter("doc_type", v)
 	}
 	if v := strings.TrimSpace(p.DocID); v != "" {
-		q = q.Where("doc_id = ?", v)
+		addFilter("doc_id", v)
 	}
 	if v := strings.TrimSpace(p.ActorID); v != "" {
-		q = q.Where("actor_id = ?", v)
+		addFilter("actor_id", v)
 	}
-	var logs []entities.AuditLog
-	if err := q.Find(&logs).Error; err != nil {
+	args = append(args, limit)
+	query.WriteString(" ORDER BY created_at DESC, id DESC LIMIT $")
+	query.WriteString(strconv.Itoa(len(args)))
+
+	rows, err := s.q.Query(ctx, query.String(), args...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	logs := make([]entities.AuditLog, 0)
+	for rows.Next() {
+		var log entities.AuditLog
+		if err := rows.Scan(&log.ID, &log.Action, &log.DocType, &log.DocID, &log.DocNo, &log.ActorID, &log.DetailJSON, &log.CreatedAt); err != nil {
+			return nil, err
+		}
+		logs = append(logs, log)
+	}
+	if err := rows.Err(); err != nil {
 		return nil, err
 	}
 	return logs, nil

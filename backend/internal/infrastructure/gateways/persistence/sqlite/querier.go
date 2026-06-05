@@ -68,6 +68,13 @@ type sqlRows struct {
 	rows *sql.Rows
 }
 
+func (r *sqlRows) Columns() ([]string, error) {
+	if r == nil || r.rows == nil {
+		return nil, nil
+	}
+	return r.rows.Columns()
+}
+
 func (r *sqlRows) Next() bool {
 	return r != nil && r.rows != nil && r.rows.Next()
 }
