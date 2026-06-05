@@ -12,6 +12,8 @@ import (
 const (
 	defaultAddr                    = ":8115"
 	defaultSQLiteDSN               = "cloudpsi.db"
+	defaultUploadDir               = "cloudpsi-uploads"
+	defaultBackupDir               = "cloudpsi-backups"
 	defaultJWTSecret               = "CloudPSI-Dev-Secret-ChangeMe-0123456789"
 	defaultUploadMaxBytes          = 200 << 20
 	defaultUploadOrphanTTL         = 24 * time.Hour
@@ -115,16 +117,17 @@ func (c *Config) Validate() error {
 	}
 
 	c.Database.SQLiteDSN = strings.TrimSpace(c.Database.SQLiteDSN)
-	if c.Database.SQLiteDSN == "" {
-		c.Database.SQLiteDSN = defaultSQLiteDSN
-	}
 	c.Database.PostgresDSN = strings.TrimSpace(c.Database.PostgresDSN)
 	c.Database.Host = strings.TrimSpace(c.Database.Host)
 	c.Database.User = strings.TrimSpace(c.Database.User)
 	c.Database.Password = strings.TrimSpace(c.Database.Password)
 	c.Database.Name = strings.TrimSpace(c.Database.Name)
 	c.Database.SSLMode = strings.TrimSpace(c.Database.SSLMode)
-	if c.Database.PostgresEnabled() {
+	postgresEnabled := c.Database.PostgresEnabled()
+	if c.Database.SQLiteDSN == "" && !postgresEnabled {
+		c.Database.SQLiteDSN = defaultSQLiteDSN
+	}
+	if postgresEnabled {
 		if c.Database.Port <= 0 {
 			c.Database.Port = 5432
 		}
@@ -158,7 +161,7 @@ func (c *Config) Validate() error {
 		c.JWT.Secret = defaultJWTSecret
 	}
 
-	c.Upload.Dir = resolveUploadDir(c.Upload.Dir, c.Database.SQLiteDSN)
+	c.Upload.Dir = resolveUploadDir(c.Upload.Dir, c.Database.SQLiteDSN, postgresEnabled)
 	if c.Upload.MaxSizeBytes <= 0 {
 		c.Upload.MaxSizeBytes = defaultUploadMaxBytes
 	}
@@ -166,7 +169,7 @@ func (c *Config) Validate() error {
 		c.Upload.OrphanTTL = defaultUploadOrphanTTL
 	}
 
-	c.Backup.Dir = resolveBackupDir(c.Backup.Dir, c.Database.SQLiteDSN)
+	c.Backup.Dir = resolveBackupDir(c.Backup.Dir, c.Database.SQLiteDSN, postgresEnabled)
 
 	if c.Freight.OverdueThreshold <= 0 {
 		c.Freight.OverdueThreshold = defaultFreightOverdueThreshold
@@ -229,26 +232,32 @@ func splitAndTrim(raw string) []string {
 	return normalizeScopes(strings.Split(raw, ","))
 }
 
-func resolveUploadDir(raw, dbPath string) string {
+func resolveUploadDir(raw, dbPath string, postgresEnabled bool) string {
 	raw = strings.TrimSpace(raw)
 	if raw != "" {
 		return raw
+	}
+	if postgresEnabled {
+		return defaultUploadDir
 	}
 	baseDir := filepath.Dir(strings.TrimSpace(dbPath))
 	if baseDir == "" || baseDir == "." {
 		baseDir = "."
 	}
-	return filepath.Join(baseDir, "cloudpsi-uploads")
+	return filepath.Join(baseDir, defaultUploadDir)
 }
 
-func resolveBackupDir(raw, dbPath string) string {
+func resolveBackupDir(raw, dbPath string, postgresEnabled bool) string {
 	raw = strings.TrimSpace(raw)
 	if raw != "" {
 		return raw
+	}
+	if postgresEnabled {
+		return defaultBackupDir
 	}
 	baseDir := filepath.Dir(strings.TrimSpace(dbPath))
 	if baseDir == "" || baseDir == "." {
 		baseDir = "."
 	}
-	return filepath.Join(baseDir, "cloudpsi-backups")
+	return filepath.Join(baseDir, defaultBackupDir)
 }

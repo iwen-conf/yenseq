@@ -48,49 +48,6 @@ type repositorySet struct {
 }
 
 func newSQLiteRepositorySet(db *gorm.DB) repositorySet {
-	return newRepositorySet(db, nil)
-}
-
-func newRepositorySet(db *gorm.DB, pool *pgxpool.Pool) repositorySet {
-	if pool != nil {
-		return repositorySet{
-			querier:           pgrepo.NewPoolQuerier(pool),
-			txManager:         pgrepo.NewTxManager(pool),
-			users:             pgrepo.NewUserRepository(pool),
-			orgNodes:          pgrepo.NewOrgNodeRepository(pool),
-			stores:            pgrepo.NewStoreRepository(pool),
-			userMemberships:   pgrepo.NewUserStoreMembershipRepository(pool),
-			warehouses:        pgrepo.NewWarehouseRepository(pool),
-			productCategories: pgrepo.NewProductCategoryRepository(pool),
-			products:          pgrepo.NewProductRepository(pool),
-			suppliers:         pgrepo.NewSupplierRepository(pool),
-			customers:         pgrepo.NewCustomerRepository(pool),
-			assetCategories:   repo.NewAssetCategoryRepository(db),
-			assets:            repo.NewAssetRepository(db),
-			assetEvents:       repo.NewAssetEventRepository(db),
-			assetClaims:       repo.NewAssetClaimRepository(db),
-			assetRepairs:      repo.NewAssetRepairRepository(db),
-			assetScraps:       repo.NewAssetScrapRepository(db),
-			purchaseInbounds:  pgrepo.NewPurchaseInboundRepository(pool),
-			purchaseReturns:   pgrepo.NewPurchaseReturnRepository(pool),
-			salesOutbounds:    pgrepo.NewSalesOutboundRepository(pool),
-			salesReturns:      pgrepo.NewSalesReturnRepository(pool),
-			stockMovements:    pgrepo.NewStockMovementRepository(pool),
-			stockCounts:       pgrepo.NewStockCountRepository(pool),
-			stockAdjusts:      pgrepo.NewStockAdjustRepository(pool),
-			orderRequests:     pgrepo.NewOrderRequestRepository(pool),
-			storeTransfers:    pgrepo.NewStoreTransferRepository(pool),
-			stockDamages:      pgrepo.NewStockDamageRepository(pool),
-			adHocPurchases:    pgrepo.NewAdHocPurchaseRepository(pool),
-			shipments:         pgrepo.NewShipmentRepository(pool),
-			freightRecords:    pgrepo.NewFreightRecordRepository(pool),
-			notificationState: pgrepo.NewNotificationStateRepository(pool),
-			settlements:       pgrepo.NewSettlementRepository(pool),
-			workflowDefs:      repo.NewWorkflowDefinitionRepository(db),
-			workflowInsts:     repo.NewWorkflowInstanceRepository(db),
-			workflowTasks:     repo.NewWorkflowTaskRepository(db),
-		}
-	}
 	return repositorySet{
 		querier:           sqlitepersist.NewGormQuerier(db),
 		txManager:         sqlitepersist.NewGormTxManager(db),
@@ -127,5 +84,52 @@ func newRepositorySet(db *gorm.DB, pool *pgxpool.Pool) repositorySet {
 		workflowDefs:      repo.NewWorkflowDefinitionRepository(db),
 		workflowInsts:     repo.NewWorkflowInstanceRepository(db),
 		workflowTasks:     repo.NewWorkflowTaskRepository(db),
+	}
+}
+
+func newRepositorySet(db *gorm.DB, pool *pgxpool.Pool) repositorySet {
+	if pool != nil {
+		return newPostgresRepositorySet(pool)
+	}
+	return newSQLiteRepositorySet(db)
+}
+
+func newPostgresRepositorySet(pool *pgxpool.Pool) repositorySet {
+	return repositorySet{
+		querier:           pgrepo.NewPoolQuerier(pool),
+		txManager:         pgrepo.NewTxManager(pool),
+		users:             pgrepo.NewUserRepository(pool),
+		orgNodes:          pgrepo.NewOrgNodeRepository(pool),
+		stores:            pgrepo.NewStoreRepository(pool),
+		userMemberships:   pgrepo.NewUserStoreMembershipRepository(pool),
+		warehouses:        pgrepo.NewWarehouseRepository(pool),
+		productCategories: pgrepo.NewProductCategoryRepository(pool),
+		products:          pgrepo.NewProductRepository(pool),
+		suppliers:         pgrepo.NewSupplierRepository(pool),
+		customers:         pgrepo.NewCustomerRepository(pool),
+		assetCategories:   pgrepo.NewAssetCategoryRepository(pool),
+		assets:            pgrepo.NewAssetRepository(pool),
+		assetEvents:       pgrepo.NewAssetEventRepository(pool),
+		assetClaims:       pgrepo.NewAssetClaimRepository(pool),
+		assetRepairs:      pgrepo.NewAssetRepairRepository(pool),
+		assetScraps:       pgrepo.NewAssetScrapRepository(pool),
+		purchaseInbounds:  pgrepo.NewPurchaseInboundRepository(pool),
+		purchaseReturns:   pgrepo.NewPurchaseReturnRepository(pool),
+		salesOutbounds:    pgrepo.NewSalesOutboundRepository(pool),
+		salesReturns:      pgrepo.NewSalesReturnRepository(pool),
+		stockMovements:    pgrepo.NewStockMovementRepository(pool),
+		stockCounts:       pgrepo.NewStockCountRepository(pool),
+		stockAdjusts:      pgrepo.NewStockAdjustRepository(pool),
+		orderRequests:     pgrepo.NewOrderRequestRepository(pool),
+		storeTransfers:    pgrepo.NewStoreTransferRepository(pool),
+		stockDamages:      pgrepo.NewStockDamageRepository(pool),
+		adHocPurchases:    pgrepo.NewAdHocPurchaseRepository(pool),
+		shipments:         pgrepo.NewShipmentRepository(pool),
+		freightRecords:    pgrepo.NewFreightRecordRepository(pool),
+		notificationState: pgrepo.NewNotificationStateRepository(pool),
+		settlements:       pgrepo.NewSettlementRepository(pool),
+		workflowDefs:      pgrepo.NewWorkflowDefinitionRepository(pool),
+		workflowInsts:     pgrepo.NewWorkflowInstanceRepository(pool),
+		workflowTasks:     pgrepo.NewWorkflowTaskRepository(pool),
 	}
 }

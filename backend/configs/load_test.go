@@ -207,6 +207,9 @@ func TestLoadWithPostgresEnv(t *testing.T) {
 	if cfg.Database.PostgresDSN == "" {
 		t.Fatalf("expected postgres dsn to be loaded")
 	}
+	if cfg.Database.SQLiteDSN != "" {
+		t.Fatalf("expected postgres config to leave sqlite dsn unset, got %q", cfg.Database.SQLiteDSN)
+	}
 	if cfg.Database.MaxConns != 12 {
 		t.Fatalf("expected max conns 12, got %d", cfg.Database.MaxConns)
 	}
@@ -221,6 +224,12 @@ func TestLoadWithPostgresEnv(t *testing.T) {
 	}
 	if cfg.Database.HealthCheckPeriod != 45*time.Second {
 		t.Fatalf("expected health check 45s, got %s", cfg.Database.HealthCheckPeriod)
+	}
+	if cfg.Upload.Dir != "cloudpsi-uploads" {
+		t.Fatalf("expected postgres upload default independent of sqlite dsn, got %q", cfg.Upload.Dir)
+	}
+	if cfg.Backup.Dir != "cloudpsi-backups" {
+		t.Fatalf("expected postgres backup default independent of sqlite dsn, got %q", cfg.Backup.Dir)
 	}
 }
 

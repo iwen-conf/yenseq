@@ -2,6 +2,7 @@ package wire
 
 import (
 	"context"
+	"fmt"
 	"log"
 	"strings"
 	"time"
@@ -10,6 +11,11 @@ import (
 	"cloudpsi-backend/internal/bootstrap"
 	postgres "cloudpsi-backend/internal/infrastructure/gateways/persistence/postgres"
 	sqlite "cloudpsi-backend/internal/infrastructure/gateways/persistence/sqlite"
+	storagegateway "cloudpsi-backend/internal/infrastructure/gateways/storage"
+	localstorage "cloudpsi-backend/internal/infrastructure/gateways/storage/local"
+	cacheinfra "cloudpsi-backend/internal/infrastructure/support/cache"
+	cachememory "cloudpsi-backend/internal/infrastructure/support/cache/memory"
+	cacheredis "cloudpsi-backend/internal/infrastructure/support/cache/redis"
 	loggerinfra "cloudpsi-backend/internal/infrastructure/support/logger"
 	loggerzap "cloudpsi-backend/internal/infrastructure/support/logger/zap"
 	"cloudpsi-backend/internal/infrastructure/support/security"
@@ -36,7 +42,41 @@ func newLogger() (loggerinfra.Contract, error) {
 	return loggerinfra.NewService(engine)
 }
 
-func newPostgresPool(ctx context.Context, cfg *configs.Config) (*pgxpool.Pool, error) {
+func newCacheService(cfg configs.CacheConfig) (cacheinfra.Contract, func() error, error) {
+	defaultTTL := time.Duration(cfg.DefaultTTLSeconds) * time.Second
+	namespace := strings.TrimSpace(cfg.Namespace)
+	host := strings.TrimSpace(cfg.Host)
+	if host == "" {
+		service, err := cacheinfra.NewService(cachememory.NewEngine(time.Second), namespace, defaultTTL)
+		if err != nil {
+			return nil, nil, err
+		}
+		return service, service.Close, nil
+	}
+	engine := cacheredis.NewEngineFromConfig(cfg)
+	service, err := cacheinfra.NewService(engine, namespace, defaultTTL)
+	if err != nil {
+		return nil, nil, err
+	}
+	return service, service.Close, nil
+}
+
+func combineClosers(closers ...func() error) func() error {
+	return func() error {
+		var firstErr error
+		for _, closer := range closers {
+			if closer == nil {
+				continue
+			}
+			if err := closer(); err != nil && firstErr == nil {
+				firstErr = err
+			}
+		}
+		return firstErr
+	}
+}
+
+func connectPostgres(ctx context.Context, cfg *configs.Config) (*pgxpool.Pool, error) {
 	if cfg == nil || !cfg.Database.PostgresEnabled() {
 		return nil, nil
 	}
@@ -57,15 +97,43 @@ func newPostgresPool(ctx context.Context, cfg *configs.Config) (*pgxpool.Pool, e
 	if err != nil {
 		return nil, err
 	}
-	if err := postgres.ApplyMigrations(ctx, pool, postgres.DefaultMigrationsDir, postgres.MigrationUp); err != nil {
-		postgres.Close(pool)
-		return nil, err
-	}
 	return pool, nil
 }
 
+func applyPostgresMigrations(ctx context.Context, pool *pgxpool.Pool) error {
+	if pool == nil {
+		return nil
+	}
+	return postgres.ApplyMigrations(ctx, pool, postgres.DefaultMigrationsDir, postgres.MigrationUp)
+}
+
+func newSettlementAttachmentStorage(cfg *configs.Config) (storagegateway.Contract, error) {
+	return storagegateway.NewService(localstorage.NewSettlementVoucherStorage(localstorage.SettlementVoucherConfig{
+		UploadDir:    cfg.Upload.Dir,
+		BackupDir:    cfg.Backup.Dir,
+		MaxSizeBytes: cfg.Upload.MaxSizeBytes,
+		OrphanTTL:    cfg.Upload.OrphanTTL,
+	}))
+}
+
+type sqliteDBDeps struct {
+	open                            func(string) (*gorm.DB, error)
+	initSchema                      func(*gorm.DB) error
+	backfillLegacyProductCategories func(context.Context, *gorm.DB) error
+}
+
 func newDB(cfg *configs.Config) (*gorm.DB, error) {
-	db, err := sqlite.OpenDB(cfg.Database.SQLiteDSN)
+	return newDBWithDeps(cfg, sqliteDBDeps{
+		open:       sqlite.OpenDB,
+		initSchema: sqlite.InitSchema,
+		backfillLegacyProductCategories: func(ctx context.Context, db *gorm.DB) error {
+			return bootstrap.BackfillLegacyProductCategories(ctx, sqlite.NewGormQuerier(db))
+		},
+	})
+}
+
+func newDBWithDeps(cfg *configs.Config, deps sqliteDBDeps) (*gorm.DB, error) {
+	db, err := deps.open(cfg.Database.SQLiteDSN)
 	if err != nil {
 		return nil, err
 	}
@@ -74,18 +142,25 @@ func newDB(cfg *configs.Config) (*gorm.DB, error) {
 		return nil, err
 	}
 	if err := sqlDB.Ping(); err != nil {
+		closeSQLiteDB(db)
 		return nil, err
 	}
-	if err := sqlite.InitSchema(db); err != nil {
-		log.Printf("警告：数据库模式初始化失败: %v", err)
+	if err := deps.initSchema(db); err != nil {
+		closeSQLiteDB(db)
+		return nil, fmt.Errorf("init sqlite schema failed: %w", err)
 	}
-	if err := bootstrap.BackfillLegacyProductCategories(context.Background(), sqlite.NewGormQuerier(db)); err != nil {
-		log.Printf("警告：商品分类回填失败: %v", err)
+	if err := deps.backfillLegacyProductCategories(context.Background(), db); err != nil {
+		closeSQLiteDB(db)
+		return nil, fmt.Errorf("backfill legacy product categories failed: %w", err)
 	}
 	return db, nil
 }
 
-func newJWTService(cfg *configs.Config) *security.JWTService {
+func closeSQLiteDB(db *gorm.DB) {
+	_ = closeDatabase(db)
+}
+
+func newJWT(cfg *configs.Config) (*security.JWTService, error) {
 	secret := ensureJWTSecret(cfg.JWT.Secret)
 	if secret == "" {
 		log.Printf("警告：未提供JWT密钥，使用默认密钥。请勿在生产环境使用！")
@@ -94,12 +169,12 @@ func newJWTService(cfg *configs.Config) *security.JWTService {
 
 	svc, err := security.NewJWTService(secret, 1*time.Hour, 30*24*time.Hour)
 	if err != nil {
-		log.Fatalf("创建JWT服务失败: %v", err)
+		return nil, err
 	}
-	return svc
+	return svc, nil
 }
 
-func newOIDCManager(ctx context.Context, cfg *configs.Config) (*authService.Manager, error) {
+func newOIDC(ctx context.Context, cfg *configs.Config) (*authService.Manager, error) {
 	if ctx == nil {
 		ctx = context.Background()
 	}

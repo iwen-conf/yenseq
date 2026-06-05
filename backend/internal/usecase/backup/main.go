@@ -27,6 +27,8 @@ type Service struct {
 	storage storagegateway.Contract
 }
 
+var ErrBackupUnavailable = errors.New("backup gateway not configured")
+
 type referencedAttachment struct {
 	StoredName   string
 	OriginalName string
@@ -106,7 +108,7 @@ func New(q repositories.Querier, backup backupgateway.Contract, storage storageg
 
 func (s *Service) Manifest(ctx context.Context) (*ManifestPreview, error) {
 	if s.backup == nil {
-		return nil, errors.New("missing backup gateway")
+		return nil, ErrBackupUnavailable
 	}
 	dbInfo, err := s.backup.Info(ctx)
 	if err != nil {
@@ -127,7 +129,7 @@ func (s *Service) Manifest(ctx context.Context) (*ManifestPreview, error) {
 
 func (s *Service) PrepareArchive(ctx context.Context) (*PreparedArchive, func(), error) {
 	if s.backup == nil {
-		return nil, nil, errors.New("missing backup gateway")
+		return nil, nil, ErrBackupUnavailable
 	}
 	if s.storage == nil {
 		return nil, nil, errors.New("missing storage")

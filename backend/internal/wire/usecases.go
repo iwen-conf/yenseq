@@ -1,13 +1,11 @@
 package wire
 
 import (
-	"context"
-
 	"cloudpsi-backend/configs"
 	domainai "cloudpsi-backend/internal/domain/aiquery"
-	"cloudpsi-backend/internal/domain/entities"
 	workflowdomain "cloudpsi-backend/internal/domain/workflow"
 	llmclient "cloudpsi-backend/internal/infrastructure/gateways/llm"
+	storagegateway "cloudpsi-backend/internal/infrastructure/gateways/storage"
 	"cloudpsi-backend/internal/infrastructure/support/security"
 	ahpService "cloudpsi-backend/internal/usecase/adhocpurchase"
 	adminconsoleService "cloudpsi-backend/internal/usecase/adminconsole"
@@ -15,6 +13,7 @@ import (
 	assetService "cloudpsi-backend/internal/usecase/asset"
 	auditService "cloudpsi-backend/internal/usecase/auditlog"
 	authService "cloudpsi-backend/internal/usecase/auth"
+	backupService "cloudpsi-backend/internal/usecase/backup"
 	biService "cloudpsi-backend/internal/usecase/bi"
 	convService "cloudpsi-backend/internal/usecase/conversation"
 	dashboardService "cloudpsi-backend/internal/usecase/dashboard"
@@ -27,6 +26,7 @@ import (
 	soService "cloudpsi-backend/internal/usecase/salesoutbound"
 	srService "cloudpsi-backend/internal/usecase/salesreturn"
 	setService "cloudpsi-backend/internal/usecase/settlement"
+	setattachmentService "cloudpsi-backend/internal/usecase/settlementattachment"
 	shipService "cloudpsi-backend/internal/usecase/shipment"
 	saService "cloudpsi-backend/internal/usecase/stockadjust"
 	scService "cloudpsi-backend/internal/usecase/stockcount"
@@ -34,66 +34,69 @@ import (
 	stService "cloudpsi-backend/internal/usecase/storetransfer"
 	useradminService "cloudpsi-backend/internal/usecase/useradmin"
 	wfService "cloudpsi-backend/internal/usecase/workflow"
+	"gorm.io/gorm"
 )
 
 type usecaseSet struct {
-	authSvc          authService.Contract
-	adminConsoleSvc  adminconsoleService.Contract
-	dashboardSvc     dashboardService.Contract
-	biSvc            biService.Contract
-	inventorySvc     inventoryService.Contract
-	masterDataSvc    masterdataService.Contract
-	aiQuerySvc       aiqueryService.Contract
-	convSvc          convService.Contract
-	piSvc            piService.Contract
-	prSvc            prService.Contract
-	soSvc            soService.Contract
-	srSvc            srService.Contract
-	scSvc            scService.Contract
-	saSvc            saService.Contract
-	assetSvc         assetService.Contract
-	freightSvc       fnService.Contract
-	orderRequestSvc  orService.Contract
-	storeTransferSvc stService.Contract
-	stockDamageSvc   sdService.Contract
-	adHocPurchaseSvc ahpService.Contract
-	shipmentSvc      shipService.Contract
-	workflowEngine   workflowdomain.Engine
-	auditSvc         auditService.Contract
-	settlementSvc    setService.Contract
-	userAdminSvc     useradminService.Contract
+	auth                 authService.Contract
+	adminConsole         adminconsoleService.Contract
+	dashboard            dashboardService.Contract
+	bi                   biService.Contract
+	inventory            inventoryService.Contract
+	masterData           masterdataService.Contract
+	aiQuery              aiqueryService.Contract
+	conversation         convService.Contract
+	purchaseInbound      piService.Contract
+	purchaseReturn       prService.Contract
+	salesOutbound        soService.Contract
+	salesReturn          srService.Contract
+	stockCount           scService.Contract
+	stockAdjust          saService.Contract
+	asset                assetService.Contract
+	freight              fnService.Contract
+	orderRequest         orService.Contract
+	storeTransfer        stService.Contract
+	stockDamage          sdService.Contract
+	adHocPurchase        ahpService.Contract
+	shipment             shipService.Contract
+	workflow             workflowdomain.Engine
+	audit                auditService.Contract
+	settlement           setService.Contract
+	backup               backupService.Contract
+	settlementAttachment setattachmentService.Contract
+	userAdmin            useradminService.Contract
 }
 
-func newUsecaseSet(cfg *configs.Config, repos repositorySet, tm *security.JWTService) usecaseSet {
-	authSvc := authService.New(repos.users)
-	if srv, ok := authSvc.(*authService.Service); ok {
-		srv.WithJWTService(tm)
+func newUsecaseSet(cfg *configs.Config, db *gorm.DB, repos repositorySet, jwtService *security.JWTService, settlementAttachmentStorage storagegateway.Contract) (usecaseSet, error) {
+	auth := authService.New(repos.users)
+	if srv, ok := auth.(*authService.Service); ok {
+		srv.WithJWTService(jwtService)
 	}
 	guard := domainai.NewVitessSQLGuard(nil)
 	aiLLM, err := llmclient.NewClient(cfg.AIQuery.LLMConfig(), nil)
 	if err != nil {
 		aiLLM = nil
 	}
-	aiQuerySvc := aiqueryService.New(repos.querier, aiLLM, guard)
-	adminConsoleSvc := adminconsoleService.New(repos.querier)
-	dashboardSvc := dashboardService.New(repos.querier, adminConsoleSvc)
-	biSvc := biService.New(repos.querier)
-	inventorySvc := inventoryService.New(repos.querier, repos.warehouses, repos.stockMovements)
-	masterDataSvc := masterdataService.New(repos.products, repos.productCategories, repos.suppliers, repos.customers)
-	piSvc := piService.New(repos.querier, repos.txManager, repos.purchaseInbounds, repos.stockMovements)
-	prSvc := prService.New(repos.querier, repos.txManager, repos.purchaseInbounds, repos.purchaseReturns, repos.stockMovements)
-	soSvc := soService.New(repos.querier, repos.txManager, repos.salesOutbounds, repos.stockMovements)
-	srSvc := srService.New(repos.querier, repos.txManager, repos.salesOutbounds, repos.salesReturns, repos.stockMovements)
-	scSvc := scService.New(repos.querier, repos.txManager, repos.stockCounts, repos.stockMovements)
-	saSvc := saService.New(repos.querier, repos.txManager, repos.stockAdjusts, repos.stockMovements)
-	assetSvc := assetService.New(repos.querier, repos.txManager, repos.assetCategories, repos.assets, repos.assetEvents, repos.assetClaims, repos.assetRepairs, repos.assetScraps, repos.stores, repos.orgNodes, repos.users, repos.suppliers)
-	orderRequestSvc := orService.New(repos.querier, repos.orderRequests, repos.stores, repos.products, piSvc)
-	storeTransferSvc := stService.New(repos.querier, repos.storeTransfers, repos.stores, repos.products, repos.stockMovements)
-	stockDamageSvc := sdService.New(repos.querier, repos.stockDamages, repos.stores, repos.products, repos.stockMovements)
-	adHocPurchaseSvc := ahpService.New(repos.querier, repos.adHocPurchases, repos.stores, repos.products, repos.stockMovements, piSvc)
-	shipmentSvc := shipService.New(repos.querier, repos.shipments, repos.orderRequests, repos.storeTransfers, repos.stores, repos.products, repos.stockMovements, piSvc)
-	workflowEngine := wfService.New(repos.workflowDefs, repos.workflowInsts, repos.workflowTasks, repos.orgNodes, repos.stores, repos.userMemberships)
-	freightSvc := fnService.New(
+	aiQuery := aiqueryService.New(repos.querier, aiLLM, guard)
+	adminConsole := adminconsoleService.New(repos.querier)
+	dashboard := dashboardService.New(repos.querier, adminConsole)
+	bi := biService.New(repos.querier)
+	inventory := inventoryService.New(repos.querier, repos.warehouses, repos.stockMovements)
+	masterData := masterdataService.New(repos.products, repos.productCategories, repos.suppliers, repos.customers)
+	purchaseInbound := piService.New(repos.querier, repos.txManager, repos.purchaseInbounds, repos.stockMovements)
+	purchaseReturn := prService.New(repos.querier, repos.txManager, repos.purchaseInbounds, repos.purchaseReturns, repos.stockMovements)
+	salesOutbound := soService.New(repos.querier, repos.txManager, repos.salesOutbounds, repos.stockMovements)
+	salesReturn := srService.New(repos.querier, repos.txManager, repos.salesOutbounds, repos.salesReturns, repos.stockMovements)
+	stockCount := scService.New(repos.querier, repos.txManager, repos.stockCounts, repos.stockMovements)
+	stockAdjust := saService.New(repos.querier, repos.txManager, repos.stockAdjusts, repos.stockMovements)
+	asset := assetService.New(repos.querier, repos.txManager, repos.assetCategories, repos.assets, repos.assetEvents, repos.assetClaims, repos.assetRepairs, repos.assetScraps, repos.stores, repos.orgNodes, repos.users, repos.suppliers)
+	orderRequest := orService.New(repos.querier, repos.orderRequests, repos.stores, repos.products, purchaseInbound)
+	storeTransfer := stService.New(repos.querier, repos.storeTransfers, repos.stores, repos.products, repos.stockMovements)
+	stockDamage := sdService.New(repos.querier, repos.stockDamages, repos.stores, repos.products, repos.stockMovements)
+	adHocPurchase := ahpService.New(repos.querier, repos.adHocPurchases, repos.stores, repos.products, repos.stockMovements, purchaseInbound)
+	shipment := shipService.New(repos.querier, repos.shipments, repos.orderRequests, repos.storeTransfers, repos.stores, repos.products, repos.stockMovements, purchaseInbound)
+	workflow := wfService.New(repos.workflowDefs, repos.workflowInsts, repos.workflowTasks, repos.orgNodes, repos.stores, repos.userMemberships)
+	freight := fnService.New(
 		repos.querier,
 		repos.freightRecords,
 		repos.notificationState,
@@ -105,97 +108,51 @@ func newUsecaseSet(cfg *configs.Config, repos repositorySet, tm *security.JWTSer
 		repos.assetRepairs,
 		repos.assetScraps,
 		repos.workflowInsts,
-		workflowEngine,
+		workflow,
 		cfg.Freight.OverdueThreshold,
 	)
-	if srv, ok := workflowEngine.(*wfService.Service); ok {
-		srv.WithCallbacks(
-			func(ctx context.Context, inst *entities.WorkflowInstance, actorID string) error {
-				switch inst.BizType {
-				case "order_request":
-					return orderRequestSvc.HandleWorkflowApproved(ctx, inst.BizID, actorID)
-				case "store_transfer":
-					return storeTransferSvc.HandleWorkflowApproved(ctx, inst.BizID, actorID)
-				case "stock_damage":
-					return stockDamageSvc.HandleWorkflowApproved(ctx, inst.BizID, actorID)
-				case "ad_hoc_purchase":
-					return adHocPurchaseSvc.HandleWorkflowApproved(ctx, inst.BizID, actorID)
-				case "asset_claim", "asset_repair", "asset_scrap":
-					return assetSvc.HandleWorkflowApproved(ctx, inst.BizType, inst.BizID, actorID)
-				default:
-					return nil
-				}
-			},
-			func(ctx context.Context, inst *entities.WorkflowInstance, actorID string) error {
-				switch inst.BizType {
-				case "order_request":
-					return orderRequestSvc.HandleWorkflowRejected(ctx, inst.BizID, actorID)
-				case "store_transfer":
-					return storeTransferSvc.HandleWorkflowRejected(ctx, inst.BizID, actorID)
-				case "stock_damage":
-					return stockDamageSvc.HandleWorkflowRejected(ctx, inst.BizID, actorID)
-				case "ad_hoc_purchase":
-					return adHocPurchaseSvc.HandleWorkflowRejected(ctx, inst.BizID, actorID)
-				case "asset_claim", "asset_repair", "asset_scrap":
-					return assetSvc.HandleWorkflowRejected(ctx, inst.BizType, inst.BizID, actorID)
-				default:
-					return nil
-				}
-			},
-		)
+	bindWorkflowUsecases(workflow, shipment, orderRequest, storeTransfer, stockDamage, adHocPurchase, asset)
+	audit := auditService.New(repos.querier)
+	settlement := setService.New(repos.querier, repos.txManager, repos.settlements)
+	backup, settlementAttachment, err := newBackupUsecases(cfg, db, repos, settlementAttachmentStorage)
+	if err != nil {
+		return usecaseSet{}, err
 	}
-	if srv, ok := orderRequestSvc.(*orService.Service); ok {
-		srv.WithWorkflowEngine(workflowEngine)
-		srv.WithShipmentService(shipmentSvc)
-	}
-	if srv, ok := storeTransferSvc.(*stService.Service); ok {
-		srv.WithWorkflowEngine(workflowEngine)
-		srv.WithShipmentService(shipmentSvc)
-	}
-	if srv, ok := stockDamageSvc.(*sdService.Service); ok {
-		srv.WithWorkflowEngine(workflowEngine)
-	}
-	if srv, ok := adHocPurchaseSvc.(*ahpService.Service); ok {
-		srv.WithWorkflowEngine(workflowEngine)
-	}
-	if srv, ok := assetSvc.(*assetService.Service); ok {
-		srv.WithWorkflowEngine(workflowEngine)
-	}
-	auditSvc := auditService.New(repos.querier)
-	settlementSvc := setService.New(repos.querier, repos.txManager, repos.settlements)
-	userAdminSvc := useradminService.New(repos.users)
-	if srv, ok := userAdminSvc.(*useradminService.Service); ok {
+	userAdmin := useradminService.New(repos.users)
+	if srv, ok := userAdmin.(*useradminService.Service); ok {
 		srv.WithQuerier(repos.querier)
 		srv.WithTxManager(repos.txManager)
 		srv.WithStores(repos.stores)
 	}
-	convSvc := convService.New(repos.querier, repos.txManager, piSvc, prSvc, soSvc, srSvc, scSvc, saSvc)
+	conversation := convService.New(repos.querier, repos.txManager, purchaseInbound, purchaseReturn, salesOutbound, salesReturn, stockCount, stockAdjust)
 
 	return usecaseSet{
-		authSvc:          authSvc,
-		adminConsoleSvc:  adminConsoleSvc,
-		dashboardSvc:     dashboardSvc,
-		biSvc:            biSvc,
-		inventorySvc:     inventorySvc,
-		masterDataSvc:    masterDataSvc,
-		aiQuerySvc:       aiQuerySvc,
-		convSvc:          convSvc,
-		piSvc:            piSvc,
-		prSvc:            prSvc,
-		soSvc:            soSvc,
-		srSvc:            srSvc,
-		scSvc:            scSvc,
-		saSvc:            saSvc,
-		assetSvc:         assetSvc,
-		freightSvc:       freightSvc,
-		orderRequestSvc:  orderRequestSvc,
-		storeTransferSvc: storeTransferSvc,
-		stockDamageSvc:   stockDamageSvc,
-		adHocPurchaseSvc: adHocPurchaseSvc,
-		shipmentSvc:      shipmentSvc,
-		workflowEngine:   workflowEngine,
-		auditSvc:         auditSvc,
-		settlementSvc:    settlementSvc,
-		userAdminSvc:     userAdminSvc,
-	}
+		auth:                 auth,
+		adminConsole:         adminConsole,
+		dashboard:            dashboard,
+		bi:                   bi,
+		inventory:            inventory,
+		masterData:           masterData,
+		aiQuery:              aiQuery,
+		conversation:         conversation,
+		purchaseInbound:      purchaseInbound,
+		purchaseReturn:       purchaseReturn,
+		salesOutbound:        salesOutbound,
+		salesReturn:          salesReturn,
+		stockCount:           stockCount,
+		stockAdjust:          stockAdjust,
+		asset:                asset,
+		freight:              freight,
+		orderRequest:         orderRequest,
+		storeTransfer:        storeTransfer,
+		stockDamage:          stockDamage,
+		adHocPurchase:        adHocPurchase,
+		shipment:             shipment,
+		workflow:             workflow,
+		audit:                audit,
+		settlement:           settlement,
+		backup:               backup,
+		settlementAttachment: settlementAttachment,
+		userAdmin:            userAdmin,
+	}, nil
 }
