@@ -3,7 +3,7 @@ package controllers
 import (
 	"cloudpsi-backend/internal/interface/restful/dto/responses"
 	"cloudpsi-backend/internal/usecase/shared"
-	scUC "cloudpsi-backend/internal/usecase/stockcount"
+	scService "cloudpsi-backend/internal/usecase/stockcount"
 	"github.com/gin-gonic/gin"
 	"time"
 )
@@ -26,18 +26,18 @@ func (c *Controllers) CreateStockCount(ctx *gin.Context) {
 		responses.BadRequest(ctx, "INVALID_REQUEST_BODY", "请求体格式错误")
 		return
 	}
-	lines := make([]scUC.LineParam, 0, len(b.Lines))
+	lines := make([]scService.LineParam, 0, len(b.Lines))
 	for _, ln := range b.Lines {
-		lines = append(lines, scUC.LineParam{ProductID: ln.ProductID, ProductCode: ln.ProductCode, ProductName: ln.ProductName, CountQty: ln.CountQty})
+		lines = append(lines, scService.LineParam{ProductID: ln.ProductID, ProductCode: ln.ProductCode, ProductName: ln.ProductName, CountQty: ln.CountQty})
 	}
 	requestCtx := shared.WithActorRole(ctx.Request.Context(), ctx.GetString("user_role"))
 	requestCtx = shared.WithActorScope(requestCtx, actorScopeFromGin(ctx))
-	doc, err := c.scService.CreateDraft(requestCtx, scUC.CreateDraftParams{
-		CreatedBy:  ctx.GetString("user_id"),
-		Remark:     b.Remark,
-		OccurredAt: b.OccurredAt,
+	doc, err := c.scService.CreateDraft(requestCtx, scService.CreateDraftParams{
+		CreatedBy:           ctx.GetString("user_id"),
+		Remark:              b.Remark,
+		OccurredAt:          b.OccurredAt,
 		EvidenceAttachments: b.EvidenceAttachments,
-		Lines:      lines,
+		Lines:               lines,
 	})
 	if err != nil {
 		switch err.Error() {

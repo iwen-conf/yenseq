@@ -8,7 +8,7 @@ import (
 
 	storagegateway "cloudpsi-backend/internal/infrastructure/gateways/storage"
 	"cloudpsi-backend/internal/interface/restful/dto/responses"
-	backupUC "cloudpsi-backend/internal/usecase/backup"
+	backupService "cloudpsi-backend/internal/usecase/backup"
 	"github.com/gin-gonic/gin"
 )
 
@@ -46,9 +46,9 @@ func (c *Controllers) ExportBackupArchive(ctx *gin.Context) {
 	}
 	defer func() { _ = file.Close() }()
 
-	ctx.Header("Content-Type", backupUC.ArchiveContentType)
+	ctx.Header("Content-Type", backupService.ArchiveContentType)
 	ctx.Header("Content-Disposition", fmt.Sprintf(`attachment; filename="%s"`, archive.Filename))
-	ctx.DataFromReader(http.StatusOK, archive.SizeBytes, backupUC.ArchiveContentType, file, nil)
+	ctx.DataFromReader(http.StatusOK, archive.SizeBytes, backupService.ArchiveContentType, file, nil)
 }
 
 func (c *Controllers) SaveBackupArchive(ctx *gin.Context) {

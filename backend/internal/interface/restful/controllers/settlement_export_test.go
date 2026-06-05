@@ -8,10 +8,10 @@ import (
 	"strings"
 	"testing"
 
-	piUC "cloudpsi-backend/internal/usecase/purchaseinbound"
-	prUC "cloudpsi-backend/internal/usecase/purchasereturn"
-	soUC "cloudpsi-backend/internal/usecase/salesoutbound"
-	srUC "cloudpsi-backend/internal/usecase/salesreturn"
+	piService "cloudpsi-backend/internal/usecase/purchaseinbound"
+	prService "cloudpsi-backend/internal/usecase/purchasereturn"
+	soService "cloudpsi-backend/internal/usecase/salesoutbound"
+	srService "cloudpsi-backend/internal/usecase/salesreturn"
 	"github.com/gin-gonic/gin"
 	"github.com/xuri/excelize/v2"
 	"gorm.io/gorm"
@@ -27,10 +27,10 @@ func approvePurchaseForExport(t *testing.T, db *gorm.DB, supplierName, productNa
 	t.Helper()
 
 	service := newDocumentExportPurchaseInboundService(db)
-	doc, err := service.CreateDraft(context.Background(), piUC.CreateDraftParams{
+	doc, err := service.CreateDraft(context.Background(), piService.CreateDraftParams{
 		CreatedBy:    "owner-1",
 		SupplierName: supplierName,
-		Lines: []piUC.LineParam{
+		Lines: []piService.LineParam{
 			{ProductName: productName, Qty: qty, UnitPriceCents: unitPrice},
 		},
 	})
@@ -50,10 +50,10 @@ func approveSaleForExport(t *testing.T, db *gorm.DB, customerName, productName s
 	t.Helper()
 
 	service := newDocumentExportSalesOutboundService(db)
-	doc, err := service.CreateDraft(context.Background(), soUC.CreateDraftParams{
+	doc, err := service.CreateDraft(context.Background(), soService.CreateDraftParams{
 		CreatedBy:    "owner-1",
 		CustomerName: customerName,
-		Lines: []soUC.LineParam{
+		Lines: []soService.LineParam{
 			{ProductName: productName, Qty: qty, UnitPriceCents: unitPrice},
 		},
 	})
@@ -73,7 +73,7 @@ func approveSalesReturnForExport(t *testing.T, db *gorm.DB, sourceDocID string) 
 	t.Helper()
 
 	service := newDocumentExportSalesReturnService(db)
-	doc, err := service.CreateDraft(context.Background(), srUC.CreateDraftParams{
+	doc, err := service.CreateDraft(context.Background(), srService.CreateDraftParams{
 		CreatedBy:   "owner-1",
 		SourceDocID: sourceDocID,
 	})
@@ -92,7 +92,7 @@ func approvePurchaseReturnForExport(t *testing.T, db *gorm.DB, sourceDocID strin
 	t.Helper()
 
 	service := newDocumentExportPurchaseReturnService(db)
-	doc, err := service.CreateDraft(context.Background(), prUC.CreateDraftParams{
+	doc, err := service.CreateDraft(context.Background(), prService.CreateDraftParams{
 		CreatedBy:   "owner-1",
 		SourceDocID: sourceDocID,
 	})

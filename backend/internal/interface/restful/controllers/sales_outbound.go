@@ -2,7 +2,7 @@ package controllers
 
 import (
 	"cloudpsi-backend/internal/interface/restful/dto/responses"
-	soUC "cloudpsi-backend/internal/usecase/salesoutbound"
+	soService "cloudpsi-backend/internal/usecase/salesoutbound"
 	"cloudpsi-backend/internal/usecase/shared"
 	"github.com/gin-gonic/gin"
 	"time"
@@ -25,9 +25,9 @@ func (c *Controllers) CreateSalesOutbound(ctx *gin.Context) {
 		responses.BadRequest(ctx, "INVALID_REQUEST_BODY", "请求体格式错误")
 		return
 	}
-	lines := make([]soUC.LineParam, 0, len(b.Lines))
+	lines := make([]soService.LineParam, 0, len(b.Lines))
 	for _, ln := range b.Lines {
-		lines = append(lines, soUC.LineParam{
+		lines = append(lines, soService.LineParam{
 			ProductName:    ln.ProductName,
 			Qty:            ln.Qty,
 			UnitPriceCents: ln.UnitPriceCents,
@@ -35,7 +35,7 @@ func (c *Controllers) CreateSalesOutbound(ctx *gin.Context) {
 	}
 	requestCtx := shared.WithActorRole(ctx.Request.Context(), ctx.GetString("user_role"))
 	requestCtx = shared.WithActorScope(requestCtx, actorScopeFromGin(ctx))
-	doc, err := c.soService.CreateDraft(requestCtx, soUC.CreateDraftParams{
+	doc, err := c.soService.CreateDraft(requestCtx, soService.CreateDraftParams{
 		CreatedBy:    ctx.GetString("user_id"),
 		CustomerName: b.CustomerName,
 		Remark:       b.Remark,

@@ -4,7 +4,7 @@ import (
 	"errors"
 
 	"cloudpsi-backend/internal/interface/restful/dto/responses"
-	aiqueryUC "cloudpsi-backend/internal/usecase/aiquery"
+	aiqueryService "cloudpsi-backend/internal/usecase/aiquery"
 	"github.com/gin-gonic/gin"
 )
 
@@ -25,15 +25,15 @@ func (c *Controllers) RunAIQuery(ctx *gin.Context) {
 	result, err := c.aiQueryService.Run(ctx.Request.Context(), actorScopeFromGin(ctx), ctx.GetString("user_id"), input.Question)
 	if err != nil {
 		switch {
-		case errors.Is(err, aiqueryUC.ErrQuestionRequired):
+		case errors.Is(err, aiqueryService.ErrQuestionRequired):
 			responses.BadRequest(ctx, "QUESTION_REQUIRED", "请输入问题")
-		case errors.Is(err, aiqueryUC.ErrLLMNotConfigured):
+		case errors.Is(err, aiqueryService.ErrLLMNotConfigured):
 			responses.BadRequest(ctx, "LLM_NOT_CONFIGURED", "AI 查询尚未配置")
-		case errors.Is(err, aiqueryUC.ErrUnsafeSQL):
+		case errors.Is(err, aiqueryService.ErrUnsafeSQL):
 			responses.BadRequest(ctx, "UNSAFE_SQL", "生成的查询不安全，已拒绝执行")
-		case errors.Is(err, aiqueryUC.ErrMultiTableUnsupported):
+		case errors.Is(err, aiqueryService.ErrMultiTableUnsupported):
 			responses.BadRequest(ctx, "UNSUPPORTED_QUERY", "暂不支持跨表查询")
-		case errors.Is(err, aiqueryUC.ErrUnsupportedQuery):
+		case errors.Is(err, aiqueryService.ErrUnsupportedQuery):
 			responses.BadRequest(ctx, "UNSUPPORTED_QUERY", "暂不支持该查询")
 		default:
 			responses.InternalServerError(ctx, "INTERNAL_SERVER_ERROR", "服务器内部错误")

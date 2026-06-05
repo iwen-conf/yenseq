@@ -6,11 +6,11 @@ import (
 	authdomain "cloudpsi-backend/internal/domain/auth"
 	workflowdomain "cloudpsi-backend/internal/domain/workflow"
 	"cloudpsi-backend/internal/interface/restful/dto/responses"
-	ahpUC "cloudpsi-backend/internal/usecase/adhocpurchase"
-	orUC "cloudpsi-backend/internal/usecase/orderrequest"
-	shipUC "cloudpsi-backend/internal/usecase/shipment"
-	sdUC "cloudpsi-backend/internal/usecase/stockdamage"
-	stUC "cloudpsi-backend/internal/usecase/storetransfer"
+	ahpService "cloudpsi-backend/internal/usecase/adhocpurchase"
+	orService "cloudpsi-backend/internal/usecase/orderrequest"
+	shipService "cloudpsi-backend/internal/usecase/shipment"
+	sdService "cloudpsi-backend/internal/usecase/stockdamage"
+	stService "cloudpsi-backend/internal/usecase/storetransfer"
 	"github.com/gin-gonic/gin"
 )
 
@@ -54,9 +54,9 @@ func (c *Controllers) CreateOrderRequest(ctx *gin.Context) {
 		responses.BadRequest(ctx, "INVALID_REQUEST_BODY", "请求体格式错误")
 		return
 	}
-	items := make([]orUC.ItemParam, 0, len(b.Items))
+	items := make([]orService.ItemParam, 0, len(b.Items))
 	for _, item := range b.Items {
-		items = append(items, orUC.ItemParam{
+		items = append(items, orService.ItemParam{
 			ProductID:      item.ProductID,
 			ProductCode:    item.ProductCode,
 			ProductName:    item.ProductName,
@@ -65,7 +65,7 @@ func (c *Controllers) CreateOrderRequest(ctx *gin.Context) {
 			Remark:         item.Remark,
 		})
 	}
-	doc, err := c.orderRequestSvc.Create(ctx, actorScopeFromGin(ctx), orUC.CreateParams{
+	doc, err := c.orderRequestSvc.Create(ctx, actorScopeFromGin(ctx), orService.CreateParams{
 		StoreID:             b.StoreID,
 		Remark:              b.Remark,
 		CreatedBy:           ctx.GetString("user_id"),
@@ -133,9 +133,9 @@ func (c *Controllers) CreateStoreTransfer(ctx *gin.Context) {
 		responses.BadRequest(ctx, "INVALID_REQUEST_BODY", "请求体格式错误")
 		return
 	}
-	items := make([]stUC.ItemParam, 0, len(b.Items))
+	items := make([]stService.ItemParam, 0, len(b.Items))
 	for _, item := range b.Items {
-		items = append(items, stUC.ItemParam{
+		items = append(items, stService.ItemParam{
 			ProductID:      item.ProductID,
 			ProductCode:    item.ProductCode,
 			ProductName:    item.ProductName,
@@ -144,7 +144,7 @@ func (c *Controllers) CreateStoreTransfer(ctx *gin.Context) {
 			Remark:         item.Remark,
 		})
 	}
-	doc, err := c.storeTransferSvc.Create(ctx, actorScopeFromGin(ctx), stUC.CreateParams{
+	doc, err := c.storeTransferSvc.Create(ctx, actorScopeFromGin(ctx), stService.CreateParams{
 		FromStoreID:         b.FromStoreID,
 		ToStoreID:           b.ToStoreID,
 		Remark:              b.Remark,
@@ -218,9 +218,9 @@ func (c *Controllers) CreateStockDamage(ctx *gin.Context) {
 		responses.BadRequest(ctx, "INVALID_REQUEST_BODY", "请求体格式错误")
 		return
 	}
-	items := make([]sdUC.ItemParam, 0, len(b.Items))
+	items := make([]sdService.ItemParam, 0, len(b.Items))
 	for _, item := range b.Items {
-		items = append(items, sdUC.ItemParam{
+		items = append(items, sdService.ItemParam{
 			ProductID:      item.ProductID,
 			ProductCode:    item.ProductCode,
 			ProductName:    item.ProductName,
@@ -229,7 +229,7 @@ func (c *Controllers) CreateStockDamage(ctx *gin.Context) {
 			Remark:         item.Remark,
 		})
 	}
-	doc, err := c.stockDamageSvc.Create(ctx, actorScopeFromGin(ctx), sdUC.CreateParams{
+	doc, err := c.stockDamageSvc.Create(ctx, actorScopeFromGin(ctx), sdService.CreateParams{
 		StoreID:             b.StoreID,
 		Reason:              b.Reason,
 		Remark:              b.Remark,
@@ -299,9 +299,9 @@ func (c *Controllers) CreateAdHocPurchase(ctx *gin.Context) {
 		responses.BadRequest(ctx, "INVALID_REQUEST_BODY", "请求体格式错误")
 		return
 	}
-	items := make([]ahpUC.ItemParam, 0, len(b.Items))
+	items := make([]ahpService.ItemParam, 0, len(b.Items))
 	for _, item := range b.Items {
-		items = append(items, ahpUC.ItemParam{
+		items = append(items, ahpService.ItemParam{
 			ProductID:      item.ProductID,
 			ProductCode:    item.ProductCode,
 			ProductName:    item.ProductName,
@@ -310,7 +310,7 @@ func (c *Controllers) CreateAdHocPurchase(ctx *gin.Context) {
 			Remark:         item.Remark,
 		})
 	}
-	doc, err := c.adHocPurchaseSvc.Create(ctx, actorScopeFromGin(ctx), ahpUC.CreateParams{
+	doc, err := c.adHocPurchaseSvc.Create(ctx, actorScopeFromGin(ctx), ahpService.CreateParams{
 		StoreID:             b.StoreID,
 		Kind:                b.Kind,
 		Reason:              b.Reason,
@@ -389,7 +389,7 @@ func (c *Controllers) AllocateShipment(ctx *gin.Context) {
 	}
 	var b body
 	_ = ctx.ShouldBindJSON(&b)
-	item, err := c.shipmentSvc.Allocate(ctx, actorScopeFromGin(ctx), ctx.Param("id"), ctx.GetString("user_id"), shipUC.UpdateParams{
+	item, err := c.shipmentSvc.Allocate(ctx, actorScopeFromGin(ctx), ctx.Param("id"), ctx.GetString("user_id"), shipService.UpdateParams{
 		Carrier:    b.Carrier,
 		TrackingNo: b.TrackingNo,
 		Remark:     b.Remark,
@@ -410,7 +410,7 @@ func (c *Controllers) ShipShipment(ctx *gin.Context) {
 	}
 	var b body
 	_ = ctx.ShouldBindJSON(&b)
-	item, err := c.shipmentSvc.Ship(ctx, actorScopeFromGin(ctx), ctx.Param("id"), ctx.GetString("user_id"), shipUC.UpdateParams{
+	item, err := c.shipmentSvc.Ship(ctx, actorScopeFromGin(ctx), ctx.Param("id"), ctx.GetString("user_id"), shipService.UpdateParams{
 		Carrier:    b.Carrier,
 		TrackingNo: b.TrackingNo,
 		Remark:     b.Remark,
@@ -429,7 +429,7 @@ func (c *Controllers) ReceiveShipment(ctx *gin.Context) {
 	}
 	var b body
 	_ = ctx.ShouldBindJSON(&b)
-	item, err := c.shipmentSvc.Receive(ctx, actorScopeFromGin(ctx), ctx.Param("id"), ctx.GetString("user_id"), shipUC.ReceiveParams{
+	item, err := c.shipmentSvc.Receive(ctx, actorScopeFromGin(ctx), ctx.Param("id"), ctx.GetString("user_id"), shipService.ReceiveParams{
 		ReceiptAttachments: b.ReceiptAttachments,
 	})
 	if err != nil {

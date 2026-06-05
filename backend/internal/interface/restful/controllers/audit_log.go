@@ -4,7 +4,7 @@ import (
 	"strconv"
 
 	"cloudpsi-backend/internal/interface/restful/dto/responses"
-	auditUC "cloudpsi-backend/internal/usecase/auditlog"
+	auditService "cloudpsi-backend/internal/usecase/auditlog"
 	"github.com/gin-gonic/gin"
 )
 
@@ -15,7 +15,7 @@ func (c *Controllers) ListAuditLogs(ctx *gin.Context) {
 			limit = n
 		}
 	}
-	items, err := c.auditService.List(ctx, auditUC.ListParams{
+	items, err := c.auditService.List(ctx, auditService.ListParams{
 		DocType: ctx.Query("doc_type"),
 		DocID:   ctx.Query("doc_id"),
 		ActorID: ctx.Query("actor_id"),

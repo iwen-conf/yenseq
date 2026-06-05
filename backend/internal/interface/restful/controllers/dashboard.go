@@ -2,18 +2,17 @@ package controllers
 
 import (
 	"context"
-	"errors"
 
 	"cloudpsi-backend/internal/interface/restful/dto/responses"
-	dashboardUC "cloudpsi-backend/internal/usecase/dashboard"
+	dashboardService "cloudpsi-backend/internal/usecase/dashboard"
 	"github.com/gin-gonic/gin"
 )
 
-type dashboardMetrics = dashboardUC.Metrics
-type dashboardHotProduct = dashboardUC.HotProduct
-type dashboardRecentDocument = dashboardUC.RecentDocument
-type dashboardTrendPoint = dashboardUC.TrendPoint
-type dashboardAlert = dashboardUC.Alert
+type dashboardMetrics = dashboardService.Metrics
+type dashboardHotProduct = dashboardService.HotProduct
+type dashboardRecentDocument = dashboardService.RecentDocument
+type dashboardTrendPoint = dashboardService.TrendPoint
+type dashboardAlert = dashboardService.Alert
 
 func (c *Controllers) GetDashboardOverview(ctx *gin.Context) {
 	overview, err := c.loadDashboardOverview(ctx.Request.Context())
@@ -47,7 +46,7 @@ func (c *Controllers) GetDashboardAlerts(ctx *gin.Context) {
 	responses.Success(ctx, gin.H{"items": alerts})
 }
 
-func (c *Controllers) loadDashboardOverview(ctx context.Context) (*dashboardUC.Overview, error) {
+func (c *Controllers) loadDashboardOverview(ctx context.Context) (*dashboardService.Overview, error) {
 	service, err := c.dashboardServiceOrError()
 	if err != nil {
 		return nil, err
@@ -113,11 +112,4 @@ func (c *Controllers) loadDashboardAlertsContext(ctx context.Context, limit int)
 		return nil, err
 	}
 	return service.Alerts(ctx, limit)
-}
-
-func (c *Controllers) dashboardServiceOrError() (dashboardUC.Contract, error) {
-	if c.dashboardService == nil {
-		return nil, errors.New("missing dashboard service")
-	}
-	return c.dashboardService, nil
 }

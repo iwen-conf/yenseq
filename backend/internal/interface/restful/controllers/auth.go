@@ -4,12 +4,12 @@ import (
 	"time"
 
 	"cloudpsi-backend/internal/interface/restful/dto/responses"
-	authUC "cloudpsi-backend/internal/usecase/auth"
+	authService "cloudpsi-backend/internal/usecase/auth"
 	"github.com/gin-gonic/gin"
 )
 
 func (c *Controllers) Register(ctx *gin.Context) {
-	var p authUC.RegisterParams
+	var p authService.RegisterParams
 	if err := ctx.ShouldBindJSON(&p); err != nil {
 		responses.BadRequest(ctx, "INVALID_REQUEST_BODY", "请求体格式错误")
 		return
@@ -40,7 +40,7 @@ func (c *Controllers) Register(ctx *gin.Context) {
 }
 
 func (c *Controllers) Login(ctx *gin.Context) {
-	var p authUC.LoginParams
+	var p authService.LoginParams
 	if err := ctx.ShouldBindJSON(&p); err != nil {
 		responses.BadRequest(ctx, "INVALID_REQUEST_BODY", "请求体格式错误")
 		return

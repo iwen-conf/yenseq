@@ -7,13 +7,13 @@ import (
 	"time"
 
 	"cloudpsi-backend/internal/interface/restful/dto/responses"
-	setUC "cloudpsi-backend/internal/usecase/settlement"
+	setService "cloudpsi-backend/internal/usecase/settlement"
 	"cloudpsi-backend/internal/usecase/shared"
 	"github.com/gin-gonic/gin"
 )
 
 func (c *Controllers) ListReceivables(ctx *gin.Context) {
-	items, err := c.settlementService.ListLedgers(ctx, setUC.ListLedgersParams{
+	items, err := c.settlementService.ListLedgers(ctx, setService.ListLedgersParams{
 		Direction:        shared.SettlementDirectionReceivable,
 		Status:           strings.TrimSpace(ctx.Query("status")),
 		CounterpartyName: strings.TrimSpace(ctx.Query("counterparty_name")),
@@ -27,7 +27,7 @@ func (c *Controllers) ListReceivables(ctx *gin.Context) {
 }
 
 func (c *Controllers) ListPayables(ctx *gin.Context) {
-	items, err := c.settlementService.ListLedgers(ctx, setUC.ListLedgersParams{
+	items, err := c.settlementService.ListLedgers(ctx, setService.ListLedgersParams{
 		Direction:        shared.SettlementDirectionPayable,
 		Status:           strings.TrimSpace(ctx.Query("status")),
 		CounterpartyName: strings.TrimSpace(ctx.Query("counterparty_name")),
@@ -54,7 +54,7 @@ func (c *Controllers) GetSettlementLedger(ctx *gin.Context) {
 }
 
 func (c *Controllers) ListSettlementTransactions(ctx *gin.Context) {
-	items, err := c.settlementService.ListTransactions(ctx, setUC.ListTransactionsParams{
+	items, err := c.settlementService.ListTransactions(ctx, setService.ListTransactionsParams{
 		LedgerID: strings.TrimSpace(ctx.Query("ledger_id")),
 		Limit:    parsePositiveInt(ctx.Query("limit"), 100, 500),
 	})
@@ -74,7 +74,7 @@ func (c *Controllers) RegisterPayment(ctx *gin.Context) {
 }
 
 func (c *Controllers) ListCustomerReconciliation(ctx *gin.Context) {
-	items, err := c.settlementService.ListCounterpartySummary(ctx, setUC.ListSummaryParams{
+	items, err := c.settlementService.ListCounterpartySummary(ctx, setService.ListSummaryParams{
 		CounterpartyType: shared.SettlementCounterpartyCustomer,
 		Keyword:          strings.TrimSpace(ctx.Query("keyword")),
 		Limit:            parsePositiveInt(ctx.Query("limit"), 100, 500),
@@ -87,7 +87,7 @@ func (c *Controllers) ListCustomerReconciliation(ctx *gin.Context) {
 }
 
 func (c *Controllers) ListSupplierReconciliation(ctx *gin.Context) {
-	items, err := c.settlementService.ListCounterpartySummary(ctx, setUC.ListSummaryParams{
+	items, err := c.settlementService.ListCounterpartySummary(ctx, setService.ListSummaryParams{
 		CounterpartyType: shared.SettlementCounterpartySupplier,
 		Keyword:          strings.TrimSpace(ctx.Query("keyword")),
 		Limit:            parsePositiveInt(ctx.Query("limit"), 100, 500),
@@ -99,7 +99,7 @@ func (c *Controllers) ListSupplierReconciliation(ctx *gin.Context) {
 	responses.Success(ctx, gin.H{"items": items})
 }
 
-func (c *Controllers) registerSettlementTx(ctx *gin.Context, fn func(context.Context, setUC.RegisterTxParams) (*setUC.RegisterTxResult, error), userID, ledgerID string) {
+func (c *Controllers) registerSettlementTx(ctx *gin.Context, fn func(context.Context, setService.RegisterTxParams) (*setService.RegisterTxResult, error), userID, ledgerID string) {
 	type body struct {
 		AmountCents int64      `json:"amount_cents"`
 		OccurredAt  *time.Time `json:"occurred_at"`
@@ -111,7 +111,7 @@ func (c *Controllers) registerSettlementTx(ctx *gin.Context, fn func(context.Con
 		responses.BadRequest(ctx, "INVALID_REQUEST_BODY", "请求体格式错误")
 		return
 	}
-	result, err := fn(ctx, setUC.RegisterTxParams{
+	result, err := fn(ctx, setService.RegisterTxParams{
 		LedgerID:       ledgerID,
 		AmountCents:    b.AmountCents,
 		OccurredAt:     b.OccurredAt,

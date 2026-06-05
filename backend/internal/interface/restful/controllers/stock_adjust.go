@@ -3,7 +3,7 @@ package controllers
 import (
 	"cloudpsi-backend/internal/interface/restful/dto/responses"
 	"cloudpsi-backend/internal/usecase/shared"
-	saUC "cloudpsi-backend/internal/usecase/stockadjust"
+	saService "cloudpsi-backend/internal/usecase/stockadjust"
 	"github.com/gin-gonic/gin"
 	"time"
 )
@@ -27,19 +27,19 @@ func (c *Controllers) CreateStockAdjust(ctx *gin.Context) {
 		responses.BadRequest(ctx, "INVALID_REQUEST_BODY", "请求体格式错误")
 		return
 	}
-	lines := make([]saUC.LineParam, 0, len(b.Lines))
+	lines := make([]saService.LineParam, 0, len(b.Lines))
 	for _, ln := range b.Lines {
-		lines = append(lines, saUC.LineParam{ProductID: ln.ProductID, ProductCode: ln.ProductCode, ProductName: ln.ProductName, QtyDelta: ln.QtyDelta})
+		lines = append(lines, saService.LineParam{ProductID: ln.ProductID, ProductCode: ln.ProductCode, ProductName: ln.ProductName, QtyDelta: ln.QtyDelta})
 	}
 	requestCtx := shared.WithActorRole(ctx.Request.Context(), ctx.GetString("user_role"))
 	requestCtx = shared.WithActorScope(requestCtx, actorScopeFromGin(ctx))
-	doc, err := c.saService.CreateDraft(requestCtx, saUC.CreateDraftParams{
-		CreatedBy:  ctx.GetString("user_id"),
-		Reason:     b.Reason,
-		Remark:     b.Remark,
-		OccurredAt: b.OccurredAt,
+	doc, err := c.saService.CreateDraft(requestCtx, saService.CreateDraftParams{
+		CreatedBy:           ctx.GetString("user_id"),
+		Reason:              b.Reason,
+		Remark:              b.Remark,
+		OccurredAt:          b.OccurredAt,
 		EvidenceAttachments: b.EvidenceAttachments,
-		Lines:      lines,
+		Lines:               lines,
 	})
 	if err != nil {
 		switch err.Error() {

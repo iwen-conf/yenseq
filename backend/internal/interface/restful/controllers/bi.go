@@ -1,32 +1,31 @@
 package controllers
 
 import (
-	"errors"
 	"fmt"
 	"strings"
 	"time"
 
 	"cloudpsi-backend/internal/interface/restful/dto/responses"
-	biUC "cloudpsi-backend/internal/usecase/bi"
+	biService "cloudpsi-backend/internal/usecase/bi"
 	"github.com/gin-gonic/gin"
 )
 
 const (
-	biGroupByStore    = biUC.GroupByStore
-	biGroupByRegion   = biUC.GroupByRegion
-	biGroupByTime     = biUC.GroupByTime
-	biGroupByProduct  = biUC.GroupByProduct
-	biGroupByCategory = biUC.GroupByCategory
-	biGroupBySupplier = biUC.GroupBySupplier
-	biGroupByCustomer = biUC.GroupByCustomer
+	biGroupByStore    = biService.GroupByStore
+	biGroupByRegion   = biService.GroupByRegion
+	biGroupByTime     = biService.GroupByTime
+	biGroupByProduct  = biService.GroupByProduct
+	biGroupByCategory = biService.GroupByCategory
+	biGroupBySupplier = biService.GroupBySupplier
+	biGroupByCustomer = biService.GroupByCustomer
 
-	biBucketDay   = biUC.BucketDay
-	biBucketWeek  = biUC.BucketWeek
-	biBucketMonth = biUC.BucketMonth
+	biBucketDay   = biService.BucketDay
+	biBucketWeek  = biService.BucketWeek
+	biBucketMonth = biService.BucketMonth
 )
 
-type biSeriesPoint = biUC.SeriesPoint
-type biSeriesResponse = biUC.SeriesResponse
+type biSeriesPoint = biService.SeriesPoint
+type biSeriesResponse = biService.SeriesResponse
 
 func (c *Controllers) GetBISales(ctx *gin.Context) {
 	service, err := c.biServiceOrError()
@@ -110,13 +109,13 @@ func (c *Controllers) GetBIInventory(ctx *gin.Context) {
 	responses.Success(ctx, result)
 }
 
-func parseBIQueryParams(ctx *gin.Context, allowBucket bool, supported []string) (biUC.QueryParams, error) {
+func parseBIQueryParams(ctx *gin.Context, allowBucket bool, supported []string) (biService.QueryParams, error) {
 	groupBy := strings.TrimSpace(ctx.Query("group_by"))
 	if groupBy == "" {
 		groupBy = biGroupByTime
 	}
 	if !containsString(supported, groupBy) {
-		return biUC.QueryParams{}, fmt.Errorf("UNSUPPORTED_DIMENSION")
+		return biService.QueryParams{}, fmt.Errorf("UNSUPPORTED_DIMENSION")
 	}
 
 	bucket := strings.TrimSpace(ctx.Query("bucket"))
@@ -126,7 +125,7 @@ func parseBIQueryParams(ctx *gin.Context, allowBucket bool, supported []string) 
 				bucket = biBucketDay
 			}
 			if bucket != biBucketDay && bucket != biBucketWeek && bucket != biBucketMonth {
-				return biUC.QueryParams{}, fmt.Errorf("UNSUPPORTED_BUCKET")
+				return biService.QueryParams{}, fmt.Errorf("UNSUPPORTED_BUCKET")
 			}
 		} else {
 			bucket = ""
@@ -145,10 +144,10 @@ func parseBIQueryParams(ctx *gin.Context, allowBucket bool, supported []string) 
 	from = from.UTC()
 	to = to.UTC()
 	if !to.After(from) {
-		return biUC.QueryParams{}, fmt.Errorf("INVALID_TIME_RANGE")
+		return biService.QueryParams{}, fmt.Errorf("INVALID_TIME_RANGE")
 	}
 
-	return biUC.QueryParams{
+	return biService.QueryParams{
 		GroupBy: groupBy,
 		Bucket:  bucket,
 		From:    from,
@@ -168,13 +167,6 @@ func parseTimeQuery(raw string) time.Time {
 		return ts
 	}
 	return time.Time{}
-}
-
-func (c *Controllers) biServiceOrError() (biUC.Contract, error) {
-	if c.biService == nil {
-		return nil, errors.New("missing bi service")
-	}
-	return c.biService, nil
 }
 
 func containsString(items []string, target string) bool {

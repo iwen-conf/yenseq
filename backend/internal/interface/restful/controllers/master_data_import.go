@@ -12,7 +12,7 @@ import (
 	"strings"
 
 	"cloudpsi-backend/internal/interface/restful/dto/responses"
-	masterdataUC "cloudpsi-backend/internal/usecase/masterdata"
+	masterdataService "cloudpsi-backend/internal/usecase/masterdata"
 	"github.com/gin-gonic/gin"
 	"github.com/xuri/excelize/v2"
 )
@@ -332,10 +332,10 @@ func buildImportedPartyBody(row importedSheetRow) (partyBody, error) {
 	return body, nil
 }
 
-func buildProductImportRows(rows []importedSheetRow) []masterdataUC.ProductImportRow {
-	items := make([]masterdataUC.ProductImportRow, 0, len(rows))
+func buildProductImportRows(rows []importedSheetRow) []masterdataService.ProductImportRow {
+	items := make([]masterdataService.ProductImportRow, 0, len(rows))
 	for _, row := range rows {
-		item := masterdataUC.ProductImportRow{
+		item := masterdataService.ProductImportRow{
 			RowNo: row.rowNo,
 			Empty: row.empty,
 			Name:  row.cells["name"],
@@ -355,10 +355,10 @@ func buildProductImportRows(rows []importedSheetRow) []masterdataUC.ProductImpor
 	return items
 }
 
-func buildPartyImportRows(rows []importedSheetRow) []masterdataUC.PartyImportRow {
-	items := make([]masterdataUC.PartyImportRow, 0, len(rows))
+func buildPartyImportRows(rows []importedSheetRow) []masterdataService.PartyImportRow {
+	items := make([]masterdataService.PartyImportRow, 0, len(rows))
 	for _, row := range rows {
-		item := masterdataUC.PartyImportRow{
+		item := masterdataService.PartyImportRow{
 			RowNo: row.rowNo,
 			Empty: row.empty,
 			Name:  row.cells["name"],

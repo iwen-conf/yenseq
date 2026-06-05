@@ -14,13 +14,13 @@ import (
 	"cloudpsi-backend/internal/domain/entities"
 	sqlite "cloudpsi-backend/internal/infrastructure/gateways/persistence/sqlite"
 	repo "cloudpsi-backend/internal/infrastructure/gateways/persistence/sqlite/repository"
-	adminconsoleUC "cloudpsi-backend/internal/usecase/adminconsole"
-	biUC "cloudpsi-backend/internal/usecase/bi"
-	dashboardUC "cloudpsi-backend/internal/usecase/dashboard"
-	inventoryUC "cloudpsi-backend/internal/usecase/inventory"
-	masterdataUC "cloudpsi-backend/internal/usecase/masterdata"
-	piUC "cloudpsi-backend/internal/usecase/purchaseinbound"
-	soUC "cloudpsi-backend/internal/usecase/salesoutbound"
+	adminconsoleService "cloudpsi-backend/internal/usecase/adminconsole"
+	biService "cloudpsi-backend/internal/usecase/bi"
+	dashboardService "cloudpsi-backend/internal/usecase/dashboard"
+	inventoryService "cloudpsi-backend/internal/usecase/inventory"
+	masterdataService "cloudpsi-backend/internal/usecase/masterdata"
+	piService "cloudpsi-backend/internal/usecase/purchaseinbound"
+	soService "cloudpsi-backend/internal/usecase/salesoutbound"
 	"github.com/gin-gonic/gin"
 	"gorm.io/gorm"
 )
@@ -39,7 +39,7 @@ func openControllerTestDB(t *testing.T) *gorm.DB {
 }
 
 func newDataController(db *gorm.DB) *Controllers {
-	adminConsoleService := adminconsoleUC.NewService(sqlite.NewGormQuerier(db))
+	adminConsoleService := adminconsoleService.New(sqlite.NewGormQuerier(db))
 	warehouses := repo.NewWarehouseRepository(db)
 	stockMovements := repo.NewStockMovementRepository(db)
 	productCategories := repo.NewProductCategoryRepository(db)
@@ -47,12 +47,11 @@ func newDataController(db *gorm.DB) *Controllers {
 	suppliers := repo.NewSupplierRepository(db)
 	customers := repo.NewCustomerRepository(db)
 	return &Controllers{
-		db:                  db,
 		adminConsoleService: adminConsoleService,
-		dashboardService:    dashboardUC.NewService(sqlite.NewGormQuerier(db), adminConsoleService),
-		biService:           biUC.NewService(sqlite.NewGormQuerier(db)),
-		inventoryService:    inventoryUC.NewService(sqlite.NewGormQuerier(db), warehouses, stockMovements),
-		masterDataService:   masterdataUC.NewService(products, productCategories, suppliers, customers),
+		dashboardService:    dashboardService.New(sqlite.NewGormQuerier(db), adminConsoleService),
+		biService:           biService.New(sqlite.NewGormQuerier(db)),
+		inventoryService:    inventoryService.New(sqlite.NewGormQuerier(db), warehouses, stockMovements),
+		masterDataService:   masterdataService.New(products, productCategories, suppliers, customers),
 	}
 }
 
@@ -358,10 +357,10 @@ func TestDashboardOverviewAndAlerts(t *testing.T) {
 	purchaseSvc := newDocumentExportPurchaseInboundService(db)
 	salesSvc := newDocumentExportSalesOutboundService(db)
 
-	purchaseDoc, err := purchaseSvc.CreateDraft(context.Background(), piUC.CreateDraftParams{
+	purchaseDoc, err := purchaseSvc.CreateDraft(context.Background(), piService.CreateDraftParams{
 		CreatedBy:    "owner-1",
 		SupplierName: "杭州供应商",
-		Lines: []piUC.LineParam{
+		Lines: []piService.LineParam{
 			{ProductName: "预警可乐", Qty: 5, UnitPriceCents: 320},
 		},
 	})
@@ -375,10 +374,10 @@ func TestDashboardOverviewAndAlerts(t *testing.T) {
 		t.Fatalf("approve purchase: %v", err)
 	}
 
-	salesDoc, err := salesSvc.CreateDraft(context.Background(), soUC.CreateDraftParams{
+	salesDoc, err := salesSvc.CreateDraft(context.Background(), soService.CreateDraftParams{
 		CreatedBy:    "owner-1",
 		CustomerName: "杭州客户",
-		Lines: []soUC.LineParam{
+		Lines: []soService.LineParam{
 			{ProductName: "预警可乐", Qty: 2, UnitPriceCents: 500},
 		},
 	})
@@ -392,10 +391,10 @@ func TestDashboardOverviewAndAlerts(t *testing.T) {
 		t.Fatalf("approve sales: %v", err)
 	}
 
-	pendingDoc, err := purchaseSvc.CreateDraft(context.Background(), piUC.CreateDraftParams{
+	pendingDoc, err := purchaseSvc.CreateDraft(context.Background(), piService.CreateDraftParams{
 		CreatedBy:    "owner-1",
 		SupplierName: "待审核供应商",
-		Lines: []piUC.LineParam{
+		Lines: []piService.LineParam{
 			{ProductName: "待审核货品", Qty: 1, UnitPriceCents: 100},
 		},
 	})

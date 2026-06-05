@@ -15,8 +15,8 @@ import (
 	sqlite "cloudpsi-backend/internal/infrastructure/gateways/persistence/sqlite"
 	storagegateway "cloudpsi-backend/internal/infrastructure/gateways/storage"
 	localstorage "cloudpsi-backend/internal/infrastructure/gateways/storage/local"
-	backupUC "cloudpsi-backend/internal/usecase/backup"
-	setattachmentUC "cloudpsi-backend/internal/usecase/settlementattachment"
+	backupService "cloudpsi-backend/internal/usecase/backup"
+	setattachmentService "cloudpsi-backend/internal/usecase/settlementattachment"
 	"github.com/gin-gonic/gin"
 	"gorm.io/gorm"
 )
@@ -27,7 +27,6 @@ func newSettlementAttachmentController(db *gorm.DB, uploadDir string) *Controlle
 
 func newSettlementAttachmentControllerWithConfig(db *gorm.DB, uploadDir string, maxBytes int64, orphanTTL time.Duration) *Controllers {
 	ctrl := newSettlementController(db)
-	ctrl.db = db
 	storageSvc, err := storagegateway.NewService(localstorage.NewSettlementVoucherStorage(localstorage.SettlementVoucherConfig{
 		UploadDir:    uploadDir,
 		MaxSizeBytes: maxBytes,
@@ -36,8 +35,8 @@ func newSettlementAttachmentControllerWithConfig(db *gorm.DB, uploadDir string, 
 	if err != nil {
 		panic(err)
 	}
-	references := backupUC.NewService(sqlite.NewGormQuerier(db), nil, storageSvc)
-	ctrl.settlementAttachmentSvc = setattachmentUC.NewService(storageSvc, references)
+	references := backupService.New(sqlite.NewGormQuerier(db), nil, storageSvc)
+	ctrl.settlementAttachmentSvc = setattachmentService.New(storageSvc, references)
 	return ctrl
 }
 

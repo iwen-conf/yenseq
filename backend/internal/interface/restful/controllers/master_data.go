@@ -1,11 +1,10 @@
 package controllers
 
 import (
-	"errors"
 	"strings"
 
 	"cloudpsi-backend/internal/interface/restful/dto/responses"
-	masterdataUC "cloudpsi-backend/internal/usecase/masterdata"
+	masterdataService "cloudpsi-backend/internal/usecase/masterdata"
 	"github.com/gin-gonic/gin"
 )
 
@@ -406,15 +405,8 @@ func (c *Controllers) ListWarehouses(ctx *gin.Context) {
 	responses.Success(ctx, gin.H{"items": items})
 }
 
-func (c *Controllers) masterDataServiceOrError() (masterdataUC.Contract, error) {
-	if c.masterDataService == nil {
-		return nil, errors.New("missing master data service")
-	}
-	return c.masterDataService, nil
-}
-
-func productParamsFromBody(b productBody) masterdataUC.ProductParams {
-	return masterdataUC.ProductParams{
+func productParamsFromBody(b productBody) masterdataService.ProductParams {
+	return masterdataService.ProductParams{
 		Name:                      b.Name,
 		SKUCode:                   b.SKUCode,
 		Barcode:                   b.Barcode,
@@ -430,8 +422,8 @@ func productParamsFromBody(b productBody) masterdataUC.ProductParams {
 	}
 }
 
-func productCategoryParamsFromBody(b productCategoryBody) masterdataUC.ProductCategoryParams {
-	return masterdataUC.ProductCategoryParams{
+func productCategoryParamsFromBody(b productCategoryBody) masterdataService.ProductCategoryParams {
+	return masterdataService.ProductCategoryParams{
 		ParentID:     b.ParentID,
 		Code:         b.Code,
 		Name:         b.Name,
@@ -442,8 +434,8 @@ func productCategoryParamsFromBody(b productCategoryBody) masterdataUC.ProductCa
 	}
 }
 
-func partyParamsFromBody(b partyBody) masterdataUC.PartyParams {
-	return masterdataUC.PartyParams{
+func partyParamsFromBody(b partyBody) masterdataService.PartyParams {
+	return masterdataService.PartyParams{
 		Name:            b.Name,
 		ContactName:     b.ContactName,
 		Phone:           b.Phone,

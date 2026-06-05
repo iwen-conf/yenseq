@@ -6,7 +6,7 @@ import (
 	"time"
 
 	"cloudpsi-backend/internal/interface/restful/dto/responses"
-	fnUC "cloudpsi-backend/internal/usecase/freightnotification"
+	fnService "cloudpsi-backend/internal/usecase/freightnotification"
 	"github.com/gin-gonic/gin"
 )
 
@@ -25,7 +25,7 @@ func (c *Controllers) CreateFreightRecord(ctx *gin.Context) {
 		responses.BadRequest(ctx, "INVALID_REQUEST_BODY", "请求体格式错误")
 		return
 	}
-	item, err := c.freightService.CreateFreightRecord(ctx, actorScopeFromGin(ctx), strings.TrimSpace(ctx.GetString("user_id")), fnUC.CreateFreightRecordParams{
+	item, err := c.freightService.CreateFreightRecord(ctx, actorScopeFromGin(ctx), strings.TrimSpace(ctx.GetString("user_id")), fnService.CreateFreightRecordParams{
 		BizType:       b.BizType,
 		BizID:         b.BizID,
 		Carrier:       b.Carrier,
@@ -84,7 +84,7 @@ func (c *Controllers) UpdateFreightRecord(ctx *gin.Context) {
 		responses.BadRequest(ctx, "INVALID_REQUEST_BODY", "请求体格式错误")
 		return
 	}
-	item, err := c.freightService.UpdateFreightRecord(ctx, actorScopeFromGin(ctx), strings.TrimSpace(ctx.GetString("user_id")), ctx.Param("id"), fnUC.UpdateFreightRecordParams{
+	item, err := c.freightService.UpdateFreightRecord(ctx, actorScopeFromGin(ctx), strings.TrimSpace(ctx.GetString("user_id")), ctx.Param("id"), fnService.UpdateFreightRecordParams{
 		Carrier:       b.Carrier,
 		TrackingNo:    b.TrackingNo,
 		AmountCents:   b.AmountCents,

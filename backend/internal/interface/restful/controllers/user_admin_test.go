@@ -14,7 +14,7 @@ import (
 	sqlitepersist "cloudpsi-backend/internal/infrastructure/gateways/persistence/sqlite"
 	repo "cloudpsi-backend/internal/infrastructure/gateways/persistence/sqlite/repository"
 	"cloudpsi-backend/internal/interface/restful/livesync"
-	useradminUC "cloudpsi-backend/internal/usecase/useradmin"
+	useradminService "cloudpsi-backend/internal/usecase/useradmin"
 	"github.com/gin-gonic/gin"
 	"gorm.io/gorm"
 )
@@ -22,14 +22,13 @@ import (
 func newUserAdminController(db *gorm.DB) *Controllers {
 	userRepo := repo.NewUserRepository(db)
 	storeRepo := repo.NewStoreRepository(db)
-	userSvc := useradminUC.NewService(userRepo)
-	if srv, ok := userSvc.(*useradminUC.Service); ok {
+	userSvc := useradminService.New(userRepo)
+	if srv, ok := userSvc.(*useradminService.Service); ok {
 		srv.WithQuerier(sqlitepersist.NewGormQuerier(db))
 		srv.WithTxManager(sqlitepersist.NewGormTxManager(db))
 		srv.WithStores(storeRepo)
 	}
 	return &Controllers{
-		db:               db,
 		userAdminService: userSvc,
 	}
 }

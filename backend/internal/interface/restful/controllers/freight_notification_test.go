@@ -16,9 +16,9 @@ import (
 	sqlitepersist "cloudpsi-backend/internal/infrastructure/gateways/persistence/sqlite"
 	repo "cloudpsi-backend/internal/infrastructure/gateways/persistence/sqlite/repository"
 	"cloudpsi-backend/internal/interface/restful/livesync"
-	fnUC "cloudpsi-backend/internal/usecase/freightnotification"
+	fnService "cloudpsi-backend/internal/usecase/freightnotification"
 	"cloudpsi-backend/internal/usecase/supplychaintest"
-	workflowUC "cloudpsi-backend/internal/usecase/workflow"
+	workflowService "cloudpsi-backend/internal/usecase/workflow"
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
 	"gorm.io/gorm"
@@ -31,7 +31,7 @@ func stringPtrValue(v string) *string {
 func newFreightNotificationController(t *testing.T, db *gorm.DB, threshold time.Duration, hub livesync.Bus) *Controllers {
 	t.Helper()
 	supplychaintest.Seed(t, db)
-	engine := workflowUC.NewService(
+	engine := workflowService.New(
 		repo.NewWorkflowDefinitionRepository(db),
 		repo.NewWorkflowInstanceRepository(db),
 		repo.NewWorkflowTaskRepository(db),
@@ -40,10 +40,9 @@ func newFreightNotificationController(t *testing.T, db *gorm.DB, threshold time.
 		repo.NewUserStoreMembershipRepository(db),
 	)
 	return &Controllers{
-		db:             db,
 		workflowEngine: engine,
 		liveSyncHub:    hub,
-		freightService: fnUC.NewService(
+		freightService: fnService.New(
 			sqlitepersist.NewGormQuerier(db),
 			repo.NewFreightRecordRepository(db),
 			repo.NewNotificationStateRepository(db),

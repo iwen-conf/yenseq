@@ -4,7 +4,7 @@ import (
 	"time"
 
 	"cloudpsi-backend/internal/interface/restful/dto/responses"
-	piUC "cloudpsi-backend/internal/usecase/purchaseinbound"
+	piService "cloudpsi-backend/internal/usecase/purchaseinbound"
 	"cloudpsi-backend/internal/usecase/shared"
 	"github.com/gin-gonic/gin"
 )
@@ -30,9 +30,9 @@ func (c *Controllers) CreatePurchaseInbound(ctx *gin.Context) {
 		responses.BadRequest(ctx, "INVALID_REQUEST_BODY", "请求体格式错误")
 		return
 	}
-	lines := make([]piUC.LineParam, 0, len(b.Lines))
+	lines := make([]piService.LineParam, 0, len(b.Lines))
 	for _, ln := range b.Lines {
-		lines = append(lines, piUC.LineParam{
+		lines = append(lines, piService.LineParam{
 			ProductID:      ln.ProductID,
 			ProductCode:    ln.ProductCode,
 			ProductName:    ln.ProductName,
@@ -42,7 +42,7 @@ func (c *Controllers) CreatePurchaseInbound(ctx *gin.Context) {
 	}
 	requestCtx := shared.WithActorRole(ctx.Request.Context(), ctx.GetString("user_role"))
 	requestCtx = shared.WithActorScope(requestCtx, actorScopeFromGin(ctx))
-	doc, err := c.piService.CreateDraft(requestCtx, piUC.CreateDraftParams{
+	doc, err := c.piService.CreateDraft(requestCtx, piService.CreateDraftParams{
 		CreatedBy:           ctx.GetString("user_id"),
 		SupplierName:        b.SupplierName,
 		Remark:              b.Remark,

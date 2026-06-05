@@ -5,105 +5,102 @@ import (
 	workflowdomain "cloudpsi-backend/internal/domain/workflow"
 	"cloudpsi-backend/internal/infrastructure/support/security"
 	"cloudpsi-backend/internal/interface/restful/livesync"
-	ahpUC "cloudpsi-backend/internal/usecase/adhocpurchase"
-	adminconsoleUC "cloudpsi-backend/internal/usecase/adminconsole"
-	aiqueryUC "cloudpsi-backend/internal/usecase/aiquery"
-	assetUC "cloudpsi-backend/internal/usecase/asset"
-	auditUC "cloudpsi-backend/internal/usecase/auditlog"
-	authUC "cloudpsi-backend/internal/usecase/auth"
-	backupUC "cloudpsi-backend/internal/usecase/backup"
-	biUC "cloudpsi-backend/internal/usecase/bi"
-	convUC "cloudpsi-backend/internal/usecase/conversation"
-	dashboardUC "cloudpsi-backend/internal/usecase/dashboard"
-	fnUC "cloudpsi-backend/internal/usecase/freightnotification"
-	inventoryUC "cloudpsi-backend/internal/usecase/inventory"
-	masterdataUC "cloudpsi-backend/internal/usecase/masterdata"
-	orUC "cloudpsi-backend/internal/usecase/orderrequest"
-	piUC "cloudpsi-backend/internal/usecase/purchaseinbound"
-	prUC "cloudpsi-backend/internal/usecase/purchasereturn"
-	soUC "cloudpsi-backend/internal/usecase/salesoutbound"
-	srUC "cloudpsi-backend/internal/usecase/salesreturn"
-	setUC "cloudpsi-backend/internal/usecase/settlement"
-	setattachmentUC "cloudpsi-backend/internal/usecase/settlementattachment"
-	shipUC "cloudpsi-backend/internal/usecase/shipment"
-	saUC "cloudpsi-backend/internal/usecase/stockadjust"
-	scUC "cloudpsi-backend/internal/usecase/stockcount"
-	sdUC "cloudpsi-backend/internal/usecase/stockdamage"
-	stUC "cloudpsi-backend/internal/usecase/storetransfer"
-	useradminUC "cloudpsi-backend/internal/usecase/useradmin"
-	"gorm.io/gorm"
+	ahpService "cloudpsi-backend/internal/usecase/adhocpurchase"
+	adminconsoleService "cloudpsi-backend/internal/usecase/adminconsole"
+	aiqueryService "cloudpsi-backend/internal/usecase/aiquery"
+	assetService "cloudpsi-backend/internal/usecase/asset"
+	auditService "cloudpsi-backend/internal/usecase/auditlog"
+	authService "cloudpsi-backend/internal/usecase/auth"
+	backupService "cloudpsi-backend/internal/usecase/backup"
+	biService "cloudpsi-backend/internal/usecase/bi"
+	convService "cloudpsi-backend/internal/usecase/conversation"
+	dashboardService "cloudpsi-backend/internal/usecase/dashboard"
+	fnService "cloudpsi-backend/internal/usecase/freightnotification"
+	inventoryService "cloudpsi-backend/internal/usecase/inventory"
+	masterdataService "cloudpsi-backend/internal/usecase/masterdata"
+	orService "cloudpsi-backend/internal/usecase/orderrequest"
+	piService "cloudpsi-backend/internal/usecase/purchaseinbound"
+	prService "cloudpsi-backend/internal/usecase/purchasereturn"
+	soService "cloudpsi-backend/internal/usecase/salesoutbound"
+	srService "cloudpsi-backend/internal/usecase/salesreturn"
+	setService "cloudpsi-backend/internal/usecase/settlement"
+	setattachmentService "cloudpsi-backend/internal/usecase/settlementattachment"
+	shipService "cloudpsi-backend/internal/usecase/shipment"
+	saService "cloudpsi-backend/internal/usecase/stockadjust"
+	scService "cloudpsi-backend/internal/usecase/stockcount"
+	sdService "cloudpsi-backend/internal/usecase/stockdamage"
+	stService "cloudpsi-backend/internal/usecase/storetransfer"
+	useradminService "cloudpsi-backend/internal/usecase/useradmin"
 	"time"
 )
 
 type Controllers struct {
-	authService             authUC.Contract
-	aiQueryService          aiqueryUC.Contract
-	convService             convUC.Contract
-	piService               piUC.Contract
-	prService               prUC.Contract
-	soService               soUC.Contract
-	srService               srUC.Contract
-	scService               scUC.Contract
-	saService               saUC.Contract
-	assetService            assetUC.Contract
-	freightService          fnUC.Contract
-	orderRequestSvc         orUC.Contract
-	storeTransferSvc        stUC.Contract
-	stockDamageSvc          sdUC.Contract
-	adHocPurchaseSvc        ahpUC.Contract
-	shipmentSvc             shipUC.Contract
+	authService             authService.Contract
+	aiQueryService          aiqueryService.Contract
+	convService             convService.Contract
+	piService               piService.Contract
+	prService               prService.Contract
+	soService               soService.Contract
+	srService               srService.Contract
+	scService               scService.Contract
+	saService               saService.Contract
+	assetService            assetService.Contract
+	freightService          fnService.Contract
+	orderRequestSvc         orService.Contract
+	storeTransferSvc        stService.Contract
+	stockDamageSvc          sdService.Contract
+	adHocPurchaseSvc        ahpService.Contract
+	shipmentSvc             shipService.Contract
 	workflowEngine          workflowdomain.Engine
-	auditService            auditUC.Contract
-	settlementService       setUC.Contract
-	userAdminService        useradminUC.Contract
+	auditService            auditService.Contract
+	settlementService       setService.Contract
+	userAdminService        useradminService.Contract
 	tokenManager            *security.JWTService
-	oidcManager             *authUC.Manager
-	db                      *gorm.DB
+	oidcManager             *authService.Manager
 	freightOverdueThreshold time.Duration
 	liveSyncHub             livesync.Bus
-	adminConsoleService     adminconsoleUC.Contract
-	dashboardService        dashboardUC.Contract
-	biService               biUC.Contract
-	inventoryService        inventoryUC.Contract
-	masterDataService       masterdataUC.Contract
-	backupService           backupUC.Contract
-	settlementAttachmentSvc setattachmentUC.Contract
+	adminConsoleService     adminconsoleService.Contract
+	dashboardService        dashboardService.Contract
+	biService               biService.Contract
+	inventoryService        inventoryService.Contract
+	masterDataService       masterdataService.Contract
+	backupService           backupService.Contract
+	settlementAttachmentSvc setattachmentService.Contract
 	scopeResolver           authdomain.ScopeResolver
 }
 
-func NewControllers(
-	authSvc authUC.Contract,
-	aiQuerySvc aiqueryUC.Contract,
-	convSvc convUC.Contract,
-	piSvc piUC.Contract,
-	prSvc prUC.Contract,
-	soSvc soUC.Contract,
-	srSvc srUC.Contract,
-	scSvc scUC.Contract,
-	saSvc saUC.Contract,
-	assetSvc assetUC.Contract,
-	freightSvc fnUC.Contract,
-	orderRequestSvc orUC.Contract,
-	storeTransferSvc stUC.Contract,
-	stockDamageSvc sdUC.Contract,
-	adHocPurchaseSvc ahpUC.Contract,
-	shipmentSvc shipUC.Contract,
+func New(
+	authSvc authService.Contract,
+	aiQuerySvc aiqueryService.Contract,
+	convSvc convService.Contract,
+	piSvc piService.Contract,
+	prSvc prService.Contract,
+	soSvc soService.Contract,
+	srSvc srService.Contract,
+	scSvc scService.Contract,
+	saSvc saService.Contract,
+	assetSvc assetService.Contract,
+	freightSvc fnService.Contract,
+	orderRequestSvc orService.Contract,
+	storeTransferSvc stService.Contract,
+	stockDamageSvc sdService.Contract,
+	adHocPurchaseSvc ahpService.Contract,
+	shipmentSvc shipService.Contract,
 	workflowEngine workflowdomain.Engine,
-	auditSvc auditUC.Contract,
-	settlementSvc setUC.Contract,
-	userAdminSvc useradminUC.Contract,
+	auditSvc auditService.Contract,
+	settlementSvc setService.Contract,
+	userAdminSvc useradminService.Contract,
 	tm *security.JWTService,
-	oidcManager *authUC.Manager,
-	db *gorm.DB,
+	oidcManager *authService.Manager,
 	freightOverdueThreshold time.Duration,
 	liveSyncHub livesync.Bus,
-	adminConsoleSvc adminconsoleUC.Contract,
-	dashboardSvc dashboardUC.Contract,
-	biSvc biUC.Contract,
-	inventorySvc inventoryUC.Contract,
-	masterDataSvc masterdataUC.Contract,
-	backupSvc backupUC.Contract,
-	settlementAttachmentSvc setattachmentUC.Contract,
+	adminConsoleSvc adminconsoleService.Contract,
+	dashboardSvc dashboardService.Contract,
+	biSvc biService.Contract,
+	inventorySvc inventoryService.Contract,
+	masterDataSvc masterdataService.Contract,
+	backupSvc backupService.Contract,
+	settlementAttachmentSvc setattachmentService.Contract,
 	scopeResolver authdomain.ScopeResolver,
 ) *Controllers {
 	return &Controllers{
@@ -129,7 +126,6 @@ func NewControllers(
 		userAdminService:        userAdminSvc,
 		tokenManager:            tm,
 		oidcManager:             oidcManager,
-		db:                      db,
 		freightOverdueThreshold: freightOverdueThreshold,
 		liveSyncHub:             liveSyncHub,
 		adminConsoleService:     adminConsoleSvc,

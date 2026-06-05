@@ -11,7 +11,7 @@ import (
 
 	storagegateway "cloudpsi-backend/internal/infrastructure/gateways/storage"
 	"cloudpsi-backend/internal/interface/restful/dto/responses"
-	setattachmentUC "cloudpsi-backend/internal/usecase/settlementattachment"
+	setattachmentService "cloudpsi-backend/internal/usecase/settlementattachment"
 	"github.com/gin-gonic/gin"
 )
 
@@ -55,7 +55,7 @@ func (c *Controllers) UploadSettlementAttachment(ctx *gin.Context) {
 		responses.InternalServerError(ctx, "ATTACHMENT_STORE_FAILED", "暂时无法保存凭证文件")
 		return
 	}
-	stored, err := c.settlementAttachmentSvc.Store(ctx.Request.Context(), setattachmentUC.StoreParams{
+	stored, err := c.settlementAttachmentSvc.Store(ctx.Request.Context(), setattachmentService.StoreParams{
 		Header:       fileHeader,
 		OriginalName: originalName,
 		Extension:    ext,

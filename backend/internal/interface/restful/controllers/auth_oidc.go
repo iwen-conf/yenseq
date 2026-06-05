@@ -8,7 +8,7 @@ import (
 	"strings"
 
 	"cloudpsi-backend/internal/interface/restful/dto/responses"
-	authUC "cloudpsi-backend/internal/usecase/auth"
+	authService "cloudpsi-backend/internal/usecase/auth"
 	"github.com/gin-gonic/gin"
 )
 
@@ -80,9 +80,9 @@ func (c *Controllers) redirectOIDCCallbackError(ctx *gin.Context, err error) {
 
 func (c *Controllers) respondOIDCError(ctx *gin.Context, err error) {
 	switch {
-	case errors.Is(err, authUC.ErrOIDCDisabled), err.Error() == "OIDC_DISABLED":
+	case errors.Is(err, authService.ErrOIDCDisabled), err.Error() == "OIDC_DISABLED":
 		responses.NotFound(ctx, "OIDC_DISABLED", "当前环境未启用懒猫统一登录")
-	case errors.Is(err, authUC.ErrOIDCInvalidState):
+	case errors.Is(err, authService.ErrOIDCInvalidState):
 		responses.BadRequest(ctx, "OIDC_INVALID_STATE", "这次统一登录已失效，请回到登录页再试一次")
 	case err.Error() == "INVALID_OIDC_PROFILE":
 		responses.BadRequest(ctx, "INVALID_OIDC_PROFILE", "当前统一登录返回的信息不完整，请稍后再试")
@@ -93,9 +93,9 @@ func (c *Controllers) respondOIDCError(ctx *gin.Context, err error) {
 
 func oidcErrorMessage(err error) string {
 	switch {
-	case errors.Is(err, authUC.ErrOIDCDisabled), err.Error() == "OIDC_DISABLED":
+	case errors.Is(err, authService.ErrOIDCDisabled), err.Error() == "OIDC_DISABLED":
 		return "当前环境未启用懒猫统一登录"
-	case errors.Is(err, authUC.ErrOIDCInvalidState):
+	case errors.Is(err, authService.ErrOIDCInvalidState):
 		return "这次统一登录已失效，请回到登录页再试一次"
 	case err.Error() == "INVALID_OIDC_PROFILE":
 		return "当前统一登录返回的信息不完整，请稍后再试"

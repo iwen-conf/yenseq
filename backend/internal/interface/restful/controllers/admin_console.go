@@ -2,7 +2,6 @@ package controllers
 
 import (
 	"context"
-	"errors"
 	"strings"
 	"time"
 
@@ -42,17 +41,19 @@ func (c *Controllers) UpdateAdminConsoleSettings(ctx *gin.Context) {
 }
 
 func (c *Controllers) loadAdminConsoleSettings(ctx context.Context) (*shared.AdminConsoleSettings, error) {
-	if c.adminConsoleService == nil {
-		return nil, errors.New("missing admin console service")
+	service, err := c.adminConsoleServiceOrError()
+	if err != nil {
+		return nil, err
 	}
-	return c.adminConsoleService.Get(ctx)
+	return service.Get(ctx)
 }
 
 func (c *Controllers) updateAdminConsoleSettings(ctx context.Context, settings shared.AdminConsoleSettings) (*shared.AdminConsoleSettings, error) {
-	if c.adminConsoleService == nil {
-		return nil, errors.New("missing admin console service")
+	service, err := c.adminConsoleServiceOrError()
+	if err != nil {
+		return nil, err
 	}
-	return c.adminConsoleService.Update(ctx, settings)
+	return service.Update(ctx, settings)
 }
 
 func isAdminConsoleValidationError(err error) bool {

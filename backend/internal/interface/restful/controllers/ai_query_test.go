@@ -15,7 +15,7 @@ import (
 	"cloudpsi-backend/internal/domain/entities"
 	sqliteinfra "cloudpsi-backend/internal/infrastructure/gateways/persistence/sqlite"
 	"cloudpsi-backend/internal/interface/restful/dto/responses"
-	aiqueryUC "cloudpsi-backend/internal/usecase/aiquery"
+	aiqueryService "cloudpsi-backend/internal/usecase/aiquery"
 	"github.com/gin-gonic/gin"
 	"gorm.io/gorm"
 )
@@ -85,8 +85,7 @@ func seedAIQueryFacts(t *testing.T, db *gorm.DB) {
 
 func newAIQueryController(db *gorm.DB, llm domainai.LLMClient) *Controllers {
 	return &Controllers{
-		db:             db,
-		aiQueryService: aiqueryUC.NewService(sqliteinfra.NewGormQuerier(db), llm, domainai.NewVitessSQLGuard(nil)),
+		aiQueryService: aiqueryService.New(sqliteinfra.NewGormQuerier(db), llm, domainai.NewVitessSQLGuard(nil)),
 	}
 }
 
@@ -121,7 +120,7 @@ func TestRunAIQueryScopedSuccess(t *testing.T) {
 	if resp.Code != http.StatusOK {
 		t.Fatalf("expected 200, got %d body=%s", resp.Code, resp.Body.String())
 	}
-	var payload responses.Response[aiqueryUC.Result]
+	var payload responses.Response[aiqueryService.Result]
 	if err := json.Unmarshal(resp.Body.Bytes(), &payload); err != nil {
 		t.Fatalf("decode response: %v", err)
 	}
@@ -174,7 +173,7 @@ func TestRunAIQueryGlobalScopeSeesAllRows(t *testing.T) {
 	if resp.Code != http.StatusOK {
 		t.Fatalf("expected 200, got %d body=%s", resp.Code, resp.Body.String())
 	}
-	var payload responses.Response[aiqueryUC.Result]
+	var payload responses.Response[aiqueryService.Result]
 	if err := json.Unmarshal(resp.Body.Bytes(), &payload); err != nil {
 		t.Fatalf("decode response: %v", err)
 	}
@@ -292,8 +291,7 @@ func TestRunAIQueryFailsClosedWhenLLMNotConfigured(t *testing.T) {
 	db := openAIQueryTestDB(t)
 	seedAIQueryFacts(t, db)
 	ctrl := &Controllers{
-		db:             db,
-		aiQueryService: aiqueryUC.NewService(sqliteinfra.NewGormQuerier(db), nil, domainai.NewVitessSQLGuard(nil)),
+		aiQueryService: aiqueryService.New(sqliteinfra.NewGormQuerier(db), nil, domainai.NewVitessSQLGuard(nil)),
 	}
 
 	router := gin.New()

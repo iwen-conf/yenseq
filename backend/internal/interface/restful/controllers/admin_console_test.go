@@ -14,7 +14,7 @@ import (
 	sqlitepersist "cloudpsi-backend/internal/infrastructure/gateways/persistence/sqlite"
 	repo "cloudpsi-backend/internal/infrastructure/gateways/persistence/sqlite/repository"
 	"cloudpsi-backend/internal/interface/restful/livesync"
-	piUC "cloudpsi-backend/internal/usecase/purchaseinbound"
+	piService "cloudpsi-backend/internal/usecase/purchaseinbound"
 	"cloudpsi-backend/internal/usecase/shared"
 	"github.com/gin-gonic/gin"
 )
@@ -71,10 +71,10 @@ func TestDashboardAlertsRespectAdminConsolePolicies(t *testing.T) {
 	}
 
 	purchaseSvc := newDocumentExportPurchaseInboundService(db)
-	pendingDoc, err := purchaseSvc.CreateDraft(context.Background(), piUC.CreateDraftParams{
+	pendingDoc, err := purchaseSvc.CreateDraft(context.Background(), piService.CreateDraftParams{
 		CreatedBy:    "owner-1",
 		SupplierName: "待审核供应商",
-		Lines: []piUC.LineParam{
+		Lines: []piService.LineParam{
 			{ProductName: "待审核货品", Qty: 1, UnitPriceCents: 100},
 		},
 	})

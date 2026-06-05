@@ -14,9 +14,9 @@ import (
 	"cloudpsi-backend/internal/domain/entities"
 	sqlitepersist "cloudpsi-backend/internal/infrastructure/gateways/persistence/sqlite"
 	repo "cloudpsi-backend/internal/infrastructure/gateways/persistence/sqlite/repository"
-	ahpUC "cloudpsi-backend/internal/usecase/adhocpurchase"
+	ahpService "cloudpsi-backend/internal/usecase/adhocpurchase"
 	"cloudpsi-backend/internal/usecase/supplychaintest"
-	workflowUC "cloudpsi-backend/internal/usecase/workflow"
+	workflowService "cloudpsi-backend/internal/usecase/workflow"
 	"github.com/gin-gonic/gin"
 	"gorm.io/gorm"
 )
@@ -24,7 +24,7 @@ import (
 func newAdHocPurchaseController(t *testing.T, db *gorm.DB) *Controllers {
 	t.Helper()
 	supplychaintest.Seed(t, db)
-	engine := workflowUC.NewService(
+	engine := workflowService.New(
 		repo.NewWorkflowDefinitionRepository(db),
 		repo.NewWorkflowInstanceRepository(db),
 		repo.NewWorkflowTaskRepository(db),
@@ -32,7 +32,7 @@ func newAdHocPurchaseController(t *testing.T, db *gorm.DB) *Controllers {
 		repo.NewStoreRepository(db),
 		repo.NewUserStoreMembershipRepository(db),
 	)
-	svc := ahpUC.NewService(
+	svc := ahpService.New(
 		sqlitepersist.NewGormQuerier(db),
 		repo.NewAdHocPurchaseRepository(db),
 		repo.NewStoreRepository(db),
@@ -40,10 +40,10 @@ func newAdHocPurchaseController(t *testing.T, db *gorm.DB) *Controllers {
 		repo.NewStockMovementRepository(db),
 		newDocumentExportPurchaseInboundService(db),
 	)
-	if srv, ok := svc.(*ahpUC.Service); ok {
+	if srv, ok := svc.(*ahpService.Service); ok {
 		srv.WithWorkflowEngine(engine)
 	}
-	if wf, ok := engine.(*workflowUC.Service); ok {
+	if wf, ok := engine.(*workflowService.Service); ok {
 		wf.WithCallbacks(
 			func(ctx context.Context, inst *entities.WorkflowInstance, actorID string) error {
 				return svc.HandleWorkflowApproved(ctx, inst.BizID, actorID)
@@ -54,7 +54,6 @@ func newAdHocPurchaseController(t *testing.T, db *gorm.DB) *Controllers {
 		)
 	}
 	return &Controllers{
-		db:               db,
 		adHocPurchaseSvc: svc,
 		workflowEngine:   engine,
 	}

@@ -222,7 +222,6 @@ func TestBISalesStoreScopeIsolation(t *testing.T) {
 	supplychaintest.Seed(t, db)
 	seedBIFacts(t, db)
 	ctrl := newDataController(db)
-	ctrl.db = db
 
 	router := gin.New()
 	router.Use(func(c *gin.Context) {
@@ -267,7 +266,6 @@ func TestBISalesGlobalActorSeesAllStores(t *testing.T) {
 	supplychaintest.Seed(t, db)
 	seedBIFacts(t, db)
 	ctrl := newDataController(db)
-	ctrl.db = db
 
 	router := gin.New()
 	router.Use(func(c *gin.Context) {
@@ -310,7 +308,6 @@ func TestBISalesTimeBucketMonth(t *testing.T) {
 	supplychaintest.Seed(t, db)
 	seedBIFacts(t, db)
 	ctrl := newDataController(db)
-	ctrl.db = db
 
 	router := gin.New()
 	router.Use(func(c *gin.Context) {
@@ -353,7 +350,6 @@ func TestBIPurchaseSupplierDimension(t *testing.T) {
 	supplychaintest.Seed(t, db)
 	seedBIFacts(t, db)
 	ctrl := newDataController(db)
-	ctrl.db = db
 
 	router := gin.New()
 	router.Use(func(c *gin.Context) {
@@ -393,7 +389,6 @@ func TestBIInventoryCategoryDimensionScoped(t *testing.T) {
 	supplychaintest.Seed(t, db)
 	seedBIFacts(t, db)
 	ctrl := newDataController(db)
-	ctrl.db = db
 
 	router := gin.New()
 	router.Use(func(c *gin.Context) {
@@ -438,7 +433,6 @@ func TestBIRejectsUnsupportedDimensionAndBucket(t *testing.T) {
 	supplychaintest.Seed(t, db)
 	seedBIFacts(t, db)
 	ctrl := newDataController(db)
-	ctrl.db = db
 
 	router := gin.New()
 	router.GET("/bi/sales", ctrl.GetBISales)

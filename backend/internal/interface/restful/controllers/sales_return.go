@@ -4,7 +4,7 @@ import (
 	"time"
 
 	"cloudpsi-backend/internal/interface/restful/dto/responses"
-	srUC "cloudpsi-backend/internal/usecase/salesreturn"
+	srService "cloudpsi-backend/internal/usecase/salesreturn"
 	"cloudpsi-backend/internal/usecase/shared"
 	"github.com/gin-gonic/gin"
 )
@@ -25,11 +25,11 @@ func (c *Controllers) CreateSalesReturn(ctx *gin.Context) {
 		responses.BadRequest(ctx, "INVALID_REQUEST_BODY", "请求体格式错误")
 		return
 	}
-	lines := make([]srUC.LineParam, 0, len(b.Lines))
+	lines := make([]srService.LineParam, 0, len(b.Lines))
 	for _, item := range b.Lines {
-		lines = append(lines, srUC.LineParam{SourceLineID: item.SourceLineID, Qty: item.Qty})
+		lines = append(lines, srService.LineParam{SourceLineID: item.SourceLineID, Qty: item.Qty})
 	}
-	doc, err := c.srService.CreateDraft(shared.WithActorRole(ctx.Request.Context(), ctx.GetString("user_role")), srUC.CreateDraftParams{
+	doc, err := c.srService.CreateDraft(shared.WithActorRole(ctx.Request.Context(), ctx.GetString("user_role")), srService.CreateDraftParams{
 		CreatedBy:   ctx.GetString("user_id"),
 		SourceDocID: b.SourceDocID,
 		Remark:      b.Remark,

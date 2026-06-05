@@ -4,7 +4,7 @@ import (
 	"strings"
 
 	"cloudpsi-backend/internal/interface/restful/dto/responses"
-	useradminUC "cloudpsi-backend/internal/usecase/useradmin"
+	useradminService "cloudpsi-backend/internal/usecase/useradmin"
 	"github.com/gin-gonic/gin"
 )
 
@@ -69,7 +69,7 @@ func (c *Controllers) CreateUser(ctx *gin.Context) {
 		responses.BadRequest(ctx, "INVALID_REQUEST_BODY", "请求体格式错误")
 		return
 	}
-	user, err := c.userAdminService.CreateUser(ctx, ctx.GetString("user_id"), ctx.GetString("user_role"), useradminUC.CreateUserParams{
+	user, err := c.userAdminService.CreateUser(ctx, ctx.GetString("user_id"), ctx.GetString("user_role"), useradminService.CreateUserParams{
 		Email:    b.Email,
 		Nickname: b.Nickname,
 		Password: b.Password,

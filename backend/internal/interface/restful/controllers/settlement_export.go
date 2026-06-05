@@ -8,7 +8,7 @@ import (
 
 	"cloudpsi-backend/internal/domain/entities"
 	"cloudpsi-backend/internal/interface/restful/dto/responses"
-	setUC "cloudpsi-backend/internal/usecase/settlement"
+	setService "cloudpsi-backend/internal/usecase/settlement"
 	"cloudpsi-backend/internal/usecase/shared"
 	"github.com/gin-gonic/gin"
 	"github.com/xuri/excelize/v2"
@@ -29,7 +29,7 @@ func (c *Controllers) exportCounterpartyReconciliation(ctx *gin.Context, counter
 	summaryLimit := parsePositiveInt(ctx.Query("summary_limit"), 1000, 5000)
 	ledgerLimit := parsePositiveInt(ctx.Query("ledger_limit"), 2000, 10000)
 
-	summaries, err := c.settlementService.ListCounterpartySummary(ctx, setUC.ListSummaryParams{
+	summaries, err := c.settlementService.ListCounterpartySummary(ctx, setService.ListSummaryParams{
 		CounterpartyType: counterpartyType,
 		Keyword:          keyword,
 		Limit:            summaryLimit,
@@ -38,7 +38,7 @@ func (c *Controllers) exportCounterpartyReconciliation(ctx *gin.Context, counter
 		responses.InternalServerError(ctx, "INTERNAL_SERVER_ERROR", "服务器内部错误")
 		return
 	}
-	ledgers, err := c.settlementService.ListLedgers(ctx, setUC.ListLedgersParams{
+	ledgers, err := c.settlementService.ListLedgers(ctx, setService.ListLedgersParams{
 		CounterpartyType: counterpartyType,
 		CounterpartyName: keyword,
 		Limit:            ledgerLimit,
@@ -63,7 +63,7 @@ func buildReconciliationWorkbook(
 	filePrefix string,
 	titlePrefix string,
 	keyword string,
-	summaries []setUC.CounterpartySummary,
+	summaries []setService.CounterpartySummary,
 	ledgers []entities.SettlementLedger,
 	now time.Time,
 ) ([]byte, string, error) {

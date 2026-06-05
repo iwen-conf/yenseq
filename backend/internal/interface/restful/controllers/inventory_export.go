@@ -8,13 +8,13 @@ import (
 
 	"cloudpsi-backend/internal/domain/repositories"
 	"cloudpsi-backend/internal/interface/restful/dto/responses"
-	inventoryUC "cloudpsi-backend/internal/usecase/inventory"
+	inventoryService "cloudpsi-backend/internal/usecase/inventory"
 	"github.com/gin-gonic/gin"
 )
 
 const inventoryWorkbookContentType = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
 
-type inventoryMovementRow = inventoryUC.MovementRow
+type inventoryMovementRow = inventoryService.MovementRow
 
 func (c *Controllers) ExportInventorySummary(ctx *gin.Context) {
 	keyword := strings.TrimSpace(ctx.Query("keyword"))

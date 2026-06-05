@@ -5,7 +5,7 @@ import (
 	"time"
 
 	"cloudpsi-backend/internal/interface/restful/dto/responses"
-	assetUC "cloudpsi-backend/internal/usecase/asset"
+	assetService "cloudpsi-backend/internal/usecase/asset"
 	"github.com/gin-gonic/gin"
 )
 
@@ -29,7 +29,7 @@ func (c *Controllers) CreateAssetCategory(ctx *gin.Context) {
 		responses.BadRequest(ctx, "INVALID_REQUEST_BODY", "请求体格式错误")
 		return
 	}
-	item, err := c.assetService.CreateCategory(ctx, actorScopeFromGin(ctx), assetUC.CategoryParams{
+	item, err := c.assetService.CreateCategory(ctx, actorScopeFromGin(ctx), assetService.CategoryParams{
 		ParentID: b.ParentID,
 		Code:     b.Code,
 		Name:     b.Name,
@@ -52,7 +52,7 @@ func (c *Controllers) UpdateAssetCategory(ctx *gin.Context) {
 		responses.BadRequest(ctx, "INVALID_REQUEST_BODY", "请求体格式错误")
 		return
 	}
-	item, err := c.assetService.UpdateCategory(ctx, actorScopeFromGin(ctx), ctx.Param("id"), assetUC.CategoryParams{
+	item, err := c.assetService.UpdateCategory(ctx, actorScopeFromGin(ctx), ctx.Param("id"), assetService.CategoryParams{
 		Code: b.Code,
 		Name: b.Name,
 	})
@@ -112,7 +112,7 @@ func (c *Controllers) CreateAsset(ctx *gin.Context) {
 		responses.BadRequest(ctx, "INVALID_REQUEST_BODY", "请求体格式错误")
 		return
 	}
-	item, err := c.assetService.CreateAsset(ctx, actorScopeFromGin(ctx), assetUC.AssetParams{
+	item, err := c.assetService.CreateAsset(ctx, actorScopeFromGin(ctx), assetService.AssetParams{
 		Code:              b.Code,
 		Name:              b.Name,
 		CategoryID:        b.CategoryID,
@@ -187,7 +187,7 @@ func (c *Controllers) UpdateAsset(ctx *gin.Context) {
 		responses.BadRequest(ctx, "INVALID_REQUEST_BODY", "请求体格式错误")
 		return
 	}
-	item, err := c.assetService.UpdateAsset(ctx, actorScopeFromGin(ctx), ctx.Param("id"), assetUC.AssetUpdateParams{
+	item, err := c.assetService.UpdateAsset(ctx, actorScopeFromGin(ctx), ctx.Param("id"), assetService.AssetUpdateParams{
 		Name:              b.Name,
 		CategoryID:        b.CategoryID,
 		StoreID:           b.StoreID,
@@ -220,7 +220,7 @@ func (c *Controllers) CreateAssetClaim(ctx *gin.Context) {
 		responses.BadRequest(ctx, "INVALID_REQUEST_BODY", "请求体格式错误")
 		return
 	}
-	item, err := c.assetService.CreateClaim(ctx, actorScopeFromGin(ctx), assetUC.ClaimParams{
+	item, err := c.assetService.CreateClaim(ctx, actorScopeFromGin(ctx), assetService.ClaimParams{
 		AssetID:             b.AssetID,
 		RequesterID:         b.RequesterID,
 		ExpectedReturnDate:  b.ExpectedReturnDate,
@@ -291,7 +291,7 @@ func (c *Controllers) CreateAssetRepair(ctx *gin.Context) {
 		responses.BadRequest(ctx, "INVALID_REQUEST_BODY", "请求体格式错误")
 		return
 	}
-	item, err := c.assetService.CreateRepair(ctx, actorScopeFromGin(ctx), assetUC.RepairParams{
+	item, err := c.assetService.CreateRepair(ctx, actorScopeFromGin(ctx), assetService.RepairParams{
 		AssetID:             b.AssetID,
 		RequesterID:         b.RequesterID,
 		Problem:             b.Problem,
@@ -370,7 +370,7 @@ func (c *Controllers) CreateAssetScrap(ctx *gin.Context) {
 		responses.BadRequest(ctx, "INVALID_REQUEST_BODY", "请求体格式错误")
 		return
 	}
-	item, err := c.assetService.CreateScrap(ctx, actorScopeFromGin(ctx), assetUC.ScrapParams{
+	item, err := c.assetService.CreateScrap(ctx, actorScopeFromGin(ctx), assetService.ScrapParams{
 		AssetID:             b.AssetID,
 		RequesterID:         b.RequesterID,
 		Reason:              b.Reason,

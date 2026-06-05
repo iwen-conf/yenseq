@@ -10,13 +10,13 @@ import (
 
 	sqlitepersist "cloudpsi-backend/internal/infrastructure/gateways/persistence/sqlite"
 	repo "cloudpsi-backend/internal/infrastructure/gateways/persistence/sqlite/repository"
-	piUC "cloudpsi-backend/internal/usecase/purchaseinbound"
-	prUC "cloudpsi-backend/internal/usecase/purchasereturn"
-	soUC "cloudpsi-backend/internal/usecase/salesoutbound"
-	srUC "cloudpsi-backend/internal/usecase/salesreturn"
-	setUC "cloudpsi-backend/internal/usecase/settlement"
-	saUC "cloudpsi-backend/internal/usecase/stockadjust"
-	scUC "cloudpsi-backend/internal/usecase/stockcount"
+	piService "cloudpsi-backend/internal/usecase/purchaseinbound"
+	prService "cloudpsi-backend/internal/usecase/purchasereturn"
+	soService "cloudpsi-backend/internal/usecase/salesoutbound"
+	srService "cloudpsi-backend/internal/usecase/salesreturn"
+	setService "cloudpsi-backend/internal/usecase/settlement"
+	saService "cloudpsi-backend/internal/usecase/stockadjust"
+	scService "cloudpsi-backend/internal/usecase/stockcount"
 	"github.com/gin-gonic/gin"
 	"github.com/xuri/excelize/v2"
 	"gorm.io/gorm"
@@ -33,16 +33,16 @@ func newDocumentExportController(db *gorm.DB) *Controllers {
 	}
 }
 
-func newDocumentExportSettlementService(db *gorm.DB) setUC.Contract {
-	return setUC.NewService(
+func newDocumentExportSettlementService(db *gorm.DB) setService.Contract {
+	return setService.New(
 		sqlitepersist.NewGormQuerier(db),
 		sqlitepersist.NewGormTxManager(db),
 		repo.NewSettlementRepository(db),
 	)
 }
 
-func newDocumentExportSalesReturnService(db *gorm.DB) srUC.Contract {
-	return srUC.NewService(
+func newDocumentExportSalesReturnService(db *gorm.DB) srService.Contract {
+	return srService.New(
 		sqlitepersist.NewGormQuerier(db),
 		sqlitepersist.NewGormTxManager(db),
 		repo.NewSalesOutboundRepository(db),
@@ -51,8 +51,8 @@ func newDocumentExportSalesReturnService(db *gorm.DB) srUC.Contract {
 	)
 }
 
-func newDocumentExportSalesOutboundService(db *gorm.DB) soUC.Contract {
-	return soUC.NewService(
+func newDocumentExportSalesOutboundService(db *gorm.DB) soService.Contract {
+	return soService.New(
 		sqlitepersist.NewGormQuerier(db),
 		sqlitepersist.NewGormTxManager(db),
 		repo.NewSalesOutboundRepository(db),
@@ -60,8 +60,8 @@ func newDocumentExportSalesOutboundService(db *gorm.DB) soUC.Contract {
 	)
 }
 
-func newDocumentExportPurchaseReturnService(db *gorm.DB) prUC.Contract {
-	return prUC.NewService(
+func newDocumentExportPurchaseReturnService(db *gorm.DB) prService.Contract {
+	return prService.New(
 		sqlitepersist.NewGormQuerier(db),
 		sqlitepersist.NewGormTxManager(db),
 		repo.NewPurchaseInboundRepository(db),
@@ -70,8 +70,8 @@ func newDocumentExportPurchaseReturnService(db *gorm.DB) prUC.Contract {
 	)
 }
 
-func newDocumentExportPurchaseInboundService(db *gorm.DB) piUC.Contract {
-	return piUC.NewService(
+func newDocumentExportPurchaseInboundService(db *gorm.DB) piService.Contract {
+	return piService.New(
 		sqlitepersist.NewGormQuerier(db),
 		sqlitepersist.NewGormTxManager(db),
 		repo.NewPurchaseInboundRepository(db),
@@ -79,8 +79,8 @@ func newDocumentExportPurchaseInboundService(db *gorm.DB) piUC.Contract {
 	)
 }
 
-func newDocumentExportStockCountService(db *gorm.DB) scUC.Contract {
-	return scUC.NewService(
+func newDocumentExportStockCountService(db *gorm.DB) scService.Contract {
+	return scService.New(
 		sqlitepersist.NewGormQuerier(db),
 		sqlitepersist.NewGormTxManager(db),
 		repo.NewStockCountRepository(db),
@@ -88,8 +88,8 @@ func newDocumentExportStockCountService(db *gorm.DB) scUC.Contract {
 	)
 }
 
-func newDocumentExportStockAdjustService(db *gorm.DB) saUC.Contract {
-	return saUC.NewService(
+func newDocumentExportStockAdjustService(db *gorm.DB) saService.Contract {
+	return saService.New(
 		sqlitepersist.NewGormQuerier(db),
 		sqlitepersist.NewGormTxManager(db),
 		repo.NewStockAdjustRepository(db),
@@ -101,10 +101,10 @@ func approveCountForExport(t *testing.T, db *gorm.DB, productName string, countQ
 	t.Helper()
 
 	service := newDocumentExportStockCountService(db)
-	doc, err := service.CreateDraft(context.Background(), scUC.CreateDraftParams{
+	doc, err := service.CreateDraft(context.Background(), scService.CreateDraftParams{
 		CreatedBy: "owner-1",
 		Remark:    "盘点导出",
-		Lines: []scUC.LineParam{
+		Lines: []scService.LineParam{
 			{ProductName: productName, CountQty: countQty},
 		},
 	})

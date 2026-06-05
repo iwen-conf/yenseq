@@ -1,12 +1,10 @@
 package controllers
 
 import (
-	"errors"
 	"strings"
 
 	"cloudpsi-backend/internal/domain/entities"
 	"cloudpsi-backend/internal/interface/restful/dto/responses"
-	inventoryUC "cloudpsi-backend/internal/usecase/inventory"
 	"github.com/gin-gonic/gin"
 )
 
@@ -57,11 +55,4 @@ func (c *Controllers) ensureDefaultWarehouse(ctx *gin.Context) (*entities.Wareho
 		return nil, err
 	}
 	return service.EnsureDefaultWarehouse(ctx.Request.Context())
-}
-
-func (c *Controllers) inventoryServiceOrError() (inventoryUC.Contract, error) {
-	if c.inventoryService == nil {
-		return nil, errors.New("missing inventory service")
-	}
-	return c.inventoryService, nil
 }
