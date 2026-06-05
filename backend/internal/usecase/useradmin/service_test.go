@@ -2,14 +2,14 @@ package useradmin
 
 import (
 	"context"
+	"database/sql"
 	"encoding/json"
 	"testing"
 	"time"
 
 	"cloudpsi-backend/internal/domain/entities"
-	sqlite "cloudpsi-backend/internal/infrastructure/gateways/persistence/sqlite"
+	"cloudpsi-backend/internal/domain/repositories"
 	"cloudpsi-backend/internal/usecase/shared"
-	"gorm.io/gorm"
 )
 
 type fakeUserRepo struct {
@@ -66,6 +66,52 @@ func (r *fakeUserRepo) UpdateStatus(_ context.Context, id string, status string)
 	return nil
 }
 func (r *fakeUserRepo) UpdatePassword(context.Context, string, string) error { return nil }
+
+type staticAdminConsoleQuerier struct {
+	settings shared.AdminConsoleSettings
+}
+
+func (q staticAdminConsoleQuerier) Dialect() repositories.Dialect {
+	return repositories.DialectPostgres
+}
+
+func (q staticAdminConsoleQuerier) Exec(context.Context, string, ...any) error {
+	return nil
+}
+
+func (q staticAdminConsoleQuerier) Query(context.Context, string, ...any) (repositories.Rows, error) {
+	return nil, nil
+}
+
+func (q staticAdminConsoleQuerier) QueryRow(context.Context, string, ...any) repositories.Row {
+	raw, _ := json.Marshal(q.settings)
+	return staticAdminConsoleRow{valueJSON: string(raw), updatedBy: q.settings.UpdatedBy, updatedAt: q.settings.UpdatedAt}
+}
+
+type staticAdminConsoleRow struct {
+	valueJSON string
+	updatedBy string
+	updatedAt time.Time
+}
+
+func (r staticAdminConsoleRow) Scan(dest ...any) error {
+	if len(dest) != 4 {
+		return sql.ErrNoRows
+	}
+	if v, ok := dest[0].(*string); ok {
+		*v = shared.AdminConsoleSettingKey
+	}
+	if v, ok := dest[1].(*string); ok {
+		*v = r.valueJSON
+	}
+	if v, ok := dest[2].(*string); ok {
+		*v = r.updatedBy
+	}
+	if v, ok := dest[3].(*time.Time); ok {
+		*v = r.updatedAt
+	}
+	return nil
+}
 
 func TestUpdateUserRoleRejectsSelfChange(t *testing.T) {
 	t.Parallel()
@@ -157,26 +203,14 @@ func TestCreateUserRejectsByDynamicPermission(t *testing.T) {
 
 	repo := newFakeUserRepo(&entities.User{ID: "admin-1", Email: "admin@example.com", Role: "admin", Status: "active"})
 	service := &Service{users: repo}
-	db := openUserAdminTestDB(t)
-	service.WithDB(db)
 
 	settings := shared.DefaultAdminConsoleSettings()
 	settings.Permissions.Admin.ManageUsers = false
 	settings.UpdatedAt = time.Now().UTC()
-	raw, err := json.Marshal(settings)
-	if err != nil {
-		t.Fatalf("marshal settings: %v", err)
-	}
-	if err := db.Create(&entities.SystemSetting{
-		Key:       shared.AdminConsoleSettingKey,
-		ValueJSON: string(raw),
-		UpdatedBy: "owner-1",
-		UpdatedAt: settings.UpdatedAt,
-	}).Error; err != nil {
-		t.Fatalf("seed settings: %v", err)
-	}
+	settings.UpdatedBy = "owner-1"
+	service.WithQuerier(staticAdminConsoleQuerier{settings: settings})
 
-	_, err = service.CreateUser(context.Background(), "admin-1", "admin", CreateUserParams{
+	_, err := service.CreateUser(context.Background(), "admin-1", "admin", CreateUserParams{
 		Email:    "staff@example.com",
 		Nickname: "新成员",
 		Password: "password123",
@@ -268,17 +302,4 @@ func TestResetUserPasswordRejectsAdminResetOwner(t *testing.T) {
 	if err == nil || err.Error() != "OWNER_PASSWORD_RESET_FORBIDDEN" {
 		t.Fatalf("expected OWNER_PASSWORD_RESET_FORBIDDEN, got %v", err)
 	}
-}
-
-func openUserAdminTestDB(t *testing.T) *gorm.DB {
-	t.Helper()
-
-	db, err := sqlite.OpenDB("file:" + t.Name() + "?mode=memory&cache=shared")
-	if err != nil {
-		t.Fatalf("open db: %v", err)
-	}
-	if err := sqlite.InitSchema(db); err != nil {
-		t.Fatalf("init schema: %v", err)
-	}
-	return db
 }

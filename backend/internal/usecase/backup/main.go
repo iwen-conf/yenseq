@@ -3,6 +3,7 @@ package backup
 import (
 	"archive/zip"
 	"context"
+	"database/sql"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -15,13 +16,13 @@ import (
 	"time"
 
 	"cloudpsi-backend/internal/domain/entities"
+	"cloudpsi-backend/internal/domain/repositories"
 	backupgateway "cloudpsi-backend/internal/infrastructure/gateways/backup"
 	storagegateway "cloudpsi-backend/internal/infrastructure/gateways/storage"
-	"gorm.io/gorm"
 )
 
 type Service struct {
-	db      *gorm.DB
+	q       repositories.Querier
 	backup  backupgateway.Contract
 	storage storagegateway.Contract
 }
@@ -37,8 +38,70 @@ type attachmentCollection struct {
 	TotalBytes int64
 }
 
-func NewService(db *gorm.DB, backup backupgateway.Contract, storage storagegateway.Contract) Contract {
-	return &Service{db: db, backup: backup, storage: storage}
+type attachmentReferenceSource struct {
+	BizType          string
+	Query            string
+	HasLedgerContext bool
+}
+
+var attachmentReferenceSources = []attachmentReferenceSource{
+	{
+		BizType:          "settlement_transaction",
+		Query:            `SELECT id, ledger_id, CAST(attachments AS TEXT) FROM settlement_transactions`,
+		HasLedgerContext: true,
+	},
+	{
+		BizType: "order_request",
+		Query:   `SELECT id, CAST(evidence_attachments AS TEXT) FROM order_requests`,
+	},
+	{
+		BizType: "store_transfer",
+		Query:   `SELECT id, CAST(evidence_attachments AS TEXT) FROM store_transfers`,
+	},
+	{
+		BizType: "purchase_inbound",
+		Query:   `SELECT id, CAST(evidence_attachments AS TEXT) FROM purchase_inbounds`,
+	},
+	{
+		BizType: "stock_count",
+		Query:   `SELECT id, CAST(evidence_attachments AS TEXT) FROM stock_counts`,
+	},
+	{
+		BizType: "stock_adjust",
+		Query:   `SELECT id, CAST(evidence_attachments AS TEXT) FROM stock_adjusts`,
+	},
+	{
+		BizType: "stock_damage",
+		Query:   `SELECT id, CAST(evidence_attachments AS TEXT) FROM stock_damages`,
+	},
+	{
+		BizType: "ad_hoc_purchase",
+		Query:   `SELECT id, CAST(evidence_attachments AS TEXT) FROM ad_hoc_purchases`,
+	},
+	{
+		BizType: "shipment",
+		Query:   `SELECT id, CAST(receipt_attachments AS TEXT) FROM shipments`,
+	},
+	{
+		BizType: "asset",
+		Query:   `SELECT id, CAST(photo_attachments AS TEXT) FROM assets`,
+	},
+	{
+		BizType: "asset_claim",
+		Query:   `SELECT id, CAST(evidence_attachments AS TEXT) FROM asset_claims`,
+	},
+	{
+		BizType: "asset_repair",
+		Query:   `SELECT id, CAST(evidence_attachments AS TEXT) FROM asset_repairs`,
+	},
+	{
+		BizType: "asset_scrap",
+		Query:   `SELECT id, CAST(evidence_attachments AS TEXT) FROM asset_scraps`,
+	},
+}
+
+func NewService(q repositories.Querier, backup backupgateway.Contract, storage storagegateway.Contract) Contract {
+	return &Service{q: q, backup: backup, storage: storage}
 }
 
 func (s *Service) Manifest(ctx context.Context) (*ManifestPreview, error) {
@@ -150,7 +213,7 @@ func (s *Service) SaveArchive(ctx context.Context) (*SavedArchive, error) {
 
 func (s *Service) ReferencedAttachmentFiles(ctx context.Context) (map[string]struct{}, error) {
 	referenced := make(map[string]struct{})
-	if s.db == nil {
+	if s.q == nil {
 		return referenced, nil
 	}
 	items, err := s.listReferencedAttachments(ctx)
@@ -242,7 +305,7 @@ func addFileToZip(archive *zip.Writer, entryName string, sourcePath string) erro
 
 func (s *Service) collectAttachments(ctx context.Context) (*attachmentCollection, error) {
 	collection := &attachmentCollection{}
-	if s.db == nil || s.storage == nil {
+	if s.q == nil || s.storage == nil {
 		return collection, nil
 	}
 
@@ -310,7 +373,7 @@ func (s *Service) collectAttachments(ctx context.Context) (*attachmentCollection
 }
 
 func (s *Service) listReferencedAttachments(ctx context.Context) ([]referencedAttachment, error) {
-	if s.db == nil {
+	if s.q == nil {
 		return nil, nil
 	}
 	var refs []referencedAttachment
@@ -332,111 +395,55 @@ func (s *Service) listReferencedAttachments(ctx context.Context) ([]referencedAt
 		}
 	}
 
-	var settlementTransactions []entities.SettlementTransaction
-	if err := s.db.WithContext(ctx).Select("id", "ledger_id", "attachments").Find(&settlementTransactions).Error; err != nil {
-		return nil, err
-	}
-	for _, item := range settlementTransactions {
-		appendRefs("settlement_transaction", item.ID, item.LedgerID, item.Attachments)
-	}
-
-	var orderRequests []entities.OrderRequest
-	if err := s.db.WithContext(ctx).Select("id", "evidence_attachments").Find(&orderRequests).Error; err != nil {
-		return nil, err
-	}
-	for _, item := range orderRequests {
-		appendRefs("order_request", item.ID, "", item.EvidenceAttachments)
-	}
-
-	var storeTransfers []entities.StoreTransfer
-	if err := s.db.WithContext(ctx).Select("id", "evidence_attachments").Find(&storeTransfers).Error; err != nil {
-		return nil, err
-	}
-	for _, item := range storeTransfers {
-		appendRefs("store_transfer", item.ID, "", item.EvidenceAttachments)
-	}
-
-	var purchaseInbounds []entities.PurchaseInbound
-	if err := s.db.WithContext(ctx).Select("id", "evidence_attachments").Find(&purchaseInbounds).Error; err != nil {
-		return nil, err
-	}
-	for _, item := range purchaseInbounds {
-		appendRefs("purchase_inbound", item.ID, "", item.EvidenceAttachments)
-	}
-
-	var stockCounts []entities.StockCount
-	if err := s.db.WithContext(ctx).Select("id", "evidence_attachments").Find(&stockCounts).Error; err != nil {
-		return nil, err
-	}
-	for _, item := range stockCounts {
-		appendRefs("stock_count", item.ID, "", item.EvidenceAttachments)
-	}
-
-	var stockAdjusts []entities.StockAdjust
-	if err := s.db.WithContext(ctx).Select("id", "evidence_attachments").Find(&stockAdjusts).Error; err != nil {
-		return nil, err
-	}
-	for _, item := range stockAdjusts {
-		appendRefs("stock_adjust", item.ID, "", item.EvidenceAttachments)
-	}
-
-	var stockDamages []entities.StockDamage
-	if err := s.db.WithContext(ctx).Select("id", "evidence_attachments").Find(&stockDamages).Error; err != nil {
-		return nil, err
-	}
-	for _, item := range stockDamages {
-		appendRefs("stock_damage", item.ID, "", item.EvidenceAttachments)
-	}
-
-	var adHocPurchases []entities.AdHocPurchase
-	if err := s.db.WithContext(ctx).Select("id", "evidence_attachments").Find(&adHocPurchases).Error; err != nil {
-		return nil, err
-	}
-	for _, item := range adHocPurchases {
-		appendRefs("ad_hoc_purchase", item.ID, "", item.EvidenceAttachments)
-	}
-
-	var shipments []entities.Shipment
-	if err := s.db.WithContext(ctx).Select("id", "receipt_attachments").Find(&shipments).Error; err != nil {
-		return nil, err
-	}
-	for _, item := range shipments {
-		appendRefs("shipment", item.ID, "", item.ReceiptAttachments)
-	}
-
-	var assets []entities.Asset
-	if err := s.db.WithContext(ctx).Select("id", "photo_attachments").Find(&assets).Error; err != nil {
-		return nil, err
-	}
-	for _, item := range assets {
-		appendRefs("asset", item.ID, "", item.PhotoAttachments)
-	}
-
-	var assetClaims []entities.AssetClaim
-	if err := s.db.WithContext(ctx).Select("id", "evidence_attachments").Find(&assetClaims).Error; err != nil {
-		return nil, err
-	}
-	for _, item := range assetClaims {
-		appendRefs("asset_claim", item.ID, "", item.EvidenceAttachments)
-	}
-
-	var assetRepairs []entities.AssetRepair
-	if err := s.db.WithContext(ctx).Select("id", "evidence_attachments").Find(&assetRepairs).Error; err != nil {
-		return nil, err
-	}
-	for _, item := range assetRepairs {
-		appendRefs("asset_repair", item.ID, "", item.EvidenceAttachments)
-	}
-
-	var assetScraps []entities.AssetScrap
-	if err := s.db.WithContext(ctx).Select("id", "evidence_attachments").Find(&assetScraps).Error; err != nil {
-		return nil, err
-	}
-	for _, item := range assetScraps {
-		appendRefs("asset_scrap", item.ID, "", item.EvidenceAttachments)
+	for _, source := range attachmentReferenceSources {
+		rows, err := s.q.Query(ctx, source.Query)
+		if err != nil {
+			return nil, err
+		}
+		if rows == nil {
+			continue
+		}
+		for rows.Next() {
+			var (
+				id          string
+				ledgerID    string
+				attachments sql.NullString
+			)
+			if source.HasLedgerContext {
+				err = rows.Scan(&id, &ledgerID, &attachments)
+			} else {
+				err = rows.Scan(&id, &attachments)
+			}
+			if err != nil {
+				rows.Close()
+				return nil, err
+			}
+			items, err := decodeAttachmentList(attachments)
+			if err != nil {
+				rows.Close()
+				return nil, err
+			}
+			appendRefs(source.BizType, id, ledgerID, items)
+		}
+		if err := rows.Err(); err != nil {
+			rows.Close()
+			return nil, err
+		}
+		rows.Close()
 	}
 
 	return refs, nil
+}
+
+func decodeAttachmentList(raw sql.NullString) (entities.StringList, error) {
+	if !raw.Valid || strings.TrimSpace(raw.String) == "" {
+		return nil, nil
+	}
+	var attachments entities.StringList
+	if err := attachments.Scan(raw.String); err != nil {
+		return nil, err
+	}
+	return attachments, nil
 }
 
 func parseReferencedAttachment(raw string) (storedName string, originalName string, ok bool) {

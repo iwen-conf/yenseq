@@ -23,7 +23,7 @@ func (m *GormTxManager) Exec(ctx context.Context, fns ...repositories.TxFunc) er
 		return fmt.Errorf("tx manager requires gorm db")
 	}
 	return m.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
-		adapter := &gormTx{q: NewGormTxQuerier(tx)}
+		adapter := &gormTx{db: tx, q: NewGormTxQuerier(tx)}
 		for _, fn := range fns {
 			if fn == nil {
 				continue
@@ -58,15 +58,19 @@ func (m *GormTxManager) ExecWithReturn(ctx context.Context, fns ...repositories.
 }
 
 type gormTx struct {
-	q repositories.Querier
+	db *gorm.DB
+	q  repositories.Querier
 }
 
 func (tx *gormTx) Exec(ctx context.Context, sql string, args ...any) (pgconn.CommandTag, error) {
-	if tx == nil || tx.q == nil {
+	if tx == nil || tx.db == nil {
 		return pgconn.CommandTag{}, nil
 	}
-	err := tx.q.Exec(ctx, sql, args...)
-	return pgconn.NewCommandTag(""), err
+	result := tx.db.WithContext(ctx).Exec(rebind(sql), args...)
+	if result.Error != nil {
+		return pgconn.CommandTag{}, result.Error
+	}
+	return pgconn.NewCommandTag(fmt.Sprintf("UPDATE %d", result.RowsAffected)), nil
 }
 
 func (tx *gormTx) QueryRow(ctx context.Context, sql string, args ...any) pgx.Row {
