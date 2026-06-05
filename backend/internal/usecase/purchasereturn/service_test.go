@@ -8,6 +8,7 @@ import (
 
 	"cloudpsi-backend/internal/domain/entities"
 	sqlite "cloudpsi-backend/internal/infrastructure/gateways/persistence/sqlite"
+	repo "cloudpsi-backend/internal/infrastructure/gateways/persistence/sqlite/repository"
 	pi "cloudpsi-backend/internal/usecase/purchaseinbound"
 	"cloudpsi-backend/internal/usecase/shared"
 	"gorm.io/gorm"
@@ -24,6 +25,25 @@ func openPurchaseReturnTestDB(t *testing.T) *gorm.DB {
 		t.Fatalf("init schema: %v", err)
 	}
 	return db
+}
+
+func newPurchaseReturnPurchaseInboundService(db *gorm.DB) pi.Contract {
+	return pi.NewService(
+		sqlite.NewGormQuerier(db),
+		sqlite.NewGormTxManager(db),
+		repo.NewPurchaseInboundRepository(db),
+		repo.NewStockMovementRepository(db),
+	)
+}
+
+func newPurchaseReturnTestService(db *gorm.DB) Contract {
+	return NewService(
+		sqlite.NewGormQuerier(db),
+		sqlite.NewGormTxManager(db),
+		repo.NewPurchaseInboundRepository(db),
+		repo.NewPurchaseReturnRepository(db),
+		repo.NewStockMovementRepository(db),
+	)
 }
 
 func TestApproveCreatesSupplierReceivable(t *testing.T) {
@@ -53,8 +73,8 @@ func TestApproveCreatesSupplierReceivable(t *testing.T) {
 		t.Fatalf("seed product: %v", err)
 	}
 
-	purchaseSvc := pi.NewService(db)
-	returnSvc := NewService(db)
+	purchaseSvc := newPurchaseReturnPurchaseInboundService(db)
+	returnSvc := newPurchaseReturnTestService(db)
 
 	inbound, err := purchaseSvc.CreateDraft(context.Background(), pi.CreateDraftParams{
 		CreatedBy:    "owner-1",

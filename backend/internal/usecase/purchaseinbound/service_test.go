@@ -9,6 +9,7 @@ import (
 
 	"cloudpsi-backend/internal/domain/entities"
 	sqlite "cloudpsi-backend/internal/infrastructure/gateways/persistence/sqlite"
+	repo "cloudpsi-backend/internal/infrastructure/gateways/persistence/sqlite/repository"
 	"cloudpsi-backend/internal/usecase/shared"
 	"gorm.io/gorm"
 )
@@ -26,11 +27,20 @@ func openPurchaseTestDB(t *testing.T) *gorm.DB {
 	return db
 }
 
+func newPurchaseInboundTestService(db *gorm.DB) Contract {
+	return NewService(
+		sqlite.NewGormQuerier(db),
+		sqlite.NewGormTxManager(db),
+		repo.NewPurchaseInboundRepository(db),
+		repo.NewStockMovementRepository(db),
+	)
+}
+
 func TestApproveCreatesPayableLedger(t *testing.T) {
 	t.Parallel()
 
 	db := openPurchaseTestDB(t)
-	service := NewService(db)
+	service := newPurchaseInboundTestService(db)
 	now := time.Now().UTC()
 	if err := db.Create(&entities.Supplier{
 		ID:              "supplier-1",
@@ -93,7 +103,7 @@ func TestApproveRejectsByDynamicReviewPermission(t *testing.T) {
 	t.Parallel()
 
 	db := openPurchaseTestDB(t)
-	service := &Service{db: db}
+	service := newPurchaseInboundTestService(db)
 	now := time.Now().UTC()
 	if err := db.Create(&entities.Supplier{
 		ID:              "supplier-2",
@@ -155,7 +165,7 @@ func TestCreateDraftFallsBackToDefaultPurchasePriceWithoutEditPermission(t *test
 	t.Parallel()
 
 	db := openPurchaseTestDB(t)
-	service := &Service{db: db}
+	service := newPurchaseInboundTestService(db)
 	now := time.Now().UTC()
 	if err := db.Create(&entities.Supplier{
 		ID:              "supplier-3",
@@ -215,7 +225,7 @@ func TestCreateDraftRejectsNonDefaultPurchasePriceWithoutEditPermission(t *testi
 	t.Parallel()
 
 	db := openPurchaseTestDB(t)
-	service := &Service{db: db}
+	service := newPurchaseInboundTestService(db)
 	now := time.Now().UTC()
 	if err := db.Create(&entities.Supplier{
 		ID:              "supplier-4",
@@ -272,7 +282,7 @@ func TestCreateDraftResolvesProductCodeAndPersistsEvidence(t *testing.T) {
 	t.Parallel()
 
 	db := openPurchaseTestDB(t)
-	service := NewService(db)
+	service := newPurchaseInboundTestService(db)
 	now := time.Now().UTC()
 	if err := db.Create(&entities.Supplier{
 		ID:        "supplier-code",
@@ -318,7 +328,7 @@ func TestSupplyChainLeadCanCreateSubmitAndApprove(t *testing.T) {
 	t.Parallel()
 
 	db := openPurchaseTestDB(t)
-	service := &Service{db: db}
+	service := newPurchaseInboundTestService(db)
 	ctx := shared.WithActorRole(context.Background(), "supply_chain_lead")
 	doc, err := service.CreateDraft(ctx, CreateDraftParams{
 		CreatedBy:    "supply-1",

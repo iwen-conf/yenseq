@@ -9,6 +9,7 @@ import (
 
 	"cloudpsi-backend/internal/domain/entities"
 	sqlite "cloudpsi-backend/internal/infrastructure/gateways/persistence/sqlite"
+	repo "cloudpsi-backend/internal/infrastructure/gateways/persistence/sqlite/repository"
 	pi "cloudpsi-backend/internal/usecase/purchaseinbound"
 	"cloudpsi-backend/internal/usecase/shared"
 	"gorm.io/gorm"
@@ -25,6 +26,24 @@ func openSalesTestDB(t *testing.T) *gorm.DB {
 		t.Fatalf("init schema: %v", err)
 	}
 	return db
+}
+
+func newSalesOutboundPurchaseInboundService(db *gorm.DB) pi.Contract {
+	return pi.NewService(
+		sqlite.NewGormQuerier(db),
+		sqlite.NewGormTxManager(db),
+		repo.NewPurchaseInboundRepository(db),
+		repo.NewStockMovementRepository(db),
+	)
+}
+
+func newSalesOutboundTestService(db *gorm.DB) Contract {
+	return NewService(
+		sqlite.NewGormQuerier(db),
+		sqlite.NewGormTxManager(db),
+		repo.NewSalesOutboundRepository(db),
+		repo.NewStockMovementRepository(db),
+	)
 }
 
 func TestApproveCreatesReceivableLedger(t *testing.T) {
@@ -53,8 +72,8 @@ func TestApproveCreatesReceivableLedger(t *testing.T) {
 	}).Error; err != nil {
 		t.Fatalf("seed product: %v", err)
 	}
-	purchaseService := pi.NewService(db)
-	salesService := NewService(db)
+	purchaseService := newSalesOutboundPurchaseInboundService(db)
+	salesService := newSalesOutboundTestService(db)
 
 	inbound, err := purchaseService.CreateDraft(context.Background(), pi.CreateDraftParams{
 		CreatedBy:    "owner-1",
@@ -123,7 +142,7 @@ func TestCreateDraftFallsBackToDefaultSalesPriceWithoutEditPermission(t *testing
 	t.Parallel()
 
 	db := openSalesTestDB(t)
-	service := &Service{db: db}
+	service := newSalesOutboundTestService(db)
 	now := time.Now().UTC()
 	if err := db.Create(&entities.Customer{
 		ID:              "customer-2",
@@ -183,7 +202,7 @@ func TestCreateDraftRejectsNonDefaultSalesPriceWithoutEditPermission(t *testing.
 	t.Parallel()
 
 	db := openSalesTestDB(t)
-	service := &Service{db: db}
+	service := newSalesOutboundTestService(db)
 	now := time.Now().UTC()
 	if err := db.Create(&entities.Customer{
 		ID:              "customer-3",

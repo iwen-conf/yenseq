@@ -8,6 +8,7 @@ import (
 
 	"cloudpsi-backend/internal/domain/entities"
 	sqlite "cloudpsi-backend/internal/infrastructure/gateways/persistence/sqlite"
+	repo "cloudpsi-backend/internal/infrastructure/gateways/persistence/sqlite/repository"
 	"cloudpsi-backend/internal/usecase/shared"
 	"gorm.io/gorm"
 )
@@ -16,7 +17,7 @@ func TestRegisterReceiptRejectsByDynamicPermission(t *testing.T) {
 	t.Parallel()
 
 	db := openSettlementServiceTestDB(t)
-	service := NewService(db)
+	service := newSettlementTestService(db)
 
 	settings := shared.DefaultAdminConsoleSettings()
 	settings.Permissions.Admin.ManageSettlement = false
@@ -66,6 +67,14 @@ func TestRegisterReceiptRejectsByDynamicPermission(t *testing.T) {
 	if err == nil || err.Error() != "FORBIDDEN" {
 		t.Fatalf("expected FORBIDDEN, got %v", err)
 	}
+}
+
+func newSettlementTestService(db *gorm.DB) Contract {
+	return NewService(
+		sqlite.NewGormQuerier(db),
+		sqlite.NewGormTxManager(db),
+		repo.NewSettlementRepository(db),
+	)
 }
 
 func openSettlementServiceTestDB(t *testing.T) *gorm.DB {

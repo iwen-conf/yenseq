@@ -1,11 +1,13 @@
 package shared
 
 import (
+	"context"
 	"database/sql"
 	"encoding/json"
 	"errors"
 
 	"cloudpsi-backend/internal/domain/entities"
+	"cloudpsi-backend/internal/domain/repositories"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 )
@@ -44,4 +46,38 @@ func decodeStringList(raw any) (entities.StringList, error) {
 	default:
 		return nil, nil
 	}
+}
+
+type txQuerier struct {
+	tx repositories.Tx
+}
+
+func NewTxQuerier(tx repositories.Tx) repositories.Querier {
+	if tx == nil {
+		return nil
+	}
+	return &txQuerier{tx: tx}
+}
+
+func (q *txQuerier) Dialect() repositories.Dialect {
+	return repositories.DialectPostgres
+}
+
+func (q *txQuerier) Exec(ctx context.Context, query string, args ...any) error {
+	if q == nil || q.tx == nil {
+		return nil
+	}
+	_, err := q.tx.Exec(ctx, query, args...)
+	return err
+}
+
+func (q *txQuerier) Query(context.Context, string, ...any) (repositories.Rows, error) {
+	return nil, errors.New("transaction querier does not support streaming queries")
+}
+
+func (q *txQuerier) QueryRow(ctx context.Context, query string, args ...any) repositories.Row {
+	if q == nil || q.tx == nil {
+		return nil
+	}
+	return q.tx.QueryRow(ctx, query, args...)
 }

@@ -5,8 +5,11 @@ import (
 	"testing"
 
 	authdomain "cloudpsi-backend/internal/domain/auth"
+	sqlitepersist "cloudpsi-backend/internal/infrastructure/gateways/persistence/sqlite"
+	repo "cloudpsi-backend/internal/infrastructure/gateways/persistence/sqlite/repository"
 	"cloudpsi-backend/internal/usecase/shared"
 	"cloudpsi-backend/internal/usecase/supplychaintest"
+	"gorm.io/gorm"
 )
 
 func stockAdjustActorCtx(role string, actor *authdomain.ActorScope) context.Context {
@@ -14,10 +17,19 @@ func stockAdjustActorCtx(role string, actor *authdomain.ActorScope) context.Cont
 	return shared.WithActorScope(ctx, actor)
 }
 
+func newStockAdjustTestService(db *gorm.DB) Contract {
+	return NewService(
+		sqlitepersist.NewGormQuerier(db),
+		sqlitepersist.NewGormTxManager(db),
+		repo.NewStockAdjustRepository(db),
+		repo.NewStockMovementRepository(db),
+	)
+}
+
 func TestCreateDraftUsesScopedStoreWarehouse(t *testing.T) {
 	db := supplychaintest.OpenDB(t, t.Name())
 	supplychaintest.Seed(t, db)
-	service := &Service{db: db}
+	service := newStockAdjustTestService(db)
 	actor := &authdomain.ActorScope{
 		UserID:       supplychaintest.UserManagerA,
 		BaseRole:     "store_manager",
@@ -42,7 +54,7 @@ func TestCreateDraftUsesScopedStoreWarehouse(t *testing.T) {
 func TestCreateDraftResolvesProductCodeAndPersistsEvidence(t *testing.T) {
 	db := supplychaintest.OpenDB(t, t.Name())
 	supplychaintest.Seed(t, db)
-	service := &Service{db: db}
+	service := newStockAdjustTestService(db)
 	actor := &authdomain.ActorScope{
 		UserID:       supplychaintest.UserManagerA,
 		BaseRole:     "store_manager",
@@ -75,7 +87,7 @@ func TestCreateDraftResolvesProductCodeAndPersistsEvidence(t *testing.T) {
 func TestStoreManagerCannotApproveForeignStoreWarehouse(t *testing.T) {
 	db := supplychaintest.OpenDB(t, t.Name())
 	supplychaintest.Seed(t, db)
-	service := &Service{db: db}
+	service := newStockAdjustTestService(db)
 	managerA := &authdomain.ActorScope{
 		UserID:       supplychaintest.UserManagerA,
 		BaseRole:     "store_manager",

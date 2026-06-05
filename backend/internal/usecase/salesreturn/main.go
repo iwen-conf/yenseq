@@ -1,34 +1,49 @@
 package salesreturn
 
 import (
-	sqlitepersist "cloudpsi-backend/internal/infrastructure/gateways/persistence/sqlite"
 	"context"
 	"errors"
 	"strings"
 	"time"
 
 	"cloudpsi-backend/internal/domain/entities"
+	"cloudpsi-backend/internal/domain/repositories"
 	"cloudpsi-backend/internal/usecase/shared"
 	"github.com/google/uuid"
-	"gorm.io/gorm"
 )
 
 const docType = "SalesReturn"
 const sourceDocType = "SalesOutbound"
 
 type Service struct {
-	db *gorm.DB
+	q         repositories.Querier
+	txManager repositories.TxManager
+	outbounds repositories.SalesOutbound
+	docs      repositories.SalesReturn
+	movements repositories.StockMovement
 }
 
-func NewService(db *gorm.DB) Contract {
-	return &Service{db: db}
+func NewService(
+	q repositories.Querier,
+	txManager repositories.TxManager,
+	outbounds repositories.SalesOutbound,
+	docs repositories.SalesReturn,
+	movements repositories.StockMovement,
+) Contract {
+	return &Service{
+		q:         q,
+		txManager: txManager,
+		outbounds: outbounds,
+		docs:      docs,
+		movements: movements,
+	}
 }
 
 func (s *Service) CreateDraft(ctx context.Context, p CreateDraftParams) (*entities.SalesReturn, error) {
-	if s.db == nil {
-		return nil, errors.New("nil db")
+	if err := s.ensureReady(false); err != nil {
+		return nil, err
 	}
-	if err := shared.EnsureContextAdminConsolePermission(ctx, sqlitepersist.NewGormQuerier(s.db), shared.PermissionCreateSalesReturn, "owner", "admin", "seller"); err != nil {
+	if err := shared.EnsureContextAdminConsolePermission(ctx, s.q, shared.PermissionCreateSalesReturn, "owner", "admin", "seller"); err != nil {
 		return nil, err
 	}
 	if strings.TrimSpace(p.SourceDocID) == "" {
@@ -39,24 +54,29 @@ func (s *Service) CreateDraft(ctx context.Context, p CreateDraftParams) (*entiti
 		occurredAt = p.OccurredAt.UTC()
 	}
 
-	var doc *entities.SalesReturn
-	err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
-		var source entities.SalesOutbound
-		if err := tx.Preload("Lines").First(&source, "id = ?", p.SourceDocID).Error; err != nil {
-			if errors.Is(err, gorm.ErrRecordNotFound) {
-				return errors.New("SOURCE_DOC_NOT_FOUND")
-			}
-			return err
-		}
-		if source.Status != shared.DocStatusCompleted {
-			return errors.New("SOURCE_DOC_STATUS_INVALID")
-		}
+	source, err := s.outbounds.GetByID(ctx, p.SourceDocID)
+	if err != nil {
+		return nil, err
+	}
+	if source == nil {
+		return nil, errors.New("SOURCE_DOC_NOT_FOUND")
+	}
+	if source.Status != shared.DocStatusCompleted {
+		return nil, errors.New("SOURCE_DOC_STATUS_INVALID")
+	}
 
-		remaining, err := remainingSalesReturnQty(tx, source.ID)
-		if err != nil {
-			return err
+	var doc *entities.SalesReturn
+	err = s.txManager.Exec(ctx, func(txCtx context.Context, tx repositories.Tx) error {
+		q := shared.NewTxQuerier(tx)
+		returnedQty := make(map[string]int64, len(source.Lines))
+		for _, line := range source.Lines {
+			qty, err := s.docs.ReturnedQtyForSourceLine(txCtx, q, source.ID, line.ID)
+			if err != nil {
+				return err
+			}
+			returnedQty[line.ID] = qty
 		}
-		selected, err := pickSalesReturnLines(source.Lines, remaining, p.Lines)
+		selected, err := pickSalesReturnLines(source.Lines, returnedQty, p.Lines)
 		if err != nil {
 			return err
 		}
@@ -106,14 +126,12 @@ func (s *Service) CreateDraft(ctx context.Context, p CreateDraftParams) (*entiti
 			})
 		}
 		doc.AmountTotalCents = doc.AmountExclTaxCents + doc.AmountTaxCents
-		if err := tx.Create(doc).Error; err != nil {
-			return err
-		}
-		if err := tx.Create(&lines).Error; err != nil {
-			return err
-		}
 		doc.Lines = lines
-		return shared.WriteAuditLog(ctx, sqlitepersist.NewGormTxQuerier(tx), "sales_return.created", docType, doc.ID, doc.No, p.CreatedBy, map[string]any{
+
+		if err := s.docs.Create(txCtx, q, doc); err != nil {
+			return err
+		}
+		return shared.WriteAuditLog(txCtx, q, "sales_return.created", docType, doc.ID, doc.No, p.CreatedBy, map[string]any{
 			"status":        doc.Status,
 			"source_doc_no": doc.SourceDocNo,
 			"line_count":    len(lines),
@@ -126,7 +144,10 @@ func (s *Service) CreateDraft(ctx context.Context, p CreateDraftParams) (*entiti
 }
 
 func (s *Service) Submit(ctx context.Context, documentID, actorID string) (*entities.SalesReturn, error) {
-	if err := shared.EnsureContextAdminConsolePermission(ctx, sqlitepersist.NewGormQuerier(s.db), shared.PermissionSubmitSalesReturn, "owner", "admin", "seller"); err != nil {
+	if err := s.ensureReady(false); err != nil {
+		return nil, err
+	}
+	if err := shared.EnsureContextAdminConsolePermission(ctx, s.q, shared.PermissionSubmitSalesReturn, "owner", "admin", "seller"); err != nil {
 		return nil, err
 	}
 	return s.transition(ctx, documentID, actorID, shared.DocStatusDraft, shared.DocStatusPendingReview, "sales_return.submitted", func(doc *entities.SalesReturn) {
@@ -136,24 +157,25 @@ func (s *Service) Submit(ctx context.Context, documentID, actorID string) (*enti
 }
 
 func (s *Service) Approve(ctx context.Context, documentID, actorID, actorRole string) (*entities.SalesReturn, error) {
-	if s.db == nil {
-		return nil, errors.New("nil db")
-	}
-	if err := shared.EnsureAdminConsolePermission(ctx, sqlitepersist.NewGormQuerier(s.db), actorRole, shared.PermissionReviewSalesReturn, "owner", "admin"); err != nil {
+	if err := s.ensureReady(true); err != nil {
 		return nil, err
 	}
-	var doc entities.SalesReturn
-	err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
-		if err := tx.Preload("Lines").First(&doc, "id = ?", documentID).Error; err != nil {
-			if errors.Is(err, gorm.ErrRecordNotFound) {
-				return errors.New("NOT_FOUND")
-			}
-			return err
-		}
-		if doc.Status != shared.DocStatusPendingReview {
-			return errors.New("INVALID_STATUS")
-		}
+	if err := shared.EnsureAdminConsolePermission(ctx, s.q, actorRole, shared.PermissionReviewSalesReturn, "owner", "admin"); err != nil {
+		return nil, err
+	}
+	doc, err := s.docs.GetByID(ctx, documentID)
+	if err != nil {
+		return nil, err
+	}
+	if doc == nil {
+		return nil, errors.New("NOT_FOUND")
+	}
+	if doc.Status != shared.DocStatusPendingReview {
+		return nil, errors.New("INVALID_STATUS")
+	}
 
+	err = s.txManager.Exec(ctx, func(txCtx context.Context, tx repositories.Tx) error {
+		q := shared.NewTxQuerier(tx)
 		now := time.Now().UTC()
 		movements := make([]entities.StockMovement, 0, len(doc.Lines))
 		for _, ln := range doc.Lines {
@@ -174,12 +196,10 @@ func (s *Service) Approve(ctx context.Context, documentID, actorID, actorRole st
 				CreatedAt:     now,
 			})
 		}
-		if len(movements) > 0 {
-			if err := tx.Create(&movements).Error; err != nil {
-				return err
-			}
+		if err := s.movements.CreateManyWithQuerier(txCtx, q, movements); err != nil {
+			return err
 		}
-		if err := shared.CreateLedgerIfAbsent(ctx, sqlitepersist.NewGormTxQuerier(tx), shared.CreateLedgerParams{
+		if err := shared.CreateLedgerIfAbsent(txCtx, q, shared.CreateLedgerParams{
 			Direction:        shared.SettlementDirectionPayable,
 			CounterpartyType: shared.SettlementCounterpartyCustomer,
 			CounterpartyID:   doc.CustomerID,
@@ -199,10 +219,10 @@ func (s *Service) Approve(ctx context.Context, documentID, actorID, actorRole st
 		doc.ApprovedBy = actorID
 		doc.ApprovedAt = now
 		doc.CompletedAt = now
-		if err := tx.Save(&doc).Error; err != nil {
+		if err := s.docs.Update(txCtx, q, doc); err != nil {
 			return err
 		}
-		return shared.WriteAuditLog(ctx, sqlitepersist.NewGormTxQuerier(tx), "sales_return.approved", docType, doc.ID, doc.No, actorID, map[string]any{
+		return shared.WriteAuditLog(txCtx, q, "sales_return.approved", docType, doc.ID, doc.No, actorID, map[string]any{
 			"status":        doc.Status,
 			"source_doc_no": doc.SourceDocNo,
 			"line_count":    len(doc.Lines),
@@ -211,34 +231,35 @@ func (s *Service) Approve(ctx context.Context, documentID, actorID, actorRole st
 	if err != nil {
 		return nil, err
 	}
-	return &doc, nil
+	return doc, nil
 }
 
 func (s *Service) Cancel(ctx context.Context, documentID, actorID, actorRole string) (*entities.SalesReturn, error) {
-	if s.db == nil {
-		return nil, errors.New("nil db")
-	}
-	if err := shared.EnsureAdminConsolePermission(ctx, sqlitepersist.NewGormQuerier(s.db), actorRole, shared.PermissionCancelSalesReturn, "owner", "admin"); err != nil {
+	if err := s.ensureReady(false); err != nil {
 		return nil, err
 	}
-	var doc entities.SalesReturn
-	err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
-		if err := tx.Preload("Lines").First(&doc, "id = ?", documentID).Error; err != nil {
-			if errors.Is(err, gorm.ErrRecordNotFound) {
-				return errors.New("NOT_FOUND")
-			}
+	if err := shared.EnsureAdminConsolePermission(ctx, s.q, actorRole, shared.PermissionCancelSalesReturn, "owner", "admin"); err != nil {
+		return nil, err
+	}
+	doc, err := s.docs.GetByID(ctx, documentID)
+	if err != nil {
+		return nil, err
+	}
+	if doc == nil {
+		return nil, errors.New("NOT_FOUND")
+	}
+	if doc.Status == shared.DocStatusCompleted || doc.Status == shared.DocStatusCanceled {
+		return nil, errors.New("INVALID_STATUS")
+	}
+	doc.Status = shared.DocStatusCanceled
+	doc.CanceledBy = actorID
+	doc.CanceledAt = time.Now().UTC()
+	err = s.txManager.Exec(ctx, func(txCtx context.Context, tx repositories.Tx) error {
+		q := shared.NewTxQuerier(tx)
+		if err := s.docs.Update(txCtx, q, doc); err != nil {
 			return err
 		}
-		if doc.Status == shared.DocStatusCompleted || doc.Status == shared.DocStatusCanceled {
-			return errors.New("INVALID_STATUS")
-		}
-		doc.Status = shared.DocStatusCanceled
-		doc.CanceledBy = actorID
-		doc.CanceledAt = time.Now().UTC()
-		if err := tx.Save(&doc).Error; err != nil {
-			return err
-		}
-		return shared.WriteAuditLog(ctx, sqlitepersist.NewGormTxQuerier(tx), "sales_return.canceled", docType, doc.ID, doc.No, actorID, map[string]any{
+		return shared.WriteAuditLog(txCtx, q, "sales_return.canceled", docType, doc.ID, doc.No, actorID, map[string]any{
 			"status":        doc.Status,
 			"source_doc_no": doc.SourceDocNo,
 		})
@@ -246,64 +267,44 @@ func (s *Service) Cancel(ctx context.Context, documentID, actorID, actorRole str
 	if err != nil {
 		return nil, err
 	}
-	return &doc, nil
+	return doc, nil
 }
 
 func (s *Service) Get(ctx context.Context, id string) (*entities.SalesReturn, error) {
-	if s.db == nil {
-		return nil, errors.New("nil db")
-	}
-	var doc entities.SalesReturn
-	if err := s.db.WithContext(ctx).Preload("Lines").First(&doc, "id = ?", id).Error; err != nil {
-		if errors.Is(err, gorm.ErrRecordNotFound) {
-			return nil, nil
-		}
+	if err := s.ensureReady(false); err != nil {
 		return nil, err
 	}
-	return &doc, nil
+	return s.docs.GetByID(ctx, id)
 }
 
 func (s *Service) List(ctx context.Context, status string, limit int) ([]entities.SalesReturn, error) {
-	if s.db == nil {
-		return nil, errors.New("nil db")
-	}
-	if limit <= 0 {
-		limit = 100
-	}
-	q := s.db.WithContext(ctx).Order("created_at desc").Limit(limit)
-	if status = strings.TrimSpace(status); status != "" {
-		q = q.Where("status = ?", status)
-	}
-	var docs []entities.SalesReturn
-	if err := q.Find(&docs).Error; err != nil {
+	if err := s.ensureReady(false); err != nil {
 		return nil, err
 	}
-	return docs, nil
+	return s.docs.List(ctx, status, limit)
 }
 
 func (s *Service) transition(ctx context.Context, documentID, actorID, fromStatus, toStatus, action string, mutator func(*entities.SalesReturn)) (*entities.SalesReturn, error) {
-	if s.db == nil {
-		return nil, errors.New("nil db")
+	doc, err := s.docs.GetByID(ctx, documentID)
+	if err != nil {
+		return nil, err
 	}
-	var doc entities.SalesReturn
-	err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
-		if err := tx.First(&doc, "id = ?", documentID).Error; err != nil {
-			if errors.Is(err, gorm.ErrRecordNotFound) {
-				return errors.New("NOT_FOUND")
-			}
+	if doc == nil {
+		return nil, errors.New("NOT_FOUND")
+	}
+	if doc.Status != fromStatus {
+		return nil, errors.New("INVALID_STATUS")
+	}
+	doc.Status = toStatus
+	if mutator != nil {
+		mutator(doc)
+	}
+	err = s.txManager.Exec(ctx, func(txCtx context.Context, tx repositories.Tx) error {
+		q := shared.NewTxQuerier(tx)
+		if err := s.docs.Update(txCtx, q, doc); err != nil {
 			return err
 		}
-		if doc.Status != fromStatus {
-			return errors.New("INVALID_STATUS")
-		}
-		doc.Status = toStatus
-		if mutator != nil {
-			mutator(&doc)
-		}
-		if err := tx.Save(&doc).Error; err != nil {
-			return err
-		}
-		return shared.WriteAuditLog(ctx, sqlitepersist.NewGormTxQuerier(tx), action, docType, doc.ID, doc.No, actorID, map[string]any{
+		return shared.WriteAuditLog(txCtx, q, action, docType, doc.ID, doc.No, actorID, map[string]any{
 			"status":        doc.Status,
 			"source_doc_no": doc.SourceDocNo,
 		})
@@ -311,28 +312,17 @@ func (s *Service) transition(ctx context.Context, documentID, actorID, fromStatu
 	if err != nil {
 		return nil, err
 	}
-	return &doc, nil
+	return doc, nil
 }
 
-func remainingSalesReturnQty(tx *gorm.DB, sourceDocID string) (map[string]int64, error) {
-	type row struct {
-		SourceLineID string
-		Qty          int64
+func (s *Service) ensureReady(requireMovements bool) error {
+	if s == nil || s.q == nil || s.txManager == nil || s.outbounds == nil || s.docs == nil {
+		return errors.New("service unavailable")
 	}
-	var rows []row
-	if err := tx.Table("sales_return_lines srl").
-		Select("srl.source_line_id as source_line_id, coalesce(sum(srl.qty), 0) as qty").
-		Joins("join sales_returns sr on sr.id = srl.sales_return_id").
-		Where("sr.source_doc_id = ? AND sr.status <> ?", sourceDocID, shared.DocStatusCanceled).
-		Group("srl.source_line_id").
-		Scan(&rows).Error; err != nil {
-		return nil, err
+	if requireMovements && s.movements == nil {
+		return errors.New("service unavailable")
 	}
-	result := map[string]int64{}
-	for _, item := range rows {
-		result[item.SourceLineID] = item.Qty
-	}
-	return result, nil
+	return nil
 }
 
 func pickSalesReturnLines(sourceLines []entities.SalesOutboundLine, returnedQty map[string]int64, requested []LineParam) ([]entities.SalesOutboundLine, error) {

@@ -8,6 +8,7 @@ import (
 
 	"cloudpsi-backend/internal/domain/entities"
 	sqlite "cloudpsi-backend/internal/infrastructure/gateways/persistence/sqlite"
+	repo "cloudpsi-backend/internal/infrastructure/gateways/persistence/sqlite/repository"
 	pi "cloudpsi-backend/internal/usecase/purchaseinbound"
 	so "cloudpsi-backend/internal/usecase/salesoutbound"
 	"cloudpsi-backend/internal/usecase/shared"
@@ -25,6 +26,34 @@ func openSalesReturnTestDB(t *testing.T) *gorm.DB {
 		t.Fatalf("init schema: %v", err)
 	}
 	return db
+}
+
+func newSalesReturnPurchaseInboundService(db *gorm.DB) pi.Contract {
+	return pi.NewService(
+		sqlite.NewGormQuerier(db),
+		sqlite.NewGormTxManager(db),
+		repo.NewPurchaseInboundRepository(db),
+		repo.NewStockMovementRepository(db),
+	)
+}
+
+func newSalesReturnSalesOutboundService(db *gorm.DB) so.Contract {
+	return so.NewService(
+		sqlite.NewGormQuerier(db),
+		sqlite.NewGormTxManager(db),
+		repo.NewSalesOutboundRepository(db),
+		repo.NewStockMovementRepository(db),
+	)
+}
+
+func newSalesReturnTestService(db *gorm.DB) Contract {
+	return NewService(
+		sqlite.NewGormQuerier(db),
+		sqlite.NewGormTxManager(db),
+		repo.NewSalesOutboundRepository(db),
+		repo.NewSalesReturnRepository(db),
+		repo.NewStockMovementRepository(db),
+	)
 }
 
 func TestApproveCreatesCustomerPayable(t *testing.T) {
@@ -54,9 +83,9 @@ func TestApproveCreatesCustomerPayable(t *testing.T) {
 		t.Fatalf("seed product: %v", err)
 	}
 
-	purchaseSvc := pi.NewService(db)
-	salesSvc := so.NewService(db)
-	returnSvc := NewService(db)
+	purchaseSvc := newSalesReturnPurchaseInboundService(db)
+	salesSvc := newSalesReturnSalesOutboundService(db)
+	returnSvc := newSalesReturnTestService(db)
 
 	inbound, err := purchaseSvc.CreateDraft(context.Background(), pi.CreateDraftParams{
 		CreatedBy:    "owner-1",
