@@ -11,8 +11,8 @@ import (
 	"cloudpsi-backend/internal/domain/entities"
 	sqlitepersist "cloudpsi-backend/internal/infrastructure/gateways/persistence/sqlite"
 	repo "cloudpsi-backend/internal/infrastructure/gateways/persistence/sqlite/repository"
-	piUC "cloudpsi-backend/internal/usecase/purchaseinbound"
-	shipUC "cloudpsi-backend/internal/usecase/shipment"
+	piService "cloudpsi-backend/internal/usecase/purchaseinbound"
+	shipService "cloudpsi-backend/internal/usecase/shipment"
 	"cloudpsi-backend/internal/usecase/supplychaintest"
 	"cloudpsi-backend/internal/usecase/workflow"
 	"gorm.io/gorm"
@@ -141,12 +141,12 @@ type serviceFixture struct {
 	db *gorm.DB
 }
 
-func newServiceWithWorkflow(t *testing.T, inbound piUC.Contract) (*serviceFixture, context.Context) {
+func newServiceWithWorkflow(t *testing.T, inbound piService.Contract) (*serviceFixture, context.Context) {
 	t.Helper()
 	db := supplychaintest.OpenDB(t, t.Name())
 	supplychaintest.Seed(t, db)
 	audit := sqlitepersist.NewGormQuerier(db)
-	engine := workflow.NewService(
+	engine := workflow.New(
 		repo.NewWorkflowDefinitionRepository(db),
 		repo.NewWorkflowInstanceRepository(db),
 		repo.NewWorkflowTaskRepository(db),
@@ -154,14 +154,14 @@ func newServiceWithWorkflow(t *testing.T, inbound piUC.Contract) (*serviceFixtur
 		repo.NewStoreRepository(db),
 		repo.NewUserStoreMembershipRepository(db),
 	)
-	svc := NewService(
+	svc := New(
 		audit,
 		repo.NewOrderRequestRepository(db),
 		repo.NewStoreRepository(db),
 		repo.NewProductRepository(db),
 		inbound,
 	).(*Service)
-	shipmentSvc := shipUC.NewService(
+	shipmentSvc := shipService.New(
 		audit,
 		repo.NewShipmentRepository(db),
 		repo.NewOrderRequestRepository(db),
@@ -356,13 +356,13 @@ type fakeInbound struct {
 	createCalled  int
 	submitCalled  int
 	approveCalled int
-	lastLines     []piUC.LineParam
+	lastLines     []piService.LineParam
 	lastCreatedBy string
 	lastSubmitID  string
 	lastApproveID string
 }
 
-func (f *fakeInbound) CreateDraft(ctx context.Context, p piUC.CreateDraftParams) (*entities.PurchaseInbound, error) {
+func (f *fakeInbound) CreateDraft(ctx context.Context, p piService.CreateDraftParams) (*entities.PurchaseInbound, error) {
 	f.createCalled++
 	f.lastLines = p.Lines
 	f.lastCreatedBy = p.CreatedBy
@@ -426,7 +426,7 @@ func TestHandleWorkflowApprovedFulfillsAndDrivesInbound(t *testing.T) {
 	if len(shipments) != 1 {
 		t.Fatalf("want 1 shipment, got %d", len(shipments))
 	}
-	if _, err := svc.shipments.Ship(ctx, shipActor, shipments[0].ID, supplychaintest.UserSupply, shipUC.UpdateParams{}); err != nil {
+	if _, err := svc.shipments.Ship(ctx, shipActor, shipments[0].ID, supplychaintest.UserSupply, shipService.UpdateParams{}); err != nil {
 		t.Fatalf("ship: %v", err)
 	}
 	if _, err := svc.shipments.Receive(ctx, receiveActor, shipments[0].ID, supplychaintest.UserManagerA); err != nil {

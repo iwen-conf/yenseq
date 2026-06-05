@@ -25,7 +25,7 @@ type Service struct {
 	onRejected  func(ctx context.Context, inst *entities.WorkflowInstance, actorID string) error
 }
 
-func NewService(
+func New(
 	defs repositories.WorkflowDefinition,
 	instances repositories.WorkflowInstance,
 	tasks repositories.WorkflowTask,

@@ -11,7 +11,7 @@ import (
 	"cloudpsi-backend/internal/domain/entities"
 	sqlitepersist "cloudpsi-backend/internal/infrastructure/gateways/persistence/sqlite"
 	repo "cloudpsi-backend/internal/infrastructure/gateways/persistence/sqlite/repository"
-	piUC "cloudpsi-backend/internal/usecase/purchaseinbound"
+	piService "cloudpsi-backend/internal/usecase/purchaseinbound"
 	"cloudpsi-backend/internal/usecase/supplychaintest"
 	"cloudpsi-backend/internal/usecase/workflow"
 	"gorm.io/gorm"
@@ -22,12 +22,12 @@ type serviceFixture struct {
 	db *gorm.DB
 }
 
-func newServiceWithWorkflow(t *testing.T, inbound piUC.Contract) (*serviceFixture, context.Context) {
+func newServiceWithWorkflow(t *testing.T, inbound piService.Contract) (*serviceFixture, context.Context) {
 	t.Helper()
 	db := supplychaintest.OpenDB(t, t.Name())
 	supplychaintest.Seed(t, db)
 	audit := sqlitepersist.NewGormQuerier(db)
-	engine := workflow.NewService(
+	engine := workflow.New(
 		repo.NewWorkflowDefinitionRepository(db),
 		repo.NewWorkflowInstanceRepository(db),
 		repo.NewWorkflowTaskRepository(db),
@@ -35,7 +35,7 @@ func newServiceWithWorkflow(t *testing.T, inbound piUC.Contract) (*serviceFixtur
 		repo.NewStoreRepository(db),
 		repo.NewUserStoreMembershipRepository(db),
 	)
-	svc := NewService(
+	svc := New(
 		audit,
 		repo.NewAdHocPurchaseRepository(db),
 		repo.NewStoreRepository(db),
@@ -225,13 +225,13 @@ type fakeInbound struct {
 	createCalled  int
 	submitCalled  int
 	approveCalled int
-	lastLines     []piUC.LineParam
+	lastLines     []piService.LineParam
 	lastCreatedBy string
 	lastSubmitID  string
 	lastApproveID string
 }
 
-func (f *fakeInbound) CreateDraft(ctx context.Context, p piUC.CreateDraftParams) (*entities.PurchaseInbound, error) {
+func (f *fakeInbound) CreateDraft(ctx context.Context, p piService.CreateDraftParams) (*entities.PurchaseInbound, error) {
 	f.createCalled++
 	f.lastLines = p.Lines
 	f.lastCreatedBy = p.CreatedBy

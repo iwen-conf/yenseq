@@ -18,7 +18,7 @@ func stockAdjustActorCtx(role string, actor *authdomain.ActorScope) context.Cont
 }
 
 func newStockAdjustTestService(db *gorm.DB) Contract {
-	return NewService(
+	return New(
 		sqlitepersist.NewGormQuerier(db),
 		sqlitepersist.NewGormTxManager(db),
 		repo.NewStockAdjustRepository(db),

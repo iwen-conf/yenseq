@@ -12,7 +12,7 @@ import (
 
 type Service struct{ q repositories.Querier }
 
-func NewService(q repositories.Querier) Contract { return &Service{q: q} }
+func New(q repositories.Querier) Contract { return &Service{q: q} }
 
 func (s *Service) List(ctx context.Context, p ListParams) ([]entities.AuditLog, error) {
 	if s == nil || s.q == nil {

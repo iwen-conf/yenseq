@@ -8,12 +8,14 @@ import (
 
 	authdomain "cloudpsi-backend/internal/domain/auth"
 	"cloudpsi-backend/internal/domain/entities"
+	"cloudpsi-backend/internal/domain/repositories"
+	sqlite "cloudpsi-backend/internal/infrastructure/gateways/persistence/sqlite"
 	repo "cloudpsi-backend/internal/infrastructure/gateways/persistence/sqlite/repository"
 	"cloudpsi-backend/internal/usecase/supplychaintest"
 	"cloudpsi-backend/internal/usecase/workflow"
 )
 
-func newServiceWithWorkflow(t *testing.T) (*Service, context.Context) {
+func newServiceWithWorkflow(t *testing.T) (*Service, context.Context, repositories.WorkflowTask) {
 	t.Helper()
 	db := supplychaintest.OpenDB(t, t.Name())
 	supplychaintest.Seed(t, db)
@@ -100,7 +102,7 @@ func newServiceWithWorkflow(t *testing.T) (*Service, context.Context) {
 		t.Fatalf("seed admin membership: %v", err)
 	}
 
-	engine := workflow.NewService(
+	engine := workflow.New(
 		repo.NewWorkflowDefinitionRepository(db),
 		repo.NewWorkflowInstanceRepository(db),
 		repo.NewWorkflowTaskRepository(db),
@@ -108,8 +110,9 @@ func newServiceWithWorkflow(t *testing.T) (*Service, context.Context) {
 		repo.NewStoreRepository(db),
 		repo.NewUserStoreMembershipRepository(db),
 	)
-	svc := NewService(
-		db,
+	svc := New(
+		sqlite.NewGormQuerier(db),
+		sqlite.NewGormTxManager(db),
 		repo.NewAssetCategoryRepository(db),
 		repo.NewAssetRepository(db),
 		repo.NewAssetEventRepository(db),
@@ -132,11 +135,11 @@ func newServiceWithWorkflow(t *testing.T) (*Service, context.Context) {
 			},
 		)
 	}
-	return svc, context.Background()
+	return svc, context.Background(), repo.NewWorkflowTaskRepository(db)
 }
 
 func TestAssetClaimWorkflowApprovalAssignsHolderAndEvent(t *testing.T) {
-	svc, ctx := newServiceWithWorkflow(t)
+	svc, ctx, workflowTasks := newServiceWithWorkflow(t)
 	adminActor := &authdomain.ActorScope{UserID: "admin", BaseRole: "admin", Mode: authdomain.ScopeModeGlobal}
 	managerActor := &authdomain.ActorScope{UserID: supplychaintest.UserManagerA, BaseRole: "store_manager", Mode: authdomain.ScopeModeOrg, StoreIDs: []string{supplychaintest.StoreAID}}
 	clerkActor := &authdomain.ActorScope{UserID: "clerk_a", BaseRole: "store_clerk", Mode: authdomain.ScopeModeOrg, StoreIDs: []string{supplychaintest.StoreAID}}
@@ -158,14 +161,14 @@ func TestAssetClaimWorkflowApprovalAssignsHolderAndEvent(t *testing.T) {
 	if err != nil {
 		t.Fatalf("create claim: %v", err)
 	}
-	tasks, err := repo.NewWorkflowTaskRepository(svc.db).ListPendingByCandidate(ctx, supplychaintest.UserManagerA)
+	tasks, err := workflowTasks.ListPendingByCandidate(ctx, supplychaintest.UserManagerA)
 	if err != nil || len(tasks) == 0 {
 		t.Fatalf("manager tasks err=%v len=%d", err, len(tasks))
 	}
 	if err := svc.workflow.Act(ctx, tasks[0].ID, supplychaintest.UserManagerA, "approve", "ok"); err != nil {
 		t.Fatalf("manager approve: %v", err)
 	}
-	adminTasks, err := repo.NewWorkflowTaskRepository(svc.db).ListPendingByCandidate(ctx, "admin")
+	adminTasks, err := workflowTasks.ListPendingByCandidate(ctx, "admin")
 	if err != nil || len(adminTasks) == 0 {
 		t.Fatalf("admin tasks err=%v len=%d", err, len(adminTasks))
 	}
@@ -185,7 +188,7 @@ func TestAssetClaimWorkflowApprovalAssignsHolderAndEvent(t *testing.T) {
 }
 
 func TestAssetPhotoAndEvidenceAttachmentsPersist(t *testing.T) {
-	svc, ctx := newServiceWithWorkflow(t)
+	svc, ctx, _ := newServiceWithWorkflow(t)
 	adminActor := &authdomain.ActorScope{UserID: "admin", BaseRole: "admin", Mode: authdomain.ScopeModeGlobal}
 	managerActor := &authdomain.ActorScope{UserID: supplychaintest.UserManagerA, BaseRole: "store_manager", Mode: authdomain.ScopeModeOrg, StoreIDs: []string{supplychaintest.StoreAID}}
 	photoA := "/api/v1/settlements/attachments/voucher-asset-a.jpg?name=asset-a.jpg"
@@ -256,7 +259,7 @@ func TestAssetPhotoAndEvidenceAttachmentsPersist(t *testing.T) {
 }
 
 func TestAssetRepairEscalatesAndCompleteRestoresPriorStatus(t *testing.T) {
-	svc, ctx := newServiceWithWorkflow(t)
+	svc, ctx, workflowTasks := newServiceWithWorkflow(t)
 	adminActor := &authdomain.ActorScope{UserID: "admin", BaseRole: "admin", Mode: authdomain.ScopeModeGlobal}
 	managerActor := &authdomain.ActorScope{UserID: supplychaintest.UserManagerA, BaseRole: "store_manager", Mode: authdomain.ScopeModeOrg, StoreIDs: []string{supplychaintest.StoreAID}}
 
@@ -278,14 +281,14 @@ func TestAssetRepairEscalatesAndCompleteRestoresPriorStatus(t *testing.T) {
 	if err != nil {
 		t.Fatalf("create repair: %v", err)
 	}
-	tasks, err := repo.NewWorkflowTaskRepository(svc.db).ListPendingByCandidate(ctx, supplychaintest.UserManagerA)
+	tasks, err := workflowTasks.ListPendingByCandidate(ctx, supplychaintest.UserManagerA)
 	if err != nil || len(tasks) == 0 {
 		t.Fatalf("manager tasks err=%v len=%d", err, len(tasks))
 	}
 	if err := svc.workflow.Act(ctx, tasks[0].ID, supplychaintest.UserManagerA, "approve", "ok"); err != nil {
 		t.Fatalf("manager approve: %v", err)
 	}
-	adminTasks, err := repo.NewWorkflowTaskRepository(svc.db).ListPendingByCandidate(ctx, "admin")
+	adminTasks, err := workflowTasks.ListPendingByCandidate(ctx, "admin")
 	if err != nil || len(adminTasks) == 0 {
 		t.Fatalf("admin tasks err=%v len=%d", err, len(adminTasks))
 	}
@@ -316,7 +319,7 @@ func TestAssetRepairEscalatesAndCompleteRestoresPriorStatus(t *testing.T) {
 }
 
 func TestAssetRepairCompleteRestoresAssignedHolder(t *testing.T) {
-	svc, ctx := newServiceWithWorkflow(t)
+	svc, ctx, workflowTasks := newServiceWithWorkflow(t)
 	adminActor := &authdomain.ActorScope{UserID: "admin", BaseRole: "admin", Mode: authdomain.ScopeModeGlobal}
 	managerActor := &authdomain.ActorScope{UserID: supplychaintest.UserManagerA, BaseRole: "store_manager", Mode: authdomain.ScopeModeOrg, StoreIDs: []string{supplychaintest.StoreAID}}
 	clerkActor := &authdomain.ActorScope{UserID: "clerk_a", BaseRole: "store_clerk", Mode: authdomain.ScopeModeOrg, StoreIDs: []string{supplychaintest.StoreAID}}
@@ -338,11 +341,11 @@ func TestAssetRepairCompleteRestoresAssignedHolder(t *testing.T) {
 	if err != nil {
 		t.Fatalf("create claim: %v", err)
 	}
-	managerTasks, _ := repo.NewWorkflowTaskRepository(svc.db).ListPendingByCandidate(ctx, supplychaintest.UserManagerA)
+	managerTasks, _ := workflowTasks.ListPendingByCandidate(ctx, supplychaintest.UserManagerA)
 	if err := svc.workflow.Act(ctx, managerTasks[0].ID, supplychaintest.UserManagerA, "approve", "ok"); err != nil {
 		t.Fatalf("manager approve: %v", err)
 	}
-	adminTasks, _ := repo.NewWorkflowTaskRepository(svc.db).ListPendingByCandidate(ctx, "admin")
+	adminTasks, _ := workflowTasks.ListPendingByCandidate(ctx, "admin")
 	if err := svc.workflow.Act(ctx, adminTasks[0].ID, "admin", "approve", "ok"); err != nil {
 		t.Fatalf("admin approve claim: %v", err)
 	}
@@ -356,11 +359,11 @@ func TestAssetRepairCompleteRestoresAssignedHolder(t *testing.T) {
 	if err != nil {
 		t.Fatalf("create repair: %v", err)
 	}
-	managerTasks, _ = repo.NewWorkflowTaskRepository(svc.db).ListPendingByCandidate(ctx, supplychaintest.UserManagerA)
+	managerTasks, _ = workflowTasks.ListPendingByCandidate(ctx, supplychaintest.UserManagerA)
 	if err := svc.workflow.Act(ctx, managerTasks[0].ID, supplychaintest.UserManagerA, "approve", "ok"); err != nil {
 		t.Fatalf("manager approve repair: %v", err)
 	}
-	adminTasks, _ = repo.NewWorkflowTaskRepository(svc.db).ListPendingByCandidate(ctx, "admin")
+	adminTasks, _ = workflowTasks.ListPendingByCandidate(ctx, "admin")
 	if err := svc.workflow.Act(ctx, adminTasks[0].ID, "admin", "approve", "ok"); err != nil {
 		t.Fatalf("admin approve repair: %v", err)
 	}
@@ -380,7 +383,7 @@ func TestAssetRepairCompleteRestoresAssignedHolder(t *testing.T) {
 }
 
 func TestAssetScrapRetiresAssetAndBlocksLaterClaim(t *testing.T) {
-	svc, ctx := newServiceWithWorkflow(t)
+	svc, ctx, workflowTasks := newServiceWithWorkflow(t)
 	adminActor := &authdomain.ActorScope{UserID: "admin", BaseRole: "admin", Mode: authdomain.ScopeModeGlobal}
 	managerActor := &authdomain.ActorScope{UserID: supplychaintest.UserManagerA, BaseRole: "store_manager", Mode: authdomain.ScopeModeOrg, StoreIDs: []string{supplychaintest.StoreAID}}
 	ownerActorID := supplychaintest.UserOwnerID
@@ -403,15 +406,15 @@ func TestAssetScrapRetiresAssetAndBlocksLaterClaim(t *testing.T) {
 	if err != nil {
 		t.Fatalf("create scrap: %v", err)
 	}
-	managerTasks, _ := repo.NewWorkflowTaskRepository(svc.db).ListPendingByCandidate(ctx, supplychaintest.UserManagerA)
+	managerTasks, _ := workflowTasks.ListPendingByCandidate(ctx, supplychaintest.UserManagerA)
 	if err := svc.workflow.Act(ctx, managerTasks[0].ID, supplychaintest.UserManagerA, "approve", "ok"); err != nil {
 		t.Fatalf("manager approve: %v", err)
 	}
-	adminTasks, _ := repo.NewWorkflowTaskRepository(svc.db).ListPendingByCandidate(ctx, "admin")
+	adminTasks, _ := workflowTasks.ListPendingByCandidate(ctx, "admin")
 	if err := svc.workflow.Act(ctx, adminTasks[0].ID, "admin", "approve", "ok"); err != nil {
 		t.Fatalf("admin approve: %v", err)
 	}
-	ownerTasks, _ := repo.NewWorkflowTaskRepository(svc.db).ListPendingByCandidate(ctx, ownerActorID)
+	ownerTasks, _ := workflowTasks.ListPendingByCandidate(ctx, ownerActorID)
 	if len(ownerTasks) == 0 {
 		t.Fatalf("expected owner approval task")
 	}
@@ -437,7 +440,7 @@ func TestAssetScrapRetiresAssetAndBlocksLaterClaim(t *testing.T) {
 }
 
 func TestAssetScopeIsolation(t *testing.T) {
-	svc, ctx := newServiceWithWorkflow(t)
+	svc, ctx, _ := newServiceWithWorkflow(t)
 	adminActor := &authdomain.ActorScope{UserID: "admin", BaseRole: "admin", Mode: authdomain.ScopeModeGlobal}
 	managerA := &authdomain.ActorScope{UserID: supplychaintest.UserManagerA, BaseRole: "store_manager", Mode: authdomain.ScopeModeOrg, StoreIDs: []string{supplychaintest.StoreAID}}
 	managerB := &authdomain.ActorScope{UserID: supplychaintest.UserManagerB, BaseRole: "store_manager", Mode: authdomain.ScopeModeOrg, StoreIDs: []string{supplychaintest.StoreBID}}
@@ -468,7 +471,7 @@ func TestAssetScopeIsolation(t *testing.T) {
 }
 
 func TestUpdateAssetRespectsReadScopeOnWritePath(t *testing.T) {
-	svc, ctx := newServiceWithWorkflow(t)
+	svc, ctx, _ := newServiceWithWorkflow(t)
 	adminActor := &authdomain.ActorScope{UserID: "admin", BaseRole: "admin", Mode: authdomain.ScopeModeGlobal}
 	managerB := &authdomain.ActorScope{
 		UserID:     supplychaintest.UserManagerB,
@@ -494,7 +497,7 @@ func TestUpdateAssetRespectsReadScopeOnWritePath(t *testing.T) {
 }
 
 func TestAssetCategoryReparentRewritesSubtree(t *testing.T) {
-	svc, ctx := newServiceWithWorkflow(t)
+	svc, ctx, _ := newServiceWithWorkflow(t)
 	adminActor := &authdomain.ActorScope{UserID: "admin", BaseRole: "admin", Mode: authdomain.ScopeModeGlobal}
 
 	parentA, err := svc.CreateCategory(ctx, adminActor, CategoryParams{Code: "OPS", Name: "Ops"})
@@ -517,12 +520,11 @@ func TestAssetCategoryReparentRewritesSubtree(t *testing.T) {
 		t.Fatalf("reparent child: %v", err)
 	}
 
-	repo := repo.NewAssetCategoryRepository(svc.db)
-	gotChild, err := repo.GetByID(ctx, child.ID)
+	gotChild, err := svc.categories.GetByID(ctx, child.ID)
 	if err != nil {
 		t.Fatalf("reload child: %v", err)
 	}
-	gotGrandchild, err := repo.GetByID(ctx, grandchild.ID)
+	gotGrandchild, err := svc.categories.GetByID(ctx, grandchild.ID)
 	if err != nil {
 		t.Fatalf("reload grandchild: %v", err)
 	}

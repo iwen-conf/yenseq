@@ -9,127 +9,123 @@ import (
 	"gorm.io/gorm"
 )
 
-type Repos struct {
-	Querier           repositories.Querier
-	TxManager         repositories.TxManager
-	Users             repositories.User
-	OrgNodes          repositories.OrgNode
-	Stores            repositories.Store
-	UserMemberships   repositories.UserStoreMembership
-	Warehouses        repositories.Warehouse
-	ProductCategories repositories.ProductCategory
-	Products          repositories.Product
-	Suppliers         repositories.Supplier
-	Customers         repositories.Customer
-	AssetCategories   repositories.AssetCategory
-	Assets            repositories.Asset
-	AssetEvents       repositories.AssetEvent
-	AssetClaims       repositories.AssetClaim
-	AssetRepairs      repositories.AssetRepair
-	AssetScraps       repositories.AssetScrap
-	PurchaseInbounds  repositories.PurchaseInbound
-	PurchaseReturns   repositories.PurchaseReturn
-	SalesOutbounds    repositories.SalesOutbound
-	SalesReturns      repositories.SalesReturn
-	StockMovements    repositories.StockMovement
-	StockCounts       repositories.StockCount
-	StockAdjusts      repositories.StockAdjust
-	OrderRequests     repositories.OrderRequest
-	StoreTransfers    repositories.StoreTransfer
-	StockDamages      repositories.StockDamage
-	AdHocPurchases    repositories.AdHocPurchase
-	Shipments         repositories.Shipment
-	FreightRecords    repositories.FreightRecord
-	NotificationState repositories.NotificationState
-	Settlements       repositories.Settlement
-	WorkflowDefs      repositories.WorkflowDefinition
-	WorkflowInsts     repositories.WorkflowInstance
-	WorkflowTasks     repositories.WorkflowTask
+type repositorySet struct {
+	querier           repositories.Querier
+	txManager         repositories.TxManager
+	users             repositories.User
+	orgNodes          repositories.OrgNode
+	stores            repositories.Store
+	userMemberships   repositories.UserStoreMembership
+	warehouses        repositories.Warehouse
+	productCategories repositories.ProductCategory
+	products          repositories.Product
+	suppliers         repositories.Supplier
+	customers         repositories.Customer
+	assetCategories   repositories.AssetCategory
+	assets            repositories.Asset
+	assetEvents       repositories.AssetEvent
+	assetClaims       repositories.AssetClaim
+	assetRepairs      repositories.AssetRepair
+	assetScraps       repositories.AssetScrap
+	purchaseInbounds  repositories.PurchaseInbound
+	purchaseReturns   repositories.PurchaseReturn
+	salesOutbounds    repositories.SalesOutbound
+	salesReturns      repositories.SalesReturn
+	stockMovements    repositories.StockMovement
+	stockCounts       repositories.StockCount
+	stockAdjusts      repositories.StockAdjust
+	orderRequests     repositories.OrderRequest
+	storeTransfers    repositories.StoreTransfer
+	stockDamages      repositories.StockDamage
+	adHocPurchases    repositories.AdHocPurchase
+	shipments         repositories.Shipment
+	freightRecords    repositories.FreightRecord
+	notificationState repositories.NotificationState
+	settlements       repositories.Settlement
+	workflowDefs      repositories.WorkflowDefinition
+	workflowInsts     repositories.WorkflowInstance
+	workflowTasks     repositories.WorkflowTask
 }
 
-func ProvideRepositories(db *gorm.DB) Repos {
-	return provideRepositories(db, nil)
+func newSQLiteRepositorySet(db *gorm.DB) repositorySet {
+	return newRepositorySet(db, nil)
 }
 
-func ProvideRepositoriesWithPostgres(db *gorm.DB, pool *pgxpool.Pool) Repos {
-	return provideRepositories(db, pool)
-}
-
-func provideRepositories(db *gorm.DB, pool *pgxpool.Pool) Repos {
+func newRepositorySet(db *gorm.DB, pool *pgxpool.Pool) repositorySet {
 	if pool != nil {
-		return Repos{
-			Querier:           pgrepo.NewPoolQuerier(pool),
-			TxManager:         pgrepo.NewTxManager(pool),
-			Users:             pgrepo.NewUserRepository(pool),
-			OrgNodes:          pgrepo.NewOrgNodeRepository(pool),
-			Stores:            pgrepo.NewStoreRepository(pool),
-			UserMemberships:   pgrepo.NewUserStoreMembershipRepository(pool),
-			Warehouses:        pgrepo.NewWarehouseRepository(pool),
-			ProductCategories: pgrepo.NewProductCategoryRepository(pool),
-			Products:          pgrepo.NewProductRepository(pool),
-			Suppliers:         pgrepo.NewSupplierRepository(pool),
-			Customers:         pgrepo.NewCustomerRepository(pool),
-			AssetCategories:   repo.NewAssetCategoryRepository(db),
-			Assets:            repo.NewAssetRepository(db),
-			AssetEvents:       repo.NewAssetEventRepository(db),
-			AssetClaims:       repo.NewAssetClaimRepository(db),
-			AssetRepairs:      repo.NewAssetRepairRepository(db),
-			AssetScraps:       repo.NewAssetScrapRepository(db),
-			PurchaseInbounds:  pgrepo.NewPurchaseInboundRepository(pool),
-			PurchaseReturns:   pgrepo.NewPurchaseReturnRepository(pool),
-			SalesOutbounds:    pgrepo.NewSalesOutboundRepository(pool),
-			SalesReturns:      pgrepo.NewSalesReturnRepository(pool),
-			StockMovements:    pgrepo.NewStockMovementRepository(pool),
-			StockCounts:       pgrepo.NewStockCountRepository(pool),
-			StockAdjusts:      pgrepo.NewStockAdjustRepository(pool),
-			OrderRequests:     pgrepo.NewOrderRequestRepository(pool),
-			StoreTransfers:    pgrepo.NewStoreTransferRepository(pool),
-			StockDamages:      pgrepo.NewStockDamageRepository(pool),
-			AdHocPurchases:    pgrepo.NewAdHocPurchaseRepository(pool),
-			Shipments:         pgrepo.NewShipmentRepository(pool),
-			FreightRecords:    pgrepo.NewFreightRecordRepository(pool),
-			NotificationState: pgrepo.NewNotificationStateRepository(pool),
-			Settlements:       pgrepo.NewSettlementRepository(pool),
-			WorkflowDefs:      repo.NewWorkflowDefinitionRepository(db),
-			WorkflowInsts:     repo.NewWorkflowInstanceRepository(db),
-			WorkflowTasks:     repo.NewWorkflowTaskRepository(db),
+		return repositorySet{
+			querier:           pgrepo.NewPoolQuerier(pool),
+			txManager:         pgrepo.NewTxManager(pool),
+			users:             pgrepo.NewUserRepository(pool),
+			orgNodes:          pgrepo.NewOrgNodeRepository(pool),
+			stores:            pgrepo.NewStoreRepository(pool),
+			userMemberships:   pgrepo.NewUserStoreMembershipRepository(pool),
+			warehouses:        pgrepo.NewWarehouseRepository(pool),
+			productCategories: pgrepo.NewProductCategoryRepository(pool),
+			products:          pgrepo.NewProductRepository(pool),
+			suppliers:         pgrepo.NewSupplierRepository(pool),
+			customers:         pgrepo.NewCustomerRepository(pool),
+			assetCategories:   repo.NewAssetCategoryRepository(db),
+			assets:            repo.NewAssetRepository(db),
+			assetEvents:       repo.NewAssetEventRepository(db),
+			assetClaims:       repo.NewAssetClaimRepository(db),
+			assetRepairs:      repo.NewAssetRepairRepository(db),
+			assetScraps:       repo.NewAssetScrapRepository(db),
+			purchaseInbounds:  pgrepo.NewPurchaseInboundRepository(pool),
+			purchaseReturns:   pgrepo.NewPurchaseReturnRepository(pool),
+			salesOutbounds:    pgrepo.NewSalesOutboundRepository(pool),
+			salesReturns:      pgrepo.NewSalesReturnRepository(pool),
+			stockMovements:    pgrepo.NewStockMovementRepository(pool),
+			stockCounts:       pgrepo.NewStockCountRepository(pool),
+			stockAdjusts:      pgrepo.NewStockAdjustRepository(pool),
+			orderRequests:     pgrepo.NewOrderRequestRepository(pool),
+			storeTransfers:    pgrepo.NewStoreTransferRepository(pool),
+			stockDamages:      pgrepo.NewStockDamageRepository(pool),
+			adHocPurchases:    pgrepo.NewAdHocPurchaseRepository(pool),
+			shipments:         pgrepo.NewShipmentRepository(pool),
+			freightRecords:    pgrepo.NewFreightRecordRepository(pool),
+			notificationState: pgrepo.NewNotificationStateRepository(pool),
+			settlements:       pgrepo.NewSettlementRepository(pool),
+			workflowDefs:      repo.NewWorkflowDefinitionRepository(db),
+			workflowInsts:     repo.NewWorkflowInstanceRepository(db),
+			workflowTasks:     repo.NewWorkflowTaskRepository(db),
 		}
 	}
-	return Repos{
-		Querier:           sqlitepersist.NewGormQuerier(db),
-		TxManager:         sqlitepersist.NewGormTxManager(db),
-		Users:             repo.NewUserRepository(db),
-		OrgNodes:          repo.NewOrgNodeRepository(db),
-		Stores:            repo.NewStoreRepository(db),
-		UserMemberships:   repo.NewUserStoreMembershipRepository(db),
-		Warehouses:        repo.NewWarehouseRepository(db),
-		ProductCategories: repo.NewProductCategoryRepository(db),
-		Products:          repo.NewProductRepository(db),
-		Suppliers:         repo.NewSupplierRepository(db),
-		Customers:         repo.NewCustomerRepository(db),
-		AssetCategories:   repo.NewAssetCategoryRepository(db),
-		Assets:            repo.NewAssetRepository(db),
-		AssetEvents:       repo.NewAssetEventRepository(db),
-		AssetClaims:       repo.NewAssetClaimRepository(db),
-		AssetRepairs:      repo.NewAssetRepairRepository(db),
-		AssetScraps:       repo.NewAssetScrapRepository(db),
-		PurchaseInbounds:  repo.NewPurchaseInboundRepository(db),
-		PurchaseReturns:   repo.NewPurchaseReturnRepository(db),
-		SalesOutbounds:    repo.NewSalesOutboundRepository(db),
-		SalesReturns:      repo.NewSalesReturnRepository(db),
-		StockMovements:    repo.NewStockMovementRepository(db),
-		StockCounts:       repo.NewStockCountRepository(db),
-		StockAdjusts:      repo.NewStockAdjustRepository(db),
-		OrderRequests:     repo.NewOrderRequestRepository(db),
-		StoreTransfers:    repo.NewStoreTransferRepository(db),
-		StockDamages:      repo.NewStockDamageRepository(db),
-		AdHocPurchases:    repo.NewAdHocPurchaseRepository(db),
-		Shipments:         repo.NewShipmentRepository(db),
-		FreightRecords:    repo.NewFreightRecordRepository(db),
-		NotificationState: repo.NewNotificationStateRepository(db),
-		Settlements:       repo.NewSettlementRepository(db),
-		WorkflowDefs:      repo.NewWorkflowDefinitionRepository(db),
-		WorkflowInsts:     repo.NewWorkflowInstanceRepository(db),
-		WorkflowTasks:     repo.NewWorkflowTaskRepository(db),
+	return repositorySet{
+		querier:           sqlitepersist.NewGormQuerier(db),
+		txManager:         sqlitepersist.NewGormTxManager(db),
+		users:             repo.NewUserRepository(db),
+		orgNodes:          repo.NewOrgNodeRepository(db),
+		stores:            repo.NewStoreRepository(db),
+		userMemberships:   repo.NewUserStoreMembershipRepository(db),
+		warehouses:        repo.NewWarehouseRepository(db),
+		productCategories: repo.NewProductCategoryRepository(db),
+		products:          repo.NewProductRepository(db),
+		suppliers:         repo.NewSupplierRepository(db),
+		customers:         repo.NewCustomerRepository(db),
+		assetCategories:   repo.NewAssetCategoryRepository(db),
+		assets:            repo.NewAssetRepository(db),
+		assetEvents:       repo.NewAssetEventRepository(db),
+		assetClaims:       repo.NewAssetClaimRepository(db),
+		assetRepairs:      repo.NewAssetRepairRepository(db),
+		assetScraps:       repo.NewAssetScrapRepository(db),
+		purchaseInbounds:  repo.NewPurchaseInboundRepository(db),
+		purchaseReturns:   repo.NewPurchaseReturnRepository(db),
+		salesOutbounds:    repo.NewSalesOutboundRepository(db),
+		salesReturns:      repo.NewSalesReturnRepository(db),
+		stockMovements:    repo.NewStockMovementRepository(db),
+		stockCounts:       repo.NewStockCountRepository(db),
+		stockAdjusts:      repo.NewStockAdjustRepository(db),
+		orderRequests:     repo.NewOrderRequestRepository(db),
+		storeTransfers:    repo.NewStoreTransferRepository(db),
+		stockDamages:      repo.NewStockDamageRepository(db),
+		adHocPurchases:    repo.NewAdHocPurchaseRepository(db),
+		shipments:         repo.NewShipmentRepository(db),
+		freightRecords:    repo.NewFreightRecordRepository(db),
+		notificationState: repo.NewNotificationStateRepository(db),
+		settlements:       repo.NewSettlementRepository(db),
+		workflowDefs:      repo.NewWorkflowDefinitionRepository(db),
+		workflowInsts:     repo.NewWorkflowInstanceRepository(db),
+		workflowTasks:     repo.NewWorkflowTaskRepository(db),
 	}
 }

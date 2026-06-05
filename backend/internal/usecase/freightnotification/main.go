@@ -52,7 +52,7 @@ type bizMeta struct {
 	Title     string
 }
 
-func NewService(
+func New(
 	q repositories.Querier,
 	freightRecords repositories.FreightRecord,
 	notificationStates repositories.NotificationState,

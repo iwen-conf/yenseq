@@ -29,7 +29,7 @@ func openSalesTestDB(t *testing.T) *gorm.DB {
 }
 
 func newSalesOutboundPurchaseInboundService(db *gorm.DB) pi.Contract {
-	return pi.NewService(
+	return pi.New(
 		sqlite.NewGormQuerier(db),
 		sqlite.NewGormTxManager(db),
 		repo.NewPurchaseInboundRepository(db),
@@ -38,7 +38,7 @@ func newSalesOutboundPurchaseInboundService(db *gorm.DB) pi.Contract {
 }
 
 func newSalesOutboundTestService(db *gorm.DB) Contract {
-	return NewService(
+	return New(
 		sqlite.NewGormQuerier(db),
 		sqlite.NewGormTxManager(db),
 		repo.NewSalesOutboundRepository(db),

@@ -2,7 +2,6 @@ package wire
 
 import (
 	"log"
-	"net/http"
 
 	"cloudpsi-backend/configs"
 	authdomain "cloudpsi-backend/internal/domain/auth"
@@ -14,25 +13,26 @@ import (
 	"cloudpsi-backend/internal/infrastructure/support/security"
 	"cloudpsi-backend/internal/interface/restful/controllers"
 	"cloudpsi-backend/internal/interface/restful/livesync"
-	appRouter "cloudpsi-backend/internal/interface/restful/router"
-	authUC "cloudpsi-backend/internal/usecase/auth"
-	backupUC "cloudpsi-backend/internal/usecase/backup"
-	setattachmentUC "cloudpsi-backend/internal/usecase/settlementattachment"
+	authService "cloudpsi-backend/internal/usecase/auth"
+	backupService "cloudpsi-backend/internal/usecase/backup"
+	setattachmentService "cloudpsi-backend/internal/usecase/settlementattachment"
 	"gorm.io/gorm"
 )
 
-func provideHTTPServer(
-	server *http.Server,
+func newScopeResolver(repos repositorySet) authdomain.ScopeResolver {
+	return sqlite.NewScopeResolver(repos.users, repos.orgNodes, repos.stores, repos.userMemberships)
+}
+
+func newControllers(
 	cfg *configs.Config,
 	services usecaseSet,
 	tm *security.JWTService,
-	oidcManager *authUC.Manager,
+	oidcManager *authService.Manager,
 	db *gorm.DB,
-	repos Repos,
+	repos repositorySet,
 	liveSyncBus livesync.Bus,
-	authorization authdomain.Contract,
-) *http.Server {
-	scopeResolver := sqlite.NewScopeResolver(repos.Users, repos.OrgNodes, repos.Stores, repos.UserMemberships)
+	scopeResolver authdomain.ScopeResolver,
+) *controllers.Controllers {
 	fileStorage, err := storagegateway.NewService(localstorage.NewSettlementVoucherStorage(localstorage.SettlementVoucherConfig{
 		UploadDir:    cfg.Upload.Dir,
 		BackupDir:    cfg.Backup.Dir,
@@ -42,18 +42,29 @@ func provideHTTPServer(
 	if err != nil {
 		log.Printf("警告：文件存储初始化失败: %v", err)
 	}
-	backupEngine, err := sqlitebackup.NewEngine(db)
-	if err != nil {
-		log.Printf("警告：备份网关初始化失败: %v", err)
+	var backupGateway backupgateway.Contract
+	if db == nil {
+		log.Printf("警告：备份数据库连接未配置")
+	} else {
+		sqlDB, err := db.DB()
+		if err != nil {
+			log.Printf("警告：备份数据库连接初始化失败: %v", err)
+		} else {
+			backupEngine, err := sqlitebackup.NewEngine(sqlDB, cfg.Database.SQLiteDSN)
+			if err != nil {
+				log.Printf("警告：备份网关初始化失败: %v", err)
+			} else {
+				backupGateway, err = backupgateway.NewService(backupEngine)
+				if err != nil {
+					log.Printf("警告：备份服务初始化失败: %v", err)
+				}
+			}
+		}
 	}
-	backupGateway, err := backupgateway.NewService(backupEngine)
-	if err != nil {
-		log.Printf("警告：备份服务初始化失败: %v", err)
-	}
-	backupService := backupUC.NewService(repos.Querier, backupGateway, fileStorage)
-	settlementAttachmentService := setattachmentUC.NewService(fileStorage, backupService)
+	backupSvc := backupService.New(repos.querier, backupGateway, fileStorage)
+	settlementAttachmentSvc := setattachmentService.New(fileStorage, backupSvc)
 
-	ctrl := controllers.NewControllers(
+	ctrl := controllers.New(
 		services.authSvc,
 		services.aiQuerySvc,
 		services.convSvc,
@@ -76,7 +87,6 @@ func provideHTTPServer(
 		services.userAdminSvc,
 		tm,
 		oidcManager,
-		db,
 		cfg.Freight.OverdueThreshold,
 		liveSyncBus,
 		services.adminConsoleSvc,
@@ -84,14 +94,13 @@ func provideHTTPServer(
 		services.biSvc,
 		services.inventorySvc,
 		services.masterDataSvc,
-		backupService,
-		settlementAttachmentService,
+		backupSvc,
+		settlementAttachmentSvc,
 		scopeResolver,
 	)
 	if err := ctrl.SweepSettlementAttachmentStorage(); err != nil {
 		log.Printf("警告：启动时清理结算凭证目录失败: %v", err)
 	}
 
-	rm := appRouter.NewManager(server, ctrl, tm, repos.Users, repos.Querier, scopeResolver, authorization)
-	return rm.Setup()
+	return ctrl
 }

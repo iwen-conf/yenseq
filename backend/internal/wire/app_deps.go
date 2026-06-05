@@ -16,45 +16,53 @@ import (
 	cacheredis "cloudpsi-backend/internal/infrastructure/support/cache/redis"
 	loggerinfra "cloudpsi-backend/internal/infrastructure/support/logger"
 	"cloudpsi-backend/internal/infrastructure/support/security"
+	"cloudpsi-backend/internal/interface/restful/controllers"
 	"cloudpsi-backend/internal/interface/restful/livesync"
-	authUC "cloudpsi-backend/internal/usecase/auth"
+	appRouter "cloudpsi-backend/internal/interface/restful/router"
+	authService "cloudpsi-backend/internal/usecase/auth"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"gorm.io/gorm"
 )
 
+type managerSetup interface {
+	Setup() *http.Server
+}
+
 type applicationDeps struct {
 	loadConfig                func() *configs.Config
-	provideDB                 func(*configs.Config) (*gorm.DB, error)
-	provideLogger             func() (loggerinfra.Contract, error)
-	providePostgresPool       func(context.Context, *configs.Config) (*pgxpool.Pool, error)
-	provideJWTService         func(*configs.Config) *security.JWTService
-	provideOIDCManager        func(context.Context, *configs.Config) (*authUC.Manager, error)
-	provideRepositories       func(*gorm.DB, *pgxpool.Pool) Repos
-	provideUsecases           func(*configs.Config, *gorm.DB, Repos, *security.JWTService) usecaseSet
-	provideAuthorization      func(repositories.Querier) (authdomain.Contract, error)
+	newDB                     func(*configs.Config) (*gorm.DB, error)
+	newLogger                 func() (loggerinfra.Contract, error)
+	newPostgresPool           func(context.Context, *configs.Config) (*pgxpool.Pool, error)
+	newJWTService             func(*configs.Config) *security.JWTService
+	newOIDCManager            func(context.Context, *configs.Config) (*authService.Manager, error)
+	newRepositorySet          func(*gorm.DB, *pgxpool.Pool) repositorySet
+	newUsecaseSet             func(*configs.Config, repositorySet, *security.JWTService) usecaseSet
+	newAuthorization          func(repositories.Querier) (authdomain.Contract, error)
 	seedAuthorizationPolicies func(context.Context, authdomain.Contract) error
-	provideCache              func(configs.CacheConfig) (cacheinfra.Contract, func() error, error)
-	provideLiveSyncBus        func() livesync.Bus
+	newCache                  func(configs.CacheConfig) (cacheinfra.Contract, func() error, error)
+	newLiveSyncBus            func() livesync.Bus
 	seedSupplyChainData       func(context.Context, bootstrap.SupplyChainSeedRepos) error
-	provideHTTPServer         func(*http.Server, *configs.Config, usecaseSet, *security.JWTService, *authUC.Manager, *gorm.DB, Repos, livesync.Bus, authdomain.Contract) *http.Server
+	newManager                func(*http.Server, *controllers.Controllers, *security.JWTService, repositories.User, repositories.Querier, authdomain.ScopeResolver, authdomain.Contract) managerSetup
 }
 
 func defaultApplicationDeps() applicationDeps {
 	return applicationDeps{
 		loadConfig:                configs.Load,
-		provideDB:                 ProvideDB,
-		provideLogger:             ProvideLogger,
-		providePostgresPool:       ProvidePostgresPool,
-		provideJWTService:         ProvideJWTService,
-		provideOIDCManager:        ProvideOIDCManager,
-		provideRepositories:       ProvideRepositoriesWithPostgres,
-		provideUsecases:           provideUsecases,
-		provideAuthorization:      authorization.NewService,
+		newDB:                     newDB,
+		newLogger:                 newLogger,
+		newPostgresPool:           newPostgresPool,
+		newJWTService:             newJWTService,
+		newOIDCManager:            newOIDCManager,
+		newRepositorySet:          newRepositorySet,
+		newUsecaseSet:             newUsecaseSet,
+		newAuthorization:          authorization.NewService,
 		seedAuthorizationPolicies: authorization.SeedDefaultPolicies,
-		provideCache:              newCacheService,
-		provideLiveSyncBus:        ProvideLiveSyncBus,
+		newCache:                  newCacheService,
+		newLiveSyncBus:            newLiveSyncBus,
 		seedSupplyChainData:       bootstrap.SeedSupplyChainData,
-		provideHTTPServer:         provideHTTPServer,
+		newManager: func(server *http.Server, ctrl *controllers.Controllers, tm *security.JWTService, userRepo repositories.User, querier repositories.Querier, scopeResolver authdomain.ScopeResolver, authorization authdomain.Contract) managerSetup {
+			return appRouter.NewManager(server, ctrl, tm, userRepo, querier, scopeResolver, authorization)
+		},
 	}
 }
 

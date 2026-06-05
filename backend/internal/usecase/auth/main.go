@@ -24,7 +24,7 @@ const (
 	roleWarehouseClerk = "warehouse_clerk"
 )
 
-func NewService(users repositories.User) Contract {
+func New(users repositories.User) Contract {
 	return &Service{users: users}
 }
 

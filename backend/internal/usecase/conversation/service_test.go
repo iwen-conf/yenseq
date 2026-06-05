@@ -11,13 +11,13 @@ import (
 	"cloudpsi-backend/internal/domain/entities"
 	sqlite "cloudpsi-backend/internal/infrastructure/gateways/persistence/sqlite"
 	repo "cloudpsi-backend/internal/infrastructure/gateways/persistence/sqlite/repository"
-	piUC "cloudpsi-backend/internal/usecase/purchaseinbound"
-	prUC "cloudpsi-backend/internal/usecase/purchasereturn"
-	soUC "cloudpsi-backend/internal/usecase/salesoutbound"
-	srUC "cloudpsi-backend/internal/usecase/salesreturn"
+	piService "cloudpsi-backend/internal/usecase/purchaseinbound"
+	prService "cloudpsi-backend/internal/usecase/purchasereturn"
+	soService "cloudpsi-backend/internal/usecase/salesoutbound"
+	srService "cloudpsi-backend/internal/usecase/salesreturn"
 	"cloudpsi-backend/internal/usecase/shared"
-	saUC "cloudpsi-backend/internal/usecase/stockadjust"
-	scUC "cloudpsi-backend/internal/usecase/stockcount"
+	saService "cloudpsi-backend/internal/usecase/stockadjust"
+	scService "cloudpsi-backend/internal/usecase/stockcount"
 	"gorm.io/gorm"
 )
 
@@ -36,8 +36,9 @@ func openConversationTestDB(t *testing.T) *gorm.DB {
 
 func newConversationTestService(t *testing.T, db *gorm.DB) Contract {
 	t.Helper()
-	return NewService(
-		db,
+	return New(
+		sqlite.NewGormQuerier(db),
+		sqlite.NewGormTxManager(db),
 		newConversationPurchaseInboundService(db),
 		newConversationPurchaseReturnService(db),
 		newConversationSalesOutboundService(db),
@@ -47,8 +48,8 @@ func newConversationTestService(t *testing.T, db *gorm.DB) Contract {
 	)
 }
 
-func newConversationSalesReturnService(db *gorm.DB) srUC.Contract {
-	return srUC.NewService(
+func newConversationSalesReturnService(db *gorm.DB) srService.Contract {
+	return srService.New(
 		sqlite.NewGormQuerier(db),
 		sqlite.NewGormTxManager(db),
 		repo.NewSalesOutboundRepository(db),
@@ -57,8 +58,8 @@ func newConversationSalesReturnService(db *gorm.DB) srUC.Contract {
 	)
 }
 
-func newConversationSalesOutboundService(db *gorm.DB) soUC.Contract {
-	return soUC.NewService(
+func newConversationSalesOutboundService(db *gorm.DB) soService.Contract {
+	return soService.New(
 		sqlite.NewGormQuerier(db),
 		sqlite.NewGormTxManager(db),
 		repo.NewSalesOutboundRepository(db),
@@ -66,8 +67,8 @@ func newConversationSalesOutboundService(db *gorm.DB) soUC.Contract {
 	)
 }
 
-func newConversationPurchaseReturnService(db *gorm.DB) prUC.Contract {
-	return prUC.NewService(
+func newConversationPurchaseReturnService(db *gorm.DB) prService.Contract {
+	return prService.New(
 		sqlite.NewGormQuerier(db),
 		sqlite.NewGormTxManager(db),
 		repo.NewPurchaseInboundRepository(db),
@@ -76,8 +77,8 @@ func newConversationPurchaseReturnService(db *gorm.DB) prUC.Contract {
 	)
 }
 
-func newConversationPurchaseInboundService(db *gorm.DB) piUC.Contract {
-	return piUC.NewService(
+func newConversationPurchaseInboundService(db *gorm.DB) piService.Contract {
+	return piService.New(
 		sqlite.NewGormQuerier(db),
 		sqlite.NewGormTxManager(db),
 		repo.NewPurchaseInboundRepository(db),
@@ -85,8 +86,8 @@ func newConversationPurchaseInboundService(db *gorm.DB) piUC.Contract {
 	)
 }
 
-func newConversationStockCountService(db *gorm.DB) scUC.Contract {
-	return scUC.NewService(
+func newConversationStockCountService(db *gorm.DB) scService.Contract {
+	return scService.New(
 		sqlite.NewGormQuerier(db),
 		sqlite.NewGormTxManager(db),
 		repo.NewStockCountRepository(db),
@@ -94,8 +95,8 @@ func newConversationStockCountService(db *gorm.DB) scUC.Contract {
 	)
 }
 
-func newConversationStockAdjustService(db *gorm.DB) saUC.Contract {
-	return saUC.NewService(
+func newConversationStockAdjustService(db *gorm.DB) saService.Contract {
+	return saService.New(
 		sqlite.NewGormQuerier(db),
 		sqlite.NewGormTxManager(db),
 		repo.NewStockAdjustRepository(db),
@@ -190,10 +191,10 @@ func TestCommitSalesOutboundStopsAtPendingReview(t *testing.T) {
 
 	db := openConversationTestDB(t)
 	purchaseService := newConversationPurchaseInboundService(db)
-	inbound, err := purchaseService.CreateDraft(context.Background(), piUC.CreateDraftParams{
+	inbound, err := purchaseService.CreateDraft(context.Background(), piService.CreateDraftParams{
 		CreatedBy:    "owner-1",
 		SupplierName: "预置供应商",
-		Lines:        []piUC.LineParam{{ProductName: "纸巾", Qty: 10, UnitPriceCents: 500}},
+		Lines:        []piService.LineParam{{ProductName: "纸巾", Qty: 10, UnitPriceCents: 500}},
 	})
 	if err != nil {
 		t.Fatalf("seed inbound draft: %v", err)
@@ -316,10 +317,10 @@ func TestCommitPurchaseReturnStopsAtPendingReview(t *testing.T) {
 
 	db := openConversationTestDB(t)
 	purchaseService := newConversationPurchaseInboundService(db)
-	inbound, err := purchaseService.CreateDraft(context.Background(), piUC.CreateDraftParams{
+	inbound, err := purchaseService.CreateDraft(context.Background(), piService.CreateDraftParams{
 		CreatedBy:    "owner-1",
 		SupplierName: "退货供应商",
-		Lines:        []piUC.LineParam{{ProductName: "酸奶", Qty: 6, UnitPriceCents: 450}},
+		Lines:        []piService.LineParam{{ProductName: "酸奶", Qty: 6, UnitPriceCents: 450}},
 	})
 	if err != nil {
 		t.Fatalf("seed inbound draft: %v", err)
@@ -355,10 +356,10 @@ func TestCommitSalesReturnStopsAtPendingReview(t *testing.T) {
 
 	db := openConversationTestDB(t)
 	purchaseService := newConversationPurchaseInboundService(db)
-	inbound, err := purchaseService.CreateDraft(context.Background(), piUC.CreateDraftParams{
+	inbound, err := purchaseService.CreateDraft(context.Background(), piService.CreateDraftParams{
 		CreatedBy:    "owner-1",
 		SupplierName: "预置供应商",
-		Lines:        []piUC.LineParam{{ProductName: "饼干", Qty: 8, UnitPriceCents: 300}},
+		Lines:        []piService.LineParam{{ProductName: "饼干", Qty: 8, UnitPriceCents: 300}},
 	})
 	if err != nil {
 		t.Fatalf("seed inbound draft: %v", err)
@@ -370,10 +371,10 @@ func TestCommitSalesReturnStopsAtPendingReview(t *testing.T) {
 		t.Fatalf("approve inbound: %v", err)
 	}
 	salesService := newConversationSalesOutboundService(db)
-	outbound, err := salesService.CreateDraft(context.Background(), soUC.CreateDraftParams{
+	outbound, err := salesService.CreateDraft(context.Background(), soService.CreateDraftParams{
 		CreatedBy:    "owner-1",
 		CustomerName: "零售客户",
-		Lines:        []soUC.LineParam{{ProductName: "饼干", Qty: 2, UnitPriceCents: 650}},
+		Lines:        []soService.LineParam{{ProductName: "饼干", Qty: 2, UnitPriceCents: 650}},
 	})
 	if err != nil {
 		t.Fatalf("seed outbound draft: %v", err)
@@ -409,10 +410,10 @@ func TestCommitPurchaseReturnAfterQuantityEdit(t *testing.T) {
 
 	db := openConversationTestDB(t)
 	purchaseService := newConversationPurchaseInboundService(db)
-	inbound, err := purchaseService.CreateDraft(context.Background(), piUC.CreateDraftParams{
+	inbound, err := purchaseService.CreateDraft(context.Background(), piService.CreateDraftParams{
 		CreatedBy:    "owner-1",
 		SupplierName: "退货供应商",
-		Lines:        []piUC.LineParam{{ProductName: "牛奶", Qty: 6, UnitPriceCents: 500}},
+		Lines:        []piService.LineParam{{ProductName: "牛奶", Qty: 6, UnitPriceCents: 500}},
 	})
 	if err != nil {
 		t.Fatalf("seed inbound draft: %v", err)
@@ -459,10 +460,10 @@ func TestCommitSalesReturnAfterSourceSwitch(t *testing.T) {
 	db := openConversationTestDB(t)
 	purchaseService := newConversationPurchaseInboundService(db)
 	for _, product := range []string{"面包", "可颂"} {
-		inbound, err := purchaseService.CreateDraft(context.Background(), piUC.CreateDraftParams{
+		inbound, err := purchaseService.CreateDraft(context.Background(), piService.CreateDraftParams{
 			CreatedBy:    "owner-1",
 			SupplierName: "预置供应商",
-			Lines:        []piUC.LineParam{{ProductName: product, Qty: 10, UnitPriceCents: 300}},
+			Lines:        []piService.LineParam{{ProductName: product, Qty: 10, UnitPriceCents: 300}},
 		})
 		if err != nil {
 			t.Fatalf("seed inbound draft: %v", err)
@@ -475,10 +476,10 @@ func TestCommitSalesReturnAfterSourceSwitch(t *testing.T) {
 		}
 	}
 	salesService := newConversationSalesOutboundService(db)
-	first, err := salesService.CreateDraft(context.Background(), soUC.CreateDraftParams{
+	first, err := salesService.CreateDraft(context.Background(), soService.CreateDraftParams{
 		CreatedBy:    "owner-1",
 		CustomerName: "零售客户",
-		Lines:        []soUC.LineParam{{ProductName: "面包", Qty: 2, UnitPriceCents: 700}},
+		Lines:        []soService.LineParam{{ProductName: "面包", Qty: 2, UnitPriceCents: 700}},
 	})
 	if err != nil {
 		t.Fatalf("seed first outbound: %v", err)
@@ -489,10 +490,10 @@ func TestCommitSalesReturnAfterSourceSwitch(t *testing.T) {
 	if _, err := salesService.Approve(context.Background(), first.ID, "owner-1", "owner"); err != nil {
 		t.Fatalf("approve first outbound: %v", err)
 	}
-	second, err := salesService.CreateDraft(context.Background(), soUC.CreateDraftParams{
+	second, err := salesService.CreateDraft(context.Background(), soService.CreateDraftParams{
 		CreatedBy:    "owner-1",
 		CustomerName: "零售客户",
-		Lines:        []soUC.LineParam{{ProductName: "可颂", Qty: 3, UnitPriceCents: 800}},
+		Lines:        []soService.LineParam{{ProductName: "可颂", Qty: 3, UnitPriceCents: 800}},
 	})
 	if err != nil {
 		t.Fatalf("seed second outbound: %v", err)
@@ -538,10 +539,10 @@ func TestQueryInventoryConversation(t *testing.T) {
 
 	db := openConversationTestDB(t)
 	purchaseService := newConversationPurchaseInboundService(db)
-	doc, err := purchaseService.CreateDraft(context.Background(), piUC.CreateDraftParams{
+	doc, err := purchaseService.CreateDraft(context.Background(), piService.CreateDraftParams{
 		CreatedBy:    "owner-1",
 		SupplierName: "库存供应商",
-		Lines:        []piUC.LineParam{{ProductName: "橙汁", Qty: 7, UnitPriceCents: 420}},
+		Lines:        []piService.LineParam{{ProductName: "橙汁", Qty: 7, UnitPriceCents: 420}},
 	})
 	if err != nil {
 		t.Fatalf("create inbound: %v", err)
@@ -575,10 +576,10 @@ func TestQueryDocumentsConversation(t *testing.T) {
 
 	db := openConversationTestDB(t)
 	purchaseService := newConversationPurchaseInboundService(db)
-	doc, err := purchaseService.CreateDraft(context.Background(), piUC.CreateDraftParams{
+	doc, err := purchaseService.CreateDraft(context.Background(), piService.CreateDraftParams{
 		CreatedBy:    "owner-1",
 		SupplierName: "待审核供应商",
-		Lines:        []piUC.LineParam{{ProductName: "矿泉水", Qty: 2, UnitPriceCents: 200}},
+		Lines:        []piService.LineParam{{ProductName: "矿泉水", Qty: 2, UnitPriceCents: 200}},
 	})
 	if err != nil {
 		t.Fatalf("create inbound: %v", err)
@@ -783,10 +784,10 @@ func TestDeleteAndAppendDraftLineBeforeCommit(t *testing.T) {
 
 	db := openConversationTestDB(t)
 	purchaseService := newConversationPurchaseInboundService(db)
-	inbound, err := purchaseService.CreateDraft(context.Background(), piUC.CreateDraftParams{
+	inbound, err := purchaseService.CreateDraft(context.Background(), piService.CreateDraftParams{
 		CreatedBy:    "owner-1",
 		SupplierName: "预置供应商",
-		Lines:        []piUC.LineParam{{ProductName: "纸巾", Qty: 10, UnitPriceCents: 500}},
+		Lines:        []piService.LineParam{{ProductName: "纸巾", Qty: 10, UnitPriceCents: 500}},
 	})
 	if err != nil {
 		t.Fatalf("seed inbound draft: %v", err)

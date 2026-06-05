@@ -96,7 +96,7 @@ func TestRegisterAssignsOwnerThenWarehouseClerk(t *testing.T) {
 	t.Parallel()
 
 	repo := newFakeUserRepo()
-	service := NewService(repo)
+	service := New(repo)
 
 	first, err := service.Register(context.Background(), RegisterParams{
 		Email:    "owner@example.com",
@@ -132,7 +132,7 @@ func TestRegisterAndLoginIssueRefreshToken(t *testing.T) {
 		t.Fatalf("new jwt service: %v", err)
 	}
 	t.Cleanup(jwtService.Shutdown)
-	service := NewService(repo).(*Service)
+	service := New(repo).(*Service)
 	service.WithJWTService(jwtService)
 
 	registered, err := service.Register(context.Background(), RegisterParams{
@@ -182,7 +182,7 @@ func TestRegisterBindsLocalPasswordForOIDCUser(t *testing.T) {
 		t.Fatalf("seed user: %v", err)
 	}
 
-	service := NewService(repo)
+	service := New(repo)
 	result, err := service.Register(context.Background(), RegisterParams{
 		Email:    "reviewer@example.com",
 		Password: "password123",
@@ -203,7 +203,7 @@ func TestSyncOIDCUserBindsExistingLocalAccount(t *testing.T) {
 	t.Parallel()
 
 	repo := newFakeUserRepo()
-	service := NewService(repo)
+	service := New(repo)
 
 	registered, err := service.Register(context.Background(), RegisterParams{
 		Email:    "buyer@example.com",

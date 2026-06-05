@@ -23,7 +23,7 @@ type Service struct {
 	movements repositories.StockMovement
 }
 
-func NewService(
+func New(
 	q repositories.Querier,
 	txManager repositories.TxManager,
 	inbounds repositories.PurchaseInbound,

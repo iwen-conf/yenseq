@@ -117,7 +117,7 @@ func TestUpdateUserRoleRejectsSelfChange(t *testing.T) {
 	t.Parallel()
 
 	repo := newFakeUserRepo(&entities.User{ID: "u1", Role: "owner"})
-	service := NewService(repo)
+	service := New(repo)
 
 	_, err := service.UpdateUserRole(context.Background(), "u1", "owner", "u1", "admin")
 	if err == nil || err.Error() != "SELF_ROLE_CHANGE_FORBIDDEN" {
@@ -132,7 +132,7 @@ func TestUpdateUserRoleRejectsLastOwnerDemotion(t *testing.T) {
 		&entities.User{ID: "u1", Role: "owner"},
 		&entities.User{ID: "u2", Role: "admin"},
 	)
-	service := NewService(repo)
+	service := New(repo)
 
 	_, err := service.UpdateUserRole(context.Background(), "u2", "admin", "u1", "admin")
 	if err == nil || err.Error() != "LAST_OWNER" {
@@ -147,7 +147,7 @@ func TestUpdateUserRoleAllowsOwnerAssignmentByOwner(t *testing.T) {
 		&entities.User{ID: "u1", Role: "owner"},
 		&entities.User{ID: "u2", Role: "admin"},
 	)
-	service := NewService(repo)
+	service := New(repo)
 
 	user, err := service.UpdateUserRole(context.Background(), "u1", "owner", "u2", "owner")
 	if err != nil {
@@ -162,7 +162,7 @@ func TestCreateUserRejectsDuplicateEmail(t *testing.T) {
 	t.Parallel()
 
 	repo := newFakeUserRepo(&entities.User{ID: "u1", Email: "staff@example.com", Role: "seller", Status: "active"})
-	service := NewService(repo)
+	service := New(repo)
 
 	_, err := service.CreateUser(context.Background(), "owner-1", "owner", CreateUserParams{
 		Email:    "staff@example.com",
@@ -179,7 +179,7 @@ func TestCreateUserAllowsOwnerCreateMember(t *testing.T) {
 	t.Parallel()
 
 	repo := newFakeUserRepo(&entities.User{ID: "owner-1", Email: "owner@example.com", Role: "owner", Status: "active"})
-	service := NewService(repo)
+	service := New(repo)
 
 	user, err := service.CreateUser(context.Background(), "owner-1", "owner", CreateUserParams{
 		Email:    "staff@example.com",
@@ -225,7 +225,7 @@ func TestUpdateUserStatusRejectsSelfDeactivate(t *testing.T) {
 	t.Parallel()
 
 	repo := newFakeUserRepo(&entities.User{ID: "u1", Role: "owner", Status: "active"})
-	service := NewService(repo)
+	service := New(repo)
 
 	_, err := service.UpdateUserStatus(context.Background(), "u1", "owner", "u1", "inactive")
 	if err == nil || err.Error() != "SELF_STATUS_CHANGE_FORBIDDEN" {
@@ -240,7 +240,7 @@ func TestUpdateUserStatusRejectsLastActiveOwnerDeactivate(t *testing.T) {
 		&entities.User{ID: "u1", Role: "owner", Status: "active"},
 		&entities.User{ID: "u2", Role: "admin", Status: "active"},
 	)
-	service := NewService(repo)
+	service := New(repo)
 
 	_, err := service.UpdateUserStatus(context.Background(), "u1", "owner", "u1", "inactive")
 	if err == nil || err.Error() != "SELF_STATUS_CHANGE_FORBIDDEN" {
@@ -260,7 +260,7 @@ func TestUpdateUserStatusAllowsOwnerToggleOtherUser(t *testing.T) {
 		&entities.User{ID: "u1", Role: "owner", Status: "active"},
 		&entities.User{ID: "u2", Role: "seller", Status: "active"},
 	)
-	service := NewService(repo)
+	service := New(repo)
 
 	user, err := service.UpdateUserStatus(context.Background(), "u1", "owner", "u2", "inactive")
 	if err != nil {
@@ -278,7 +278,7 @@ func TestResetUserPasswordAllowsOwnerResetMember(t *testing.T) {
 		&entities.User{ID: "u1", Email: "owner@example.com", Role: "owner", Status: "active"},
 		&entities.User{ID: "u2", Email: "staff@example.com", Role: "seller", Status: "active"},
 	)
-	service := NewService(repo)
+	service := New(repo)
 
 	user, err := service.ResetUserPassword(context.Background(), "u1", "owner", "u2", "password123")
 	if err != nil {
@@ -296,7 +296,7 @@ func TestResetUserPasswordRejectsAdminResetOwner(t *testing.T) {
 		&entities.User{ID: "u1", Email: "owner@example.com", Role: "owner", Status: "active"},
 		&entities.User{ID: "u2", Email: "admin@example.com", Role: "admin", Status: "active"},
 	)
-	service := NewService(repo)
+	service := New(repo)
 
 	_, err := service.ResetUserPassword(context.Background(), "u2", "admin", "u1", "password123")
 	if err == nil || err.Error() != "OWNER_PASSWORD_RESET_FORBIDDEN" {

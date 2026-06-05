@@ -18,7 +18,7 @@ func stockCountActorCtx(role string, actor *authdomain.ActorScope) context.Conte
 }
 
 func newStockCountTestService(db *gorm.DB) Contract {
-	return NewService(
+	return New(
 		sqlitepersist.NewGormQuerier(db),
 		sqlitepersist.NewGormTxManager(db),
 		repo.NewStockCountRepository(db),

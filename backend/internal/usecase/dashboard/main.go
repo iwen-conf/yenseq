@@ -7,15 +7,15 @@ import (
 	"time"
 
 	"cloudpsi-backend/internal/domain/repositories"
-	adminconsoleUC "cloudpsi-backend/internal/usecase/adminconsole"
+	adminconsoleService "cloudpsi-backend/internal/usecase/adminconsole"
 )
 
 type Service struct {
 	q            repositories.Querier
-	adminConsole adminconsoleUC.Contract
+	adminConsole adminconsoleService.Contract
 }
 
-func NewService(q repositories.Querier, adminConsole adminconsoleUC.Contract) Contract {
+func New(q repositories.Querier, adminConsole adminconsoleService.Contract) Contract {
 	return &Service{q: q, adminConsole: adminConsole}
 }
 

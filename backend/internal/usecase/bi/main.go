@@ -32,7 +32,7 @@ type aggregationSpec struct {
 	orderSQL  string
 }
 
-func NewService(q repositories.Querier) Contract {
+func New(q repositories.Querier) Contract {
 	return &Service{q: q}
 }
 

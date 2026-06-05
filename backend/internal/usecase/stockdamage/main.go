@@ -31,7 +31,7 @@ type Service struct {
 	workflow  workflowdomain.Engine
 }
 
-func NewService(
+func New(
 	audit repositories.Querier,
 	docs repositories.StockDamage,
 	stores repositories.Store,

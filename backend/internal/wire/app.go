@@ -10,13 +10,12 @@ import (
 	"cloudpsi-backend/configs"
 	"cloudpsi-backend/internal/bootstrap"
 	authdomain "cloudpsi-backend/internal/domain/auth"
-	"cloudpsi-backend/internal/domain/repositories"
 	postgres "cloudpsi-backend/internal/infrastructure/gateways/persistence/postgres"
 	cacheinfra "cloudpsi-backend/internal/infrastructure/support/cache"
 	loggerinfra "cloudpsi-backend/internal/infrastructure/support/logger"
 	"cloudpsi-backend/internal/infrastructure/support/security"
 	"cloudpsi-backend/internal/interface/restful/livesync"
-	authUC "cloudpsi-backend/internal/usecase/auth"
+	authService "cloudpsi-backend/internal/usecase/auth"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"gorm.io/gorm"
 )
@@ -25,10 +24,8 @@ type Application struct {
 	Config      *configs.Config
 	DB          *gorm.DB
 	Token       *security.JWTService
-	OIDCManager *authUC.Manager
+	OIDCManager *authService.Manager
 
-	Users         repositories.User
-	Repos         Repos
 	LiveSyncBus   livesync.Bus
 	Logger        loggerinfra.Contract
 	Authorization authdomain.Contract
@@ -47,37 +44,37 @@ func newApplicationWithDeps(ctx context.Context, cfg *configs.Config, deps appli
 	if cfg == nil {
 		cfg = deps.loadConfig()
 	}
-	db, err := deps.provideDB(cfg)
+	db, err := deps.newDB(cfg)
 	if err != nil {
 		return nil, err
 	}
-	appLogger, err := deps.provideLogger()
+	appLogger, err := deps.newLogger()
 	if err != nil {
 		return nil, err
 	}
-	pgPool, err := deps.providePostgresPool(ctx, cfg)
+	pgPool, err := deps.newPostgresPool(ctx, cfg)
 	if err != nil {
 		return nil, err
 	}
-	tm := deps.provideJWTService(cfg)
-	oidcManager, err := deps.provideOIDCManager(ctx, cfg)
+	tm := deps.newJWTService(cfg)
+	oidcManager, err := deps.newOIDCManager(ctx, cfg)
 	if err != nil {
 		return nil, err
 	}
-	repos := deps.provideRepositories(db, pgPool)
-	authz, err := deps.provideAuthorization(repos.Querier)
+	repos := deps.newRepositorySet(db, pgPool)
+	authz, err := deps.newAuthorization(repos.querier)
 	if err != nil {
 		return nil, err
 	}
 	if err := deps.seedAuthorizationPolicies(ctx, authz); err != nil {
 		return nil, err
 	}
-	cacheSvc, closeCache, err := deps.provideCache(cfg.Cache)
+	cacheSvc, closeCache, err := deps.newCache(cfg.Cache)
 	if err != nil {
 		return nil, err
 	}
-	services := deps.provideUsecases(cfg, db, repos, tm)
-	liveSyncBus := deps.provideLiveSyncBus()
+	services := deps.newUsecaseSet(cfg, repos, tm)
+	liveSyncBus := deps.newLiveSyncBus()
 	if err := deps.seedSupplyChainData(ctx, supplyChainSeedRepos(repos)); err != nil {
 		log.Printf("警告：供应链 seed 失败: %v", err)
 	}
@@ -86,25 +83,16 @@ func newApplicationWithDeps(ctx context.Context, cfg *configs.Config, deps appli
 		Addr:              cfg.Server.Addr,
 		ReadHeaderTimeout: 10 * time.Second,
 	}
-	srv = deps.provideHTTPServer(
-		srv,
-		cfg,
-		services,
-		tm,
-		oidcManager,
-		db,
-		repos,
-		liveSyncBus,
-		authz,
-	)
+	scopeResolver := newScopeResolver(repos)
+	ctrl := newControllers(cfg, services, tm, oidcManager, db, repos, liveSyncBus, scopeResolver)
+	manager := deps.newManager(srv, ctrl, tm, repos.users, repos.querier, scopeResolver, authz)
+	srv = manager.Setup()
 
 	return &Application{
 		Config:        cfg,
 		DB:            db,
 		Token:         tm,
 		OIDCManager:   oidcManager,
-		Users:         repos.Users,
-		Repos:         repos,
 		LiveSyncBus:   liveSyncBus,
 		Logger:        appLogger,
 		Authorization: authz,
@@ -115,15 +103,15 @@ func newApplicationWithDeps(ctx context.Context, cfg *configs.Config, deps appli
 	}, nil
 }
 
-func supplyChainSeedRepos(repos Repos) bootstrap.SupplyChainSeedRepos {
+func supplyChainSeedRepos(repos repositorySet) bootstrap.SupplyChainSeedRepos {
 	return bootstrap.SupplyChainSeedRepos{
-		WorkflowDefs:    repos.WorkflowDefs,
-		Warehouses:      repos.Warehouses,
-		Products:        repos.Products,
-		OrgNodes:        repos.OrgNodes,
-		Stores:          repos.Stores,
-		Users:           repos.Users,
-		UserMemberships: repos.UserMemberships,
+		WorkflowDefs:    repos.workflowDefs,
+		Warehouses:      repos.warehouses,
+		Products:        repos.products,
+		OrgNodes:        repos.orgNodes,
+		Stores:          repos.stores,
+		Users:           repos.users,
+		UserMemberships: repos.userMemberships,
 	}
 }
 

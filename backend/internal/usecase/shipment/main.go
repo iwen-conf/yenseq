@@ -11,7 +11,7 @@ import (
 	authdomain "cloudpsi-backend/internal/domain/auth"
 	"cloudpsi-backend/internal/domain/entities"
 	"cloudpsi-backend/internal/domain/repositories"
-	piUC "cloudpsi-backend/internal/usecase/purchaseinbound"
+	piService "cloudpsi-backend/internal/usecase/purchaseinbound"
 	"cloudpsi-backend/internal/usecase/shared"
 	"github.com/google/uuid"
 )
@@ -34,10 +34,10 @@ type Service struct {
 	stores     repositories.Store
 	products   repositories.Product
 	movements  repositories.StockMovement
-	inbound    piUC.Contract
+	inbound    piService.Contract
 }
 
-func NewService(
+func New(
 	audit repositories.Querier,
 	shipments repositories.Shipment,
 	orderDocs repositories.OrderRequest,
@@ -45,7 +45,7 @@ func NewService(
 	stores repositories.Store,
 	products repositories.Product,
 	movements repositories.StockMovement,
-	inbound piUC.Contract,
+	inbound piService.Contract,
 ) Contract {
 	return &Service{
 		audit:      audit,
@@ -364,7 +364,7 @@ func (s *Service) receiveOrderRequest(ctx context.Context, documentID, actorID s
 	if s.inbound == nil {
 		return errors.New("service unavailable")
 	}
-	lines := make([]piUC.LineParam, 0, len(doc.Items))
+	lines := make([]piService.LineParam, 0, len(doc.Items))
 	for _, item := range doc.Items {
 		product, err := s.products.GetByID(ctx, item.ProductID)
 		if err != nil {
@@ -377,14 +377,14 @@ func (s *Service) receiveOrderRequest(ctx context.Context, documentID, actorID s
 		if item.UnitPriceCents != nil && *item.UnitPriceCents >= 0 {
 			price = *item.UnitPriceCents
 		}
-		lines = append(lines, piUC.LineParam{
+		lines = append(lines, piService.LineParam{
 			ProductName:    product.Name,
 			Qty:            int64(math.Round(item.Quantity)),
 			UnitPriceCents: price,
 		})
 	}
 	actorCtx := shared.WithActorRole(ctx, "buyer")
-	inboundDoc, err := s.inbound.CreateDraft(actorCtx, piUC.CreateDraftParams{
+	inboundDoc, err := s.inbound.CreateDraft(actorCtx, piService.CreateDraftParams{
 		CreatedBy:    strings.TrimSpace(actorID),
 		SupplierName: "供应链补货",
 		Remark:       fmt.Sprintf("来源订货需求单 %s", doc.No),

@@ -106,7 +106,7 @@ func TestWorkflowORJoinApproveSupersedesPeers(t *testing.T) {
 
 	db := openWorkflowTestDB(t)
 	seedWorkflowFixtures(t, db)
-	service := NewService(
+	service := New(
 		repo.NewWorkflowDefinitionRepository(db),
 		repo.NewWorkflowInstanceRepository(db),
 		repo.NewWorkflowTaskRepository(db),
@@ -180,7 +180,7 @@ func TestWorkflowConditionRouteEscalatesToOwner(t *testing.T) {
 
 	db := openWorkflowTestDB(t)
 	seedWorkflowFixtures(t, db)
-	service := NewService(
+	service := New(
 		repo.NewWorkflowDefinitionRepository(db),
 		repo.NewWorkflowInstanceRepository(db),
 		repo.NewWorkflowTaskRepository(db),
@@ -232,7 +232,7 @@ func TestWorkflowRejectRollsBackToRejected(t *testing.T) {
 
 	db := openWorkflowTestDB(t)
 	seedWorkflowFixtures(t, db)
-	service := NewService(
+	service := New(
 		repo.NewWorkflowDefinitionRepository(db),
 		repo.NewWorkflowInstanceRepository(db),
 		repo.NewWorkflowTaskRepository(db),
@@ -272,7 +272,7 @@ func TestWorkflowGetMyTasksRespectsScopeIsolation(t *testing.T) {
 
 	db := openWorkflowTestDB(t)
 	seedWorkflowFixtures(t, db)
-	service := NewService(
+	service := New(
 		repo.NewWorkflowDefinitionRepository(db),
 		repo.NewWorkflowInstanceRepository(db),
 		repo.NewWorkflowTaskRepository(db),
@@ -359,7 +359,7 @@ func TestWorkflowGetInstanceByBizRespectsScopeIsolation(t *testing.T) {
 
 	db := openWorkflowTestDB(t)
 	seedWorkflowFixtures(t, db)
-	service := NewService(
+	service := New(
 		repo.NewWorkflowDefinitionRepository(db),
 		repo.NewWorkflowInstanceRepository(db),
 		repo.NewWorkflowTaskRepository(db),
@@ -416,7 +416,7 @@ func TestWorkflowListInstanceTasksIncludesSupersededAndScopesResults(t *testing.
 
 	db := openWorkflowTestDB(t)
 	seedWorkflowFixtures(t, db)
-	service := NewService(
+	service := New(
 		repo.NewWorkflowDefinitionRepository(db),
 		repo.NewWorkflowInstanceRepository(db),
 		repo.NewWorkflowTaskRepository(db),

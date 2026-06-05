@@ -9,12 +9,12 @@ import (
 	"cloudpsi-backend/internal/domain/entities"
 	sqlitepersist "cloudpsi-backend/internal/infrastructure/gateways/persistence/sqlite"
 	repo "cloudpsi-backend/internal/infrastructure/gateways/persistence/sqlite/repository"
-	orUC "cloudpsi-backend/internal/usecase/orderrequest"
-	piUC "cloudpsi-backend/internal/usecase/purchaseinbound"
-	shipUC "cloudpsi-backend/internal/usecase/shipment"
-	stUC "cloudpsi-backend/internal/usecase/storetransfer"
+	orService "cloudpsi-backend/internal/usecase/orderrequest"
+	piService "cloudpsi-backend/internal/usecase/purchaseinbound"
+	shipService "cloudpsi-backend/internal/usecase/shipment"
+	stService "cloudpsi-backend/internal/usecase/storetransfer"
 	"cloudpsi-backend/internal/usecase/supplychaintest"
-	wfUC "cloudpsi-backend/internal/usecase/workflow"
+	wfService "cloudpsi-backend/internal/usecase/workflow"
 	"gorm.io/gorm"
 )
 
@@ -24,7 +24,7 @@ type fakeInbound struct {
 	approveCalled int
 }
 
-func (f *fakeInbound) CreateDraft(ctx context.Context, p piUC.CreateDraftParams) (*entities.PurchaseInbound, error) {
+func (f *fakeInbound) CreateDraft(ctx context.Context, p piService.CreateDraftParams) (*entities.PurchaseInbound, error) {
 	f.createCalled++
 	return &entities.PurchaseInbound{ID: "pi_doc", No: "PI-1", Status: "draft"}, nil
 }
@@ -51,12 +51,12 @@ func (f *fakeInbound) List(ctx context.Context, status string, limit int) ([]ent
 	return nil, nil
 }
 
-func newServices(t *testing.T, inbound piUC.Contract) (*gorm.DB, *shipUC.Service, *orUC.Service, *stUC.Service, context.Context) {
+func newServices(t *testing.T, inbound piService.Contract) (*gorm.DB, *shipService.Service, *orService.Service, *stService.Service, context.Context) {
 	t.Helper()
 	db := supplychaintest.OpenDB(t, t.Name())
 	supplychaintest.Seed(t, db)
 	audit := sqlitepersist.NewGormQuerier(db)
-	engine := wfUC.NewService(
+	engine := wfService.New(
 		repo.NewWorkflowDefinitionRepository(db),
 		repo.NewWorkflowInstanceRepository(db),
 		repo.NewWorkflowTaskRepository(db),
@@ -64,7 +64,7 @@ func newServices(t *testing.T, inbound piUC.Contract) (*gorm.DB, *shipUC.Service
 		repo.NewStoreRepository(db),
 		repo.NewUserStoreMembershipRepository(db),
 	)
-	shipmentSvc := shipUC.NewService(
+	shipmentSvc := shipService.New(
 		audit,
 		repo.NewShipmentRepository(db),
 		repo.NewOrderRequestRepository(db),
@@ -73,23 +73,23 @@ func newServices(t *testing.T, inbound piUC.Contract) (*gorm.DB, *shipUC.Service
 		repo.NewProductRepository(db),
 		repo.NewStockMovementRepository(db),
 		inbound,
-	).(*shipUC.Service)
-	orderSvc := orUC.NewService(
+	).(*shipService.Service)
+	orderSvc := orService.New(
 		audit,
 		repo.NewOrderRequestRepository(db),
 		repo.NewStoreRepository(db),
 		repo.NewProductRepository(db),
 		inbound,
-	).(*orUC.Service)
+	).(*orService.Service)
 	orderSvc.WithWorkflowEngine(engine)
 	orderSvc.WithShipmentService(shipmentSvc)
-	transferSvc := stUC.NewService(
+	transferSvc := stService.New(
 		audit,
 		repo.NewStoreTransferRepository(db),
 		repo.NewStoreRepository(db),
 		repo.NewProductRepository(db),
 		repo.NewStockMovementRepository(db),
-	).(*stUC.Service)
+	).(*stService.Service)
 	transferSvc.WithWorkflowEngine(engine)
 	transferSvc.WithShipmentService(shipmentSvc)
 	return db, shipmentSvc, orderSvc, transferSvc, context.Background()
@@ -104,9 +104,9 @@ func TestPrepareOrderRequestApprovalIsIdempotent(t *testing.T) {
 		Mode:     authdomain.ScopeModeOrg,
 		StoreIDs: []string{supplychaintest.StoreAID},
 	}
-	doc, err := orderSvc.Create(ctx, actor, orUC.CreateParams{
+	doc, err := orderSvc.Create(ctx, actor, orService.CreateParams{
 		CreatedBy: supplychaintest.UserManagerA,
-		Items:     []orUC.ItemParam{{ProductID: supplychaintest.ProductAlphaID, Quantity: 2}},
+		Items:     []orService.ItemParam{{ProductID: supplychaintest.ProductAlphaID, Quantity: 2}},
 	})
 	if err != nil {
 		t.Fatalf("create order request: %v", err)
@@ -144,10 +144,10 @@ func TestShipAndReceiveGuardsScopeAndSplitsMovements(t *testing.T) {
 		Mode:     authdomain.ScopeModeOrg,
 		StoreIDs: []string{supplychaintest.StoreAID},
 	}
-	doc, err := transferSvc.Create(ctx, createActor, stUC.CreateParams{
+	doc, err := transferSvc.Create(ctx, createActor, stService.CreateParams{
 		ToStoreID: supplychaintest.StoreBID,
 		CreatedBy: supplychaintest.UserManagerA,
-		Items:     []stUC.ItemParam{{ProductID: supplychaintest.ProductAlphaID, Quantity: 3}},
+		Items:     []stService.ItemParam{{ProductID: supplychaintest.ProductAlphaID, Quantity: 3}},
 	})
 	if err != nil {
 		t.Fatalf("create transfer: %v", err)
@@ -169,20 +169,20 @@ func TestShipAndReceiveGuardsScopeAndSplitsMovements(t *testing.T) {
 	if _, err := shipmentSvc.Receive(ctx, targetStore, shipments[0].ID, supplychaintest.UserManagerB); err == nil || err.Error() != "INVALID_STATUS" {
 		t.Fatalf("receive before ship: want INVALID_STATUS, got %v", err)
 	}
-	if _, err := shipmentSvc.Ship(ctx, foreignStore, shipments[0].ID, supplychaintest.UserManagerA, shipUC.UpdateParams{}); err == nil || err.Error() != "FORBIDDEN" {
+	if _, err := shipmentSvc.Ship(ctx, foreignStore, shipments[0].ID, supplychaintest.UserManagerA, shipService.UpdateParams{}); err == nil || err.Error() != "FORBIDDEN" {
 		t.Fatalf("ship by non supply-chain lead: want FORBIDDEN, got %v", err)
 	}
-	if _, err := shipmentSvc.Ship(ctx, shipLead, shipments[0].ID, supplychaintest.UserSupply, shipUC.UpdateParams{}); err != nil {
+	if _, err := shipmentSvc.Ship(ctx, shipLead, shipments[0].ID, supplychaintest.UserSupply, shipService.UpdateParams{}); err != nil {
 		t.Fatalf("ship: %v", err)
 	}
-	if _, err := shipmentSvc.Ship(ctx, shipLead, shipments[0].ID, supplychaintest.UserSupply, shipUC.UpdateParams{}); err == nil || err.Error() != "INVALID_STATUS" {
+	if _, err := shipmentSvc.Ship(ctx, shipLead, shipments[0].ID, supplychaintest.UserSupply, shipService.UpdateParams{}); err == nil || err.Error() != "INVALID_STATUS" {
 		t.Fatalf("repeat ship: want INVALID_STATUS, got %v", err)
 	}
 	if _, err := shipmentSvc.Receive(ctx, foreignStore, shipments[0].ID, supplychaintest.UserManagerA); err == nil || err.Error() != "FORBIDDEN" {
 		t.Fatalf("receive by wrong store actor: want FORBIDDEN, got %v", err)
 	}
 	receiptURL := "/api/v1/settlements/attachments/voucher-receipt.pdf?name=receipt.pdf"
-	received, err := shipmentSvc.Receive(ctx, targetStore, shipments[0].ID, supplychaintest.UserManagerB, shipUC.ReceiveParams{
+	received, err := shipmentSvc.Receive(ctx, targetStore, shipments[0].ID, supplychaintest.UserManagerB, shipService.ReceiveParams{
 		ReceiptAttachments: []string{" " + receiptURL + " ", receiptURL},
 	})
 	if err != nil {

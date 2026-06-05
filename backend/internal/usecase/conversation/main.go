@@ -1,8 +1,8 @@
 package conversation
 
 import (
-	sqlitepersist "cloudpsi-backend/internal/infrastructure/gateways/persistence/sqlite"
 	"context"
+	"database/sql"
 	"errors"
 	"fmt"
 	"strconv"
@@ -11,15 +11,16 @@ import (
 	"time"
 
 	"cloudpsi-backend/internal/domain/entities"
-	piUC "cloudpsi-backend/internal/usecase/purchaseinbound"
-	prUC "cloudpsi-backend/internal/usecase/purchasereturn"
-	soUC "cloudpsi-backend/internal/usecase/salesoutbound"
-	srUC "cloudpsi-backend/internal/usecase/salesreturn"
+	"cloudpsi-backend/internal/domain/repositories"
+	piService "cloudpsi-backend/internal/usecase/purchaseinbound"
+	prService "cloudpsi-backend/internal/usecase/purchasereturn"
+	soService "cloudpsi-backend/internal/usecase/salesoutbound"
+	srService "cloudpsi-backend/internal/usecase/salesreturn"
 	"cloudpsi-backend/internal/usecase/shared"
-	saUC "cloudpsi-backend/internal/usecase/stockadjust"
-	scUC "cloudpsi-backend/internal/usecase/stockcount"
+	saService "cloudpsi-backend/internal/usecase/stockadjust"
+	scService "cloudpsi-backend/internal/usecase/stockcount"
 	"github.com/google/uuid"
-	"gorm.io/gorm"
+	"github.com/jackc/pgx/v5"
 )
 
 type session struct {
@@ -34,27 +35,30 @@ type session struct {
 type Service struct {
 	mu              sync.Mutex
 	sessions        map[string]*session
-	db              *gorm.DB
-	purchaseInbound piUC.Contract
-	purchaseReturn  prUC.Contract
-	salesOutbound   soUC.Contract
-	salesReturn     srUC.Contract
-	stockCount      scUC.Contract
-	stockAdjust     saUC.Contract
+	q               repositories.Querier
+	txManager       repositories.TxManager
+	purchaseInbound piService.Contract
+	purchaseReturn  prService.Contract
+	salesOutbound   soService.Contract
+	salesReturn     srService.Contract
+	stockCount      scService.Contract
+	stockAdjust     saService.Contract
 }
 
-func NewService(
-	db *gorm.DB,
-	purchaseInbound piUC.Contract,
-	purchaseReturn prUC.Contract,
-	salesOutbound soUC.Contract,
-	salesReturn srUC.Contract,
-	stockCount scUC.Contract,
-	stockAdjust saUC.Contract,
+func New(
+	q repositories.Querier,
+	txManager repositories.TxManager,
+	purchaseInbound piService.Contract,
+	purchaseReturn prService.Contract,
+	salesOutbound soService.Contract,
+	salesReturn srService.Contract,
+	stockCount scService.Contract,
+	stockAdjust saService.Contract,
 ) Contract {
 	return &Service{
 		sessions:        map[string]*session{},
-		db:              db,
+		q:               q,
+		txManager:       txManager,
 		purchaseInbound: purchaseInbound,
 		purchaseReturn:  purchaseReturn,
 		salesOutbound:   salesOutbound,
@@ -62,6 +66,18 @@ func NewService(
 		stockCount:      stockCount,
 		stockAdjust:     stockAdjust,
 	}
+}
+
+func (s *Service) querier(ctx context.Context) (repositories.Querier, error) {
+	q := repositories.QuerierFromContext(ctx, s.q)
+	if q == nil {
+		return nil, errors.New("nil db")
+	}
+	return q, nil
+}
+
+func conversationNoRows(err error) bool {
+	return errors.Is(err, sql.ErrNoRows) || errors.Is(err, pgx.ErrNoRows)
 }
 
 func (s *Service) CreateConversation(ctx context.Context, userID string) (*Conversation, error) {
@@ -218,7 +234,7 @@ func (s *Service) commitDraft(ctx context.Context, userID string, draft Draft) (
 		if strings.TrimSpace(supplierName) == "" {
 			return nil, errors.New("SUPPLIER_REQUIRED")
 		}
-		lines := make([]piUC.LineParam, 0, len(draft.Lines))
+		lines := make([]piService.LineParam, 0, len(draft.Lines))
 		for _, ln := range draft.Lines {
 			line, err := toPurchaseLine(ln)
 			if err != nil {
@@ -226,7 +242,7 @@ func (s *Service) commitDraft(ctx context.Context, userID string, draft Draft) (
 			}
 			lines = append(lines, line)
 		}
-		doc, err := s.purchaseInbound.CreateDraft(ctx, piUC.CreateDraftParams{
+		doc, err := s.purchaseInbound.CreateDraft(ctx, piService.CreateDraftParams{
 			CreatedBy:    userID,
 			SupplierName: supplierName,
 			Remark:       stringSlot(draft.Slots, "remark"),
@@ -245,7 +261,7 @@ func (s *Service) commitDraft(ctx context.Context, userID string, draft Draft) (
 		if strings.TrimSpace(customerName) == "" {
 			return nil, errors.New("CUSTOMER_REQUIRED")
 		}
-		lines := make([]soUC.LineParam, 0, len(draft.Lines))
+		lines := make([]soService.LineParam, 0, len(draft.Lines))
 		for _, ln := range draft.Lines {
 			line, err := toSalesLine(ln)
 			if err != nil {
@@ -253,7 +269,7 @@ func (s *Service) commitDraft(ctx context.Context, userID string, draft Draft) (
 			}
 			lines = append(lines, line)
 		}
-		doc, err := s.salesOutbound.CreateDraft(ctx, soUC.CreateDraftParams{
+		doc, err := s.salesOutbound.CreateDraft(ctx, soService.CreateDraftParams{
 			CreatedBy:    userID,
 			CustomerName: customerName,
 			Remark:       stringSlot(draft.Slots, "remark"),
@@ -276,19 +292,19 @@ func (s *Service) commitDraft(ctx context.Context, userID string, draft Draft) (
 		if err != nil {
 			return nil, err
 		}
-		lines := make([]prUC.LineParam, 0, len(draft.Lines))
+		lines := make([]prService.LineParam, 0, len(draft.Lines))
 		for _, ln := range draft.Lines {
 			sourceLineID, _ := ln["source_line_id"].(string)
 			qty, ok := intValue(ln["qty"])
 			if strings.TrimSpace(sourceLineID) == "" || !ok || qty <= 0 {
 				continue
 			}
-			lines = append(lines, prUC.LineParam{SourceLineID: sourceLineID, Qty: qty})
+			lines = append(lines, prService.LineParam{SourceLineID: sourceLineID, Qty: qty})
 		}
 		if len(lines) == 0 {
 			return nil, errors.New("LINES_REQUIRED")
 		}
-		doc, err := s.purchaseReturn.CreateDraft(ctx, prUC.CreateDraftParams{
+		doc, err := s.purchaseReturn.CreateDraft(ctx, prService.CreateDraftParams{
 			CreatedBy:   userID,
 			SourceDocID: source.ID,
 			Remark:      stringSlot(draft.Slots, "remark"),
@@ -311,19 +327,19 @@ func (s *Service) commitDraft(ctx context.Context, userID string, draft Draft) (
 		if err != nil {
 			return nil, err
 		}
-		lines := make([]srUC.LineParam, 0, len(draft.Lines))
+		lines := make([]srService.LineParam, 0, len(draft.Lines))
 		for _, ln := range draft.Lines {
 			sourceLineID, _ := ln["source_line_id"].(string)
 			qty, ok := intValue(ln["qty"])
 			if strings.TrimSpace(sourceLineID) == "" || !ok || qty <= 0 {
 				continue
 			}
-			lines = append(lines, srUC.LineParam{SourceLineID: sourceLineID, Qty: qty})
+			lines = append(lines, srService.LineParam{SourceLineID: sourceLineID, Qty: qty})
 		}
 		if len(lines) == 0 {
 			return nil, errors.New("LINES_REQUIRED")
 		}
-		doc, err := s.salesReturn.CreateDraft(ctx, srUC.CreateDraftParams{
+		doc, err := s.salesReturn.CreateDraft(ctx, srService.CreateDraftParams{
 			CreatedBy:   userID,
 			SourceDocID: source.ID,
 			Remark:      stringSlot(draft.Slots, "remark"),
@@ -338,7 +354,7 @@ func (s *Service) commitDraft(ctx context.Context, userID string, draft Draft) (
 		}
 		return &CommitResult{DocType: "sales_return", DocID: doc.ID, DocNo: doc.No, Status: doc.Status}, nil
 	case "stock.count":
-		lines := make([]scUC.LineParam, 0, len(draft.Lines))
+		lines := make([]scService.LineParam, 0, len(draft.Lines))
 		for _, ln := range draft.Lines {
 			productName, _ := ln["product_name"].(string)
 			countQty, ok := intValue(ln["count_qty"])
@@ -348,9 +364,9 @@ func (s *Service) commitDraft(ctx context.Context, userID string, draft Draft) (
 			if !ok || countQty < 0 {
 				return nil, errors.New("INVALID_QTY")
 			}
-			lines = append(lines, scUC.LineParam{ProductName: productName, CountQty: countQty})
+			lines = append(lines, scService.LineParam{ProductName: productName, CountQty: countQty})
 		}
-		doc, err := s.stockCount.CreateDraft(ctx, scUC.CreateDraftParams{
+		doc, err := s.stockCount.CreateDraft(ctx, scService.CreateDraftParams{
 			CreatedBy: userID,
 			Remark:    stringSlot(draft.Slots, "remark"),
 			Lines:     lines,
@@ -368,7 +384,7 @@ func (s *Service) commitDraft(ctx context.Context, userID string, draft Draft) (
 		if strings.TrimSpace(reason) == "" {
 			return nil, errors.New("REASON_REQUIRED")
 		}
-		lines := make([]saUC.LineParam, 0, len(draft.Lines))
+		lines := make([]saService.LineParam, 0, len(draft.Lines))
 		for _, ln := range draft.Lines {
 			productName, _ := ln["product_name"].(string)
 			qtyDelta, ok := intValue(ln["qty_delta"])
@@ -378,9 +394,9 @@ func (s *Service) commitDraft(ctx context.Context, userID string, draft Draft) (
 			if !ok || qtyDelta == 0 {
 				return nil, errors.New("INVALID_QTY")
 			}
-			lines = append(lines, saUC.LineParam{ProductName: productName, QtyDelta: qtyDelta})
+			lines = append(lines, saService.LineParam{ProductName: productName, QtyDelta: qtyDelta})
 		}
-		doc, err := s.stockAdjust.CreateDraft(ctx, saUC.CreateDraftParams{
+		doc, err := s.stockAdjust.CreateDraft(ctx, saService.CreateDraftParams{
 			CreatedBy: userID,
 			Reason:    reason,
 			Remark:    stringSlot(draft.Slots, "remark"),
@@ -751,7 +767,11 @@ func salesReturnProgressReply(d Draft) *Reply {
 }
 
 func (s *Service) syncDraftPricePermission(ctx context.Context, d *Draft) (string, error) {
-	if d == nil || s.db == nil {
+	if d == nil {
+		return "", nil
+	}
+	q, err := s.querier(ctx)
+	if err != nil {
 		return "", nil
 	}
 	role := shared.ActorRoleFromContext(ctx)
@@ -761,27 +781,27 @@ func (s *Service) syncDraftPricePermission(ctx context.Context, d *Draft) (strin
 	initDraft(d)
 
 	var (
-		capability   string
-		noteText     string
-		missingText  string
-		defaultPrice func(product entities.Product) int64
+		capability  string
+		noteText    string
+		missingText string
+		priceColumn string
 	)
 	switch d.Intent {
 	case "purchase_inbound.create":
 		capability = shared.PermissionEditPurchasePrice
 		noteText = "当前角色没有采购改价权限，草稿单价已按商品默认采购价回写。"
 		missingText = "当前角色没有采购改价权限，未维护默认采购价的商品暂不展示单价，提交会按默认值处理。"
-		defaultPrice = func(product entities.Product) int64 { return product.DefaultPurchasePriceCents }
+		priceColumn = "default_purchase_price_cents"
 	case "sales_outbound.create":
 		capability = shared.PermissionEditSalesPrice
 		noteText = "当前角色没有销售改价权限，草稿单价已按商品默认售价回写。"
 		missingText = "当前角色没有销售改价权限，未维护默认售价的商品暂不展示单价，提交会按默认值处理。"
-		defaultPrice = func(product entities.Product) int64 { return product.DefaultSalePriceCents }
+		priceColumn = "default_sale_price_cents"
 	default:
 		return "", nil
 	}
 
-	settings, err := shared.LoadAdminConsoleSettings(ctx, sqlitepersist.NewGormQuerier(s.db))
+	settings, err := shared.LoadAdminConsoleSettings(ctx, q)
 	if err != nil {
 		return "", err
 	}
@@ -798,9 +818,13 @@ func (s *Service) syncDraftPricePermission(ctx context.Context, d *Draft) (strin
 			continue
 		}
 
-		var product entities.Product
-		if err := s.db.WithContext(ctx).First(&product, "name = ?", productName).Error; err != nil {
-			if errors.Is(err, gorm.ErrRecordNotFound) {
+		var targetPrice int64
+		if err := q.QueryRow(ctx, fmt.Sprintf(`
+			SELECT %s
+			FROM products
+			WHERE name = $1
+		`, priceColumn), productName).Scan(&targetPrice); err != nil {
+			if conversationNoRows(err) {
 				if _, hasPrice := line["unit_price_cents"]; hasPrice {
 					delete(line, "unit_price_cents")
 					changed = true
@@ -811,7 +835,6 @@ func (s *Service) syncDraftPricePermission(ctx context.Context, d *Draft) (strin
 			return "", err
 		}
 
-		targetPrice := defaultPrice(product)
 		currentPrice, hasPrice := intValue(line["unit_price_cents"])
 		if targetPrice <= 0 {
 			if hasPrice {
@@ -1037,6 +1060,10 @@ func extractReturnSourceDocNo(text, kind string) string {
 }
 
 func (s *Service) loadPurchaseReturnSource(ctx context.Context, docNo string) ([]map[string]any, string, error) {
+	q, err := s.querier(ctx)
+	if err != nil {
+		return nil, "", err
+	}
 	source, err := s.findPurchaseInboundByNo(ctx, docNo)
 	if err != nil {
 		return nil, "", err
@@ -1048,12 +1075,28 @@ func (s *Service) loadPurchaseReturnSource(ctx context.Context, docNo string) ([
 	if err != nil {
 		return nil, "", err
 	}
-	var lines []entities.PurchaseInboundLine
-	if err := s.db.WithContext(ctx).Where("purchase_inbound_id = ?", source.ID).Find(&lines).Error; err != nil {
+	rows, err := q.Query(ctx, `
+		SELECT id, product_name, qty, unit_price_cents
+		FROM purchase_inbound_lines
+		WHERE purchase_inbound_id = $1
+		ORDER BY created_at ASC, id ASC
+	`, source.ID)
+	if err != nil {
 		return nil, "", err
 	}
-	result := make([]map[string]any, 0, len(lines))
-	for _, line := range lines {
+	defer rows.Close()
+
+	result := make([]map[string]any, 0)
+	for rows.Next() {
+		var line struct {
+			ID             string
+			ProductName    string
+			Qty            int64
+			UnitPriceCents int64
+		}
+		if err := rows.Scan(&line.ID, &line.ProductName, &line.Qty, &line.UnitPriceCents); err != nil {
+			return nil, "", err
+		}
 		qty := line.Qty - remaining[line.ID]
 		if qty <= 0 {
 			continue
@@ -1066,6 +1109,9 @@ func (s *Service) loadPurchaseReturnSource(ctx context.Context, docNo string) ([
 			"unit_price_cents": line.UnitPriceCents,
 		})
 	}
+	if err := rows.Err(); err != nil {
+		return nil, "", err
+	}
 	if len(result) == 0 {
 		return nil, "", errors.New("NOTHING_TO_RETURN")
 	}
@@ -1073,6 +1119,10 @@ func (s *Service) loadPurchaseReturnSource(ctx context.Context, docNo string) ([
 }
 
 func (s *Service) loadSalesReturnSource(ctx context.Context, docNo string) ([]map[string]any, string, error) {
+	q, err := s.querier(ctx)
+	if err != nil {
+		return nil, "", err
+	}
 	source, err := s.findSalesOutboundByNo(ctx, docNo)
 	if err != nil {
 		return nil, "", err
@@ -1084,12 +1134,28 @@ func (s *Service) loadSalesReturnSource(ctx context.Context, docNo string) ([]ma
 	if err != nil {
 		return nil, "", err
 	}
-	var lines []entities.SalesOutboundLine
-	if err := s.db.WithContext(ctx).Where("sales_outbound_id = ?", source.ID).Find(&lines).Error; err != nil {
+	rows, err := q.Query(ctx, `
+		SELECT id, product_name, qty, unit_price_cents
+		FROM sales_outbound_lines
+		WHERE sales_outbound_id = $1
+		ORDER BY created_at ASC, id ASC
+	`, source.ID)
+	if err != nil {
 		return nil, "", err
 	}
-	result := make([]map[string]any, 0, len(lines))
-	for _, line := range lines {
+	defer rows.Close()
+
+	result := make([]map[string]any, 0)
+	for rows.Next() {
+		var line struct {
+			ID             string
+			ProductName    string
+			Qty            int64
+			UnitPriceCents int64
+		}
+		if err := rows.Scan(&line.ID, &line.ProductName, &line.Qty, &line.UnitPriceCents); err != nil {
+			return nil, "", err
+		}
 		qty := line.Qty - remaining[line.ID]
 		if qty <= 0 {
 			continue
@@ -1102,6 +1168,9 @@ func (s *Service) loadSalesReturnSource(ctx context.Context, docNo string) ([]ma
 			"unit_price_cents": line.UnitPriceCents,
 		})
 	}
+	if err := rows.Err(); err != nil {
+		return nil, "", err
+	}
 	if len(result) == 0 {
 		return nil, "", errors.New("NOTHING_TO_RETURN")
 	}
@@ -1109,33 +1178,50 @@ func (s *Service) loadSalesReturnSource(ctx context.Context, docNo string) ([]ma
 }
 
 func (s *Service) remainingReturnQty(ctx context.Context, kind, sourceDocID string) (map[string]int64, error) {
-	if s.db == nil {
-		return nil, errors.New("nil db")
+	q, err := s.querier(ctx)
+	if err != nil {
+		return nil, err
 	}
 	type row struct {
 		SourceLineID string
 		Qty          int64
 	}
 	var rows []row
+	var query string
 	switch kind {
 	case "purchase":
-		if err := s.db.WithContext(ctx).Table("purchase_return_lines prl").
-			Select("prl.source_line_id as source_line_id, coalesce(sum(prl.qty), 0) as qty").
-			Joins("join purchase_returns pr on pr.id = prl.purchase_return_id").
-			Where("pr.source_doc_id = ? AND pr.status <> ?", sourceDocID, shared.DocStatusCanceled).
-			Group("prl.source_line_id").
-			Scan(&rows).Error; err != nil {
-			return nil, err
-		}
+		query = `
+			SELECT prl.source_line_id, COALESCE(SUM(prl.qty), 0) AS qty
+			FROM purchase_return_lines prl
+			JOIN purchase_returns pr ON pr.id = prl.purchase_return_id
+			WHERE pr.source_doc_id = $1 AND pr.status <> $2
+			GROUP BY prl.source_line_id
+		`
 	case "sales":
-		if err := s.db.WithContext(ctx).Table("sales_return_lines srl").
-			Select("srl.source_line_id as source_line_id, coalesce(sum(srl.qty), 0) as qty").
-			Joins("join sales_returns sr on sr.id = srl.sales_return_id").
-			Where("sr.source_doc_id = ? AND sr.status <> ?", sourceDocID, shared.DocStatusCanceled).
-			Group("srl.source_line_id").
-			Scan(&rows).Error; err != nil {
+		query = `
+			SELECT srl.source_line_id, COALESCE(SUM(srl.qty), 0) AS qty
+			FROM sales_return_lines srl
+			JOIN sales_returns sr ON sr.id = srl.sales_return_id
+			WHERE sr.source_doc_id = $1 AND sr.status <> $2
+			GROUP BY srl.source_line_id
+		`
+	default:
+		return map[string]int64{}, nil
+	}
+	resultRows, err := q.Query(ctx, query, sourceDocID, shared.DocStatusCanceled)
+	if err != nil {
+		return nil, err
+	}
+	defer resultRows.Close()
+	for resultRows.Next() {
+		var item row
+		if err := resultRows.Scan(&item.SourceLineID, &item.Qty); err != nil {
 			return nil, err
 		}
+		rows = append(rows, item)
+	}
+	if err := resultRows.Err(); err != nil {
+		return nil, err
 	}
 	result := map[string]int64{}
 	for _, item := range rows {
@@ -1309,25 +1395,47 @@ type stockQueryItem struct {
 }
 
 func (s *Service) queryStock(ctx context.Context, keyword string) ([]stockQueryItem, error) {
-	if s.db == nil {
-		return nil, errors.New("nil db")
-	}
-	q := s.db.WithContext(ctx).
-		Table("products p").
-		Select("p.id as product_id, p.name as product_name, coalesce(sum(sm.qty_delta), 0) as on_hand_qty").
-		Joins("left join stock_movements sm on sm.product_id = p.id").
-		Group("p.id, p.name").
-		Order("on_hand_qty desc, p.updated_at desc").
-		Limit(5)
-	if keyword = strings.TrimSpace(keyword); keyword != "" {
-		pattern := "%" + keyword + "%"
-		q = q.Where("p.name like ? OR p.sku_code like ? OR p.barcode like ?", pattern, pattern, pattern)
-	}
-	var items []stockQueryItem
-	if err := q.Scan(&items).Error; err != nil {
+	q, err := s.querier(ctx)
+	if err != nil {
 		return nil, err
 	}
-	return items, nil
+	query := `
+		SELECT p.id AS product_id,
+		       p.name AS product_name,
+		       COALESCE(SUM(sm.qty_delta), 0) AS on_hand_qty
+		FROM products p
+		LEFT JOIN stock_movements sm ON sm.product_id = p.id
+	`
+	args := make([]any, 0, 4)
+	if keyword = strings.TrimSpace(keyword); keyword != "" {
+		pattern := "%" + keyword + "%"
+		args = append(args, pattern, pattern, pattern)
+		query += `
+			WHERE p.name LIKE $1 OR p.sku_code LIKE $2 OR p.barcode LIKE $3
+		`
+	}
+	args = append(args, 5)
+	query += fmt.Sprintf(`
+		GROUP BY p.id, p.name
+		ORDER BY on_hand_qty DESC, p.updated_at DESC
+		LIMIT $%d
+	`, len(args))
+
+	rows, err := q.Query(ctx, query, args...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	items := make([]stockQueryItem, 0)
+	for rows.Next() {
+		var item stockQueryItem
+		if err := rows.Scan(&item.ProductID, &item.ProductName, &item.OnHandQty); err != nil {
+			return nil, err
+		}
+		items = append(items, item)
+	}
+	return items, rows.Err()
 }
 
 type documentQueryItem struct {
@@ -1340,11 +1448,11 @@ type documentQueryItem struct {
 }
 
 func (s *Service) queryDocuments(ctx context.Context, scope, status string, limit int) ([]documentQueryItem, error) {
-	if s.db == nil {
-		return nil, errors.New("nil db")
+	q, err := s.querier(ctx)
+	if err != nil {
+		return nil, err
 	}
-	var items []documentQueryItem
-	if err := s.db.WithContext(ctx).Raw(`
+	rows, err := q.Query(ctx, `
 		SELECT *
 		FROM (
 			SELECT 'purchase_inbound' AS doc_type, id AS doc_id, no AS doc_no, status, supplier_name AS counterparty_name, occurred_at
@@ -1366,8 +1474,22 @@ func (s *Service) queryDocuments(ctx context.Context, scope, status string, limi
 			FROM stock_adjusts
 		) docs
 		ORDER BY occurred_at DESC
-		LIMIT ?
-	`, 30).Scan(&items).Error; err != nil {
+		LIMIT $1
+	`, 30)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	items := make([]documentQueryItem, 0)
+	for rows.Next() {
+		var item documentQueryItem
+		if err := rows.Scan(&item.DocType, &item.DocID, &item.DocNo, &item.Status, &item.CounterpartyName, &item.OccurredAt); err != nil {
+			return nil, err
+		}
+		items = append(items, item)
+	}
+	if err := rows.Err(); err != nil {
 		return nil, err
 	}
 	filtered := make([]documentQueryItem, 0, limit)
@@ -1387,7 +1509,7 @@ func (s *Service) queryDocuments(ctx context.Context, scope, status string, limi
 }
 
 func (s *Service) ensureMasterData(ctx context.Context, kind, name string) (string, error) {
-	if s.db == nil {
+	if s.txManager == nil {
 		return "", errors.New("nil db")
 	}
 	name = strings.TrimSpace(name)
@@ -1395,10 +1517,11 @@ func (s *Service) ensureMasterData(ctx context.Context, kind, name string) (stri
 		return "", errors.New("NAME_REQUIRED")
 	}
 	var text string
-	err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+	err := s.txManager.Exec(ctx, func(txCtx context.Context, tx repositories.Tx) error {
+		q := shared.NewTxQuerier(tx)
 		switch kind {
 		case "product":
-			existed, err := shared.GetOrCreateProduct(ctx, sqlitepersist.NewGormTxQuerier(tx), name)
+			existed, err := shared.GetOrCreateProduct(txCtx, q, name)
 			if err != nil {
 				return err
 			}
@@ -1408,13 +1531,13 @@ func (s *Service) ensureMasterData(ctx context.Context, kind, name string) (stri
 			}
 			text = fmt.Sprintf("已准备商品档案：%s。", existed.Name)
 		case "customer":
-			existed, err := shared.GetOrCreateCustomer(ctx, sqlitepersist.NewGormTxQuerier(tx), name)
+			existed, err := shared.GetOrCreateCustomer(txCtx, q, name)
 			if err != nil {
 				return err
 			}
 			text = fmt.Sprintf("已准备客户档案：%s。", existed.Name)
 		case "supplier":
-			existed, err := shared.GetOrCreateSupplier(ctx, sqlitepersist.NewGormTxQuerier(tx), name)
+			existed, err := shared.GetOrCreateSupplier(txCtx, q, name)
 			if err != nil {
 				return err
 			}
@@ -1558,12 +1681,17 @@ func formatDocumentQueryReply(scope, status string, items []documentQueryItem) s
 }
 
 func (s *Service) findPurchaseInboundByNo(ctx context.Context, no string) (*entities.PurchaseInbound, error) {
-	if s.db == nil {
-		return nil, errors.New("nil db")
+	q, err := s.querier(ctx)
+	if err != nil {
+		return nil, err
 	}
 	var doc entities.PurchaseInbound
-	if err := s.db.WithContext(ctx).First(&doc, "no = ?", strings.TrimSpace(strings.ToUpper(no))).Error; err != nil {
-		if errors.Is(err, gorm.ErrRecordNotFound) {
+	if err := q.QueryRow(ctx, `
+		SELECT id, no, status
+		FROM purchase_inbounds
+		WHERE no = $1
+	`, strings.TrimSpace(strings.ToUpper(no))).Scan(&doc.ID, &doc.No, &doc.Status); err != nil {
+		if conversationNoRows(err) {
 			return nil, errors.New("SOURCE_DOC_NOT_FOUND")
 		}
 		return nil, err
@@ -1572,12 +1700,17 @@ func (s *Service) findPurchaseInboundByNo(ctx context.Context, no string) (*enti
 }
 
 func (s *Service) findSalesOutboundByNo(ctx context.Context, no string) (*entities.SalesOutbound, error) {
-	if s.db == nil {
-		return nil, errors.New("nil db")
+	q, err := s.querier(ctx)
+	if err != nil {
+		return nil, err
 	}
 	var doc entities.SalesOutbound
-	if err := s.db.WithContext(ctx).First(&doc, "no = ?", strings.TrimSpace(strings.ToUpper(no))).Error; err != nil {
-		if errors.Is(err, gorm.ErrRecordNotFound) {
+	if err := q.QueryRow(ctx, `
+		SELECT id, no, status
+		FROM sales_outbounds
+		WHERE no = $1
+	`, strings.TrimSpace(strings.ToUpper(no))).Scan(&doc.ID, &doc.No, &doc.Status); err != nil {
+		if conversationNoRows(err) {
 			return nil, errors.New("SOURCE_DOC_NOT_FOUND")
 		}
 		return nil, err
@@ -1585,30 +1718,30 @@ func (s *Service) findSalesOutboundByNo(ctx context.Context, no string) (*entiti
 	return &doc, nil
 }
 
-func toPurchaseLine(item map[string]any) (piUC.LineParam, error) {
+func toPurchaseLine(item map[string]any) (piService.LineParam, error) {
 	productName, _ := item["product_name"].(string)
 	qty, ok := intValue(item["qty"])
 	if strings.TrimSpace(productName) == "" {
-		return piUC.LineParam{}, errors.New("PRODUCT_REQUIRED")
+		return piService.LineParam{}, errors.New("PRODUCT_REQUIRED")
 	}
 	if !ok || qty <= 0 {
-		return piUC.LineParam{}, errors.New("INVALID_QTY")
+		return piService.LineParam{}, errors.New("INVALID_QTY")
 	}
 	unitPriceCents, _ := intValue(item["unit_price_cents"])
-	return piUC.LineParam{ProductName: productName, Qty: qty, UnitPriceCents: unitPriceCents}, nil
+	return piService.LineParam{ProductName: productName, Qty: qty, UnitPriceCents: unitPriceCents}, nil
 }
 
-func toSalesLine(item map[string]any) (soUC.LineParam, error) {
+func toSalesLine(item map[string]any) (soService.LineParam, error) {
 	productName, _ := item["product_name"].(string)
 	qty, ok := intValue(item["qty"])
 	if strings.TrimSpace(productName) == "" {
-		return soUC.LineParam{}, errors.New("PRODUCT_REQUIRED")
+		return soService.LineParam{}, errors.New("PRODUCT_REQUIRED")
 	}
 	if !ok || qty <= 0 {
-		return soUC.LineParam{}, errors.New("INVALID_QTY")
+		return soService.LineParam{}, errors.New("INVALID_QTY")
 	}
 	unitPriceCents, _ := intValue(item["unit_price_cents"])
-	return soUC.LineParam{ProductName: productName, Qty: qty, UnitPriceCents: unitPriceCents}, nil
+	return soService.LineParam{ProductName: productName, Qty: qty, UnitPriceCents: unitPriceCents}, nil
 }
 
 func intValue(value any) (int64, bool) {

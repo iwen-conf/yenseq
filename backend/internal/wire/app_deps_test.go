@@ -14,56 +14,65 @@ import (
 	cacheinfra "cloudpsi-backend/internal/infrastructure/support/cache"
 	"cloudpsi-backend/internal/infrastructure/support/logger"
 	"cloudpsi-backend/internal/infrastructure/support/security"
+	"cloudpsi-backend/internal/interface/restful/controllers"
 	"cloudpsi-backend/internal/interface/restful/livesync"
-	authUC "cloudpsi-backend/internal/usecase/auth"
+	authService "cloudpsi-backend/internal/usecase/auth"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"gorm.io/gorm"
 )
+
+type testManager struct {
+	server *http.Server
+}
+
+func (m testManager) Setup() *http.Server {
+	m.server.Handler = http.NewServeMux()
+	return m.server
+}
 
 func testApplicationDeps(cfg *configs.Config) applicationDeps {
 	return applicationDeps{
 		loadConfig: func() *configs.Config {
 			return cfg
 		},
-		provideDB: func(*configs.Config) (*gorm.DB, error) {
+		newDB: func(*configs.Config) (*gorm.DB, error) {
 			return nil, nil
 		},
-		provideLogger: func() (logger.Contract, error) {
+		newLogger: func() (logger.Contract, error) {
 			return nil, nil
 		},
-		providePostgresPool: func(context.Context, *configs.Config) (*pgxpool.Pool, error) {
+		newPostgresPool: func(context.Context, *configs.Config) (*pgxpool.Pool, error) {
 			return nil, nil
 		},
-		provideJWTService: func(*configs.Config) *security.JWTService {
+		newJWTService: func(*configs.Config) *security.JWTService {
 			return nil
 		},
-		provideOIDCManager: func(context.Context, *configs.Config) (*authUC.Manager, error) {
+		newOIDCManager: func(context.Context, *configs.Config) (*authService.Manager, error) {
 			return nil, nil
 		},
-		provideRepositories: func(*gorm.DB, *pgxpool.Pool) Repos {
-			return Repos{}
+		newRepositorySet: func(*gorm.DB, *pgxpool.Pool) repositorySet {
+			return repositorySet{}
 		},
-		provideUsecases: func(*configs.Config, *gorm.DB, Repos, *security.JWTService) usecaseSet {
+		newUsecaseSet: func(*configs.Config, repositorySet, *security.JWTService) usecaseSet {
 			return usecaseSet{}
 		},
-		provideAuthorization: func(repositories.Querier) (authdomain.Contract, error) {
+		newAuthorization: func(repositories.Querier) (authdomain.Contract, error) {
 			return nil, nil
 		},
 		seedAuthorizationPolicies: func(context.Context, authdomain.Contract) error {
 			return nil
 		},
-		provideCache: func(configs.CacheConfig) (cacheinfra.Contract, func() error, error) {
+		newCache: func(configs.CacheConfig) (cacheinfra.Contract, func() error, error) {
 			return nil, nil, nil
 		},
-		provideLiveSyncBus: func() livesync.Bus {
+		newLiveSyncBus: func() livesync.Bus {
 			return livesync.NewHub()
 		},
 		seedSupplyChainData: func(context.Context, bootstrap.SupplyChainSeedRepos) error {
 			return nil
 		},
-		provideHTTPServer: func(server *http.Server, _ *configs.Config, _ usecaseSet, _ *security.JWTService, _ *authUC.Manager, _ *gorm.DB, _ Repos, _ livesync.Bus, _ authdomain.Contract) *http.Server {
-			server.Handler = http.NewServeMux()
-			return server
+		newManager: func(server *http.Server, _ *controllers.Controllers, _ *security.JWTService, _ repositories.User, _ repositories.Querier, _ authdomain.ScopeResolver, _ authdomain.Contract) managerSetup {
+			return testManager{server: server}
 		},
 	}
 }
@@ -109,31 +118,31 @@ func TestNewApplicationWithDepsFailureBranches(t *testing.T) {
 		{
 			name: "database",
 			patch: func(deps *applicationDeps, err error) {
-				deps.provideDB = func(*configs.Config) (*gorm.DB, error) { return nil, err }
+				deps.newDB = func(*configs.Config) (*gorm.DB, error) { return nil, err }
 			},
 		},
 		{
 			name: "logger",
 			patch: func(deps *applicationDeps, err error) {
-				deps.provideLogger = func() (logger.Contract, error) { return nil, err }
+				deps.newLogger = func() (logger.Contract, error) { return nil, err }
 			},
 		},
 		{
 			name: "postgres",
 			patch: func(deps *applicationDeps, err error) {
-				deps.providePostgresPool = func(context.Context, *configs.Config) (*pgxpool.Pool, error) { return nil, err }
+				deps.newPostgresPool = func(context.Context, *configs.Config) (*pgxpool.Pool, error) { return nil, err }
 			},
 		},
 		{
 			name: "oidc",
 			patch: func(deps *applicationDeps, err error) {
-				deps.provideOIDCManager = func(context.Context, *configs.Config) (*authUC.Manager, error) { return nil, err }
+				deps.newOIDCManager = func(context.Context, *configs.Config) (*authService.Manager, error) { return nil, err }
 			},
 		},
 		{
 			name: "authorization",
 			patch: func(deps *applicationDeps, err error) {
-				deps.provideAuthorization = func(repositories.Querier) (authdomain.Contract, error) { return nil, err }
+				deps.newAuthorization = func(repositories.Querier) (authdomain.Contract, error) { return nil, err }
 			},
 		},
 		{
@@ -145,7 +154,7 @@ func TestNewApplicationWithDepsFailureBranches(t *testing.T) {
 		{
 			name: "cache",
 			patch: func(deps *applicationDeps, err error) {
-				deps.provideCache = func(configs.CacheConfig) (cacheinfra.Contract, func() error, error) {
+				deps.newCache = func(configs.CacheConfig) (cacheinfra.Contract, func() error, error) {
 					return nil, nil, err
 				}
 			},
@@ -168,19 +177,19 @@ func TestNewApplicationWithDepsFailureBranches(t *testing.T) {
 func TestDefaultApplicationDepsAreWired(t *testing.T) {
 	deps := defaultApplicationDeps()
 	if deps.loadConfig == nil ||
-		deps.provideDB == nil ||
-		deps.provideLogger == nil ||
-		deps.providePostgresPool == nil ||
-		deps.provideJWTService == nil ||
-		deps.provideOIDCManager == nil ||
-		deps.provideRepositories == nil ||
-		deps.provideUsecases == nil ||
-		deps.provideAuthorization == nil ||
+		deps.newDB == nil ||
+		deps.newLogger == nil ||
+		deps.newPostgresPool == nil ||
+		deps.newJWTService == nil ||
+		deps.newOIDCManager == nil ||
+		deps.newRepositorySet == nil ||
+		deps.newUsecaseSet == nil ||
+		deps.newAuthorization == nil ||
 		deps.seedAuthorizationPolicies == nil ||
-		deps.provideCache == nil ||
-		deps.provideLiveSyncBus == nil ||
+		deps.newCache == nil ||
+		deps.newLiveSyncBus == nil ||
 		deps.seedSupplyChainData == nil ||
-		deps.provideHTTPServer == nil {
+		deps.newManager == nil {
 		t.Fatal("expected all default application deps to be initialized")
 	}
 }

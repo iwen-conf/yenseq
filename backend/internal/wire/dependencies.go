@@ -14,17 +14,17 @@ import (
 	loggerzap "cloudpsi-backend/internal/infrastructure/support/logger/zap"
 	"cloudpsi-backend/internal/infrastructure/support/security"
 	"cloudpsi-backend/internal/interface/restful/livesync"
-	authUC "cloudpsi-backend/internal/usecase/auth"
+	authService "cloudpsi-backend/internal/usecase/auth"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"gorm.io/gorm"
 )
 
-func ProvideLiveSyncBus() livesync.Bus {
+func newLiveSyncBus() livesync.Bus {
 	log.Printf("liveSync bus: in-memory")
 	return livesync.NewHub()
 }
 
-func ProvideLogger() (loggerinfra.Contract, error) {
+func newLogger() (loggerinfra.Contract, error) {
 	engine, err := loggerzap.NewEngine(loggerzap.Config{
 		Level:    "info",
 		Encoding: "console",
@@ -36,7 +36,7 @@ func ProvideLogger() (loggerinfra.Contract, error) {
 	return loggerinfra.NewService(engine)
 }
 
-func ProvidePostgresPool(ctx context.Context, cfg *configs.Config) (*pgxpool.Pool, error) {
+func newPostgresPool(ctx context.Context, cfg *configs.Config) (*pgxpool.Pool, error) {
 	if cfg == nil || !cfg.Database.PostgresEnabled() {
 		return nil, nil
 	}
@@ -64,7 +64,7 @@ func ProvidePostgresPool(ctx context.Context, cfg *configs.Config) (*pgxpool.Poo
 	return pool, nil
 }
 
-func ProvideDB(cfg *configs.Config) (*gorm.DB, error) {
+func newDB(cfg *configs.Config) (*gorm.DB, error) {
 	db, err := sqlite.OpenDB(cfg.Database.SQLiteDSN)
 	if err != nil {
 		return nil, err
@@ -85,7 +85,7 @@ func ProvideDB(cfg *configs.Config) (*gorm.DB, error) {
 	return db, nil
 }
 
-func ProvideJWTService(cfg *configs.Config) *security.JWTService {
+func newJWTService(cfg *configs.Config) *security.JWTService {
 	secret := ensureJWTSecret(cfg.JWT.Secret)
 	if secret == "" {
 		log.Printf("警告：未提供JWT密钥，使用默认密钥。请勿在生产环境使用！")
@@ -99,11 +99,11 @@ func ProvideJWTService(cfg *configs.Config) *security.JWTService {
 	return svc
 }
 
-func ProvideOIDCManager(ctx context.Context, cfg *configs.Config) (*authUC.Manager, error) {
+func newOIDCManager(ctx context.Context, cfg *configs.Config) (*authService.Manager, error) {
 	if ctx == nil {
 		ctx = context.Background()
 	}
-	return authUC.NewOIDCManager(ctx, authUC.OIDCConfig{
+	return authService.NewOIDCManager(ctx, authService.OIDCConfig{
 		IssuerURL:       cfg.OIDC.IssuerURL,
 		ClientID:        cfg.OIDC.ClientID,
 		ClientSecret:    cfg.OIDC.ClientSecret,

@@ -15,7 +15,7 @@ type Service struct {
 	settlements repositories.Settlement
 }
 
-func NewService(
+func New(
 	q repositories.Querier,
 	txManager repositories.TxManager,
 	settlements repositories.Settlement,

@@ -11,7 +11,7 @@ type Service struct {
 	q repositories.Querier
 }
 
-func NewService(q repositories.Querier) Contract {
+func New(q repositories.Querier) Contract {
 	return &Service{q: q}
 }
 

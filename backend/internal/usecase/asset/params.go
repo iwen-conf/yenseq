@@ -37,26 +37,26 @@ type AssetUpdateParams struct {
 }
 
 type ClaimParams struct {
-	AssetID            string
-	RequesterID        string
-	ExpectedReturnDate *time.Time
-	Purpose            string
+	AssetID             string
+	RequesterID         string
+	ExpectedReturnDate  *time.Time
+	Purpose             string
 	EvidenceAttachments []string
 }
 
 type RepairParams struct {
-	AssetID            string
-	RequesterID        string
-	Problem            string
-	Vendor             string
-	EstimatedCostCents int64
+	AssetID             string
+	RequesterID         string
+	Problem             string
+	Vendor              string
+	EstimatedCostCents  int64
 	EvidenceAttachments []string
 }
 
 type ScrapParams struct {
-	AssetID            string
-	RequesterID        string
-	Reason             string
-	ResidualValueCents int64
+	AssetID             string
+	RequesterID         string
+	Reason              string
+	ResidualValueCents  int64
 	EvidenceAttachments []string
 }

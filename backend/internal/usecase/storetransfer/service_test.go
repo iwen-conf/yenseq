@@ -9,7 +9,7 @@ import (
 	"cloudpsi-backend/internal/domain/entities"
 	sqlitepersist "cloudpsi-backend/internal/infrastructure/gateways/persistence/sqlite"
 	repo "cloudpsi-backend/internal/infrastructure/gateways/persistence/sqlite/repository"
-	shipUC "cloudpsi-backend/internal/usecase/shipment"
+	shipService "cloudpsi-backend/internal/usecase/shipment"
 	"cloudpsi-backend/internal/usecase/supplychaintest"
 	"cloudpsi-backend/internal/usecase/workflow"
 	"gorm.io/gorm"
@@ -25,7 +25,7 @@ func newServiceWithWorkflow(t *testing.T) (*serviceFixture, context.Context) {
 	db := supplychaintest.OpenDB(t, t.Name())
 	supplychaintest.Seed(t, db)
 	audit := sqlitepersist.NewGormQuerier(db)
-	engine := workflow.NewService(
+	engine := workflow.New(
 		repo.NewWorkflowDefinitionRepository(db),
 		repo.NewWorkflowInstanceRepository(db),
 		repo.NewWorkflowTaskRepository(db),
@@ -33,14 +33,14 @@ func newServiceWithWorkflow(t *testing.T) (*serviceFixture, context.Context) {
 		repo.NewStoreRepository(db),
 		repo.NewUserStoreMembershipRepository(db),
 	)
-	svc := NewService(
+	svc := New(
 		audit,
 		repo.NewStoreTransferRepository(db),
 		repo.NewStoreRepository(db),
 		repo.NewProductRepository(db),
 		repo.NewStockMovementRepository(db),
 	).(*Service)
-	shipmentSvc := shipUC.NewService(
+	shipmentSvc := shipService.New(
 		audit,
 		repo.NewShipmentRepository(db),
 		repo.NewOrderRequestRepository(db),
@@ -266,7 +266,7 @@ func TestStoreTransferHandleWorkflowApprovedWritesBilateralMovements(t *testing.
 		t.Fatalf("want 1 shipment, got %d", len(shipments))
 	}
 	shipActor := &authdomain.ActorScope{UserID: supplychaintest.UserSupply, BaseRole: "supply_chain_lead", Mode: authdomain.ScopeModeGlobal}
-	if _, err := svc.shipments.Ship(ctx, shipActor, shipments[0].ID, supplychaintest.UserSupply, shipUC.UpdateParams{}); err != nil {
+	if _, err := svc.shipments.Ship(ctx, shipActor, shipments[0].ID, supplychaintest.UserSupply, shipService.UpdateParams{}); err != nil {
 		t.Fatalf("ship: %v", err)
 	}
 	if err := svc.db.Where("doc_id = ?", doc.ID).Order("movement_type asc").Find(&movements).Error; err != nil {

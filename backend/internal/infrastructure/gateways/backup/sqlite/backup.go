@@ -11,25 +11,20 @@ import (
 	"strings"
 
 	"cloudpsi-backend/internal/infrastructure/gateways/backup"
-	glebarezsqlite "github.com/glebarez/sqlite"
-	"gorm.io/gorm"
 )
 
 type Engine struct {
-	db  *gorm.DB
+	db  *sql.DB
 	dsn string
 }
 
 var _ backup.Engine = (*Engine)(nil)
 
-func NewEngine(db *gorm.DB) (*Engine, error) {
-	if db == nil || db.Dialector == nil {
+func NewEngine(db *sql.DB, dsn string) (*Engine, error) {
+	if db == nil {
 		return nil, errors.New("missing database")
 	}
-	if db.Dialector.Name() != "sqlite" {
-		return nil, fmt.Errorf("unsupported dialector: %s", db.Dialector.Name())
-	}
-	return &Engine{db: db, dsn: dsnFromDialector(db.Dialector)}, nil
+	return &Engine{db: db, dsn: strings.TrimSpace(dsn)}, nil
 }
 
 func (e *Engine) Info(ctx context.Context) (*backup.DatabaseInfo, error) {
@@ -78,11 +73,7 @@ func (e *Engine) Snapshot(ctx context.Context, targetPath string) error {
 }
 
 func (e *Engine) withConn(ctx context.Context, fn func(*sql.Conn) error) error {
-	sqlDB, err := e.db.DB()
-	if err != nil {
-		return err
-	}
-	conn, err := sqlDB.Conn(ctx)
+	conn, err := e.db.Conn(ctx)
 	if err != nil {
 		return err
 	}
@@ -121,17 +112,6 @@ func estimatedSize(ctx context.Context, conn *sql.Conn) (int64, error) {
 		return 0, err
 	}
 	return pageCount * pageSize, nil
-}
-
-func dsnFromDialector(dialector gorm.Dialector) string {
-	switch d := dialector.(type) {
-	case glebarezsqlite.Dialector:
-		return d.DSN
-	case *glebarezsqlite.Dialector:
-		return d.DSN
-	default:
-		return ""
-	}
 }
 
 func displayPath(path string, dsn string) string {

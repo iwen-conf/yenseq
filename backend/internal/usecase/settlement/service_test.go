@@ -70,7 +70,7 @@ func TestRegisterReceiptRejectsByDynamicPermission(t *testing.T) {
 }
 
 func newSettlementTestService(db *gorm.DB) Contract {
-	return NewService(
+	return New(
 		sqlite.NewGormQuerier(db),
 		sqlite.NewGormTxManager(db),
 		repo.NewSettlementRepository(db),

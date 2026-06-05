@@ -17,7 +17,7 @@ func newFreightServiceForTest(t *testing.T) (*Service, *gorm.DB) {
 	t.Helper()
 	db := supplychaintest.OpenDB(t, t.Name())
 	supplychaintest.Seed(t, db)
-	return NewService(
+	return New(
 		sqlitepersist.NewGormQuerier(db),
 		repo.NewFreightRecordRepository(db),
 		repo.NewNotificationStateRepository(db),

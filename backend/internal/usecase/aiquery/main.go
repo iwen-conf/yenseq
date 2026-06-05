@@ -34,7 +34,7 @@ type Service struct {
 	schemaHint string
 }
 
-func NewService(q repositories.Querier, llm domainai.LLMClient, guard domainai.SQLGuard) Contract {
+func New(q repositories.Querier, llm domainai.LLMClient, guard domainai.SQLGuard) Contract {
 	return &Service{
 		q:          q,
 		llm:        llm,

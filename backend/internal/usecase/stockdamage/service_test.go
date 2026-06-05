@@ -25,7 +25,7 @@ func newServiceWithWorkflow(t *testing.T) (*serviceFixture, context.Context) {
 	db := supplychaintest.OpenDB(t, t.Name())
 	supplychaintest.Seed(t, db)
 	audit := sqlitepersist.NewGormQuerier(db)
-	engine := workflow.NewService(
+	engine := workflow.New(
 		repo.NewWorkflowDefinitionRepository(db),
 		repo.NewWorkflowInstanceRepository(db),
 		repo.NewWorkflowTaskRepository(db),
@@ -33,7 +33,7 @@ func newServiceWithWorkflow(t *testing.T) (*serviceFixture, context.Context) {
 		repo.NewStoreRepository(db),
 		repo.NewUserStoreMembershipRepository(db),
 	)
-	svc := NewService(
+	svc := New(
 		audit,
 		repo.NewStockDamageRepository(db),
 		repo.NewStoreRepository(db),

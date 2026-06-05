@@ -29,7 +29,11 @@ func TestEngineInfoReportsSQLiteDatabase(t *testing.T) {
 	t.Parallel()
 
 	db, dbPath := openBackupTestDB(t)
-	engine, err := backupsqlite.NewEngine(db)
+	sqlDB, err := db.DB()
+	if err != nil {
+		t.Fatalf("open sql db: %v", err)
+	}
+	engine, err := backupsqlite.NewEngine(sqlDB, dbPath)
 	if err != nil {
 		t.Fatalf("new backup engine: %v", err)
 	}
@@ -52,8 +56,12 @@ func TestEngineInfoReportsSQLiteDatabase(t *testing.T) {
 func TestEngineSnapshotProducesReadableSQLiteDatabase(t *testing.T) {
 	t.Parallel()
 
-	db, _ := openBackupTestDB(t)
-	engine, err := backupsqlite.NewEngine(db)
+	db, dbPath := openBackupTestDB(t)
+	sqlDB, err := db.DB()
+	if err != nil {
+		t.Fatalf("open sql db: %v", err)
+	}
+	engine, err := backupsqlite.NewEngine(sqlDB, dbPath)
 	if err != nil {
 		t.Fatalf("new backup engine: %v", err)
 	}

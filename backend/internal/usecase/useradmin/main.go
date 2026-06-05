@@ -40,7 +40,7 @@ type Service struct {
 	txManager repositories.TxManager
 }
 
-func NewService(users repositories.User) Contract {
+func New(users repositories.User) Contract {
 	return &Service{users: users}
 }
 

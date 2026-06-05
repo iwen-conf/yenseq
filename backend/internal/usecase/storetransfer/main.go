@@ -12,7 +12,7 @@ import (
 	"cloudpsi-backend/internal/domain/repositories"
 	workflowdomain "cloudpsi-backend/internal/domain/workflow"
 	"cloudpsi-backend/internal/usecase/shared"
-	shipUC "cloudpsi-backend/internal/usecase/shipment"
+	shipService "cloudpsi-backend/internal/usecase/shipment"
 	"github.com/google/uuid"
 )
 
@@ -32,10 +32,10 @@ type Service struct {
 	products  repositories.Product
 	movements repositories.StockMovement
 	workflow  workflowdomain.Engine
-	shipments shipUC.Contract
+	shipments shipService.Contract
 }
 
-func NewService(
+func New(
 	audit repositories.Querier,
 	docs repositories.StoreTransfer,
 	stores repositories.Store,
@@ -56,7 +56,7 @@ func (s *Service) WithWorkflowEngine(engine workflowdomain.Engine) *Service {
 	return s
 }
 
-func (s *Service) WithShipmentService(shipments shipUC.Contract) *Service {
+func (s *Service) WithShipmentService(shipments shipService.Contract) *Service {
 	s.shipments = shipments
 	return s
 }

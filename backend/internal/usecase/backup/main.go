@@ -100,7 +100,7 @@ var attachmentReferenceSources = []attachmentReferenceSource{
 	},
 }
 
-func NewService(q repositories.Querier, backup backupgateway.Contract, storage storagegateway.Contract) Contract {
+func New(q repositories.Querier, backup backupgateway.Contract, storage storagegateway.Contract) Contract {
 	return &Service{q: q, backup: backup, storage: storage}
 }
 

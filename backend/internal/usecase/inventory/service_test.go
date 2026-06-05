@@ -30,7 +30,7 @@ func TestMovementExportRowsFiltersScopesAndOrders(t *testing.T) {
 	insertStockMovement(t, ctx, q, "move-3", "wh-1", "prod-2", 11, "DOC-3", base.Add(2*time.Minute))
 	insertStockMovement(t, ctx, q, "move-4", "wh-1", "prod-1", -2, "DOC-4", base.Add(3*time.Minute))
 
-	service := NewService(q, nil, nil)
+	service := New(q, nil, nil)
 	items, err := service.MovementExportRows(ctx, &authdomain.ActorScope{
 		Mode:         authdomain.ScopeModeOrg,
 		WarehouseIDs: []string{"wh-1"},

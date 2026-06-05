@@ -28,7 +28,7 @@ func openPurchaseTestDB(t *testing.T) *gorm.DB {
 }
 
 func newPurchaseInboundTestService(db *gorm.DB) Contract {
-	return NewService(
+	return New(
 		sqlite.NewGormQuerier(db),
 		sqlite.NewGormTxManager(db),
 		repo.NewPurchaseInboundRepository(db),

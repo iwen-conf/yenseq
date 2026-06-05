@@ -1,7 +1,6 @@
 package asset
 
 import (
-	sqlitepersist "cloudpsi-backend/internal/infrastructure/gateways/persistence/sqlite"
 	"context"
 	"errors"
 	"strings"
@@ -13,7 +12,6 @@ import (
 	workflowdomain "cloudpsi-backend/internal/domain/workflow"
 	"cloudpsi-backend/internal/usecase/shared"
 	"github.com/google/uuid"
-	"gorm.io/gorm"
 )
 
 const (
@@ -40,7 +38,8 @@ const (
 )
 
 type Service struct {
-	db         *gorm.DB
+	q          repositories.Querier
+	txManager  repositories.TxManager
 	categories repositories.AssetCategory
 	assets     repositories.Asset
 	events     repositories.AssetEvent
@@ -54,8 +53,9 @@ type Service struct {
 	workflow   workflowdomain.Engine
 }
 
-func NewService(
-	db *gorm.DB,
+func New(
+	q repositories.Querier,
+	txManager repositories.TxManager,
 	categories repositories.AssetCategory,
 	assets repositories.Asset,
 	events repositories.AssetEvent,
@@ -68,7 +68,8 @@ func NewService(
 	suppliers repositories.Supplier,
 ) Contract {
 	return &Service{
-		db:         db,
+		q:          q,
+		txManager:  txManager,
 		categories: categories,
 		assets:     assets,
 		events:     events,
@@ -854,33 +855,57 @@ func (s *Service) transitionAsset(ctx context.Context, asset *entities.Asset, ho
 	if asset == nil {
 		return errors.New("NOT_FOUND")
 	}
+	if s.txManager == nil {
+		return errors.New("tx manager unavailable")
+	}
 	fromStatus := asset.Status
 	now := time.Now().UTC()
-	return s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
-		nextAsset := *asset
-		nextAsset.Status = nextStatus
-		nextAsset.HolderUserID = holder
-		nextAsset.UpdatedAt = now
-		if err := tx.Save(&nextAsset).Error; err != nil {
+	nextAsset := *asset
+	nextAsset.Status = nextStatus
+	nextAsset.HolderUserID = holder
+	nextAsset.UpdatedAt = now
+	event := entities.AssetEvent{
+		ID:          uuid.NewString(),
+		AssetID:     asset.ID,
+		EventType:   eventType,
+		FromStatus:  stringPtr(fromStatus),
+		ToStatus:    nextStatus,
+		ActorUserID: strings.TrimSpace(actorID),
+		BizRefType:  bizType,
+		BizRefID:    bizID,
+		PayloadJSON: entities.JSONValue(payload),
+		OccurredAt:  now,
+	}
+	payloadJSON, err := event.PayloadJSON.Value()
+	if err != nil {
+		return err
+	}
+	if err := s.txManager.Exec(ctx, func(txCtx context.Context, tx repositories.Tx) error {
+		tag, err := tx.Exec(txCtx, `
+			UPDATE assets
+			SET status = $2,
+			    holder_user_id = $3,
+			    updated_at = $4
+			WHERE id = $1
+		`, nextAsset.ID, nextAsset.Status, nextAsset.HolderUserID, nextAsset.UpdatedAt)
+		if err != nil {
 			return err
 		}
-		if err := tx.Create(&entities.AssetEvent{
-			ID:          uuid.NewString(),
-			AssetID:     asset.ID,
-			EventType:   eventType,
-			FromStatus:  stringPtr(fromStatus),
-			ToStatus:    nextStatus,
-			ActorUserID: strings.TrimSpace(actorID),
-			BizRefType:  bizType,
-			BizRefID:    bizID,
-			PayloadJSON: entities.JSONValue(payload),
-			OccurredAt:  now,
-		}).Error; err != nil {
-			return err
+		if tag.RowsAffected() == 0 {
+			return errors.New("NOT_FOUND")
 		}
-		*asset = nextAsset
-		return nil
-	})
+		_, err = tx.Exec(txCtx, `
+			INSERT INTO asset_events (
+				id, asset_id, event_type, from_status, to_status, actor_user_id, biz_ref_type, biz_ref_id, payload_json, occurred_at
+			)
+			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+		`, event.ID, event.AssetID, event.EventType, event.FromStatus, event.ToStatus, event.ActorUserID, event.BizRefType, event.BizRefID, payloadJSON, event.OccurredAt)
+		return err
+	}); err != nil {
+		return err
+	}
+	*asset = nextAsset
+	return nil
 }
 
 func (s *Service) buildAssetDetail(ctx context.Context, actor *authdomain.ActorScope, item *entities.Asset) (*AssetDetail, error) {
@@ -1043,10 +1068,10 @@ func (s *Service) startWorkflow(ctx context.Context, code, bizType, bizID, orgNo
 }
 
 func (s *Service) writeAudit(ctx context.Context, action, docID, docNo, actorID string, detail any) {
-	if s.db == nil {
+	if s.q == nil {
 		return
 	}
-	_ = shared.WriteAuditLog(ctx, sqlitepersist.NewGormQuerier(s.db), action, assetDocType, docID, docNo, strings.TrimSpace(actorID), detail)
+	_ = shared.WriteAuditLog(ctx, s.q, action, assetDocType, docID, docNo, strings.TrimSpace(actorID), detail)
 }
 
 func normalizeAssetCode(code string) string {
@@ -1112,14 +1137,31 @@ func firstNonEmpty(values ...string) string {
 }
 
 func (s *Service) rewriteCategorySubtree(ctx context.Context, item *entities.AssetCategory, oldPath string, oldDepth int, now time.Time) (*entities.AssetCategory, error) {
+	if s.txManager == nil {
+		return nil, errors.New("tx manager unavailable")
+	}
 	subtree, err := s.categories.ListSubtree(ctx, oldPath)
 	if err != nil {
 		return nil, err
 	}
-	if err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+	if err := s.txManager.Exec(ctx, func(txCtx context.Context, tx repositories.Tx) error {
 		item.UpdatedAt = now
-		if err := tx.Save(item).Error; err != nil {
+		tag, err := tx.Exec(txCtx, `
+			UPDATE asset_categories
+			SET parent_id = $2,
+			    code = $3,
+			    name = $4,
+			    path = $5,
+			    depth = $6,
+			    status = $7,
+			    updated_at = $8
+			WHERE id = $1
+		`, item.ID, item.ParentID, item.Code, item.Name, item.Path, item.Depth, item.Status, item.UpdatedAt)
+		if err != nil {
 			return err
+		}
+		if tag.RowsAffected() == 0 {
+			return errors.New("NOT_FOUND")
 		}
 		for _, child := range subtree {
 			if child.ID == item.ID {
@@ -1128,7 +1170,13 @@ func (s *Service) rewriteCategorySubtree(ctx context.Context, item *entities.Ass
 			child.Path = strings.Replace(child.Path, oldPath, item.Path, 1)
 			child.Depth = item.Depth + (child.Depth - oldDepth)
 			child.UpdatedAt = now
-			if err := tx.Save(&child).Error; err != nil {
+			if _, err := tx.Exec(txCtx, `
+				UPDATE asset_categories
+				SET path = $2,
+				    depth = $3,
+				    updated_at = $4
+				WHERE id = $1
+			`, child.ID, child.Path, child.Depth, child.UpdatedAt); err != nil {
 				return err
 			}
 		}

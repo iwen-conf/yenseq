@@ -26,7 +26,7 @@ func TestServiceListFiltersAndOrdersAuditLogs(t *testing.T) {
 	insertAuditLog(t, ctx, q, "log-2", "updated", "Order", "doc-1", "DOC-1", "actor-2", base.Add(time.Minute))
 	insertAuditLog(t, ctx, q, "log-3", "created", "User", "user-1", "user@example.com", "actor-1", base.Add(2*time.Minute))
 
-	service := NewService(q)
+	service := New(q)
 	items, err := service.List(ctx, ListParams{DocType: "Order", DocID: "doc-1", Limit: 1})
 	if err != nil {
 		t.Fatalf("list audit logs: %v", err)

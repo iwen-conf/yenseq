@@ -19,7 +19,7 @@ type Service struct {
 	references ReferenceProvider
 }
 
-func NewService(storage storagegateway.Contract, references ReferenceProvider) Contract {
+func New(storage storagegateway.Contract, references ReferenceProvider) Contract {
 	return &Service{storage: storage, references: references}
 }
 

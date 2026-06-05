@@ -17,7 +17,7 @@ type Service struct {
 	customers         repositories.Customer
 }
 
-func NewService(
+func New(
 	products repositories.Product,
 	productCategories repositories.ProductCategory,
 	suppliers repositories.Supplier,

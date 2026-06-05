@@ -18,7 +18,7 @@ type Service struct {
 	stockMovements repositories.StockMovement
 }
 
-func NewService(q repositories.Querier, warehouses repositories.Warehouse, stockMovements repositories.StockMovement) Contract {
+func New(q repositories.Querier, warehouses repositories.Warehouse, stockMovements repositories.StockMovement) Contract {
 	return &Service{q: q, warehouses: warehouses, stockMovements: stockMovements}
 }
 
