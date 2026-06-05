@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"cloudpsi-backend/internal/domain/entities"
+	sqlitepersist "cloudpsi-backend/internal/infrastructure/gateways/persistence/sqlite"
 	"cloudpsi-backend/internal/interface/restful/dto/responses"
 	"cloudpsi-backend/internal/interface/restful/livesync"
 	"cloudpsi-backend/internal/usecase/shared"
@@ -20,7 +21,7 @@ import (
 func seedSettlementLedgerForController(t *testing.T, db *gorm.DB) string {
 	t.Helper()
 
-	err := shared.CreateLedgerIfAbsent(db, shared.CreateLedgerParams{
+	err := shared.CreateLedgerIfAbsent(context.Background(), sqlitepersist.NewGormQuerier(db), shared.CreateLedgerParams{
 		Direction:        shared.SettlementDirectionReceivable,
 		CounterpartyType: shared.SettlementCounterpartyCustomer,
 		CounterpartyID:   "customer-1",

@@ -14,7 +14,6 @@ import (
 	piUC "cloudpsi-backend/internal/usecase/purchaseinbound"
 	"cloudpsi-backend/internal/usecase/shared"
 	"github.com/google/uuid"
-	"gorm.io/gorm"
 )
 
 const (
@@ -28,7 +27,7 @@ const (
 )
 
 type Service struct {
-	db         *gorm.DB
+	audit      repositories.Querier
 	shipments  repositories.Shipment
 	orderDocs  repositories.OrderRequest
 	transferDB repositories.StoreTransfer
@@ -39,7 +38,7 @@ type Service struct {
 }
 
 func NewService(
-	db *gorm.DB,
+	audit repositories.Querier,
 	shipments repositories.Shipment,
 	orderDocs repositories.OrderRequest,
 	transferDocs repositories.StoreTransfer,
@@ -49,7 +48,7 @@ func NewService(
 	inbound piUC.Contract,
 ) Contract {
 	return &Service{
-		db:         db,
+		audit:      audit,
 		shipments:  shipments,
 		orderDocs:  orderDocs,
 		transferDB: transferDocs,
@@ -484,10 +483,10 @@ func (s *Service) updateParentStatus(ctx context.Context, bizType, bizID, status
 }
 
 func (s *Service) writeAudit(ctx context.Context, action, docID, docNo, actorID string, detail any) {
-	if s.db == nil {
+	if s.audit == nil {
 		return
 	}
-	_ = shared.WriteAuditLog(s.db.WithContext(ctx), action, shipmentDocType, docID, docNo, strings.TrimSpace(actorID), detail)
+	_ = shared.WriteAuditLog(ctx, s.audit, action, shipmentDocType, docID, docNo, strings.TrimSpace(actorID), detail)
 }
 
 func ensureSupplyChainLead(actor *authdomain.ActorScope) error {

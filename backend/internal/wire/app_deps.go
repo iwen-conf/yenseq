@@ -21,7 +21,7 @@ type applicationDeps struct {
 	providePostgresPool func(context.Context, *configs.Config) (*pgxpool.Pool, error)
 	provideJWTService   func(*configs.Config) *security.JWTService
 	provideOIDCManager  func(context.Context, *configs.Config) (*authUC.Manager, error)
-	provideRepositories func(*gorm.DB) Repos
+	provideRepositories func(*gorm.DB, *pgxpool.Pool) Repos
 	provideUsecases     func(*configs.Config, *gorm.DB, Repos, *security.JWTService) usecaseSet
 	provideLiveSyncBus  func() livesync.Bus
 	seedSupplyChainData func(*gorm.DB) error
@@ -36,7 +36,7 @@ func defaultApplicationDeps() applicationDeps {
 		providePostgresPool: ProvidePostgresPool,
 		provideJWTService:   ProvideJWTService,
 		provideOIDCManager:  ProvideOIDCManager,
-		provideRepositories: ProvideRepositories,
+		provideRepositories: ProvideRepositoriesWithPostgres,
 		provideUsecases:     provideUsecases,
 		provideLiveSyncBus:  ProvideLiveSyncBus,
 		seedSupplyChainData: bootstrap.SeedSupplyChainData,

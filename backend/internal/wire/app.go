@@ -58,7 +58,7 @@ func newApplicationWithDeps(ctx context.Context, cfg *configs.Config, deps appli
 	if err != nil {
 		return nil, err
 	}
-	repos := deps.provideRepositories(db)
+	repos := deps.provideRepositories(db, pgPool)
 	services := deps.provideUsecases(cfg, db, repos, tm)
 	liveSyncBus := deps.provideLiveSyncBus()
 	if err := deps.seedSupplyChainData(db); err != nil {

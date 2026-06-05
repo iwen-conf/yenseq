@@ -14,6 +14,7 @@ CREATE TABLE IF NOT EXISTS purchase_inbounds (
     due_at TIMESTAMPTZ NOT NULL,
     occurred_at TIMESTAMPTZ NOT NULL,
     remark TEXT NOT NULL DEFAULT '',
+    evidence_attachments TEXT NOT NULL DEFAULT '[]',
     created_by TEXT NOT NULL,
     created_at TIMESTAMPTZ NOT NULL,
     submitted_by TEXT NOT NULL DEFAULT '',

@@ -1,6 +1,7 @@
 package conversation
 
 import (
+	sqlitepersist "cloudpsi-backend/internal/infrastructure/gateways/persistence/sqlite"
 	"context"
 	"errors"
 	"fmt"
@@ -780,7 +781,7 @@ func (s *Service) syncDraftPricePermission(ctx context.Context, d *Draft) (strin
 		return "", nil
 	}
 
-	settings, err := shared.LoadAdminConsoleSettings(ctx, s.db)
+	settings, err := shared.LoadAdminConsoleSettings(ctx, sqlitepersist.NewGormQuerier(s.db))
 	if err != nil {
 		return "", err
 	}
@@ -1397,7 +1398,7 @@ func (s *Service) ensureMasterData(ctx context.Context, kind, name string) (stri
 	err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		switch kind {
 		case "product":
-			existed, err := shared.GetOrCreateProduct(tx, name)
+			existed, err := shared.GetOrCreateProduct(ctx, sqlitepersist.NewGormTxQuerier(tx), name)
 			if err != nil {
 				return err
 			}
@@ -1407,13 +1408,13 @@ func (s *Service) ensureMasterData(ctx context.Context, kind, name string) (stri
 			}
 			text = fmt.Sprintf("已准备商品档案：%s。", existed.Name)
 		case "customer":
-			existed, err := shared.GetOrCreateCustomer(tx, name)
+			existed, err := shared.GetOrCreateCustomer(ctx, sqlitepersist.NewGormTxQuerier(tx), name)
 			if err != nil {
 				return err
 			}
 			text = fmt.Sprintf("已准备客户档案：%s。", existed.Name)
 		case "supplier":
-			existed, err := shared.GetOrCreateSupplier(tx, name)
+			existed, err := shared.GetOrCreateSupplier(ctx, sqlitepersist.NewGormTxQuerier(tx), name)
 			if err != nil {
 				return err
 			}

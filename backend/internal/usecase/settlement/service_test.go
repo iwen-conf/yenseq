@@ -34,7 +34,7 @@ func TestRegisterReceiptRejectsByDynamicPermission(t *testing.T) {
 		t.Fatalf("seed settings: %v", err)
 	}
 
-	if err := shared.CreateLedgerIfAbsent(db, shared.CreateLedgerParams{
+	if err := shared.CreateLedgerIfAbsent(context.Background(), sqlite.NewGormQuerier(db), shared.CreateLedgerParams{
 		Direction:        shared.SettlementDirectionReceivable,
 		CounterpartyType: shared.SettlementCounterpartyCustomer,
 		CounterpartyID:   "customer-1",

@@ -35,7 +35,7 @@ func testApplicationDeps(cfg *configs.Config) applicationDeps {
 		provideOIDCManager: func(context.Context, *configs.Config) (*authUC.Manager, error) {
 			return nil, nil
 		},
-		provideRepositories: func(*gorm.DB) Repos {
+		provideRepositories: func(*gorm.DB, *pgxpool.Pool) Repos {
 			return Repos{}
 		},
 		provideUsecases: func(*configs.Config, *gorm.DB, Repos, *security.JWTService) usecaseSet {

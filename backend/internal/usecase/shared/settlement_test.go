@@ -1,6 +1,7 @@
 package shared
 
 import (
+	"context"
 	"fmt"
 	"testing"
 	"time"
@@ -26,7 +27,7 @@ func openSettlementTestDB(t *testing.T) *gorm.DB {
 func createTestLedger(t *testing.T, db *gorm.DB, amount int64) *entities.SettlementLedger {
 	t.Helper()
 
-	err := CreateLedgerIfAbsent(db, CreateLedgerParams{
+	err := CreateLedgerIfAbsent(context.Background(), sqlite.NewGormQuerier(db), CreateLedgerParams{
 		Direction:        SettlementDirectionReceivable,
 		CounterpartyType: SettlementCounterpartyCustomer,
 		CounterpartyID:   "customer-1",
@@ -59,7 +60,7 @@ func TestApplyTransactionIsIdempotent(t *testing.T) {
 	db := openSettlementTestDB(t)
 	ledger := createTestLedger(t, db, 10000)
 
-	firstLedger, firstTx, err := ApplyTransaction(db, ApplyTransactionParams{
+	firstLedger, firstTx, err := ApplyTransaction(context.Background(), sqlite.NewGormQuerier(db), ApplyTransactionParams{
 		LedgerID:       ledger.ID,
 		Direction:      SettlementTxDirectionReceipt,
 		AmountCents:    3000,
@@ -71,7 +72,7 @@ func TestApplyTransactionIsIdempotent(t *testing.T) {
 	if err != nil {
 		t.Fatalf("first apply: %v", err)
 	}
-	secondLedger, secondTx, err := ApplyTransaction(db, ApplyTransactionParams{
+	secondLedger, secondTx, err := ApplyTransaction(context.Background(), sqlite.NewGormQuerier(db), ApplyTransactionParams{
 		LedgerID:       ledger.ID,
 		Direction:      SettlementTxDirectionReceipt,
 		AmountCents:    3000,
@@ -109,7 +110,7 @@ func TestApplyTransactionRejectsIdempotencyReuseWithDifferentPayload(t *testing.
 	db := openSettlementTestDB(t)
 	ledger := createTestLedger(t, db, 10000)
 
-	if _, _, err := ApplyTransaction(db, ApplyTransactionParams{
+	if _, _, err := ApplyTransaction(context.Background(), sqlite.NewGormQuerier(db), ApplyTransactionParams{
 		LedgerID:       ledger.ID,
 		Direction:      SettlementTxDirectionReceipt,
 		AmountCents:    3000,
@@ -120,7 +121,7 @@ func TestApplyTransactionRejectsIdempotencyReuseWithDifferentPayload(t *testing.
 		t.Fatalf("seed apply: %v", err)
 	}
 
-	_, _, err := ApplyTransaction(db, ApplyTransactionParams{
+	_, _, err := ApplyTransaction(context.Background(), sqlite.NewGormQuerier(db), ApplyTransactionParams{
 		LedgerID:       ledger.ID,
 		Direction:      SettlementTxDirectionReceipt,
 		AmountCents:    2500,
@@ -139,7 +140,7 @@ func TestApplyTransactionRejectsIdempotencyReuseWithDifferentAttachments(t *test
 	db := openSettlementTestDB(t)
 	ledger := createTestLedger(t, db, 10000)
 
-	if _, _, err := ApplyTransaction(db, ApplyTransactionParams{
+	if _, _, err := ApplyTransaction(context.Background(), sqlite.NewGormQuerier(db), ApplyTransactionParams{
 		LedgerID:       ledger.ID,
 		Direction:      SettlementTxDirectionReceipt,
 		AmountCents:    3000,
@@ -151,7 +152,7 @@ func TestApplyTransactionRejectsIdempotencyReuseWithDifferentAttachments(t *test
 		t.Fatalf("seed apply: %v", err)
 	}
 
-	_, _, err := ApplyTransaction(db, ApplyTransactionParams{
+	_, _, err := ApplyTransaction(context.Background(), sqlite.NewGormQuerier(db), ApplyTransactionParams{
 		LedgerID:       ledger.ID,
 		Direction:      SettlementTxDirectionReceipt,
 		AmountCents:    3000,
@@ -171,7 +172,7 @@ func TestApplyTransactionRejectsOverSettlement(t *testing.T) {
 	db := openSettlementTestDB(t)
 	ledger := createTestLedger(t, db, 10000)
 
-	_, _, err := ApplyTransaction(db, ApplyTransactionParams{
+	_, _, err := ApplyTransaction(context.Background(), sqlite.NewGormQuerier(db), ApplyTransactionParams{
 		LedgerID:       ledger.ID,
 		Direction:      SettlementTxDirectionReceipt,
 		AmountCents:    12000,

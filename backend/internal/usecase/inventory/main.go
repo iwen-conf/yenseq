@@ -9,7 +9,6 @@ import (
 	authdomain "cloudpsi-backend/internal/domain/auth"
 	"cloudpsi-backend/internal/domain/entities"
 	"cloudpsi-backend/internal/domain/repositories"
-	"cloudpsi-backend/internal/usecase/shared"
 	"gorm.io/gorm"
 )
 
@@ -90,7 +89,13 @@ func (s *Service) MovementExportRows(ctx context.Context, actor *authdomain.Acto
 	if productID != "" {
 		q = q.Where("sm.product_id = ?", productID)
 	}
-	q = shared.ScopeWarehouseQuery(q, actor, "sm.warehouse_id")
+	if actor != nil && actor.Mode != authdomain.ScopeModeGlobal {
+		if len(actor.WarehouseIDs) == 0 {
+			q = q.Where("1=0")
+		} else {
+			q = q.Where("sm.warehouse_id IN ?", actor.WarehouseIDs)
+		}
+	}
 
 	var rows []row
 	if err := q.Scan(&rows).Error; err != nil {

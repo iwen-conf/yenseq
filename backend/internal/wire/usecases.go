@@ -88,11 +88,11 @@ func provideUsecases(cfg *configs.Config, db *gorm.DB, repos Repos, tm *security
 	scSvc := scUC.NewService(db)
 	saSvc := saUC.NewService(db)
 	assetSvc := assetUC.NewService(db, repos.AssetCategories, repos.Assets, repos.AssetEvents, repos.AssetClaims, repos.AssetRepairs, repos.AssetScraps, repos.Stores, repos.OrgNodes, repos.Users, repos.Suppliers)
-	orderRequestSvc := orUC.NewService(db, repos.OrderRequests, repos.Stores, repos.Products, piSvc)
-	storeTransferSvc := stUC.NewService(db, repos.StoreTransfers, repos.Stores, repos.Products, repos.StockMovements)
-	stockDamageSvc := sdUC.NewService(db, repos.StockDamages, repos.Stores, repos.Products, repos.StockMovements)
-	adHocPurchaseSvc := ahpUC.NewService(db, repos.AdHocPurchases, repos.Stores, repos.Products, repos.StockMovements, piSvc)
-	shipmentSvc := shipUC.NewService(db, repos.Shipments, repos.OrderRequests, repos.StoreTransfers, repos.Stores, repos.Products, repos.StockMovements, piSvc)
+	orderRequestSvc := orUC.NewService(repos.Querier, repos.OrderRequests, repos.Stores, repos.Products, piSvc)
+	storeTransferSvc := stUC.NewService(repos.Querier, repos.StoreTransfers, repos.Stores, repos.Products, repos.StockMovements)
+	stockDamageSvc := sdUC.NewService(repos.Querier, repos.StockDamages, repos.Stores, repos.Products, repos.StockMovements)
+	adHocPurchaseSvc := ahpUC.NewService(repos.Querier, repos.AdHocPurchases, repos.Stores, repos.Products, repos.StockMovements, piSvc)
+	shipmentSvc := shipUC.NewService(repos.Querier, repos.Shipments, repos.OrderRequests, repos.StoreTransfers, repos.Stores, repos.Products, repos.StockMovements, piSvc)
 	workflowEngine := wfUC.NewService(repos.WorkflowDefs, repos.WorkflowInsts, repos.WorkflowTasks, repos.OrgNodes, repos.Stores, repos.UserMemberships)
 	freightSvc := fnUC.NewService(
 		db,

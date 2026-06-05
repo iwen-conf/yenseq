@@ -6,7 +6,9 @@ import (
 	"strings"
 	"time"
 
+	authdomain "cloudpsi-backend/internal/domain/auth"
 	"cloudpsi-backend/internal/domain/entities"
+	sqlitepersist "cloudpsi-backend/internal/infrastructure/gateways/persistence/sqlite"
 	"cloudpsi-backend/internal/usecase/shared"
 	"github.com/google/uuid"
 	"gorm.io/gorm"
@@ -26,7 +28,7 @@ func (s *Service) CreateDraft(ctx context.Context, p CreateDraftParams) (*entiti
 	if s.db == nil {
 		return nil, errors.New("nil db")
 	}
-	if err := shared.EnsureContextAdminConsolePermission(ctx, s.db, shared.PermissionCreatePurchaseInbound, "owner", "admin", "buyer", "warehouse_clerk", "supply_chain_lead"); err != nil {
+	if err := shared.EnsureContextAdminConsolePermission(ctx, sqlitepersist.NewGormQuerier(s.db), shared.PermissionCreatePurchaseInbound, "owner", "admin", "buyer", "warehouse_clerk", "supply_chain_lead"); err != nil {
 		return nil, err
 	}
 	if strings.TrimSpace(p.SupplierName) == "" {
@@ -38,7 +40,7 @@ func (s *Service) CreateDraft(ctx context.Context, p CreateDraftParams) (*entiti
 	role := shared.ActorRoleFromContext(ctx)
 	var settings *shared.AdminConsoleSettings
 	if role != "" {
-		loaded, err := shared.LoadAdminConsoleSettings(ctx, s.db)
+		loaded, err := shared.LoadAdminConsoleSettings(ctx, sqlitepersist.NewGormQuerier(s.db))
 		if err != nil {
 			return nil, err
 		}
@@ -63,15 +65,16 @@ func (s *Service) CreateDraft(ctx context.Context, p CreateDraftParams) (*entiti
 
 	var doc *entities.PurchaseInbound
 	err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
-		scopedStore, err := shared.ResolveScopedStore(ctx, tx)
+		q := sqlitepersist.NewGormTxQuerier(tx)
+		scopedStore, err := shared.ResolveScopedStore(ctx, q)
 		if err != nil {
 			return err
 		}
-		warehouse, err := shared.EnsureWarehouseForStore(tx, scopedStore)
+		warehouse, err := shared.EnsureWarehouseForStore(ctx, q, scopedStore)
 		if err != nil {
 			return err
 		}
-		supplier, err := shared.GetOrCreateSupplier(tx, p.SupplierName)
+		supplier, err := shared.GetOrCreateSupplier(ctx, q, p.SupplierName)
 		if err != nil {
 			return err
 		}
@@ -82,28 +85,28 @@ func (s *Service) CreateDraft(ctx context.Context, p CreateDraftParams) (*entiti
 		var amountExclTaxCents int64
 		var amountTaxCents int64
 		doc = &entities.PurchaseInbound{
-			ID:            docID,
-			No:            shared.GenerateDocNo("PI", occurredAt),
-			Status:        shared.DocStatusDraft,
-			SupplierID:    supplier.ID,
-			SupplierName:  supplier.Name,
-			StoreID:       nil,
-			OrgNodeID:     nil,
-			WarehouseID:   warehouse.ID,
-			WarehouseName: warehouse.Name,
-			DueAt:         shared.NormalizeDueAt(occurredAt, supplier.PaymentTermDays),
-			OccurredAt:    occurredAt,
-			Remark:        strings.TrimSpace(p.Remark),
+			ID:                  docID,
+			No:                  shared.GenerateDocNo("PI", occurredAt),
+			Status:              shared.DocStatusDraft,
+			SupplierID:          supplier.ID,
+			SupplierName:        supplier.Name,
+			StoreID:             nil,
+			OrgNodeID:           nil,
+			WarehouseID:         warehouse.ID,
+			WarehouseName:       warehouse.Name,
+			DueAt:               shared.NormalizeDueAt(occurredAt, supplier.PaymentTermDays),
+			OccurredAt:          occurredAt,
+			Remark:              strings.TrimSpace(p.Remark),
 			EvidenceAttachments: shared.NormalizeAttachmentRefs(p.EvidenceAttachments),
-			CreatedBy:     p.CreatedBy,
-			CreatedAt:     now,
+			CreatedBy:           p.CreatedBy,
+			CreatedAt:           now,
 		}
 		if scopedStore != nil {
 			doc.StoreID = &scopedStore.ID
 			doc.OrgNodeID = &scopedStore.OrgNodeID
 		}
 		for _, ln := range p.Lines {
-			product, err := shared.ResolveProductForDocument(tx, shared.ProductLookup{
+			product, err := shared.ResolveProductForDocument(ctx, q, shared.ProductLookup{
 				ProductID:         ln.ProductID,
 				ProductCode:       ln.ProductCode,
 				ProductName:       ln.ProductName,
@@ -145,7 +148,7 @@ func (s *Service) CreateDraft(ctx context.Context, p CreateDraftParams) (*entiti
 		}
 		doc.Lines = lines
 
-		return shared.WriteAuditLog(tx, "purchase_inbound.created", docType, doc.ID, doc.No, p.CreatedBy, map[string]any{
+		return shared.WriteAuditLog(ctx, q, "purchase_inbound.created", docType, doc.ID, doc.No, p.CreatedBy, map[string]any{
 			"status":        doc.Status,
 			"supplier_name": doc.SupplierName,
 			"line_count":    len(lines),
@@ -158,7 +161,7 @@ func (s *Service) CreateDraft(ctx context.Context, p CreateDraftParams) (*entiti
 }
 
 func (s *Service) Submit(ctx context.Context, documentID, actorID string) (*entities.PurchaseInbound, error) {
-	if err := shared.EnsureContextAdminConsolePermission(ctx, s.db, shared.PermissionSubmitPurchaseInbound, "owner", "admin", "buyer", "warehouse_clerk", "supply_chain_lead"); err != nil {
+	if err := shared.EnsureContextAdminConsolePermission(ctx, sqlitepersist.NewGormQuerier(s.db), shared.PermissionSubmitPurchaseInbound, "owner", "admin", "buyer", "warehouse_clerk", "supply_chain_lead"); err != nil {
 		return nil, err
 	}
 	return s.transition(ctx, documentID, actorID, shared.DocStatusDraft, shared.DocStatusPendingReview, "purchase_inbound.submitted", func(doc *entities.PurchaseInbound) {
@@ -171,11 +174,12 @@ func (s *Service) Approve(ctx context.Context, documentID, actorID, actorRole st
 	if s.db == nil {
 		return nil, errors.New("nil db")
 	}
-	if err := shared.EnsureAdminConsolePermission(ctx, s.db, actorRole, shared.PermissionReviewPurchaseInbound, "owner", "admin", "supply_chain_lead"); err != nil {
+	if err := shared.EnsureAdminConsolePermission(ctx, sqlitepersist.NewGormQuerier(s.db), actorRole, shared.PermissionReviewPurchaseInbound, "owner", "admin", "supply_chain_lead"); err != nil {
 		return nil, err
 	}
 	var doc entities.PurchaseInbound
 	err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		q := sqlitepersist.NewGormTxQuerier(tx)
 		if err := tx.Preload("Lines").First(&doc, "id = ?", documentID).Error; err != nil {
 			if errors.Is(err, gorm.ErrRecordNotFound) {
 				return errors.New("NOT_FOUND")
@@ -231,7 +235,7 @@ func (s *Service) Approve(ctx context.Context, documentID, actorID, actorRole st
 				return err
 			}
 		}
-		if err := shared.CreateLedgerIfAbsent(tx, shared.CreateLedgerParams{
+		if err := shared.CreateLedgerIfAbsent(ctx, q, shared.CreateLedgerParams{
 			Direction:        shared.SettlementDirectionPayable,
 			CounterpartyType: shared.SettlementCounterpartySupplier,
 			CounterpartyID:   doc.SupplierID,
@@ -255,7 +259,7 @@ func (s *Service) Approve(ctx context.Context, documentID, actorID, actorRole st
 			return err
 		}
 
-		return shared.WriteAuditLog(tx, "purchase_inbound.approved", docType, doc.ID, doc.No, actorID, map[string]any{
+		return shared.WriteAuditLog(ctx, q, "purchase_inbound.approved", docType, doc.ID, doc.No, actorID, map[string]any{
 			"status":     doc.Status,
 			"line_count": len(doc.Lines),
 		})
@@ -270,7 +274,7 @@ func (s *Service) Cancel(ctx context.Context, documentID, actorID, actorRole str
 	if s.db == nil {
 		return nil, errors.New("nil db")
 	}
-	if err := shared.EnsureAdminConsolePermission(ctx, s.db, actorRole, shared.PermissionCancelPurchaseInbound, "owner", "admin", "supply_chain_lead"); err != nil {
+	if err := shared.EnsureAdminConsolePermission(ctx, sqlitepersist.NewGormQuerier(s.db), actorRole, shared.PermissionCancelPurchaseInbound, "owner", "admin", "supply_chain_lead"); err != nil {
 		return nil, err
 	}
 	var doc entities.PurchaseInbound
@@ -293,7 +297,7 @@ func (s *Service) Cancel(ctx context.Context, documentID, actorID, actorRole str
 		if err := tx.Save(&doc).Error; err != nil {
 			return err
 		}
-		return shared.WriteAuditLog(tx, "purchase_inbound.canceled", docType, doc.ID, doc.No, actorID, map[string]any{
+		return shared.WriteAuditLog(ctx, sqlitepersist.NewGormTxQuerier(tx), "purchase_inbound.canceled", docType, doc.ID, doc.No, actorID, map[string]any{
 			"status": doc.Status,
 		})
 	})
@@ -334,7 +338,14 @@ func (s *Service) List(ctx context.Context, status string, limit int) ([]entitie
 	if status = strings.TrimSpace(status); status != "" {
 		q = q.Where("status = ?", status)
 	}
-	q = shared.ScopeWarehouseQuery(q, shared.ActorScopeFromContext(ctx), "warehouse_id")
+	actor := shared.ActorScopeFromContext(ctx)
+	if actor != nil && actor.Mode != authdomain.ScopeModeGlobal {
+		if len(actor.WarehouseIDs) == 0 {
+			q = q.Where("1=0")
+		} else {
+			q = q.Where("warehouse_id IN ?", actor.WarehouseIDs)
+		}
+	}
 	var docs []entities.PurchaseInbound
 	if err := q.Find(&docs).Error; err != nil {
 		return nil, err
@@ -375,7 +386,7 @@ func (s *Service) transition(
 		if err := tx.Save(&doc).Error; err != nil {
 			return err
 		}
-		return shared.WriteAuditLog(tx, action, docType, doc.ID, doc.No, actorID, map[string]any{
+		return shared.WriteAuditLog(ctx, sqlitepersist.NewGormTxQuerier(tx), action, docType, doc.ID, doc.No, actorID, map[string]any{
 			"status": doc.Status,
 		})
 	})

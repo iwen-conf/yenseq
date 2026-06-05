@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"cloudpsi-backend/internal/domain/entities"
+	sqlitepersist "cloudpsi-backend/internal/infrastructure/gateways/persistence/sqlite"
 	repo "cloudpsi-backend/internal/infrastructure/gateways/persistence/sqlite/repository"
 	"cloudpsi-backend/internal/interface/restful/livesync"
 	piUC "cloudpsi-backend/internal/usecase/purchaseinbound"
@@ -84,7 +85,7 @@ func TestDashboardAlertsRespectAdminConsolePolicies(t *testing.T) {
 		t.Fatalf("submit pending purchase: %v", err)
 	}
 
-	if err := shared.CreateLedgerIfAbsent(db, shared.CreateLedgerParams{
+	if err := shared.CreateLedgerIfAbsent(context.Background(), sqlitepersist.NewGormQuerier(db), shared.CreateLedgerParams{
 		Direction:        shared.SettlementDirectionReceivable,
 		CounterpartyType: shared.SettlementCounterpartyCustomer,
 		CounterpartyID:   "customer-old",
@@ -99,7 +100,7 @@ func TestDashboardAlertsRespectAdminConsolePolicies(t *testing.T) {
 	}); err != nil {
 		t.Fatalf("seed old overdue ledger: %v", err)
 	}
-	if err := shared.CreateLedgerIfAbsent(db, shared.CreateLedgerParams{
+	if err := shared.CreateLedgerIfAbsent(context.Background(), sqlitepersist.NewGormQuerier(db), shared.CreateLedgerParams{
 		Direction:        shared.SettlementDirectionReceivable,
 		CounterpartyType: shared.SettlementCounterpartyCustomer,
 		CounterpartyID:   "customer-new",

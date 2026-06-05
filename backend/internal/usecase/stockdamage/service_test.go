@@ -8,15 +8,23 @@ import (
 
 	authdomain "cloudpsi-backend/internal/domain/auth"
 	"cloudpsi-backend/internal/domain/entities"
+	sqlitepersist "cloudpsi-backend/internal/infrastructure/gateways/persistence/sqlite"
 	repo "cloudpsi-backend/internal/infrastructure/gateways/persistence/sqlite/repository"
 	"cloudpsi-backend/internal/usecase/supplychaintest"
 	"cloudpsi-backend/internal/usecase/workflow"
+	"gorm.io/gorm"
 )
 
-func newServiceWithWorkflow(t *testing.T) (*Service, context.Context) {
+type serviceFixture struct {
+	*Service
+	db *gorm.DB
+}
+
+func newServiceWithWorkflow(t *testing.T) (*serviceFixture, context.Context) {
 	t.Helper()
 	db := supplychaintest.OpenDB(t, t.Name())
 	supplychaintest.Seed(t, db)
+	audit := sqlitepersist.NewGormQuerier(db)
 	engine := workflow.NewService(
 		repo.NewWorkflowDefinitionRepository(db),
 		repo.NewWorkflowInstanceRepository(db),
@@ -26,14 +34,14 @@ func newServiceWithWorkflow(t *testing.T) (*Service, context.Context) {
 		repo.NewUserStoreMembershipRepository(db),
 	)
 	svc := NewService(
-		db,
+		audit,
 		repo.NewStockDamageRepository(db),
 		repo.NewStoreRepository(db),
 		repo.NewProductRepository(db),
 		repo.NewStockMovementRepository(db),
 	).(*Service)
 	svc.WithWorkflowEngine(engine)
-	return svc, context.Background()
+	return &serviceFixture{Service: svc, db: db}, context.Background()
 }
 
 func TestStockDamageCreateRequiresReason(t *testing.T) {

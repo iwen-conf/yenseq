@@ -1,6 +1,7 @@
 package purchasereturn
 
 import (
+	sqlitepersist "cloudpsi-backend/internal/infrastructure/gateways/persistence/sqlite"
 	"context"
 	"errors"
 	"strings"
@@ -27,7 +28,7 @@ func (s *Service) CreateDraft(ctx context.Context, p CreateDraftParams) (*entiti
 	if s.db == nil {
 		return nil, errors.New("nil db")
 	}
-	if err := shared.EnsureContextAdminConsolePermission(ctx, s.db, shared.PermissionCreatePurchaseReturn, "owner", "admin", "buyer", "warehouse_clerk"); err != nil {
+	if err := shared.EnsureContextAdminConsolePermission(ctx, sqlitepersist.NewGormQuerier(s.db), shared.PermissionCreatePurchaseReturn, "owner", "admin", "buyer", "warehouse_clerk"); err != nil {
 		return nil, err
 	}
 	if strings.TrimSpace(p.SourceDocID) == "" {
@@ -115,7 +116,7 @@ func (s *Service) CreateDraft(ctx context.Context, p CreateDraftParams) (*entiti
 			return err
 		}
 		doc.Lines = lines
-		return shared.WriteAuditLog(tx, "purchase_return.created", docType, doc.ID, doc.No, p.CreatedBy, map[string]any{
+		return shared.WriteAuditLog(ctx, sqlitepersist.NewGormTxQuerier(tx), "purchase_return.created", docType, doc.ID, doc.No, p.CreatedBy, map[string]any{
 			"status":        doc.Status,
 			"source_doc_no": doc.SourceDocNo,
 			"line_count":    len(lines),
@@ -128,7 +129,7 @@ func (s *Service) CreateDraft(ctx context.Context, p CreateDraftParams) (*entiti
 }
 
 func (s *Service) Submit(ctx context.Context, documentID, actorID string) (*entities.PurchaseReturn, error) {
-	if err := shared.EnsureContextAdminConsolePermission(ctx, s.db, shared.PermissionSubmitPurchaseReturn, "owner", "admin", "buyer", "warehouse_clerk"); err != nil {
+	if err := shared.EnsureContextAdminConsolePermission(ctx, sqlitepersist.NewGormQuerier(s.db), shared.PermissionSubmitPurchaseReturn, "owner", "admin", "buyer", "warehouse_clerk"); err != nil {
 		return nil, err
 	}
 	return s.transition(ctx, documentID, actorID, shared.DocStatusDraft, shared.DocStatusPendingReview, "purchase_return.submitted", func(doc *entities.PurchaseReturn) {
@@ -141,7 +142,7 @@ func (s *Service) Approve(ctx context.Context, documentID, actorID, actorRole st
 	if s.db == nil {
 		return nil, errors.New("nil db")
 	}
-	if err := shared.EnsureAdminConsolePermission(ctx, s.db, actorRole, shared.PermissionReviewPurchaseReturn, "owner", "admin"); err != nil {
+	if err := shared.EnsureAdminConsolePermission(ctx, sqlitepersist.NewGormQuerier(s.db), actorRole, shared.PermissionReviewPurchaseReturn, "owner", "admin"); err != nil {
 		return nil, err
 	}
 	var doc entities.PurchaseReturn
@@ -160,7 +161,7 @@ func (s *Service) Approve(ctx context.Context, documentID, actorID, actorRole st
 		movements := make([]entities.StockMovement, 0, len(doc.Lines))
 		amountDueCents := doc.AmountTotalCents
 		for _, ln := range doc.Lines {
-			onHand, err := shared.CurrentOnHand(tx, doc.WarehouseID, ln.ProductID)
+			onHand, err := shared.CurrentOnHand(ctx, sqlitepersist.NewGormTxQuerier(tx), doc.WarehouseID, ln.ProductID)
 			if err != nil {
 				return err
 			}
@@ -196,7 +197,7 @@ func (s *Service) Approve(ctx context.Context, documentID, actorID, actorRole st
 				return err
 			}
 		}
-		if err := shared.CreateLedgerIfAbsent(tx, shared.CreateLedgerParams{
+		if err := shared.CreateLedgerIfAbsent(ctx, sqlitepersist.NewGormTxQuerier(tx), shared.CreateLedgerParams{
 			Direction:        shared.SettlementDirectionReceivable,
 			CounterpartyType: shared.SettlementCounterpartySupplier,
 			CounterpartyID:   doc.SupplierID,
@@ -219,7 +220,7 @@ func (s *Service) Approve(ctx context.Context, documentID, actorID, actorRole st
 		if err := tx.Save(&doc).Error; err != nil {
 			return err
 		}
-		return shared.WriteAuditLog(tx, "purchase_return.approved", docType, doc.ID, doc.No, actorID, map[string]any{
+		return shared.WriteAuditLog(ctx, sqlitepersist.NewGormTxQuerier(tx), "purchase_return.approved", docType, doc.ID, doc.No, actorID, map[string]any{
 			"status":        doc.Status,
 			"source_doc_no": doc.SourceDocNo,
 			"line_count":    len(doc.Lines),
@@ -235,7 +236,7 @@ func (s *Service) Cancel(ctx context.Context, documentID, actorID, actorRole str
 	if s.db == nil {
 		return nil, errors.New("nil db")
 	}
-	if err := shared.EnsureAdminConsolePermission(ctx, s.db, actorRole, shared.PermissionCancelPurchaseReturn, "owner", "admin"); err != nil {
+	if err := shared.EnsureAdminConsolePermission(ctx, sqlitepersist.NewGormQuerier(s.db), actorRole, shared.PermissionCancelPurchaseReturn, "owner", "admin"); err != nil {
 		return nil, err
 	}
 	var doc entities.PurchaseReturn
@@ -255,7 +256,7 @@ func (s *Service) Cancel(ctx context.Context, documentID, actorID, actorRole str
 		if err := tx.Save(&doc).Error; err != nil {
 			return err
 		}
-		return shared.WriteAuditLog(tx, "purchase_return.canceled", docType, doc.ID, doc.No, actorID, map[string]any{
+		return shared.WriteAuditLog(ctx, sqlitepersist.NewGormTxQuerier(tx), "purchase_return.canceled", docType, doc.ID, doc.No, actorID, map[string]any{
 			"status":        doc.Status,
 			"source_doc_no": doc.SourceDocNo,
 		})
@@ -320,7 +321,7 @@ func (s *Service) transition(ctx context.Context, documentID, actorID, fromStatu
 		if err := tx.Save(&doc).Error; err != nil {
 			return err
 		}
-		return shared.WriteAuditLog(tx, action, docType, doc.ID, doc.No, actorID, map[string]any{
+		return shared.WriteAuditLog(ctx, sqlitepersist.NewGormTxQuerier(tx), action, docType, doc.ID, doc.No, actorID, map[string]any{
 			"status":        doc.Status,
 			"source_doc_no": doc.SourceDocNo,
 		})

@@ -1,6 +1,7 @@
 package useradmin
 
 import (
+	sqlitepersist "cloudpsi-backend/internal/infrastructure/gateways/persistence/sqlite"
 	"context"
 	"errors"
 	"strings"
@@ -102,7 +103,7 @@ func (s *Service) ListUsers(ctx context.Context, actorRole string, limit int, ke
 		return nil, errors.New("nil users repo")
 	}
 	if s.db != nil {
-		if err := shared.EnsureAdminConsolePermission(ctx, s.db, actorRole, shared.PermissionManageUsers, "owner", "admin"); err != nil {
+		if err := shared.EnsureAdminConsolePermission(ctx, sqlitepersist.NewGormQuerier(s.db), actorRole, shared.PermissionManageUsers, "owner", "admin"); err != nil {
 			return nil, err
 		}
 	}
@@ -114,7 +115,7 @@ func (s *Service) CreateUser(ctx context.Context, actorID, actorRole string, p C
 		return nil, errors.New("nil users repo")
 	}
 	if s.db != nil {
-		if err := shared.EnsureAdminConsolePermission(ctx, s.db, actorRole, shared.PermissionManageUsers, "owner", "admin"); err != nil {
+		if err := shared.EnsureAdminConsolePermission(ctx, sqlitepersist.NewGormQuerier(s.db), actorRole, shared.PermissionManageUsers, "owner", "admin"); err != nil {
 			return nil, err
 		}
 	}
@@ -173,7 +174,7 @@ func (s *Service) CreateUser(ctx context.Context, actorID, actorRole string, p C
 			if err := tx.Create(user).Error; err != nil {
 				return err
 			}
-			return shared.WriteAuditLog(tx, "user.created", "User", user.ID, user.Email, actorID, map[string]any{
+			return shared.WriteAuditLog(ctx, sqlitepersist.NewGormTxQuerier(tx), "user.created", "User", user.ID, user.Email, actorID, map[string]any{
 				"email":    user.Email,
 				"nickname": user.Nickname,
 				"role":     user.Role,
@@ -196,7 +197,7 @@ func (s *Service) UpdateUserRole(ctx context.Context, actorID, actorRole, target
 		return nil, errors.New("nil users repo")
 	}
 	if s.db != nil {
-		if err := shared.EnsureAdminConsolePermission(ctx, s.db, actorRole, shared.PermissionManageUsers, "owner", "admin"); err != nil {
+		if err := shared.EnsureAdminConsolePermission(ctx, sqlitepersist.NewGormQuerier(s.db), actorRole, shared.PermissionManageUsers, "owner", "admin"); err != nil {
 			return nil, err
 		}
 	}
@@ -251,7 +252,7 @@ func (s *Service) UpdateUserRole(ctx context.Context, actorID, actorRole, target
 			if err := tx.Model(&entities.User{}).Where("id = ?", target.ID).Update("role", nextRole).Error; err != nil {
 				return err
 			}
-			return shared.WriteAuditLog(tx, "user.role_updated", "User", target.ID, target.Email, actorID, map[string]any{
+			return shared.WriteAuditLog(ctx, sqlitepersist.NewGormTxQuerier(tx), "user.role_updated", "User", target.ID, target.Email, actorID, map[string]any{
 				"from_role": prevRole,
 				"to_role":   nextRole,
 			})
@@ -274,7 +275,7 @@ func (s *Service) UpdateUserStatus(ctx context.Context, actorID, actorRole, targ
 		return nil, errors.New("nil users repo")
 	}
 	if s.db != nil {
-		if err := shared.EnsureAdminConsolePermission(ctx, s.db, actorRole, shared.PermissionManageUsers, "owner", "admin"); err != nil {
+		if err := shared.EnsureAdminConsolePermission(ctx, sqlitepersist.NewGormQuerier(s.db), actorRole, shared.PermissionManageUsers, "owner", "admin"); err != nil {
 			return nil, err
 		}
 	}
@@ -330,7 +331,7 @@ func (s *Service) UpdateUserStatus(ctx context.Context, actorID, actorRole, targ
 			if err := tx.Model(&entities.User{}).Where("id = ?", target.ID).Update("status", nextStatus).Error; err != nil {
 				return err
 			}
-			return shared.WriteAuditLog(tx, "user.status_updated", "User", target.ID, target.Email, actorID, map[string]any{
+			return shared.WriteAuditLog(ctx, sqlitepersist.NewGormTxQuerier(tx), "user.status_updated", "User", target.ID, target.Email, actorID, map[string]any{
 				"from_status": prevStatus,
 				"to_status":   nextStatus,
 			})
@@ -353,7 +354,7 @@ func (s *Service) ResetUserPassword(ctx context.Context, actorID, actorRole, tar
 		return nil, errors.New("nil users repo")
 	}
 	if s.db != nil {
-		if err := shared.EnsureAdminConsolePermission(ctx, s.db, actorRole, shared.PermissionManageUsers, "owner", "admin"); err != nil {
+		if err := shared.EnsureAdminConsolePermission(ctx, sqlitepersist.NewGormQuerier(s.db), actorRole, shared.PermissionManageUsers, "owner", "admin"); err != nil {
 			return nil, err
 		}
 	}
@@ -389,7 +390,7 @@ func (s *Service) ResetUserPassword(ctx context.Context, actorID, actorRole, tar
 			if err := tx.Model(&entities.User{}).Where("id = ?", target.ID).Update("password_hash", string(hash)).Error; err != nil {
 				return err
 			}
-			return shared.WriteAuditLog(tx, "user.password_reset", "User", target.ID, target.Email, actorID, map[string]any{
+			return shared.WriteAuditLog(ctx, sqlitepersist.NewGormTxQuerier(tx), "user.password_reset", "User", target.ID, target.Email, actorID, map[string]any{
 				"status": target.Status,
 				"role":   target.Role,
 			})

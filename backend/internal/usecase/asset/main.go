@@ -1,6 +1,7 @@
 package asset
 
 import (
+	sqlitepersist "cloudpsi-backend/internal/infrastructure/gateways/persistence/sqlite"
 	"context"
 	"errors"
 	"strings"
@@ -401,17 +402,17 @@ func (s *Service) CreateClaim(ctx context.Context, actor *authdomain.ActorScope,
 	}
 	now := time.Now().UTC()
 	item := &entities.AssetClaim{
-		ID:                 uuid.NewString(),
-		No:                 shared.GenerateDocNo("AC", now),
-		AssetID:            asset.ID,
-		RequesterID:        fallbackRequester(p.RequesterID, actor),
-		OrgNodeID:          asset.OrgNodeID,
-		ExpectedReturnDate: normalizeDatePtr(p.ExpectedReturnDate),
-		Purpose:            strings.TrimSpace(p.Purpose),
+		ID:                  uuid.NewString(),
+		No:                  shared.GenerateDocNo("AC", now),
+		AssetID:             asset.ID,
+		RequesterID:         fallbackRequester(p.RequesterID, actor),
+		OrgNodeID:           asset.OrgNodeID,
+		ExpectedReturnDate:  normalizeDatePtr(p.ExpectedReturnDate),
+		Purpose:             strings.TrimSpace(p.Purpose),
 		EvidenceAttachments: shared.NormalizeAttachmentRefs(p.EvidenceAttachments),
-		Status:             claimStatusSubmitted,
-		CreatedAt:          now,
-		UpdatedAt:          now,
+		Status:              claimStatusSubmitted,
+		CreatedAt:           now,
+		UpdatedAt:           now,
 	}
 	if err := s.claims.Create(ctx, item); err != nil {
 		return nil, err
@@ -511,18 +512,18 @@ func (s *Service) CreateRepair(ctx context.Context, actor *authdomain.ActorScope
 	}
 	now := time.Now().UTC()
 	item := &entities.AssetRepair{
-		ID:                 uuid.NewString(),
-		No:                 shared.GenerateDocNo("AR", now),
-		AssetID:            asset.ID,
-		RequesterID:        fallbackRequester(p.RequesterID, actor),
-		OrgNodeID:          asset.OrgNodeID,
-		Problem:            strings.TrimSpace(p.Problem),
-		Vendor:             strings.TrimSpace(p.Vendor),
-		EstimatedCostCents: p.EstimatedCostCents,
+		ID:                  uuid.NewString(),
+		No:                  shared.GenerateDocNo("AR", now),
+		AssetID:             asset.ID,
+		RequesterID:         fallbackRequester(p.RequesterID, actor),
+		OrgNodeID:           asset.OrgNodeID,
+		Problem:             strings.TrimSpace(p.Problem),
+		Vendor:              strings.TrimSpace(p.Vendor),
+		EstimatedCostCents:  p.EstimatedCostCents,
 		EvidenceAttachments: shared.NormalizeAttachmentRefs(p.EvidenceAttachments),
-		Status:             repairStatusSubmitted,
-		CreatedAt:          now,
-		UpdatedAt:          now,
+		Status:              repairStatusSubmitted,
+		CreatedAt:           now,
+		UpdatedAt:           now,
 	}
 	if err := s.repairs.Create(ctx, item); err != nil {
 		return nil, err
@@ -630,17 +631,17 @@ func (s *Service) CreateScrap(ctx context.Context, actor *authdomain.ActorScope,
 	}
 	now := time.Now().UTC()
 	item := &entities.AssetScrap{
-		ID:                 uuid.NewString(),
-		No:                 shared.GenerateDocNo("AS", now),
-		AssetID:            asset.ID,
-		RequesterID:        fallbackRequester(p.RequesterID, actor),
-		OrgNodeID:          asset.OrgNodeID,
-		Reason:             strings.TrimSpace(p.Reason),
-		ResidualValueCents: p.ResidualValueCents,
+		ID:                  uuid.NewString(),
+		No:                  shared.GenerateDocNo("AS", now),
+		AssetID:             asset.ID,
+		RequesterID:         fallbackRequester(p.RequesterID, actor),
+		OrgNodeID:           asset.OrgNodeID,
+		Reason:              strings.TrimSpace(p.Reason),
+		ResidualValueCents:  p.ResidualValueCents,
 		EvidenceAttachments: shared.NormalizeAttachmentRefs(p.EvidenceAttachments),
-		Status:             scrapStatusSubmitted,
-		CreatedAt:          now,
-		UpdatedAt:          now,
+		Status:              scrapStatusSubmitted,
+		CreatedAt:           now,
+		UpdatedAt:           now,
 	}
 	if err := s.scraps.Create(ctx, item); err != nil {
 		return nil, err
@@ -1045,7 +1046,7 @@ func (s *Service) writeAudit(ctx context.Context, action, docID, docNo, actorID 
 	if s.db == nil {
 		return
 	}
-	_ = shared.WriteAuditLog(s.db.WithContext(ctx), action, assetDocType, docID, docNo, strings.TrimSpace(actorID), detail)
+	_ = shared.WriteAuditLog(ctx, sqlitepersist.NewGormQuerier(s.db), action, assetDocType, docID, docNo, strings.TrimSpace(actorID), detail)
 }
 
 func normalizeAssetCode(code string) string {

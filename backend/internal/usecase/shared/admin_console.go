@@ -8,7 +8,7 @@ import (
 	"time"
 
 	"cloudpsi-backend/internal/domain/entities"
-	"gorm.io/gorm"
+	"cloudpsi-backend/internal/domain/repositories"
 )
 
 const (
@@ -335,14 +335,18 @@ func DefaultAdminConsoleSettings() AdminConsoleSettings {
 	}
 }
 
-func LoadAdminConsoleSettings(ctx context.Context, db *gorm.DB) (*AdminConsoleSettings, error) {
+func LoadAdminConsoleSettings(ctx context.Context, q repositories.Querier) (*AdminConsoleSettings, error) {
 	defaults := DefaultAdminConsoleSettings()
-	if db == nil {
+	if q == nil {
 		return &defaults, nil
 	}
 	var item entities.SystemSetting
-	if err := db.WithContext(ctx).First(&item, "key = ?", AdminConsoleSettingKey).Error; err != nil {
-		if errors.Is(err, gorm.ErrRecordNotFound) {
+	if err := q.QueryRow(ctx, `
+		SELECT key, value_json, updated_by, updated_at
+		FROM system_settings
+		WHERE key = $1
+	`, AdminConsoleSettingKey).Scan(&item.Key, &item.ValueJSON, &item.UpdatedBy, &item.UpdatedAt); err != nil {
+		if isNoRows(err) {
 			return &defaults, nil
 		}
 		return nil, err
@@ -358,21 +362,22 @@ func LoadAdminConsoleSettings(ctx context.Context, db *gorm.DB) (*AdminConsoleSe
 	return &settings, nil
 }
 
-func SaveAdminConsoleSettings(ctx context.Context, db *gorm.DB, settings AdminConsoleSettings) error {
-	if db == nil {
+func SaveAdminConsoleSettings(ctx context.Context, q repositories.Querier, settings AdminConsoleSettings) error {
+	if q == nil {
 		return errors.New("nil db")
 	}
 	value, err := json.Marshal(settings)
 	if err != nil {
 		return err
 	}
-	item := entities.SystemSetting{
-		Key:       AdminConsoleSettingKey,
-		ValueJSON: string(value),
-		UpdatedBy: settings.UpdatedBy,
-		UpdatedAt: settings.UpdatedAt,
-	}
-	return db.WithContext(ctx).Save(&item).Error
+	return q.Exec(ctx, `
+		INSERT INTO system_settings (key, value_json, updated_by, updated_at)
+		VALUES ($1, $2, $3, $4)
+		ON CONFLICT (key) DO UPDATE
+		SET value_json = EXCLUDED.value_json,
+		    updated_by = EXCLUDED.updated_by,
+		    updated_at = EXCLUDED.updated_at
+	`, AdminConsoleSettingKey, string(value), settings.UpdatedBy, settings.UpdatedAt)
 }
 
 func ValidateAdminConsoleSettings(settings AdminConsoleSettings) error {
@@ -482,7 +487,7 @@ func HasAdminConsolePermission(settings *AdminConsoleSettings, role, capability 
 	}
 }
 
-func EnsureAdminConsolePermission(ctx context.Context, db *gorm.DB, role, capability string, allowedRoles ...string) error {
+func EnsureAdminConsolePermission(ctx context.Context, q repositories.Querier, role, capability string, allowedRoles ...string) error {
 	role = strings.TrimSpace(role)
 	if role == "" {
 		return errors.New("ROLE_REQUIRED")
@@ -498,7 +503,7 @@ func EnsureAdminConsolePermission(ctx context.Context, db *gorm.DB, role, capabi
 			return errors.New("FORBIDDEN")
 		}
 	}
-	settings, err := LoadAdminConsoleSettings(ctx, db)
+	settings, err := LoadAdminConsoleSettings(ctx, q)
 	if err != nil {
 		return err
 	}
@@ -832,12 +837,12 @@ func ActorRoleFromContext(ctx context.Context) string {
 	return strings.TrimSpace(role)
 }
 
-func EnsureContextAdminConsolePermission(ctx context.Context, db *gorm.DB, capability string, allowedRoles ...string) error {
+func EnsureContextAdminConsolePermission(ctx context.Context, q repositories.Querier, capability string, allowedRoles ...string) error {
 	role := ActorRoleFromContext(ctx)
 	if role == "" {
 		return nil
 	}
-	return EnsureAdminConsolePermission(ctx, db, role, capability, allowedRoles...)
+	return EnsureAdminConsolePermission(ctx, q, role, capability, allowedRoles...)
 }
 
 func hasNestedKey(raw map[string]any, path ...string) bool {

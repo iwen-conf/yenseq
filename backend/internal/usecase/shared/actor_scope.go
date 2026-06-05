@@ -7,7 +7,7 @@ import (
 
 	authdomain "cloudpsi-backend/internal/domain/auth"
 	"cloudpsi-backend/internal/domain/entities"
-	"gorm.io/gorm"
+	"cloudpsi-backend/internal/domain/repositories"
 )
 
 type actorScopeContextKey struct{}
@@ -27,7 +27,7 @@ func ActorScopeFromContext(ctx context.Context) *authdomain.ActorScope {
 	return actor
 }
 
-func ResolveScopedStore(ctx context.Context, tx *gorm.DB) (*entities.Store, error) {
+func ResolveScopedStore(ctx context.Context, q repositories.Querier) (*entities.Store, error) {
 	actor := ActorScopeFromContext(ctx)
 	if actor == nil || actor.Mode == authdomain.ScopeModeGlobal {
 		return nil, nil
@@ -42,8 +42,25 @@ func ResolveScopedStore(ctx context.Context, tx *gorm.DB) (*entities.Store, erro
 	}
 
 	var store entities.Store
-	if err := tx.First(&store, "id = ?", storeID).Error; err != nil {
-		if errors.Is(err, gorm.ErrRecordNotFound) {
+	if q == nil {
+		return nil, nil
+	}
+	if err := q.QueryRow(ctx, `
+		SELECT id, org_node_id, warehouse_id, contact, address, timezone, status, created_at, updated_at
+		FROM stores
+		WHERE id = $1
+	`, storeID).Scan(
+		&store.ID,
+		&store.OrgNodeID,
+		&store.WarehouseID,
+		&store.Contact,
+		&store.Address,
+		&store.Timezone,
+		&store.Status,
+		&store.CreatedAt,
+		&store.UpdatedAt,
+	); err != nil {
+		if isNoRows(err) {
 			return nil, nil
 		}
 		return nil, err
@@ -51,15 +68,34 @@ func ResolveScopedStore(ctx context.Context, tx *gorm.DB) (*entities.Store, erro
 	return &store, nil
 }
 
-func ResolveStoreByWarehouse(tx *gorm.DB, warehouseID string) (*entities.Store, error) {
+func ResolveStoreByWarehouse(ctx context.Context, q repositories.Querier, warehouseID string) (*entities.Store, error) {
 	warehouseID = strings.TrimSpace(warehouseID)
 	if warehouseID == "" {
 		return nil, nil
 	}
 
 	var store entities.Store
-	if err := tx.Where("warehouse_id = ?", warehouseID).Order("id asc").First(&store).Error; err != nil {
-		if errors.Is(err, gorm.ErrRecordNotFound) {
+	if q == nil {
+		return nil, nil
+	}
+	if err := q.QueryRow(ctx, `
+		SELECT id, org_node_id, warehouse_id, contact, address, timezone, status, created_at, updated_at
+		FROM stores
+		WHERE warehouse_id = $1
+		ORDER BY id ASC
+		LIMIT 1
+	`, warehouseID).Scan(
+		&store.ID,
+		&store.OrgNodeID,
+		&store.WarehouseID,
+		&store.Contact,
+		&store.Address,
+		&store.Timezone,
+		&store.Status,
+		&store.CreatedAt,
+		&store.UpdatedAt,
+	); err != nil {
+		if isNoRows(err) {
 			return nil, nil
 		}
 		return nil, err
@@ -67,8 +103,8 @@ func ResolveStoreByWarehouse(tx *gorm.DB, warehouseID string) (*entities.Store, 
 	return &store, nil
 }
 
-func ResolveWarehouseScope(tx *gorm.DB, warehouseID string) (*string, *string, error) {
-	store, err := ResolveStoreByWarehouse(tx, warehouseID)
+func ResolveWarehouseScope(ctx context.Context, q repositories.Querier, warehouseID string) (*string, *string, error) {
+	store, err := ResolveStoreByWarehouse(ctx, q, warehouseID)
 	if err != nil || store == nil {
 		return nil, nil, err
 	}
@@ -89,14 +125,4 @@ func EnsureWarehouseAllowed(actor *authdomain.ActorScope, warehouseID string) er
 		}
 	}
 	return errors.New("FORBIDDEN")
-}
-
-func ScopeWarehouseQuery(q *gorm.DB, actor *authdomain.ActorScope, column string) *gorm.DB {
-	if actor == nil || actor.Mode == authdomain.ScopeModeGlobal {
-		return q
-	}
-	if len(actor.WarehouseIDs) == 0 {
-		return q.Where("1=0")
-	}
-	return q.Where(strings.TrimSpace(column)+" IN ?", actor.WarehouseIDs)
 }

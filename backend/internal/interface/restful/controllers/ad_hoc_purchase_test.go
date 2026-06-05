@@ -12,6 +12,7 @@ import (
 
 	authdomain "cloudpsi-backend/internal/domain/auth"
 	"cloudpsi-backend/internal/domain/entities"
+	sqlitepersist "cloudpsi-backend/internal/infrastructure/gateways/persistence/sqlite"
 	repo "cloudpsi-backend/internal/infrastructure/gateways/persistence/sqlite/repository"
 	ahpUC "cloudpsi-backend/internal/usecase/adhocpurchase"
 	piUC "cloudpsi-backend/internal/usecase/purchaseinbound"
@@ -33,7 +34,7 @@ func newAdHocPurchaseController(t *testing.T, db *gorm.DB) *Controllers {
 		repo.NewUserStoreMembershipRepository(db),
 	)
 	svc := ahpUC.NewService(
-		db,
+		sqlitepersist.NewGormQuerier(db),
 		repo.NewAdHocPurchaseRepository(db),
 		repo.NewStoreRepository(db),
 		repo.NewProductRepository(db),

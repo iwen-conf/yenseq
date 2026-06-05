@@ -9,11 +9,13 @@ import (
 
 	authdomain "cloudpsi-backend/internal/domain/auth"
 	"cloudpsi-backend/internal/domain/entities"
+	sqlitepersist "cloudpsi-backend/internal/infrastructure/gateways/persistence/sqlite"
 	repo "cloudpsi-backend/internal/infrastructure/gateways/persistence/sqlite/repository"
 	piUC "cloudpsi-backend/internal/usecase/purchaseinbound"
 	shipUC "cloudpsi-backend/internal/usecase/shipment"
 	"cloudpsi-backend/internal/usecase/supplychaintest"
 	"cloudpsi-backend/internal/usecase/workflow"
+	"gorm.io/gorm"
 )
 
 // ---- pickScopedStore: pure function, doesn't need a DB. ----
@@ -88,7 +90,6 @@ func newServiceForBuild(t *testing.T) *Service {
 	db := supplychaintest.OpenDB(t, t.Name())
 	supplychaintest.Seed(t, db)
 	return &Service{
-		db:       db,
 		docs:     repo.NewOrderRequestRepository(db),
 		stores:   repo.NewStoreRepository(db),
 		products: repo.NewProductRepository(db),
@@ -135,10 +136,16 @@ func TestBuildItemsValidation(t *testing.T) {
 
 // ---- Service.Create end-to-end on an in-memory DB. ----
 
-func newServiceWithWorkflow(t *testing.T, inbound piUC.Contract) (*Service, context.Context) {
+type serviceFixture struct {
+	*Service
+	db *gorm.DB
+}
+
+func newServiceWithWorkflow(t *testing.T, inbound piUC.Contract) (*serviceFixture, context.Context) {
 	t.Helper()
 	db := supplychaintest.OpenDB(t, t.Name())
 	supplychaintest.Seed(t, db)
+	audit := sqlitepersist.NewGormQuerier(db)
 	engine := workflow.NewService(
 		repo.NewWorkflowDefinitionRepository(db),
 		repo.NewWorkflowInstanceRepository(db),
@@ -148,14 +155,14 @@ func newServiceWithWorkflow(t *testing.T, inbound piUC.Contract) (*Service, cont
 		repo.NewUserStoreMembershipRepository(db),
 	)
 	svc := NewService(
-		db,
+		audit,
 		repo.NewOrderRequestRepository(db),
 		repo.NewStoreRepository(db),
 		repo.NewProductRepository(db),
 		inbound,
 	).(*Service)
 	shipmentSvc := shipUC.NewService(
-		db,
+		audit,
 		repo.NewShipmentRepository(db),
 		repo.NewOrderRequestRepository(db),
 		repo.NewStoreTransferRepository(db),
@@ -166,7 +173,7 @@ func newServiceWithWorkflow(t *testing.T, inbound piUC.Contract) (*Service, cont
 	)
 	svc.WithWorkflowEngine(engine)
 	svc.WithShipmentService(shipmentSvc)
-	return svc, context.Background()
+	return &serviceFixture{Service: svc, db: db}, context.Background()
 }
 
 func TestCreateHappyPathStartsWorkflow(t *testing.T) {

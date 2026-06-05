@@ -15,7 +15,6 @@ import (
 	piUC "cloudpsi-backend/internal/usecase/purchaseinbound"
 	"cloudpsi-backend/internal/usecase/shared"
 	"github.com/google/uuid"
-	"gorm.io/gorm"
 )
 
 const (
@@ -29,7 +28,7 @@ const (
 )
 
 type Service struct {
-	db        *gorm.DB
+	audit     repositories.Querier
 	docs      repositories.AdHocPurchase
 	stores    repositories.Store
 	products  repositories.Product
@@ -39,7 +38,7 @@ type Service struct {
 }
 
 func NewService(
-	db *gorm.DB,
+	audit repositories.Querier,
 	docs repositories.AdHocPurchase,
 	stores repositories.Store,
 	products repositories.Product,
@@ -47,7 +46,7 @@ func NewService(
 	inbound piUC.Contract,
 ) Contract {
 	return &Service{
-		db:        db,
+		audit:     audit,
 		docs:      docs,
 		stores:    stores,
 		products:  products,
@@ -93,20 +92,20 @@ func (s *Service) Create(ctx context.Context, actor *authdomain.ActorScope, p Cr
 		return nil, err
 	}
 	doc := &entities.AdHocPurchase{
-		ID:               docID,
-		No:               shared.GenerateDocNo("AP", now),
-		StoreID:          store.ID,
-		OrgNodeID:        store.OrgNodeID,
-		Kind:             kind,
-		Status:           statusSubmitted,
-		TotalAmountCents: total,
-		Reason:           strings.TrimSpace(p.Reason),
-		Remark:           strings.TrimSpace(p.Remark),
+		ID:                  docID,
+		No:                  shared.GenerateDocNo("AP", now),
+		StoreID:             store.ID,
+		OrgNodeID:           store.OrgNodeID,
+		Kind:                kind,
+		Status:              statusSubmitted,
+		TotalAmountCents:    total,
+		Reason:              strings.TrimSpace(p.Reason),
+		Remark:              strings.TrimSpace(p.Remark),
 		EvidenceAttachments: shared.NormalizeAttachmentRefs(p.EvidenceAttachments),
-		CreatedBy:        strings.TrimSpace(p.CreatedBy),
-		CreatedAt:        now,
-		UpdatedAt:        now,
-		Items:            items,
+		CreatedBy:           strings.TrimSpace(p.CreatedBy),
+		CreatedAt:           now,
+		UpdatedAt:           now,
+		Items:               items,
 	}
 	if err := s.docs.Create(ctx, doc); err != nil {
 		return nil, err
@@ -308,10 +307,10 @@ func (s *Service) runInboundBridge(ctx context.Context, doc *entities.AdHocPurch
 }
 
 func (s *Service) writeAudit(ctx context.Context, action, docID, docNo, actorID string, detail any) {
-	if s.db == nil {
+	if s.audit == nil {
 		return
 	}
-	_ = shared.WriteAuditLog(s.db.WithContext(ctx), action, docType, docID, docNo, strings.TrimSpace(actorID), detail)
+	_ = shared.WriteAuditLog(ctx, s.audit, action, docType, docID, docNo, strings.TrimSpace(actorID), detail)
 }
 
 func normalizeKind(kind string) (string, error) {

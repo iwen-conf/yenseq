@@ -6,6 +6,7 @@ CREATE TABLE IF NOT EXISTS stock_counts (
     warehouse_name TEXT NOT NULL,
     occurred_at TIMESTAMPTZ NOT NULL,
     remark TEXT NOT NULL DEFAULT '',
+    evidence_attachments TEXT NOT NULL DEFAULT '[]',
     created_by TEXT NOT NULL,
     created_at TIMESTAMPTZ NOT NULL,
     submitted_by TEXT NOT NULL DEFAULT '',
@@ -48,6 +49,7 @@ CREATE TABLE IF NOT EXISTS stock_adjusts (
     reason TEXT NOT NULL,
     occurred_at TIMESTAMPTZ NOT NULL,
     remark TEXT NOT NULL DEFAULT '',
+    evidence_attachments TEXT NOT NULL DEFAULT '[]',
     created_by TEXT NOT NULL,
     created_at TIMESTAMPTZ NOT NULL,
     submitted_by TEXT NOT NULL DEFAULT '',
@@ -114,6 +116,7 @@ CREATE TABLE IF NOT EXISTS order_requests (
     status TEXT NOT NULL,
     total_amount_cents BIGINT NOT NULL DEFAULT 0,
     remark TEXT NOT NULL DEFAULT '',
+    evidence_attachments TEXT NOT NULL DEFAULT '[]',
     created_by TEXT NOT NULL,
     created_at TIMESTAMPTZ NOT NULL,
     updated_at TIMESTAMPTZ NOT NULL
@@ -145,6 +148,7 @@ CREATE TABLE IF NOT EXISTS store_transfers (
     status TEXT NOT NULL,
     total_amount_cents BIGINT NOT NULL DEFAULT 0,
     remark TEXT NOT NULL DEFAULT '',
+    evidence_attachments TEXT NOT NULL DEFAULT '[]',
     created_by TEXT NOT NULL,
     created_at TIMESTAMPTZ NOT NULL,
     updated_at TIMESTAMPTZ NOT NULL
@@ -177,6 +181,7 @@ CREATE TABLE IF NOT EXISTS stock_damages (
     total_amount_cents BIGINT NOT NULL DEFAULT 0,
     reason TEXT NOT NULL DEFAULT '',
     remark TEXT NOT NULL DEFAULT '',
+    evidence_attachments TEXT NOT NULL DEFAULT '[]',
     created_by TEXT NOT NULL,
     created_at TIMESTAMPTZ NOT NULL,
     updated_at TIMESTAMPTZ NOT NULL
@@ -209,6 +214,7 @@ CREATE TABLE IF NOT EXISTS ad_hoc_purchases (
     total_amount_cents BIGINT NOT NULL DEFAULT 0,
     reason TEXT NOT NULL DEFAULT '',
     remark TEXT NOT NULL DEFAULT '',
+    evidence_attachments TEXT NOT NULL DEFAULT '[]',
     created_by TEXT NOT NULL,
     created_at TIMESTAMPTZ NOT NULL,
     updated_at TIMESTAMPTZ NOT NULL
@@ -250,6 +256,7 @@ CREATE TABLE IF NOT EXISTS shipments (
     shipped_at TIMESTAMPTZ,
     received_by TEXT NOT NULL DEFAULT '',
     received_at TIMESTAMPTZ,
+    receipt_attachments TEXT NOT NULL DEFAULT '[]',
     created_by TEXT NOT NULL,
     created_at TIMESTAMPTZ NOT NULL,
     updated_at TIMESTAMPTZ NOT NULL

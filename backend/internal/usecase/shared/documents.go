@@ -11,7 +11,6 @@ import (
 	"cloudpsi-backend/internal/domain/entities"
 	"cloudpsi-backend/internal/domain/repositories"
 	"github.com/google/uuid"
-	"gorm.io/gorm"
 )
 
 const (
@@ -36,13 +35,20 @@ func GenerateDocNo(prefix string, t time.Time) string {
 	return fmt.Sprintf("%s-%s-%s", prefix, t.UTC().Format("20060102"), id[:4])
 }
 
-func EnsureDefaultWarehouse(tx *gorm.DB) (*entities.Warehouse, error) {
+func EnsureDefaultWarehouse(ctx context.Context, q repositories.Querier) (*entities.Warehouse, error) {
+	if q == nil {
+		return nil, errors.New("nil db")
+	}
 	var wh entities.Warehouse
-	err := tx.First(&wh, "name = ?", DefaultWarehouseName).Error
+	err := q.QueryRow(ctx, `
+		SELECT id, status, name, remark, created_at, updated_at
+		FROM warehouses
+		WHERE name = $1
+	`, DefaultWarehouseName).Scan(&wh.ID, &wh.Status, &wh.Name, &wh.Remark, &wh.CreatedAt, &wh.UpdatedAt)
 	if err == nil {
 		return &wh, nil
 	}
-	if !errors.Is(err, gorm.ErrRecordNotFound) {
+	if !isNoRows(err) {
 		return nil, err
 	}
 
@@ -54,22 +60,32 @@ func EnsureDefaultWarehouse(tx *gorm.DB) (*entities.Warehouse, error) {
 		CreatedAt: now,
 		UpdatedAt: now,
 	}
-	if err := tx.Create(&wh).Error; err != nil {
+	if err := q.Exec(ctx, `
+		INSERT INTO warehouses (id, status, name, remark, created_at, updated_at)
+		VALUES ($1, $2, $3, $4, $5, $6)
+	`, wh.ID, wh.Status, wh.Name, wh.Remark, wh.CreatedAt, wh.UpdatedAt); err != nil {
 		return nil, err
 	}
 	return &wh, nil
 }
 
-func EnsureWarehouseByID(tx *gorm.DB, id, name string) (*entities.Warehouse, error) {
+func EnsureWarehouseByID(ctx context.Context, q repositories.Querier, id, name string) (*entities.Warehouse, error) {
+	if q == nil {
+		return nil, errors.New("nil db")
+	}
 	id = strings.TrimSpace(id)
 	if id == "" {
-		return EnsureDefaultWarehouse(tx)
+		return EnsureDefaultWarehouse(ctx, q)
 	}
 
 	var wh entities.Warehouse
-	if err := tx.First(&wh, "id = ?", id).Error; err == nil {
+	if err := q.QueryRow(ctx, `
+		SELECT id, status, name, remark, created_at, updated_at
+		FROM warehouses
+		WHERE id = $1
+	`, id).Scan(&wh.ID, &wh.Status, &wh.Name, &wh.Remark, &wh.CreatedAt, &wh.UpdatedAt); err == nil {
 		return &wh, nil
-	} else if !errors.Is(err, gorm.ErrRecordNotFound) {
+	} else if !isNoRows(err) {
 		return nil, err
 	}
 
@@ -85,34 +101,56 @@ func EnsureWarehouseByID(tx *gorm.DB, id, name string) (*entities.Warehouse, err
 		CreatedAt: now,
 		UpdatedAt: now,
 	}
-	if err := tx.Create(&wh).Error; err != nil {
+	if err := q.Exec(ctx, `
+		INSERT INTO warehouses (id, status, name, remark, created_at, updated_at)
+		VALUES ($1, $2, $3, $4, $5, $6)
+	`, wh.ID, wh.Status, wh.Name, wh.Remark, wh.CreatedAt, wh.UpdatedAt); err != nil {
 		return nil, err
 	}
 	return &wh, nil
 }
 
-func EnsureWarehouseForStore(tx *gorm.DB, store *entities.Store) (*entities.Warehouse, error) {
+func EnsureWarehouseForStore(ctx context.Context, q repositories.Querier, store *entities.Store) (*entities.Warehouse, error) {
 	if store == nil {
-		return EnsureDefaultWarehouse(tx)
+		return EnsureDefaultWarehouse(ctx, q)
 	}
 	name := strings.TrimSpace(store.Contact)
 	if name == "" {
 		name = store.ID
 	}
-	return EnsureWarehouseByID(tx, store.WarehouseID, name)
+	return EnsureWarehouseByID(ctx, q, store.WarehouseID, name)
 }
 
-func GetOrCreateSupplier(tx *gorm.DB, name string) (*entities.Supplier, error) {
+func GetOrCreateSupplier(ctx context.Context, q repositories.Querier, name string) (*entities.Supplier, error) {
+	if q == nil {
+		return nil, errors.New("nil db")
+	}
 	name = strings.TrimSpace(name)
 	if name == "" {
 		return nil, errors.New("SUPPLIER_REQUIRED")
 	}
 	var item entities.Supplier
-	err := tx.First(&item, "name = ?", name).Error
+	err := q.QueryRow(ctx, `
+		SELECT id, status, name, contact_name, phone, email, address, tax_no, payment_term_days, created_at, updated_at
+		FROM suppliers
+		WHERE name = $1
+	`, name).Scan(
+		&item.ID,
+		&item.Status,
+		&item.Name,
+		&item.ContactName,
+		&item.Phone,
+		&item.Email,
+		&item.Address,
+		&item.TaxNo,
+		&item.PaymentTermDays,
+		&item.CreatedAt,
+		&item.UpdatedAt,
+	)
 	if err == nil {
 		return &item, nil
 	}
-	if !errors.Is(err, gorm.ErrRecordNotFound) {
+	if !isNoRows(err) {
 		return nil, err
 	}
 
@@ -123,23 +161,45 @@ func GetOrCreateSupplier(tx *gorm.DB, name string) (*entities.Supplier, error) {
 		CreatedAt: time.Now().UTC(),
 		UpdatedAt: time.Now().UTC(),
 	}
-	if err := tx.Create(&item).Error; err != nil {
+	if err := q.Exec(ctx, `
+		INSERT INTO suppliers (id, status, name, contact_name, phone, email, address, tax_no, payment_term_days, created_at, updated_at)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
+	`, item.ID, item.Status, item.Name, item.ContactName, item.Phone, item.Email, item.Address, item.TaxNo, item.PaymentTermDays, item.CreatedAt, item.UpdatedAt); err != nil {
 		return nil, err
 	}
 	return &item, nil
 }
 
-func GetOrCreateCustomer(tx *gorm.DB, name string) (*entities.Customer, error) {
+func GetOrCreateCustomer(ctx context.Context, q repositories.Querier, name string) (*entities.Customer, error) {
+	if q == nil {
+		return nil, errors.New("nil db")
+	}
 	name = strings.TrimSpace(name)
 	if name == "" {
 		return nil, errors.New("CUSTOMER_REQUIRED")
 	}
 	var item entities.Customer
-	err := tx.First(&item, "name = ?", name).Error
+	err := q.QueryRow(ctx, `
+		SELECT id, status, name, contact_name, phone, email, address, tax_no, payment_term_days, created_at, updated_at
+		FROM customers
+		WHERE name = $1
+	`, name).Scan(
+		&item.ID,
+		&item.Status,
+		&item.Name,
+		&item.ContactName,
+		&item.Phone,
+		&item.Email,
+		&item.Address,
+		&item.TaxNo,
+		&item.PaymentTermDays,
+		&item.CreatedAt,
+		&item.UpdatedAt,
+	)
 	if err == nil {
 		return &item, nil
 	}
-	if !errors.Is(err, gorm.ErrRecordNotFound) {
+	if !isNoRows(err) {
 		return nil, err
 	}
 
@@ -150,23 +210,51 @@ func GetOrCreateCustomer(tx *gorm.DB, name string) (*entities.Customer, error) {
 		CreatedAt: time.Now().UTC(),
 		UpdatedAt: time.Now().UTC(),
 	}
-	if err := tx.Create(&item).Error; err != nil {
+	if err := q.Exec(ctx, `
+		INSERT INTO customers (id, status, name, contact_name, phone, email, address, tax_no, payment_term_days, created_at, updated_at)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
+	`, item.ID, item.Status, item.Name, item.ContactName, item.Phone, item.Email, item.Address, item.TaxNo, item.PaymentTermDays, item.CreatedAt, item.UpdatedAt); err != nil {
 		return nil, err
 	}
 	return &item, nil
 }
 
-func GetOrCreateProduct(tx *gorm.DB, name string) (*entities.Product, error) {
+func GetOrCreateProduct(ctx context.Context, q repositories.Querier, name string) (*entities.Product, error) {
+	if q == nil {
+		return nil, errors.New("nil db")
+	}
 	name = strings.TrimSpace(name)
 	if name == "" {
 		return nil, errors.New("PRODUCT_REQUIRED")
 	}
 	var item entities.Product
-	err := tx.First(&item, "name = ?", name).Error
+	err := q.QueryRow(ctx, `
+		SELECT id, status, name, sku_code, barcode, category_id, category_name, unit_name,
+		       default_purchase_price_cents, default_sale_price_cents, default_tax_rate_bps,
+		       tax_mode, low_stock_threshold, created_at, updated_at
+		FROM products
+		WHERE name = $1
+	`, name).Scan(
+		&item.ID,
+		&item.Status,
+		&item.Name,
+		&item.SKUCode,
+		&item.Barcode,
+		&item.CategoryID,
+		&item.CategoryName,
+		&item.UnitName,
+		&item.DefaultPurchasePriceCents,
+		&item.DefaultSalePriceCents,
+		&item.DefaultTaxRateBps,
+		&item.TaxMode,
+		&item.LowStockThreshold,
+		&item.CreatedAt,
+		&item.UpdatedAt,
+	)
 	if err == nil {
 		return &item, nil
 	}
-	if !errors.Is(err, gorm.ErrRecordNotFound) {
+	if !isNoRows(err) {
 		return nil, err
 	}
 
@@ -179,21 +267,28 @@ func GetOrCreateProduct(tx *gorm.DB, name string) (*entities.Product, error) {
 		CreatedAt:    time.Now().UTC(),
 		UpdatedAt:    time.Now().UTC(),
 	}
-	if err := tx.Create(&item).Error; err != nil {
+	if err := q.Exec(ctx, `
+		INSERT INTO products (
+			id, status, name, sku_code, barcode, category_id, category_name, unit_name,
+			default_purchase_price_cents, default_sale_price_cents, default_tax_rate_bps,
+			tax_mode, low_stock_threshold, created_at, updated_at
+		)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)
+	`, item.ID, item.Status, item.Name, item.SKUCode, item.Barcode, item.CategoryID, item.CategoryName, item.UnitName, item.DefaultPurchasePriceCents, item.DefaultSalePriceCents, item.DefaultTaxRateBps, item.TaxMode, item.LowStockThreshold, item.CreatedAt, item.UpdatedAt); err != nil {
 		return nil, err
 	}
 	return &item, nil
 }
 
 type ProductLookup struct {
-	ProductID        string
-	ProductCode      string
-	ProductName      string
+	ProductID         string
+	ProductCode       string
+	ProductName       string
 	AllowCreateByName bool
 }
 
-func ResolveProductForDocument(tx *gorm.DB, lookup ProductLookup) (*entities.Product, error) {
-	if tx == nil {
+func ResolveProductForDocument(ctx context.Context, q repositories.Querier, lookup ProductLookup) (*entities.Product, error) {
+	if q == nil {
 		return nil, errors.New("nil db")
 	}
 	productID := strings.TrimSpace(lookup.ProductID)
@@ -201,8 +296,8 @@ func ResolveProductForDocument(tx *gorm.DB, lookup ProductLookup) (*entities.Pro
 	productName := strings.TrimSpace(lookup.ProductName)
 	if productID != "" {
 		var item entities.Product
-		if err := tx.First(&item, "id = ?", productID).Error; err != nil {
-			if errors.Is(err, gorm.ErrRecordNotFound) {
+		if err := scanProduct(q.QueryRow(ctx, productSelectSQL()+` WHERE id = $1`, productID), &item); err != nil {
+			if isNoRows(err) {
 				return nil, errors.New("PRODUCT_NOT_FOUND")
 			}
 			return nil, err
@@ -211,8 +306,8 @@ func ResolveProductForDocument(tx *gorm.DB, lookup ProductLookup) (*entities.Pro
 	}
 	if productCode != "" {
 		var item entities.Product
-		if err := tx.First(&item, "sku_code = ? OR barcode = ?", productCode, productCode).Error; err != nil {
-			if errors.Is(err, gorm.ErrRecordNotFound) {
+		if err := scanProduct(q.QueryRow(ctx, productSelectSQL()+` WHERE sku_code = $1 OR barcode = $1`, productCode), &item); err != nil {
+			if isNoRows(err) {
 				return nil, errors.New("PRODUCT_NOT_FOUND")
 			}
 			return nil, err
@@ -223,16 +318,47 @@ func ResolveProductForDocument(tx *gorm.DB, lookup ProductLookup) (*entities.Pro
 		return nil, errors.New("PRODUCT_REQUIRED")
 	}
 	if lookup.AllowCreateByName {
-		return GetOrCreateProduct(tx, productName)
+		return GetOrCreateProduct(ctx, q, productName)
 	}
 	var item entities.Product
-	if err := tx.First(&item, "name = ?", productName).Error; err != nil {
-		if errors.Is(err, gorm.ErrRecordNotFound) {
+	if err := scanProduct(q.QueryRow(ctx, productSelectSQL()+` WHERE name = $1`, productName), &item); err != nil {
+		if isNoRows(err) {
 			return nil, errors.New("PRODUCT_NOT_FOUND")
 		}
 		return nil, err
 	}
 	return &item, nil
+}
+
+func productSelectSQL() string {
+	return `
+		SELECT id, status, name, sku_code, barcode, category_id, category_name, unit_name,
+		       default_purchase_price_cents, default_sale_price_cents, default_tax_rate_bps,
+		       tax_mode, low_stock_threshold, created_at, updated_at
+		FROM products`
+}
+
+func scanProduct(row repositories.Row, item *entities.Product) error {
+	if row == nil {
+		return errors.New("nil row")
+	}
+	return row.Scan(
+		&item.ID,
+		&item.Status,
+		&item.Name,
+		&item.SKUCode,
+		&item.Barcode,
+		&item.CategoryID,
+		&item.CategoryName,
+		&item.UnitName,
+		&item.DefaultPurchasePriceCents,
+		&item.DefaultSalePriceCents,
+		&item.DefaultTaxRateBps,
+		&item.TaxMode,
+		&item.LowStockThreshold,
+		&item.CreatedAt,
+		&item.UpdatedAt,
+	)
 }
 
 func ResolveProductByRepository(ctx context.Context, products repositories.Product, lookup ProductLookup) (*entities.Product, error) {
@@ -281,37 +407,38 @@ func ResolveProductByRepository(ctx context.Context, products repositories.Produ
 	return item, nil
 }
 
-func CurrentOnHand(tx *gorm.DB, warehouseID, productID string) (int64, error) {
-	type row struct {
-		Qty int64
+func CurrentOnHand(ctx context.Context, q repositories.Querier, warehouseID, productID string) (int64, error) {
+	if q == nil {
+		return 0, errors.New("nil db")
 	}
-	var result row
-	if err := tx.Model(&entities.StockMovement{}).
-		Select("coalesce(sum(qty_delta), 0) as qty").
-		Where("warehouse_id = ? AND product_id = ?", warehouseID, productID).
-		Scan(&result).Error; err != nil {
+	var qty int64
+	if err := q.QueryRow(ctx, `
+		SELECT COALESCE(SUM(qty_delta), 0)
+		FROM stock_movements
+		WHERE warehouse_id = $1 AND product_id = $2
+	`, warehouseID, productID).Scan(&qty); err != nil {
 		return 0, err
 	}
-	return result.Qty, nil
+	return qty, nil
 }
 
-func CurrentInventoryMetrics(tx *gorm.DB, warehouseID, productID string) (int64, int64, int64, error) {
-	type row struct {
-		Qty            int64
-		InventoryValue int64
+func CurrentInventoryMetrics(ctx context.Context, q repositories.Querier, warehouseID, productID string) (int64, int64, int64, error) {
+	if q == nil {
+		return 0, 0, 0, errors.New("nil db")
 	}
-	var result row
-	if err := tx.Model(&entities.StockMovement{}).
-		Select("coalesce(sum(qty_delta), 0) as qty, coalesce(sum(qty_delta * unit_cost_cents), 0) as inventory_value").
-		Where("warehouse_id = ? AND product_id = ?", warehouseID, productID).
-		Scan(&result).Error; err != nil {
+	var qty, inventoryValue int64
+	if err := q.QueryRow(ctx, `
+		SELECT COALESCE(SUM(qty_delta), 0), COALESCE(SUM(qty_delta * unit_cost_cents), 0)
+		FROM stock_movements
+		WHERE warehouse_id = $1 AND product_id = $2
+	`, warehouseID, productID).Scan(&qty, &inventoryValue); err != nil {
 		return 0, 0, 0, err
 	}
 	avgCost := int64(0)
-	if result.Qty > 0 {
-		avgCost = roundDiv(result.InventoryValue, result.Qty)
+	if qty > 0 {
+		avgCost = roundDiv(inventoryValue, qty)
 	}
-	return result.Qty, result.InventoryValue, avgCost, nil
+	return qty, inventoryValue, avgCost, nil
 }
 
 type TaxSummary struct {
@@ -381,7 +508,10 @@ func roundDiv(numerator, denominator int64) int64 {
 	return (numerator - denominator/2) / denominator
 }
 
-func WriteAuditLog(tx *gorm.DB, action, docType, docID, docNo, actorID string, detail any) error {
+func WriteAuditLog(ctx context.Context, q repositories.Querier, action, docType, docID, docNo, actorID string, detail any) error {
+	if q == nil {
+		return errors.New("nil db")
+	}
 	raw, err := json.Marshal(detail)
 	if err != nil {
 		return err
@@ -396,5 +526,8 @@ func WriteAuditLog(tx *gorm.DB, action, docType, docID, docNo, actorID string, d
 		DetailJSON: string(raw),
 		CreatedAt:  time.Now().UTC(),
 	}
-	return tx.Create(log).Error
+	return q.Exec(ctx, `
+		INSERT INTO audit_logs (id, action, doc_type, doc_id, doc_no, actor_id, detail_json, created_at)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+	`, log.ID, log.Action, log.DocType, log.DocID, log.DocNo, log.ActorID, log.DetailJSON, log.CreatedAt)
 }

@@ -1,6 +1,7 @@
 package settlement
 
 import (
+	sqlitepersist "cloudpsi-backend/internal/infrastructure/gateways/persistence/sqlite"
 	"context"
 	"errors"
 	"fmt"
@@ -92,14 +93,14 @@ func (s *Service) registerTx(ctx context.Context, direction, auditAction string,
 	if s.db == nil {
 		return nil, errors.New("nil db")
 	}
-	if err := shared.EnsureAdminConsolePermission(ctx, s.db, p.ActorRole, shared.PermissionManageSettlement, "owner", "admin"); err != nil {
+	if err := shared.EnsureAdminConsolePermission(ctx, sqlitepersist.NewGormQuerier(s.db), p.ActorRole, shared.PermissionManageSettlement, "owner", "admin"); err != nil {
 		return nil, err
 	}
 	var ledger *entities.SettlementLedger
 	var txRecord *entities.SettlementTransaction
 	err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		var err error
-		ledger, txRecord, err = shared.ApplyTransaction(tx, shared.ApplyTransactionParams{
+		ledger, txRecord, err = shared.ApplyTransaction(ctx, sqlitepersist.NewGormTxQuerier(tx), shared.ApplyTransactionParams{
 			LedgerID:       p.LedgerID,
 			Direction:      direction,
 			AmountCents:    p.AmountCents,
@@ -112,7 +113,7 @@ func (s *Service) registerTx(ctx context.Context, direction, auditAction string,
 		if err != nil {
 			return err
 		}
-		return shared.WriteAuditLog(tx, auditAction, "SettlementLedger", ledger.ID, ledger.SourceDocNo, p.CreatedBy, map[string]any{
+		return shared.WriteAuditLog(ctx, sqlitepersist.NewGormTxQuerier(tx), auditAction, "SettlementLedger", ledger.ID, ledger.SourceDocNo, p.CreatedBy, map[string]any{
 			"ledger_id":                ledger.ID,
 			"transaction_id":           txRecord.ID,
 			"transaction_direction":    txRecord.Direction,

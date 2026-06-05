@@ -12,6 +12,7 @@ import (
 	"cloudpsi-backend/internal/domain/entities"
 	"cloudpsi-backend/internal/domain/repositories"
 	workflowdomain "cloudpsi-backend/internal/domain/workflow"
+	sqlitepersist "cloudpsi-backend/internal/infrastructure/gateways/persistence/sqlite"
 	"cloudpsi-backend/internal/infrastructure/support/scopes"
 	"cloudpsi-backend/internal/usecase/shared"
 	"github.com/google/uuid"
@@ -223,7 +224,7 @@ func (s *Service) writeAudit(ctx context.Context, action, docID, docNo, actorID 
 	if s.db == nil {
 		return
 	}
-	_ = shared.WriteAuditLog(s.db.WithContext(ctx), action, freightDocType, docID, docNo, strings.TrimSpace(actorID), detail)
+	_ = shared.WriteAuditLog(ctx, sqlitepersist.NewGormQuerier(s.db), action, freightDocType, docID, docNo, strings.TrimSpace(actorID), detail)
 }
 
 func ensureFreightWriteRole(actor *authdomain.ActorScope) error {

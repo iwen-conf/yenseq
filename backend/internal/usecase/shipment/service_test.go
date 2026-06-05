@@ -7,6 +7,7 @@ import (
 
 	authdomain "cloudpsi-backend/internal/domain/auth"
 	"cloudpsi-backend/internal/domain/entities"
+	sqlitepersist "cloudpsi-backend/internal/infrastructure/gateways/persistence/sqlite"
 	repo "cloudpsi-backend/internal/infrastructure/gateways/persistence/sqlite/repository"
 	orUC "cloudpsi-backend/internal/usecase/orderrequest"
 	piUC "cloudpsi-backend/internal/usecase/purchaseinbound"
@@ -54,6 +55,7 @@ func newServices(t *testing.T, inbound piUC.Contract) (*gorm.DB, *shipUC.Service
 	t.Helper()
 	db := supplychaintest.OpenDB(t, t.Name())
 	supplychaintest.Seed(t, db)
+	audit := sqlitepersist.NewGormQuerier(db)
 	engine := wfUC.NewService(
 		repo.NewWorkflowDefinitionRepository(db),
 		repo.NewWorkflowInstanceRepository(db),
@@ -63,7 +65,7 @@ func newServices(t *testing.T, inbound piUC.Contract) (*gorm.DB, *shipUC.Service
 		repo.NewUserStoreMembershipRepository(db),
 	)
 	shipmentSvc := shipUC.NewService(
-		db,
+		audit,
 		repo.NewShipmentRepository(db),
 		repo.NewOrderRequestRepository(db),
 		repo.NewStoreTransferRepository(db),
@@ -73,7 +75,7 @@ func newServices(t *testing.T, inbound piUC.Contract) (*gorm.DB, *shipUC.Service
 		inbound,
 	).(*shipUC.Service)
 	orderSvc := orUC.NewService(
-		db,
+		audit,
 		repo.NewOrderRequestRepository(db),
 		repo.NewStoreRepository(db),
 		repo.NewProductRepository(db),
@@ -82,7 +84,7 @@ func newServices(t *testing.T, inbound piUC.Contract) (*gorm.DB, *shipUC.Service
 	orderSvc.WithWorkflowEngine(engine)
 	orderSvc.WithShipmentService(shipmentSvc)
 	transferSvc := stUC.NewService(
-		db,
+		audit,
 		repo.NewStoreTransferRepository(db),
 		repo.NewStoreRepository(db),
 		repo.NewProductRepository(db),

@@ -1,13 +1,14 @@
 package shared
 
 import (
+	"context"
 	"errors"
 	"strings"
 	"time"
 
 	"cloudpsi-backend/internal/domain/entities"
+	"cloudpsi-backend/internal/domain/repositories"
 	"github.com/google/uuid"
-	"gorm.io/gorm"
 )
 
 const (
@@ -39,8 +40,8 @@ type CreateLedgerParams struct {
 	CreatedBy        string
 }
 
-func CreateLedgerIfAbsent(tx *gorm.DB, p CreateLedgerParams) error {
-	if tx == nil {
+func CreateLedgerIfAbsent(ctx context.Context, q repositories.Querier, p CreateLedgerParams) error {
+	if q == nil {
 		return errors.New("nil db")
 	}
 	if strings.TrimSpace(p.SourceDocID) == "" {
@@ -50,11 +51,18 @@ func CreateLedgerIfAbsent(tx *gorm.DB, p CreateLedgerParams) error {
 		return errors.New("INVALID_AMOUNT")
 	}
 	var existed entities.SettlementLedger
-	err := tx.First(&existed, "source_doc_id = ? AND direction = ?", p.SourceDocID, p.Direction).Error
+	err := scanLedger(q.QueryRow(ctx, `
+		SELECT id, direction, counterparty_type, counterparty_id, counterparty_name,
+		       source_doc_type, source_doc_id, source_doc_no, currency, amount_due_cents,
+		       amount_settled_cents, amount_outstanding_cents, status, due_at, occurred_at,
+		       last_settled_at, created_by, created_at, updated_at
+		FROM settlement_ledgers
+		WHERE source_doc_id = $1 AND direction = $2
+	`, p.SourceDocID, p.Direction), &existed)
 	if err == nil {
 		return nil
 	}
-	if !errors.Is(err, gorm.ErrRecordNotFound) {
+	if !isNoRows(err) {
 		return err
 	}
 
@@ -91,7 +99,15 @@ func CreateLedgerIfAbsent(tx *gorm.DB, p CreateLedgerParams) error {
 	if ledger.OccurredAt.IsZero() {
 		ledger.OccurredAt = now
 	}
-	return tx.Create(&ledger).Error
+	return q.Exec(ctx, `
+		INSERT INTO settlement_ledgers (
+			id, direction, counterparty_type, counterparty_id, counterparty_name,
+			source_doc_type, source_doc_id, source_doc_no, currency, amount_due_cents,
+			amount_settled_cents, amount_outstanding_cents, status, due_at, occurred_at,
+			last_settled_at, created_by, created_at, updated_at
+		)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19)
+	`, ledger.ID, ledger.Direction, ledger.CounterpartyType, ledger.CounterpartyID, ledger.CounterpartyName, ledger.SourceDocType, ledger.SourceDocID, ledger.SourceDocNo, ledger.Currency, ledger.AmountDueCents, ledger.AmountSettledCents, ledger.AmountOutstandingCents, ledger.Status, ledger.DueAt, ledger.OccurredAt, ledger.LastSettledAt, ledger.CreatedBy, ledger.CreatedAt, ledger.UpdatedAt)
 }
 
 type ApplyTransactionParams struct {
@@ -105,8 +121,8 @@ type ApplyTransactionParams struct {
 	IdempotencyKey string
 }
 
-func ApplyTransaction(tx *gorm.DB, p ApplyTransactionParams) (*entities.SettlementLedger, *entities.SettlementTransaction, error) {
-	if tx == nil {
+func ApplyTransaction(ctx context.Context, q repositories.Querier, p ApplyTransactionParams) (*entities.SettlementLedger, *entities.SettlementTransaction, error) {
+	if q == nil {
 		return nil, nil, errors.New("nil db")
 	}
 	if strings.TrimSpace(p.LedgerID) == "" {
@@ -116,8 +132,15 @@ func ApplyTransaction(tx *gorm.DB, p ApplyTransactionParams) (*entities.Settleme
 		return nil, nil, errors.New("INVALID_AMOUNT")
 	}
 	var ledger entities.SettlementLedger
-	if err := tx.First(&ledger, "id = ?", p.LedgerID).Error; err != nil {
-		if errors.Is(err, gorm.ErrRecordNotFound) {
+	if err := scanLedger(q.QueryRow(ctx, `
+		SELECT id, direction, counterparty_type, counterparty_id, counterparty_name,
+		       source_doc_type, source_doc_id, source_doc_no, currency, amount_due_cents,
+		       amount_settled_cents, amount_outstanding_cents, status, due_at, occurred_at,
+		       last_settled_at, created_by, created_at, updated_at
+		FROM settlement_ledgers
+		WHERE id = $1
+	`, p.LedgerID), &ledger); err != nil {
+		if isNoRows(err) {
 			return nil, nil, errors.New("NOT_FOUND")
 		}
 		return nil, nil, err
@@ -138,13 +161,25 @@ func ApplyTransaction(tx *gorm.DB, p ApplyTransactionParams) (*entities.Settleme
 	}
 
 	var existingTx entities.SettlementTransaction
-	err := tx.Where(
-		"ledger_id = ? AND direction = ? AND idempotency_key = ?",
-		ledger.ID,
-		expectedTxDirection,
-		idempotencyKey,
-	).First(&existingTx).Error
+	var existingAttachments any
+	err := q.QueryRow(ctx, `
+		SELECT id, ledger_id, direction, idempotency_key, amount_cents, occurred_at, remark, attachments, created_by, created_at
+		FROM settlement_transactions
+		WHERE ledger_id = $1 AND direction = $2 AND idempotency_key = $3
+	`, ledger.ID, expectedTxDirection, idempotencyKey).Scan(
+		&existingTx.ID,
+		&existingTx.LedgerID,
+		&existingTx.Direction,
+		&existingTx.IdempotencyKey,
+		&existingTx.AmountCents,
+		&existingTx.OccurredAt,
+		&existingTx.Remark,
+		&existingAttachments,
+		&existingTx.CreatedBy,
+		&existingTx.CreatedAt,
+	)
 	if err == nil {
+		existingTx.Attachments, _ = decodeStringList(existingAttachments)
 		if existingTx.AmountCents != p.AmountCents ||
 			strings.TrimSpace(existingTx.Remark) != strings.TrimSpace(p.Remark) ||
 			!attachmentRefsEqual(existingTx.Attachments, p.Attachments) {
@@ -152,7 +187,7 @@ func ApplyTransaction(tx *gorm.DB, p ApplyTransactionParams) (*entities.Settleme
 		}
 		return &ledger, &existingTx, nil
 	}
-	if err != nil && !errors.Is(err, gorm.ErrRecordNotFound) {
+	if err != nil && !isNoRows(err) {
 		return nil, nil, err
 	}
 	if ledger.Status == SettlementStatusSettled || ledger.AmountOutstandingCents <= 0 {
@@ -167,6 +202,10 @@ func ApplyTransaction(tx *gorm.DB, p ApplyTransactionParams) (*entities.Settleme
 		occurredAt = p.OccurredAt.UTC()
 	}
 	attachments := NormalizeAttachmentRefs(p.Attachments)
+	attachmentsJSON, err := attachments.Value()
+	if err != nil {
+		return nil, nil, err
+	}
 	txRecord := &entities.SettlementTransaction{
 		ID:             uuid.NewString(),
 		LedgerID:       ledger.ID,
@@ -179,15 +218,32 @@ func ApplyTransaction(tx *gorm.DB, p ApplyTransactionParams) (*entities.Settleme
 		CreatedBy:      strings.TrimSpace(p.CreatedBy),
 		CreatedAt:      time.Now().UTC(),
 	}
-	if err := tx.Create(txRecord).Error; err != nil {
+	if err := q.Exec(ctx, `
+		INSERT INTO settlement_transactions (
+			id, ledger_id, direction, idempotency_key, amount_cents, occurred_at, remark, attachments, created_by, created_at
+		)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+	`, txRecord.ID, txRecord.LedgerID, txRecord.Direction, txRecord.IdempotencyKey, txRecord.AmountCents, txRecord.OccurredAt, txRecord.Remark, attachmentsJSON, txRecord.CreatedBy, txRecord.CreatedAt); err != nil {
 		if isUniqueConstraintError(err) {
 			var duplicated entities.SettlementTransaction
-			if lookupErr := tx.Where(
-				"ledger_id = ? AND direction = ? AND idempotency_key = ?",
-				ledger.ID,
-				expectedTxDirection,
-				idempotencyKey,
-			).First(&duplicated).Error; lookupErr == nil {
+			var duplicatedAttachments any
+			if lookupErr := q.QueryRow(ctx, `
+				SELECT id, ledger_id, direction, idempotency_key, amount_cents, occurred_at, remark, attachments, created_by, created_at
+				FROM settlement_transactions
+				WHERE ledger_id = $1 AND direction = $2 AND idempotency_key = $3
+			`, ledger.ID, expectedTxDirection, idempotencyKey).Scan(
+				&duplicated.ID,
+				&duplicated.LedgerID,
+				&duplicated.Direction,
+				&duplicated.IdempotencyKey,
+				&duplicated.AmountCents,
+				&duplicated.OccurredAt,
+				&duplicated.Remark,
+				&duplicatedAttachments,
+				&duplicated.CreatedBy,
+				&duplicated.CreatedAt,
+			); lookupErr == nil {
+				duplicated.Attachments, _ = decodeStringList(duplicatedAttachments)
 				if duplicated.AmountCents != p.AmountCents ||
 					strings.TrimSpace(duplicated.Remark) != strings.TrimSpace(p.Remark) ||
 					!attachmentRefsEqual(duplicated.Attachments, p.Attachments) {
@@ -212,10 +268,45 @@ func ApplyTransaction(tx *gorm.DB, p ApplyTransactionParams) (*entities.Settleme
 	}
 	ledger.LastSettledAt = occurredAt
 	ledger.UpdatedAt = time.Now().UTC()
-	if err := tx.Save(&ledger).Error; err != nil {
+	if err := q.Exec(ctx, `
+		UPDATE settlement_ledgers
+		SET amount_settled_cents = $2,
+		    amount_outstanding_cents = $3,
+		    status = $4,
+		    last_settled_at = $5,
+		    updated_at = $6
+		WHERE id = $1
+	`, ledger.ID, ledger.AmountSettledCents, ledger.AmountOutstandingCents, ledger.Status, ledger.LastSettledAt, ledger.UpdatedAt); err != nil {
 		return nil, nil, err
 	}
 	return &ledger, txRecord, nil
+}
+
+func scanLedger(row repositories.Row, ledger *entities.SettlementLedger) error {
+	if row == nil {
+		return errors.New("nil row")
+	}
+	return row.Scan(
+		&ledger.ID,
+		&ledger.Direction,
+		&ledger.CounterpartyType,
+		&ledger.CounterpartyID,
+		&ledger.CounterpartyName,
+		&ledger.SourceDocType,
+		&ledger.SourceDocID,
+		&ledger.SourceDocNo,
+		&ledger.Currency,
+		&ledger.AmountDueCents,
+		&ledger.AmountSettledCents,
+		&ledger.AmountOutstandingCents,
+		&ledger.Status,
+		&ledger.DueAt,
+		&ledger.OccurredAt,
+		&ledger.LastSettledAt,
+		&ledger.CreatedBy,
+		&ledger.CreatedAt,
+		&ledger.UpdatedAt,
+	)
 }
 
 func stringPtr(value string) *string {
@@ -265,12 +356,4 @@ func attachmentRefsEqual(current entities.StringList, incoming []string) bool {
 		}
 	}
 	return true
-}
-
-func isUniqueConstraintError(err error) bool {
-	if err == nil {
-		return false
-	}
-	msg := strings.ToLower(err.Error())
-	return strings.Contains(msg, "unique constraint failed") || strings.Contains(msg, "duplicated key")
 }
