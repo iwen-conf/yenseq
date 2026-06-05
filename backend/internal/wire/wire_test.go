@@ -37,10 +37,10 @@ func TestBackfillLegacyProductCategories(t *testing.T) {
 		t.Fatalf("seed product: %v", err)
 	}
 
-	if err := bootstrap.BackfillLegacyProductCategories(db); err != nil {
+	if err := bootstrap.BackfillLegacyProductCategories(t.Context(), sqlite.NewGormQuerier(db)); err != nil {
 		t.Fatalf("backfill categories: %v", err)
 	}
-	if err := bootstrap.BackfillLegacyProductCategories(db); err != nil {
+	if err := bootstrap.BackfillLegacyProductCategories(t.Context(), sqlite.NewGormQuerier(db)); err != nil {
 		t.Fatalf("backfill categories second run: %v", err)
 	}
 

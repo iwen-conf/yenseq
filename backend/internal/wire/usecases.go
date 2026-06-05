@@ -166,7 +166,8 @@ func provideUsecases(cfg *configs.Config, db *gorm.DB, repos Repos, tm *security
 	settlementSvc := setUC.NewService(repos.Querier, repos.TxManager, repos.Settlements)
 	userAdminSvc := useradminUC.NewService(repos.Users)
 	if srv, ok := userAdminSvc.(*useradminUC.Service); ok {
-		srv.WithDB(db)
+		srv.WithQuerier(repos.Querier)
+		srv.WithTxManager(repos.TxManager)
 		srv.WithStores(repos.Stores)
 	}
 	convSvc := convUC.NewService(db, piSvc, prSvc, soSvc, srSvc, scSvc, saSvc)

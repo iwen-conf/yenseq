@@ -50,7 +50,7 @@ func provideHTTPServer(
 	if err != nil {
 		log.Printf("警告：备份服务初始化失败: %v", err)
 	}
-	backupService := backupUC.NewService(db, backupGateway, fileStorage)
+	backupService := backupUC.NewService(repos.Querier, backupGateway, fileStorage)
 	settlementAttachmentService := setattachmentUC.NewService(fileStorage, backupService)
 
 	ctrl := controllers.NewControllers(
@@ -92,6 +92,6 @@ func provideHTTPServer(
 		log.Printf("警告：启动时清理结算凭证目录失败: %v", err)
 	}
 
-	rm := appRouter.NewManager(server, ctrl, tm, repos.Users, scopeResolver, authorization, db)
+	rm := appRouter.NewManager(server, ctrl, tm, repos.Users, repos.Querier, scopeResolver, authorization)
 	return rm.Setup()
 }

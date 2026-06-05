@@ -79,7 +79,7 @@ func ProvideDB(cfg *configs.Config) (*gorm.DB, error) {
 	if err := sqlite.InitSchema(db); err != nil {
 		log.Printf("警告：数据库模式初始化失败: %v", err)
 	}
-	if err := bootstrap.BackfillLegacyProductCategories(db); err != nil {
+	if err := bootstrap.BackfillLegacyProductCategories(context.Background(), sqlite.NewGormQuerier(db)); err != nil {
 		log.Printf("警告：商品分类回填失败: %v", err)
 	}
 	return db, nil
