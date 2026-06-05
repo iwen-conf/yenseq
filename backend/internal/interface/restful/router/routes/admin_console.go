@@ -8,7 +8,6 @@ import (
 
 func RegisterAdminConsoleRoutes(r *gin.RouterGroup, c *controllers.Controllers) {
 	reader := r.Group("/admin-console")
-	reader.Use(middlewares.RequireAuth())
 	reader.GET("", c.GetAdminConsoleSettings)
 
 	writer := r.Group("/admin-console")

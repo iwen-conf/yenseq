@@ -8,7 +8,7 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
-func RegisterSettlementRoutes(r *gin.RouterGroup, c *controllers.Controllers, q repositories.Querier) {
+func RegisterSettlementRoutes(r *gin.RouterGroup, c *controllers.Controllers, q repositories.Querier, uploadMiddlewares []gin.HandlerFunc) {
 	reader := r.Group("")
 	reader.Use(middlewares.RequireConsolePermission(q, shared.PermissionViewSettlement, "owner", "admin", "auditor"))
 	reader.GET("/receivables", c.ListReceivables)
@@ -26,7 +26,11 @@ func RegisterSettlementRoutes(r *gin.RouterGroup, c *controllers.Controllers, q 
 
 	writer := r.Group("")
 	writer.Use(middlewares.RequireConsolePermission(q, shared.PermissionManageSettlement, "owner", "admin"))
-	writer.POST("/attachments", c.UploadSettlementAttachment)
+	attachmentUploader := writer.Group("")
+	if len(uploadMiddlewares) > 0 {
+		attachmentUploader.Use(uploadMiddlewares...)
+	}
+	attachmentUploader.POST("/attachments", c.UploadSettlementAttachment)
 	writer.POST("/receivables/:id/receipts", c.RegisterReceipt)
 	writer.POST("/payables/:id/payments", c.RegisterPayment)
 }

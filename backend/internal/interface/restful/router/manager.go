@@ -13,31 +13,51 @@ import (
 )
 
 type Manager struct {
-	server        *http.Server
-	controllers   *controllers.Controllers
-	tokenManager  *security.JWTService
-	userRepo      repositories.User
-	querier       repositories.Querier
-	scopeResolver authdomain.ScopeResolver
-	authorization authdomain.Contract
+	server         *http.Server
+	ctrl           *controllers.Controllers
+	jwtService     *security.JWTService
+	userRepo       repositories.User
+	querier        repositories.Querier
+	scopeResolver  authdomain.ScopeResolver
+	authz          authdomain.Contract
+	uploadMaxBytes int64
 }
 
-func NewManager(server *http.Server, ctrl *controllers.Controllers, tm *security.JWTService, userRepo repositories.User, querier repositories.Querier, scopeResolver authdomain.ScopeResolver, authorization authdomain.Contract) *Manager {
+func NewManager(server *http.Server, ctrl *controllers.Controllers, jwtService *security.JWTService, userRepo repositories.User, querier repositories.Querier, scopeResolver authdomain.ScopeResolver, authz authdomain.Contract, uploadMaxBytes int64) *Manager {
 	if server == nil {
 		server = &http.Server{}
 	}
-	return &Manager{server: server, controllers: ctrl, tokenManager: tm, userRepo: userRepo, querier: querier, scopeResolver: scopeResolver, authorization: authorization}
+	return &Manager{
+		server:         server,
+		ctrl:           ctrl,
+		jwtService:     jwtService,
+		userRepo:       userRepo,
+		querier:        querier,
+		scopeResolver:  scopeResolver,
+		authz:          authz,
+		uploadMaxBytes: uploadMaxBytes,
+	}
 }
 
 func (rm *Manager) Setup() *http.Server {
+	gin.SetMode(gin.ReleaseMode)
 	engine := gin.New()
 	engine.RedirectTrailingSlash = false
-	engine.Use(gin.Recovery(), gin.Logger())
+	engine.Use(gin.Recovery())
 	engine.Use(middlewares.CORS())
-	engine.Use(middlewares.GetTrustInfo(rm.tokenManager))
+	engine.Use(middlewares.RequestID())
 
-	rm.registerAPI(engine, "/v1")
-	rm.registerAPI(engine, "/api/v1")
+	authOnlyMiddlewares, authzMiddlewares := rm.buildSeparateAuthMiddlewares()
+	routes.RegisterAll(&routes.Config{
+		Engine:              engine,
+		Prefixes:            []string{"/v1", "/api/v1"},
+		Controllers:         rm.ctrl,
+		PublicMiddlewares:   []gin.HandlerFunc{middlewares.OptionalAuth(rm.authContext())},
+		AuthOnlyMiddlewares: authOnlyMiddlewares,
+		AuthzMiddlewares:    authzMiddlewares,
+		UploadMiddlewares:   []gin.HandlerFunc{middlewares.UploadBodyLimit(rm.uploadMaxBytes)},
+		Querier:             rm.querier,
+	})
 
 	engine.GET("/health", func(c *gin.Context) { c.JSON(http.StatusOK, gin.H{"status": "ok"}) })
 	engine.GET("/ping", func(c *gin.Context) { c.JSON(http.StatusOK, gin.H{"message": "pong"}) })
@@ -46,17 +66,21 @@ func (rm *Manager) Setup() *http.Server {
 	return rm.server
 }
 
-func (rm *Manager) registerAPI(engine *gin.Engine, prefix string) {
-	api := engine.Group(prefix)
-	routes.RegisterAll(routes.Config{
-		Base:        api,
-		Controllers: rm.controllers,
-		AuthMiddlewares: []gin.HandlerFunc{
-			middlewares.RequireAuth(),
-			middlewares.LoadCurrentUser(rm.userRepo),
-			middlewares.AuthorizationContext(rm.authorization),
-			middlewares.ScopeMiddleware(rm.scopeResolver),
-		},
-		Querier: rm.querier,
-	})
+func (rm *Manager) buildSeparateAuthMiddlewares() ([]gin.HandlerFunc, []gin.HandlerFunc) {
+	authOnly := []gin.HandlerFunc{
+		middlewares.Auth(rm.authContext()),
+		middlewares.LoadCurrentUser(rm.userRepo),
+	}
+	authorized := append([]gin.HandlerFunc{}, authOnly...)
+	authorized = append(authorized,
+		middlewares.AuthorizationContext(rm.authz),
+		middlewares.ScopeMiddleware(rm.scopeResolver),
+	)
+	return authOnly, authorized
+}
+
+func (rm *Manager) authContext() middlewares.AuthContext {
+	return middlewares.AuthContext{
+		JWTService: rm.jwtService,
+	}
 }

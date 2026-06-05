@@ -7,42 +7,45 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
-// Config describes the dependencies needed to register one API version group.
+// Config describes the dependencies needed to register API routes.
 type Config struct {
-	Base            *gin.RouterGroup
-	Controllers     *controllers.Controllers
-	AuthMiddlewares []gin.HandlerFunc
-	Querier         repositories.Querier
+	Engine              *gin.Engine
+	Prefixes            []string
+	Controllers         *controllers.Controllers
+	PublicMiddlewares   []gin.HandlerFunc
+	AuthOnlyMiddlewares []gin.HandlerFunc
+	AuthzMiddlewares    []gin.HandlerFunc
+	UploadMiddlewares   []gin.HandlerFunc
+	Querier             repositories.Querier
 }
 
-// RegisterAll registers all routes for a single API version group.
-func RegisterAll(cfg Config) {
-	RegisterAuthRoutes(cfg.Base.Group("/auth"), cfg.Controllers)
-
-	authed := cfg.Base.Group("")
-	if len(cfg.AuthMiddlewares) > 0 {
-		authed.Use(cfg.AuthMiddlewares...)
+// RegisterAll registers all routes grouped by API version prefix.
+func RegisterAll(cfg *Config) {
+	prefixes := cfg.Prefixes
+	if len(prefixes) == 0 {
+		prefixes = []string{"/api/v1"}
 	}
+	for _, prefix := range prefixes {
+		registerVersionRoutes(cfg.Engine.Group(prefix), cfg)
+	}
+}
 
-	RegisterAIQueryRoutes(authed, cfg.Controllers)
-	RegisterLiveSyncRoutes(authed.Group("/sync"), cfg.Controllers)
-	RegisterConversationRoutes(authed.Group("/conversations"), cfg.Controllers)
-	RegisterDashboardRoutes(authed, cfg.Controllers, cfg.Querier)
-	RegisterBIRoutes(authed, cfg.Controllers)
-	RegisterMasterDataRoutes(authed, cfg.Controllers, cfg.Querier)
-	RegisterPurchaseInboundRoutes(authed.Group("/purchase-inbounds"), cfg.Controllers, cfg.Querier)
-	RegisterPurchaseReturnRoutes(authed.Group("/purchase-returns"), cfg.Controllers, cfg.Querier)
-	RegisterSalesOutboundRoutes(authed.Group("/sales-outbounds"), cfg.Controllers, cfg.Querier)
-	RegisterSalesReturnRoutes(authed.Group("/sales-returns"), cfg.Controllers, cfg.Querier)
-	RegisterStockCountRoutes(authed.Group("/stock-counts"), cfg.Controllers, cfg.Querier)
-	RegisterStockAdjustRoutes(authed.Group("/stock-adjusts"), cfg.Controllers, cfg.Querier)
-	RegisterInventoryRoutes(authed, cfg.Controllers, cfg.Querier)
-	RegisterAuditLogRoutes(authed, cfg.Controllers, cfg.Querier)
-	RegisterSettlementRoutes(authed.Group("/settlements"), cfg.Controllers, cfg.Querier)
-	RegisterUserAdminRoutes(authed, cfg.Controllers, cfg.Querier)
-	RegisterBackupRoutes(authed, cfg.Controllers)
-	RegisterAdminConsoleRoutes(authed, cfg.Controllers)
-	RegisterAssetRoutes(authed, cfg.Controllers)
-	RegisterFreightNotificationRoutes(authed, cfg.Controllers)
-	RegisterSupplyChainRoutes(authed, cfg.Controllers)
+func registerVersionRoutes(api *gin.RouterGroup, cfg *Config) {
+	public := api.Group("")
+	if len(cfg.PublicMiddlewares) > 0 {
+		public.Use(cfg.PublicMiddlewares...)
+	}
+	registerPublicRoutes(public, cfg.Controllers)
+
+	authOnly := api.Group("")
+	if len(cfg.AuthOnlyMiddlewares) > 0 {
+		authOnly.Use(cfg.AuthOnlyMiddlewares...)
+	}
+	registerAuthOnlyRoutes(authOnly, cfg.Controllers)
+
+	authorized := api.Group("")
+	if len(cfg.AuthzMiddlewares) > 0 {
+		authorized.Use(cfg.AuthzMiddlewares...)
+	}
+	registerAuthorizedRoutes(authorized, cfg.Controllers, cfg.Querier, cfg.UploadMiddlewares)
 }
