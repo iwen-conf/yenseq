@@ -28,8 +28,7 @@ func TestGetAdminConsoleSettingsReturnsDefaults(t *testing.T) {
 
 	router := gin.New()
 	router.Use(func(c *gin.Context) {
-		c.Set("user_id", "seller-1")
-		c.Set("user_role", "seller")
+		setControllerAuthContext(c, "seller-1", "seller")
 		c.Next()
 	})
 	router.GET("/admin-console", ctrl.GetAdminConsoleSettings)
@@ -118,8 +117,7 @@ func TestDashboardAlertsRespectAdminConsolePolicies(t *testing.T) {
 
 	router := gin.New()
 	router.Use(func(c *gin.Context) {
-		c.Set("user_id", "owner-1")
-		c.Set("user_role", "owner")
+		setControllerAuthContext(c, "owner-1", "owner")
 		c.Next()
 	})
 	router.PATCH("/admin-console", ctrl.UpdateAdminConsoleSettings)

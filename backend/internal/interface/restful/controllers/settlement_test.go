@@ -58,8 +58,7 @@ func TestRegisterReceiptAcceptsAttachments(t *testing.T) {
 
 	router := gin.New()
 	router.Use(func(c *gin.Context) {
-		c.Set("user_id", "owner-1")
-		c.Set("user_role", "owner")
+		setControllerAuthContext(c, "owner-1", "owner")
 		c.Next()
 	})
 	router.POST("/settlements/receivables/:id/receipts", ctrl.RegisterReceipt)

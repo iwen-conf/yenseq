@@ -66,11 +66,11 @@ func (c *Controllers) ListSettlementTransactions(ctx *gin.Context) {
 }
 
 func (c *Controllers) RegisterReceipt(ctx *gin.Context) {
-	c.registerSettlementTx(ctx, c.settlementService.RegisterReceipt, ctx.GetString("user_id"), ctx.Param("id"))
+	c.registerSettlementTx(ctx, c.settlementService.RegisterReceipt, currentUserID(ctx), ctx.Param("id"))
 }
 
 func (c *Controllers) RegisterPayment(ctx *gin.Context) {
-	c.registerSettlementTx(ctx, c.settlementService.RegisterPayment, ctx.GetString("user_id"), ctx.Param("id"))
+	c.registerSettlementTx(ctx, c.settlementService.RegisterPayment, currentUserID(ctx), ctx.Param("id"))
 }
 
 func (c *Controllers) ListCustomerReconciliation(ctx *gin.Context) {
@@ -118,7 +118,7 @@ func (c *Controllers) registerSettlementTx(ctx *gin.Context, fn func(context.Con
 		Remark:         b.Remark,
 		Attachments:    b.Attachments,
 		CreatedBy:      userID,
-		ActorRole:      ctx.GetString("user_role"),
+		ActorRole:      currentUserRole(ctx),
 		IdempotencyKey: strings.TrimSpace(ctx.GetHeader("Idempotency-Key")),
 	})
 	if err != nil {

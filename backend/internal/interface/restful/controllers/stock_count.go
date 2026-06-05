@@ -30,10 +30,10 @@ func (c *Controllers) CreateStockCount(ctx *gin.Context) {
 	for _, ln := range b.Lines {
 		lines = append(lines, scService.LineParam{ProductID: ln.ProductID, ProductCode: ln.ProductCode, ProductName: ln.ProductName, CountQty: ln.CountQty})
 	}
-	requestCtx := shared.WithActorRole(ctx.Request.Context(), ctx.GetString("user_role"))
+	requestCtx := shared.WithActorRole(ctx.Request.Context(), currentUserRole(ctx))
 	requestCtx = shared.WithActorScope(requestCtx, actorScopeFromGin(ctx))
-	doc, err := c.scService.CreateDraft(requestCtx, scService.CreateDraftParams{
-		CreatedBy:           ctx.GetString("user_id"),
+	doc, err := c.stockCountService.CreateDraft(requestCtx, scService.CreateDraftParams{
+		CreatedBy:           currentUserID(ctx),
 		Remark:              b.Remark,
 		OccurredAt:          b.OccurredAt,
 		EvidenceAttachments: b.EvidenceAttachments,
@@ -56,7 +56,7 @@ func (c *Controllers) CreateStockCount(ctx *gin.Context) {
 
 func (c *Controllers) ListStockCounts(ctx *gin.Context) {
 	requestCtx := shared.WithActorScope(ctx.Request.Context(), actorScopeFromGin(ctx))
-	items, err := c.scService.List(requestCtx, ctx.Query("status"), 100)
+	items, err := c.stockCountService.List(requestCtx, ctx.Query("status"), 100)
 	if err != nil {
 		responses.InternalServerError(ctx, "INTERNAL_SERVER_ERROR", "服务器内部错误")
 		return
@@ -66,7 +66,7 @@ func (c *Controllers) ListStockCounts(ctx *gin.Context) {
 
 func (c *Controllers) GetStockCount(ctx *gin.Context) {
 	requestCtx := shared.WithActorScope(ctx.Request.Context(), actorScopeFromGin(ctx))
-	doc, err := c.scService.Get(requestCtx, ctx.Param("id"))
+	doc, err := c.stockCountService.Get(requestCtx, ctx.Param("id"))
 	if err != nil {
 		responses.InternalServerError(ctx, "INTERNAL_SERVER_ERROR", "服务器内部错误")
 		return
@@ -79,9 +79,9 @@ func (c *Controllers) GetStockCount(ctx *gin.Context) {
 }
 
 func (c *Controllers) SubmitStockCount(ctx *gin.Context) {
-	requestCtx := shared.WithActorRole(ctx.Request.Context(), ctx.GetString("user_role"))
+	requestCtx := shared.WithActorRole(ctx.Request.Context(), currentUserRole(ctx))
 	requestCtx = shared.WithActorScope(requestCtx, actorScopeFromGin(ctx))
-	doc, err := c.scService.Submit(requestCtx, ctx.Param("id"), ctx.GetString("user_id"))
+	doc, err := c.stockCountService.Submit(requestCtx, ctx.Param("id"), currentUserID(ctx))
 	if err != nil {
 		handleDocumentActionError(ctx, err)
 		return
@@ -92,7 +92,7 @@ func (c *Controllers) SubmitStockCount(ctx *gin.Context) {
 
 func (c *Controllers) ApproveStockCount(ctx *gin.Context) {
 	requestCtx := shared.WithActorScope(ctx.Request.Context(), actorScopeFromGin(ctx))
-	doc, err := c.scService.Approve(requestCtx, ctx.Param("id"), ctx.GetString("user_id"), ctx.GetString("user_role"))
+	doc, err := c.stockCountService.Approve(requestCtx, ctx.Param("id"), currentUserID(ctx), currentUserRole(ctx))
 	if err != nil {
 		handleDocumentActionError(ctx, err)
 		return
@@ -103,7 +103,7 @@ func (c *Controllers) ApproveStockCount(ctx *gin.Context) {
 
 func (c *Controllers) CancelStockCount(ctx *gin.Context) {
 	requestCtx := shared.WithActorScope(ctx.Request.Context(), actorScopeFromGin(ctx))
-	doc, err := c.scService.Cancel(requestCtx, ctx.Param("id"), ctx.GetString("user_id"), ctx.GetString("user_role"))
+	doc, err := c.stockCountService.Cancel(requestCtx, ctx.Param("id"), currentUserID(ctx), currentUserRole(ctx))
 	if err != nil {
 		handleDocumentActionError(ctx, err)
 		return

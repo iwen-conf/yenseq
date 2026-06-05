@@ -258,7 +258,7 @@ func (c *Controllers) GetAssetClaim(ctx *gin.Context) {
 }
 
 func (c *Controllers) ResubmitAssetClaim(ctx *gin.Context) {
-	item, err := c.assetService.ResubmitClaim(ctx, actorScopeFromGin(ctx), ctx.Param("id"), ctx.GetString("user_id"))
+	item, err := c.assetService.ResubmitClaim(ctx, actorScopeFromGin(ctx), ctx.Param("id"), currentUserID(ctx))
 	if err != nil {
 		handleAssetError(ctx, err)
 		return
@@ -268,7 +268,7 @@ func (c *Controllers) ResubmitAssetClaim(ctx *gin.Context) {
 }
 
 func (c *Controllers) ReturnAssetClaim(ctx *gin.Context) {
-	item, err := c.assetService.ReturnClaim(ctx, actorScopeFromGin(ctx), ctx.Param("id"), ctx.GetString("user_id"))
+	item, err := c.assetService.ReturnClaim(ctx, actorScopeFromGin(ctx), ctx.Param("id"), currentUserID(ctx))
 	if err != nil {
 		handleAssetError(ctx, err)
 		return
@@ -330,7 +330,7 @@ func (c *Controllers) GetAssetRepair(ctx *gin.Context) {
 }
 
 func (c *Controllers) ResubmitAssetRepair(ctx *gin.Context) {
-	item, err := c.assetService.ResubmitRepair(ctx, actorScopeFromGin(ctx), ctx.Param("id"), ctx.GetString("user_id"))
+	item, err := c.assetService.ResubmitRepair(ctx, actorScopeFromGin(ctx), ctx.Param("id"), currentUserID(ctx))
 	if err != nil {
 		handleAssetError(ctx, err)
 		return
@@ -348,7 +348,7 @@ func (c *Controllers) CompleteAssetRepair(ctx *gin.Context) {
 		responses.BadRequest(ctx, "INVALID_REQUEST_BODY", "请求体格式错误")
 		return
 	}
-	item, err := c.assetService.CompleteRepair(ctx, actorScopeFromGin(ctx), ctx.Param("id"), ctx.GetString("user_id"), b.ActualCostCents)
+	item, err := c.assetService.CompleteRepair(ctx, actorScopeFromGin(ctx), ctx.Param("id"), currentUserID(ctx), b.ActualCostCents)
 	if err != nil {
 		handleAssetError(ctx, err)
 		return
@@ -408,7 +408,7 @@ func (c *Controllers) GetAssetScrap(ctx *gin.Context) {
 }
 
 func (c *Controllers) ResubmitAssetScrap(ctx *gin.Context) {
-	item, err := c.assetService.ResubmitScrap(ctx, actorScopeFromGin(ctx), ctx.Param("id"), ctx.GetString("user_id"))
+	item, err := c.assetService.ResubmitScrap(ctx, actorScopeFromGin(ctx), ctx.Param("id"), currentUserID(ctx))
 	if err != nil {
 		handleAssetError(ctx, err)
 		return

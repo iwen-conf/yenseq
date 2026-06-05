@@ -24,12 +24,12 @@ import (
 
 func newDocumentExportController(db *gorm.DB) *Controllers {
 	return &Controllers{
-		piService: newDocumentExportPurchaseInboundService(db),
-		prService: newDocumentExportPurchaseReturnService(db),
-		soService: newDocumentExportSalesOutboundService(db),
-		srService: newDocumentExportSalesReturnService(db),
-		scService: newDocumentExportStockCountService(db),
-		saService: newDocumentExportStockAdjustService(db),
+		purchaseInboundService: newDocumentExportPurchaseInboundService(db),
+		purchaseReturnService:  newDocumentExportPurchaseReturnService(db),
+		salesOutboundService:   newDocumentExportSalesOutboundService(db),
+		salesReturnService:     newDocumentExportSalesReturnService(db),
+		stockCountService:      newDocumentExportStockCountService(db),
+		stockAdjustService:     newDocumentExportStockAdjustService(db),
 	}
 }
 

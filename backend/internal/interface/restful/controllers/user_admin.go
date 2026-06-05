@@ -9,16 +9,17 @@ import (
 )
 
 func (c *Controllers) GetCurrentUser(ctx *gin.Context) {
-	userID := strings.TrimSpace(ctx.GetString("user_id"))
+	userID := strings.TrimSpace(currentUserID(ctx))
 	if userID == "" {
 		responses.Unauthorized(ctx, "MISSING_TOKEN", "未提供访问令牌")
 		return
 	}
-	if c.userAdminService == nil {
+	service, err := c.userAdminServiceOrError()
+	if err != nil {
 		responses.InternalServerError(ctx, "INTERNAL_SERVER_ERROR", "服务器内部错误")
 		return
 	}
-	user, err := c.userAdminService.GetCurrentUser(ctx.Request.Context(), userID)
+	user, err := service.GetCurrentUser(ctx.Request.Context(), userID)
 	if err != nil {
 		responses.InternalServerError(ctx, "INTERNAL_SERVER_ERROR", "服务器内部错误")
 		return
@@ -31,11 +32,12 @@ func (c *Controllers) GetCurrentUser(ctx *gin.Context) {
 }
 
 func (c *Controllers) GetCurrentUserScope(ctx *gin.Context) {
-	if c.userAdminService == nil {
+	service, err := c.userAdminServiceOrError()
+	if err != nil {
 		responses.InternalServerError(ctx, "INTERNAL_SERVER_ERROR", "服务器内部错误")
 		return
 	}
-	scope, err := c.userAdminService.GetCurrentUserScope(ctx.Request.Context(), actorScopeFromGin(ctx))
+	scope, err := service.GetCurrentUserScope(ctx.Request.Context(), actorScopeFromGin(ctx))
 	if err != nil {
 		responses.InternalServerError(ctx, "INTERNAL_SERVER_ERROR", "服务器内部错误")
 		return
@@ -44,7 +46,12 @@ func (c *Controllers) GetCurrentUserScope(ctx *gin.Context) {
 }
 
 func (c *Controllers) ListUsers(ctx *gin.Context) {
-	items, err := c.userAdminService.ListUsers(ctx, ctx.GetString("user_role"), parsePositiveInt(ctx.Query("limit"), 100, 500), strings.TrimSpace(ctx.Query("keyword")))
+	service, err := c.userAdminServiceOrError()
+	if err != nil {
+		responses.InternalServerError(ctx, "INTERNAL_SERVER_ERROR", "服务器内部错误")
+		return
+	}
+	items, err := service.ListUsers(ctx, currentUserRole(ctx), parsePositiveInt(ctx.Query("limit"), 100, 500), strings.TrimSpace(ctx.Query("keyword")))
 	if err != nil {
 		switch err.Error() {
 		case "FORBIDDEN", "ROLE_REQUIRED":
@@ -69,7 +76,12 @@ func (c *Controllers) CreateUser(ctx *gin.Context) {
 		responses.BadRequest(ctx, "INVALID_REQUEST_BODY", "请求体格式错误")
 		return
 	}
-	user, err := c.userAdminService.CreateUser(ctx, ctx.GetString("user_id"), ctx.GetString("user_role"), useradminService.CreateUserParams{
+	service, err := c.userAdminServiceOrError()
+	if err != nil {
+		responses.InternalServerError(ctx, "INTERNAL_SERVER_ERROR", "服务器内部错误")
+		return
+	}
+	user, err := service.CreateUser(ctx, currentUserID(ctx), currentUserRole(ctx), useradminService.CreateUserParams{
 		Email:    b.Email,
 		Nickname: b.Nickname,
 		Password: b.Password,
@@ -101,10 +113,15 @@ func (c *Controllers) UpdateUserRole(ctx *gin.Context) {
 		responses.BadRequest(ctx, "INVALID_REQUEST_BODY", "请求体格式错误")
 		return
 	}
-	user, err := c.userAdminService.UpdateUserRole(
+	service, err := c.userAdminServiceOrError()
+	if err != nil {
+		responses.InternalServerError(ctx, "INTERNAL_SERVER_ERROR", "服务器内部错误")
+		return
+	}
+	user, err := service.UpdateUserRole(
 		ctx,
-		ctx.GetString("user_id"),
-		ctx.GetString("user_role"),
+		currentUserID(ctx),
+		currentUserRole(ctx),
 		ctx.Param("id"),
 		b.Role,
 	)
@@ -136,10 +153,15 @@ func (c *Controllers) UpdateUserStatus(ctx *gin.Context) {
 		responses.BadRequest(ctx, "INVALID_REQUEST_BODY", "请求体格式错误")
 		return
 	}
-	user, err := c.userAdminService.UpdateUserStatus(
+	service, err := c.userAdminServiceOrError()
+	if err != nil {
+		responses.InternalServerError(ctx, "INTERNAL_SERVER_ERROR", "服务器内部错误")
+		return
+	}
+	user, err := service.UpdateUserStatus(
 		ctx,
-		ctx.GetString("user_id"),
-		ctx.GetString("user_role"),
+		currentUserID(ctx),
+		currentUserRole(ctx),
 		ctx.Param("id"),
 		b.Status,
 	)
@@ -171,10 +193,15 @@ func (c *Controllers) ResetUserPassword(ctx *gin.Context) {
 		responses.BadRequest(ctx, "INVALID_REQUEST_BODY", "请求体格式错误")
 		return
 	}
-	user, err := c.userAdminService.ResetUserPassword(
+	service, err := c.userAdminServiceOrError()
+	if err != nil {
+		responses.InternalServerError(ctx, "INTERNAL_SERVER_ERROR", "服务器内部错误")
+		return
+	}
+	user, err := service.ResetUserPassword(
 		ctx,
-		ctx.GetString("user_id"),
-		ctx.GetString("user_role"),
+		currentUserID(ctx),
+		currentUserRole(ctx),
 		ctx.Param("id"),
 		b.Password,
 	)

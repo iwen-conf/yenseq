@@ -25,7 +25,7 @@ func (c *Controllers) UpdateAdminConsoleSettings(ctx *gin.Context) {
 		responses.BadRequest(ctx, "INVALID_REQUEST_BODY", "请求体格式错误")
 		return
 	}
-	payload.UpdatedBy = strings.TrimSpace(ctx.GetString("user_id"))
+	payload.UpdatedBy = strings.TrimSpace(currentUserID(ctx))
 	payload.UpdatedAt = time.Now().UTC()
 	updated, err := c.updateAdminConsoleSettings(ctx.Request.Context(), payload)
 	if err != nil {

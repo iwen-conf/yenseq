@@ -51,11 +51,12 @@ func (c *Controllers) UploadSettlementAttachment(ctx *gin.Context) {
 		return
 	}
 
-	if c.settlementAttachmentSvc == nil {
+	service, err := c.settlementAttachmentServiceOrError()
+	if err != nil {
 		responses.InternalServerError(ctx, "ATTACHMENT_STORE_FAILED", "暂时无法保存凭证文件")
 		return
 	}
-	stored, err := c.settlementAttachmentSvc.Store(ctx.Request.Context(), setattachmentService.StoreParams{
+	stored, err := service.Store(ctx.Request.Context(), setattachmentService.StoreParams{
 		Header:       fileHeader,
 		OriginalName: originalName,
 		Extension:    ext,
@@ -85,11 +86,12 @@ func (c *Controllers) DownloadSettlementAttachment(ctx *gin.Context) {
 		return
 	}
 
-	if c.settlementAttachmentSvc == nil {
+	service, err := c.settlementAttachmentServiceOrError()
+	if err != nil {
 		responses.InternalServerError(ctx, "INTERNAL_SERVER_ERROR", "服务器内部错误")
 		return
 	}
-	file, err := c.settlementAttachmentSvc.Get(ctx.Request.Context(), fileName)
+	file, err := service.Get(ctx.Request.Context(), fileName)
 	if errors.Is(err, storagegateway.ErrNotFound) {
 		responses.NotFound(ctx, "NOT_FOUND", "凭证文件不存在")
 		return
@@ -113,17 +115,19 @@ func (c *Controllers) DownloadSettlementAttachment(ctx *gin.Context) {
 }
 
 func (c *Controllers) settlementAttachmentDir() string {
-	if c.settlementAttachmentSvc == nil {
+	service, err := c.settlementAttachmentServiceOrError()
+	if err != nil {
 		return ""
 	}
-	return c.settlementAttachmentSvc.Directory()
+	return service.Directory()
 }
 
 func (c *Controllers) SweepSettlementAttachmentStorage() error {
-	if c.settlementAttachmentSvc == nil {
-		return errors.New("missing settlement attachment service")
+	service, err := c.settlementAttachmentServiceOrError()
+	if err != nil {
+		return err
 	}
-	return c.settlementAttachmentSvc.Sweep(context.Background())
+	return service.Sweep(context.Background())
 }
 
 func sanitizeUploadedFilename(name string) string {

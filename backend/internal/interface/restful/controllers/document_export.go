@@ -22,7 +22,7 @@ type exportLineItem struct {
 }
 
 func (c *Controllers) ExportPurchaseInbound(ctx *gin.Context) {
-	doc, err := c.piService.Get(ctx, ctx.Param("id"))
+	doc, err := c.purchaseInboundService.Get(ctx, ctx.Param("id"))
 	if err != nil {
 		responses.InternalServerError(ctx, "INTERNAL_SERVER_ERROR", "服务器内部错误")
 		return
@@ -64,7 +64,7 @@ func (c *Controllers) ExportPurchaseInbound(ctx *gin.Context) {
 }
 
 func (c *Controllers) ExportPurchaseReturn(ctx *gin.Context) {
-	doc, err := c.prService.Get(ctx, ctx.Param("id"))
+	doc, err := c.purchaseReturnService.Get(ctx, ctx.Param("id"))
 	if err != nil {
 		responses.InternalServerError(ctx, "INTERNAL_SERVER_ERROR", "服务器内部错误")
 		return
@@ -106,7 +106,7 @@ func (c *Controllers) ExportPurchaseReturn(ctx *gin.Context) {
 }
 
 func (c *Controllers) ExportSalesOutbound(ctx *gin.Context) {
-	doc, err := c.soService.Get(ctx, ctx.Param("id"))
+	doc, err := c.salesOutboundService.Get(ctx, ctx.Param("id"))
 	if err != nil {
 		responses.InternalServerError(ctx, "INTERNAL_SERVER_ERROR", "服务器内部错误")
 		return
@@ -148,7 +148,7 @@ func (c *Controllers) ExportSalesOutbound(ctx *gin.Context) {
 }
 
 func (c *Controllers) ExportSalesReturn(ctx *gin.Context) {
-	doc, err := c.srService.Get(ctx, ctx.Param("id"))
+	doc, err := c.salesReturnService.Get(ctx, ctx.Param("id"))
 	if err != nil {
 		responses.InternalServerError(ctx, "INTERNAL_SERVER_ERROR", "服务器内部错误")
 		return
@@ -190,7 +190,7 @@ func (c *Controllers) ExportSalesReturn(ctx *gin.Context) {
 }
 
 func (c *Controllers) ExportStockCount(ctx *gin.Context) {
-	doc, err := c.scService.Get(ctx, ctx.Param("id"))
+	doc, err := c.stockCountService.Get(ctx, ctx.Param("id"))
 	if err != nil {
 		responses.InternalServerError(ctx, "INTERNAL_SERVER_ERROR", "服务器内部错误")
 		return
@@ -230,7 +230,7 @@ func (c *Controllers) ExportStockCount(ctx *gin.Context) {
 }
 
 func (c *Controllers) ExportStockAdjust(ctx *gin.Context) {
-	doc, err := c.saService.Get(ctx, ctx.Param("id"))
+	doc, err := c.stockAdjustService.Get(ctx, ctx.Param("id"))
 	if err != nil {
 		responses.InternalServerError(ctx, "INTERNAL_SERVER_ERROR", "服务器内部错误")
 		return

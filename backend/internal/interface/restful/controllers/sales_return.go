@@ -29,8 +29,8 @@ func (c *Controllers) CreateSalesReturn(ctx *gin.Context) {
 	for _, item := range b.Lines {
 		lines = append(lines, srService.LineParam{SourceLineID: item.SourceLineID, Qty: item.Qty})
 	}
-	doc, err := c.srService.CreateDraft(shared.WithActorRole(ctx.Request.Context(), ctx.GetString("user_role")), srService.CreateDraftParams{
-		CreatedBy:   ctx.GetString("user_id"),
+	doc, err := c.salesReturnService.CreateDraft(shared.WithActorRole(ctx.Request.Context(), currentUserRole(ctx)), srService.CreateDraftParams{
+		CreatedBy:   currentUserID(ctx),
 		SourceDocID: b.SourceDocID,
 		Remark:      b.Remark,
 		OccurredAt:  b.OccurredAt,
@@ -49,7 +49,7 @@ func (c *Controllers) CreateSalesReturn(ctx *gin.Context) {
 }
 
 func (c *Controllers) ListSalesReturns(ctx *gin.Context) {
-	items, err := c.srService.List(ctx, ctx.Query("status"), 100)
+	items, err := c.salesReturnService.List(ctx, ctx.Query("status"), 100)
 	if err != nil {
 		responses.InternalServerError(ctx, "INTERNAL_SERVER_ERROR", "服务器内部错误")
 		return
@@ -58,7 +58,7 @@ func (c *Controllers) ListSalesReturns(ctx *gin.Context) {
 }
 
 func (c *Controllers) GetSalesReturn(ctx *gin.Context) {
-	doc, err := c.srService.Get(ctx, ctx.Param("id"))
+	doc, err := c.salesReturnService.Get(ctx, ctx.Param("id"))
 	if err != nil {
 		responses.InternalServerError(ctx, "INTERNAL_SERVER_ERROR", "服务器内部错误")
 		return
@@ -71,7 +71,7 @@ func (c *Controllers) GetSalesReturn(ctx *gin.Context) {
 }
 
 func (c *Controllers) SubmitSalesReturn(ctx *gin.Context) {
-	doc, err := c.srService.Submit(shared.WithActorRole(ctx.Request.Context(), ctx.GetString("user_role")), ctx.Param("id"), ctx.GetString("user_id"))
+	doc, err := c.salesReturnService.Submit(shared.WithActorRole(ctx.Request.Context(), currentUserRole(ctx)), ctx.Param("id"), currentUserID(ctx))
 	if err != nil {
 		handleDocumentActionError(ctx, err)
 		return
@@ -81,7 +81,7 @@ func (c *Controllers) SubmitSalesReturn(ctx *gin.Context) {
 }
 
 func (c *Controllers) ApproveSalesReturn(ctx *gin.Context) {
-	doc, err := c.srService.Approve(ctx, ctx.Param("id"), ctx.GetString("user_id"), ctx.GetString("user_role"))
+	doc, err := c.salesReturnService.Approve(ctx, ctx.Param("id"), currentUserID(ctx), currentUserRole(ctx))
 	if err != nil {
 		handleDocumentActionError(ctx, err)
 		return
@@ -91,7 +91,7 @@ func (c *Controllers) ApproveSalesReturn(ctx *gin.Context) {
 }
 
 func (c *Controllers) CancelSalesReturn(ctx *gin.Context) {
-	doc, err := c.srService.Cancel(ctx, ctx.Param("id"), ctx.GetString("user_id"), ctx.GetString("user_role"))
+	doc, err := c.salesReturnService.Cancel(ctx, ctx.Param("id"), currentUserID(ctx), currentUserRole(ctx))
 	if err != nil {
 		handleDocumentActionError(ctx, err)
 		return

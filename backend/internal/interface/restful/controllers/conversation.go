@@ -7,8 +7,8 @@ import (
 )
 
 func (c *Controllers) CreateConversation(ctx *gin.Context) {
-	userID := ctx.GetString("user_id")
-	conv, err := c.convService.CreateConversation(ctx, userID)
+	userID := currentUserID(ctx)
+	conv, err := c.conversationService.CreateConversation(ctx, userID)
 	if err != nil {
 		switch err.Error() {
 		case "MISSING_USER":
@@ -30,9 +30,9 @@ func (c *Controllers) SendMessage(ctx *gin.Context) {
 		responses.BadRequest(ctx, "INVALID_REQUEST_BODY", "请求体格式错误")
 		return
 	}
-	userID := ctx.GetString("user_id")
+	userID := currentUserID(ctx)
 	convID := ctx.Param("id")
-	reply, draft, err := c.convService.SendMessage(shared.WithActorRole(ctx.Request.Context(), ctx.GetString("user_role")), userID, convID, b.Text)
+	reply, draft, err := c.conversationService.SendMessage(shared.WithActorRole(ctx.Request.Context(), currentUserRole(ctx)), userID, convID, b.Text)
 	if err != nil {
 		switch err.Error() {
 		case "MISSING_CONVERSATION_ID":
@@ -50,9 +50,9 @@ func (c *Controllers) SendMessage(ctx *gin.Context) {
 }
 
 func (c *Controllers) CommitConversation(ctx *gin.Context) {
-	userID := ctx.GetString("user_id")
+	userID := currentUserID(ctx)
 	convID := ctx.Param("id")
-	res, err := c.convService.Commit(shared.WithActorRole(ctx.Request.Context(), ctx.GetString("user_role")), userID, convID)
+	res, err := c.conversationService.Commit(shared.WithActorRole(ctx.Request.Context(), currentUserRole(ctx)), userID, convID)
 	if err != nil {
 		switch err.Error() {
 		case "CONVERSATION_NOT_FOUND":
@@ -97,9 +97,9 @@ func (c *Controllers) CommitConversation(ctx *gin.Context) {
 }
 
 func (c *Controllers) CancelConversation(ctx *gin.Context) {
-	userID := ctx.GetString("user_id")
+	userID := currentUserID(ctx)
 	convID := ctx.Param("id")
-	if err := c.convService.Cancel(ctx, userID, convID); err != nil {
+	if err := c.conversationService.Cancel(ctx, userID, convID); err != nil {
 		switch err.Error() {
 		case "CONVERSATION_NOT_FOUND":
 			responses.NotFound(ctx, "CONVERSATION_NOT_FOUND", "会话不存在")

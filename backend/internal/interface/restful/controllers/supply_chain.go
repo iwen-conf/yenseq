@@ -65,10 +65,10 @@ func (c *Controllers) CreateOrderRequest(ctx *gin.Context) {
 			Remark:         item.Remark,
 		})
 	}
-	doc, err := c.orderRequestSvc.Create(ctx, actorScopeFromGin(ctx), orService.CreateParams{
+	doc, err := c.orderRequestService.Create(ctx, actorScopeFromGin(ctx), orService.CreateParams{
 		StoreID:             b.StoreID,
 		Remark:              b.Remark,
-		CreatedBy:           ctx.GetString("user_id"),
+		CreatedBy:           currentUserID(ctx),
 		EvidenceAttachments: b.EvidenceAttachments,
 		Items:               items,
 	})
@@ -81,7 +81,7 @@ func (c *Controllers) CreateOrderRequest(ctx *gin.Context) {
 }
 
 func (c *Controllers) ListOrderRequests(ctx *gin.Context) {
-	items, err := c.orderRequestSvc.List(ctx, actorScopeFromGin(ctx), strings.TrimSpace(ctx.Query("status")), parsePositiveInt(ctx.Query("limit"), 100, 500))
+	items, err := c.orderRequestService.List(ctx, actorScopeFromGin(ctx), strings.TrimSpace(ctx.Query("status")), parsePositiveInt(ctx.Query("limit"), 100, 500))
 	if err != nil {
 		responses.InternalServerError(ctx, "INTERNAL_SERVER_ERROR", "服务器内部错误")
 		return
@@ -90,7 +90,7 @@ func (c *Controllers) ListOrderRequests(ctx *gin.Context) {
 }
 
 func (c *Controllers) GetOrderRequest(ctx *gin.Context) {
-	doc, err := c.orderRequestSvc.Get(ctx, actorScopeFromGin(ctx), ctx.Param("id"))
+	doc, err := c.orderRequestService.Get(ctx, actorScopeFromGin(ctx), ctx.Param("id"))
 	if err != nil {
 		responses.InternalServerError(ctx, "INTERNAL_SERVER_ERROR", "服务器内部错误")
 		return
@@ -103,7 +103,7 @@ func (c *Controllers) GetOrderRequest(ctx *gin.Context) {
 }
 
 func (c *Controllers) ResubmitOrderRequest(ctx *gin.Context) {
-	doc, err := c.orderRequestSvc.Resubmit(ctx, actorScopeFromGin(ctx), ctx.Param("id"), ctx.GetString("user_id"))
+	doc, err := c.orderRequestService.Resubmit(ctx, actorScopeFromGin(ctx), ctx.Param("id"), currentUserID(ctx))
 	if err != nil {
 		handleDocumentActionError(ctx, err)
 		return
@@ -144,11 +144,11 @@ func (c *Controllers) CreateStoreTransfer(ctx *gin.Context) {
 			Remark:         item.Remark,
 		})
 	}
-	doc, err := c.storeTransferSvc.Create(ctx, actorScopeFromGin(ctx), stService.CreateParams{
+	doc, err := c.storeTransferService.Create(ctx, actorScopeFromGin(ctx), stService.CreateParams{
 		FromStoreID:         b.FromStoreID,
 		ToStoreID:           b.ToStoreID,
 		Remark:              b.Remark,
-		CreatedBy:           ctx.GetString("user_id"),
+		CreatedBy:           currentUserID(ctx),
 		EvidenceAttachments: b.EvidenceAttachments,
 		Items:               items,
 	})
@@ -161,7 +161,7 @@ func (c *Controllers) CreateStoreTransfer(ctx *gin.Context) {
 }
 
 func (c *Controllers) ListStoreTransfers(ctx *gin.Context) {
-	items, err := c.storeTransferSvc.List(ctx, actorScopeFromGin(ctx), strings.TrimSpace(ctx.Query("status")), parsePositiveInt(ctx.Query("limit"), 100, 500))
+	items, err := c.storeTransferService.List(ctx, actorScopeFromGin(ctx), strings.TrimSpace(ctx.Query("status")), parsePositiveInt(ctx.Query("limit"), 100, 500))
 	if err != nil {
 		responses.InternalServerError(ctx, "INTERNAL_SERVER_ERROR", "服务器内部错误")
 		return
@@ -170,7 +170,7 @@ func (c *Controllers) ListStoreTransfers(ctx *gin.Context) {
 }
 
 func (c *Controllers) GetStoreTransfer(ctx *gin.Context) {
-	doc, err := c.storeTransferSvc.Get(ctx, actorScopeFromGin(ctx), ctx.Param("id"))
+	doc, err := c.storeTransferService.Get(ctx, actorScopeFromGin(ctx), ctx.Param("id"))
 	if err != nil {
 		responses.InternalServerError(ctx, "INTERNAL_SERVER_ERROR", "服务器内部错误")
 		return
@@ -188,7 +188,7 @@ func (c *Controllers) GetStoreTransfer(ctx *gin.Context) {
 }
 
 func (c *Controllers) ResubmitStoreTransfer(ctx *gin.Context) {
-	doc, err := c.storeTransferSvc.Resubmit(ctx, actorScopeFromGin(ctx), ctx.Param("id"), ctx.GetString("user_id"))
+	doc, err := c.storeTransferService.Resubmit(ctx, actorScopeFromGin(ctx), ctx.Param("id"), currentUserID(ctx))
 	if err != nil {
 		handleDocumentActionError(ctx, err)
 		return
@@ -229,11 +229,11 @@ func (c *Controllers) CreateStockDamage(ctx *gin.Context) {
 			Remark:         item.Remark,
 		})
 	}
-	doc, err := c.stockDamageSvc.Create(ctx, actorScopeFromGin(ctx), sdService.CreateParams{
+	doc, err := c.stockDamageService.Create(ctx, actorScopeFromGin(ctx), sdService.CreateParams{
 		StoreID:             b.StoreID,
 		Reason:              b.Reason,
 		Remark:              b.Remark,
-		CreatedBy:           ctx.GetString("user_id"),
+		CreatedBy:           currentUserID(ctx),
 		EvidenceAttachments: b.EvidenceAttachments,
 		Items:               items,
 	})
@@ -246,7 +246,7 @@ func (c *Controllers) CreateStockDamage(ctx *gin.Context) {
 }
 
 func (c *Controllers) ListStockDamages(ctx *gin.Context) {
-	items, err := c.stockDamageSvc.List(ctx, actorScopeFromGin(ctx), strings.TrimSpace(ctx.Query("status")), parsePositiveInt(ctx.Query("limit"), 100, 500))
+	items, err := c.stockDamageService.List(ctx, actorScopeFromGin(ctx), strings.TrimSpace(ctx.Query("status")), parsePositiveInt(ctx.Query("limit"), 100, 500))
 	if err != nil {
 		responses.InternalServerError(ctx, "INTERNAL_SERVER_ERROR", "服务器内部错误")
 		return
@@ -255,7 +255,7 @@ func (c *Controllers) ListStockDamages(ctx *gin.Context) {
 }
 
 func (c *Controllers) GetStockDamage(ctx *gin.Context) {
-	doc, err := c.stockDamageSvc.Get(ctx, actorScopeFromGin(ctx), ctx.Param("id"))
+	doc, err := c.stockDamageService.Get(ctx, actorScopeFromGin(ctx), ctx.Param("id"))
 	if err != nil {
 		responses.InternalServerError(ctx, "INTERNAL_SERVER_ERROR", "服务器内部错误")
 		return
@@ -268,7 +268,7 @@ func (c *Controllers) GetStockDamage(ctx *gin.Context) {
 }
 
 func (c *Controllers) ResubmitStockDamage(ctx *gin.Context) {
-	doc, err := c.stockDamageSvc.Resubmit(ctx, actorScopeFromGin(ctx), ctx.Param("id"), ctx.GetString("user_id"))
+	doc, err := c.stockDamageService.Resubmit(ctx, actorScopeFromGin(ctx), ctx.Param("id"), currentUserID(ctx))
 	if err != nil {
 		handleDocumentActionError(ctx, err)
 		return
@@ -310,12 +310,12 @@ func (c *Controllers) CreateAdHocPurchase(ctx *gin.Context) {
 			Remark:         item.Remark,
 		})
 	}
-	doc, err := c.adHocPurchaseSvc.Create(ctx, actorScopeFromGin(ctx), ahpService.CreateParams{
+	doc, err := c.adHocPurchaseService.Create(ctx, actorScopeFromGin(ctx), ahpService.CreateParams{
 		StoreID:             b.StoreID,
 		Kind:                b.Kind,
 		Reason:              b.Reason,
 		Remark:              b.Remark,
-		CreatedBy:           ctx.GetString("user_id"),
+		CreatedBy:           currentUserID(ctx),
 		EvidenceAttachments: b.EvidenceAttachments,
 		Items:               items,
 	})
@@ -328,7 +328,7 @@ func (c *Controllers) CreateAdHocPurchase(ctx *gin.Context) {
 }
 
 func (c *Controllers) ListAdHocPurchases(ctx *gin.Context) {
-	items, err := c.adHocPurchaseSvc.List(ctx, actorScopeFromGin(ctx), strings.TrimSpace(ctx.Query("status")), parsePositiveInt(ctx.Query("limit"), 100, 500))
+	items, err := c.adHocPurchaseService.List(ctx, actorScopeFromGin(ctx), strings.TrimSpace(ctx.Query("status")), parsePositiveInt(ctx.Query("limit"), 100, 500))
 	if err != nil {
 		responses.InternalServerError(ctx, "INTERNAL_SERVER_ERROR", "服务器内部错误")
 		return
@@ -337,7 +337,7 @@ func (c *Controllers) ListAdHocPurchases(ctx *gin.Context) {
 }
 
 func (c *Controllers) GetAdHocPurchase(ctx *gin.Context) {
-	doc, err := c.adHocPurchaseSvc.Get(ctx, actorScopeFromGin(ctx), ctx.Param("id"))
+	doc, err := c.adHocPurchaseService.Get(ctx, actorScopeFromGin(ctx), ctx.Param("id"))
 	if err != nil {
 		responses.InternalServerError(ctx, "INTERNAL_SERVER_ERROR", "服务器内部错误")
 		return
@@ -350,7 +350,7 @@ func (c *Controllers) GetAdHocPurchase(ctx *gin.Context) {
 }
 
 func (c *Controllers) ResubmitAdHocPurchase(ctx *gin.Context) {
-	doc, err := c.adHocPurchaseSvc.Resubmit(ctx, actorScopeFromGin(ctx), ctx.Param("id"), ctx.GetString("user_id"))
+	doc, err := c.adHocPurchaseService.Resubmit(ctx, actorScopeFromGin(ctx), ctx.Param("id"), currentUserID(ctx))
 	if err != nil {
 		handleDocumentActionError(ctx, err)
 		return
@@ -360,7 +360,7 @@ func (c *Controllers) ResubmitAdHocPurchase(ctx *gin.Context) {
 }
 
 func (c *Controllers) ListShipments(ctx *gin.Context) {
-	items, err := c.shipmentSvc.List(ctx, actorScopeFromGin(ctx), strings.TrimSpace(ctx.Query("status")), parsePositiveInt(ctx.Query("limit"), 100, 500))
+	items, err := c.shipmentService.List(ctx, actorScopeFromGin(ctx), strings.TrimSpace(ctx.Query("status")), parsePositiveInt(ctx.Query("limit"), 100, 500))
 	if err != nil {
 		responses.InternalServerError(ctx, "INTERNAL_SERVER_ERROR", "服务器内部错误")
 		return
@@ -369,7 +369,7 @@ func (c *Controllers) ListShipments(ctx *gin.Context) {
 }
 
 func (c *Controllers) GetShipment(ctx *gin.Context) {
-	item, err := c.shipmentSvc.Get(ctx, actorScopeFromGin(ctx), ctx.Param("id"))
+	item, err := c.shipmentService.Get(ctx, actorScopeFromGin(ctx), ctx.Param("id"))
 	if err != nil {
 		responses.InternalServerError(ctx, "INTERNAL_SERVER_ERROR", "服务器内部错误")
 		return
@@ -389,7 +389,7 @@ func (c *Controllers) AllocateShipment(ctx *gin.Context) {
 	}
 	var b body
 	_ = ctx.ShouldBindJSON(&b)
-	item, err := c.shipmentSvc.Allocate(ctx, actorScopeFromGin(ctx), ctx.Param("id"), ctx.GetString("user_id"), shipService.UpdateParams{
+	item, err := c.shipmentService.Allocate(ctx, actorScopeFromGin(ctx), ctx.Param("id"), currentUserID(ctx), shipService.UpdateParams{
 		Carrier:    b.Carrier,
 		TrackingNo: b.TrackingNo,
 		Remark:     b.Remark,
@@ -410,7 +410,7 @@ func (c *Controllers) ShipShipment(ctx *gin.Context) {
 	}
 	var b body
 	_ = ctx.ShouldBindJSON(&b)
-	item, err := c.shipmentSvc.Ship(ctx, actorScopeFromGin(ctx), ctx.Param("id"), ctx.GetString("user_id"), shipService.UpdateParams{
+	item, err := c.shipmentService.Ship(ctx, actorScopeFromGin(ctx), ctx.Param("id"), currentUserID(ctx), shipService.UpdateParams{
 		Carrier:    b.Carrier,
 		TrackingNo: b.TrackingNo,
 		Remark:     b.Remark,
@@ -429,7 +429,7 @@ func (c *Controllers) ReceiveShipment(ctx *gin.Context) {
 	}
 	var b body
 	_ = ctx.ShouldBindJSON(&b)
-	item, err := c.shipmentSvc.Receive(ctx, actorScopeFromGin(ctx), ctx.Param("id"), ctx.GetString("user_id"), shipService.ReceiveParams{
+	item, err := c.shipmentService.Receive(ctx, actorScopeFromGin(ctx), ctx.Param("id"), currentUserID(ctx), shipService.ReceiveParams{
 		ReceiptAttachments: b.ReceiptAttachments,
 	})
 	if err != nil {
@@ -458,7 +458,7 @@ func (c *Controllers) ListMyWorkflowTasks(ctx *gin.Context) {
 		responses.InternalServerError(ctx, "INTERNAL_SERVER_ERROR", "服务器内部错误")
 		return
 	}
-	items, err := c.workflowEngine.GetMyTasks(ctx, ctx.GetString("user_id"), actorScopeFromGin(ctx))
+	items, err := c.workflowEngine.GetMyTasks(ctx, currentUserID(ctx), actorScopeFromGin(ctx))
 	if err != nil {
 		responses.InternalServerError(ctx, "INTERNAL_SERVER_ERROR", "服务器内部错误")
 		return
@@ -524,7 +524,7 @@ func (c *Controllers) ApproveWorkflowTask(ctx *gin.Context) {
 	}
 	var b body
 	_ = ctx.ShouldBindJSON(&b)
-	if err := c.workflowEngine.Act(ctx, ctx.Param("id"), ctx.GetString("user_id"), "approve", b.Comment); err != nil {
+	if err := c.workflowEngine.Act(ctx, ctx.Param("id"), currentUserID(ctx), "approve", b.Comment); err != nil {
 		handleDocumentActionError(ctx, err)
 		return
 	}
@@ -542,7 +542,7 @@ func (c *Controllers) RejectWorkflowTask(ctx *gin.Context) {
 	}
 	var b body
 	_ = ctx.ShouldBindJSON(&b)
-	if err := c.workflowEngine.Act(ctx, ctx.Param("id"), ctx.GetString("user_id"), "reject", b.Comment); err != nil {
+	if err := c.workflowEngine.Act(ctx, ctx.Param("id"), currentUserID(ctx), "reject", b.Comment); err != nil {
 		handleDocumentActionError(ctx, err)
 		return
 	}

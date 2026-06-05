@@ -72,9 +72,9 @@ func newBackupControllerWithBackupDir(t *testing.T, db *gorm.DB, uploadDir strin
 	}
 	backupSvc := backupService.New(sqlite.NewGormQuerier(db), backupGatewaySvc, fileStorage)
 	return &Controllers{
-		settlementService:       newDocumentExportSettlementService(db),
-		backupService:           backupSvc,
-		settlementAttachmentSvc: setattachmentService.New(fileStorage, backupSvc),
+		settlementService:           newDocumentExportSettlementService(db),
+		backupService:               backupSvc,
+		settlementAttachmentService: setattachmentService.New(fileStorage, backupSvc),
 	}
 }
 
@@ -94,6 +94,24 @@ func newBackupGateway(t *testing.T, db *gorm.DB) backupgateway.Contract {
 		t.Fatalf("new backup service: %v", err)
 	}
 	return backupSvc
+}
+
+type unavailableBackupService struct{}
+
+func (unavailableBackupService) Manifest(context.Context) (*backupService.ManifestPreview, error) {
+	return nil, backupService.ErrBackupUnavailable
+}
+
+func (unavailableBackupService) PrepareArchive(context.Context) (*backupService.PreparedArchive, func(), error) {
+	return nil, nil, backupService.ErrBackupUnavailable
+}
+
+func (unavailableBackupService) SaveArchive(context.Context) (*backupService.SavedArchive, error) {
+	return nil, backupService.ErrBackupUnavailable
+}
+
+func (unavailableBackupService) ReferencedAttachmentFiles(context.Context) (map[string]struct{}, error) {
+	return map[string]struct{}{}, nil
 }
 
 func seedOwnerAndSeller(t *testing.T, db *gorm.DB) {
@@ -200,6 +218,71 @@ func seedReferencedOrderRequestEvidence(t *testing.T, db *gorm.DB, uploadDir str
 	}
 
 	return storedName, string(content)
+}
+
+func TestBackupHandlersReturnNotImplementedWhenBackupUnavailable(t *testing.T) {
+	t.Parallel()
+
+	gin.SetMode(gin.TestMode)
+	ctrl := &Controllers{backupService: unavailableBackupService{}}
+	cases := []struct {
+		name   string
+		method string
+		path   string
+		route  func(*gin.Engine)
+	}{
+		{
+			name:   "manifest",
+			method: http.MethodGet,
+			path:   "/admin/backups/manifest",
+			route: func(router *gin.Engine) {
+				router.GET("/admin/backups/manifest", ctrl.GetBackupManifest)
+			},
+		},
+		{
+			name:   "export",
+			method: http.MethodPost,
+			path:   "/admin/backups",
+			route: func(router *gin.Engine) {
+				router.POST("/admin/backups", ctrl.ExportBackupArchive)
+			},
+		},
+		{
+			name:   "save",
+			method: http.MethodPost,
+			path:   "/admin/backups/save",
+			route: func(router *gin.Engine) {
+				router.POST("/admin/backups/save", ctrl.SaveBackupArchive)
+			},
+		},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			router := gin.New()
+			tc.route(router)
+
+			req := httptest.NewRequest(tc.method, tc.path, nil)
+			resp := httptest.NewRecorder()
+			router.ServeHTTP(resp, req)
+
+			if resp.Code != http.StatusNotImplemented {
+				t.Fatalf("expected 501, got %d, body=%s", resp.Code, resp.Body.String())
+			}
+			var payload struct {
+				Code  string `json:"code"`
+				Error struct {
+					Code string `json:"code"`
+				} `json:"error"`
+			}
+			if err := json.Unmarshal(resp.Body.Bytes(), &payload); err != nil {
+				t.Fatalf("decode response: %v", err)
+			}
+			if payload.Code != "BACKUP_NOT_CONFIGURED" || payload.Error.Code != "BACKUP_NOT_CONFIGURED" {
+				t.Fatalf("unexpected error payload: %+v", payload)
+			}
+		})
+	}
 }
 
 func TestGetBackupManifestReturnsCountsAndSizes(t *testing.T) {
@@ -498,8 +581,7 @@ func TestBackupRoutesRejectNonAdmin(t *testing.T) {
 	ctrl := newBackupController(t, db, uploadDir)
 	engine := gin.New()
 	engine.Use(func(c *gin.Context) {
-		c.Set("user_id", "seller-1")
-		c.Set("user_role", "seller")
+		setControllerAuthContext(c, "seller-1", "seller")
 		c.Next()
 	})
 	protected := engine.Group("/api/v1/admin/backups")

@@ -17,12 +17,13 @@ func (c *Controllers) RunAIQuery(ctx *gin.Context) {
 		responses.BadRequest(ctx, "INVALID_REQUEST_BODY", "请求体格式错误")
 		return
 	}
-	if c.aiQueryService == nil {
+	service, err := c.aiQueryServiceOrError()
+	if err != nil {
 		responses.InternalServerError(ctx, "INTERNAL_SERVER_ERROR", "服务器内部错误")
 		return
 	}
 
-	result, err := c.aiQueryService.Run(ctx.Request.Context(), actorScopeFromGin(ctx), ctx.GetString("user_id"), input.Question)
+	result, err := service.Run(ctx.Request.Context(), actorScopeFromGin(ctx), currentUserID(ctx), input.Question)
 	if err != nil {
 		switch {
 		case errors.Is(err, aiqueryService.ErrQuestionRequired):

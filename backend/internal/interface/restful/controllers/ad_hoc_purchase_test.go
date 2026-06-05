@@ -54,8 +54,8 @@ func newAdHocPurchaseController(t *testing.T, db *gorm.DB) *Controllers {
 		)
 	}
 	return &Controllers{
-		adHocPurchaseSvc: svc,
-		workflowEngine:   engine,
+		adHocPurchaseService: svc,
+		workflowEngine:       engine,
 	}
 }
 
@@ -67,7 +67,7 @@ func TestCreateAdHocPurchaseMapsInvalidKindTo400(t *testing.T) {
 	ctrl := newAdHocPurchaseController(t, db)
 	router := gin.New()
 	router.Use(func(c *gin.Context) {
-		c.Set("user_id", supplychaintest.UserManagerA)
+		setControllerAuthContext(c, supplychaintest.UserManagerA, "")
 		c.Set(authdomain.CtxKeyActorScope, &authdomain.ActorScope{
 			UserID:   supplychaintest.UserManagerA,
 			BaseRole: "store_manager",
@@ -100,7 +100,7 @@ func TestAdHocPurchaseCreateListGetAndResubmit(t *testing.T) {
 	ctrl := newAdHocPurchaseController(t, db)
 	router := gin.New()
 	router.Use(func(c *gin.Context) {
-		c.Set("user_id", supplychaintest.UserManagerA)
+		setControllerAuthContext(c, supplychaintest.UserManagerA, "")
 		c.Set(authdomain.CtxKeyActorScope, &authdomain.ActorScope{
 			UserID:   supplychaintest.UserManagerA,
 			BaseRole: "store_manager",
@@ -210,7 +210,7 @@ func TestAdHocPurchaseScopeIsolation(t *testing.T) {
 
 	router := gin.New()
 	router.Use(func(c *gin.Context) {
-		c.Set("user_id", supplychaintest.UserManagerB)
+		setControllerAuthContext(c, supplychaintest.UserManagerB, "")
 		c.Set(authdomain.CtxKeyActorScope, &authdomain.ActorScope{
 			UserID:   supplychaintest.UserManagerB,
 			BaseRole: "store_manager",

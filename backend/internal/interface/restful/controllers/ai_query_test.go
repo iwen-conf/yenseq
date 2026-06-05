@@ -101,7 +101,7 @@ func TestRunAIQueryScopedSuccess(t *testing.T) {
 
 	router := gin.New()
 	router.Use(func(c *gin.Context) {
-		c.Set("user_id", "manager-a")
+		setControllerAuthContext(c, "manager-a", "")
 		c.Set(authdomain.CtxKeyActorScope, &authdomain.ActorScope{
 			UserID:   "manager-a",
 			BaseRole: "store_manager",
@@ -155,7 +155,7 @@ func TestRunAIQueryGlobalScopeSeesAllRows(t *testing.T) {
 
 	router := gin.New()
 	router.Use(func(c *gin.Context) {
-		c.Set("user_id", "owner-1")
+		setControllerAuthContext(c, "owner-1", "")
 		c.Set(authdomain.CtxKeyActorScope, &authdomain.ActorScope{
 			UserID:   "owner-1",
 			BaseRole: "owner",
@@ -195,7 +195,7 @@ func TestRunAIQueryRejectsBlacklistAndWritesLog(t *testing.T) {
 
 	router := gin.New()
 	router.Use(func(c *gin.Context) {
-		c.Set("user_id", "manager-a")
+		setControllerAuthContext(c, "manager-a", "")
 		c.Set(authdomain.CtxKeyActorScope, &authdomain.ActorScope{UserID: "manager-a", BaseRole: "store_manager", Mode: authdomain.ScopeModeOrg, StoreIDs: []string{"store_a"}})
 		c.Next()
 	})
@@ -231,7 +231,7 @@ func TestRunAIQueryRejectsMultiTable(t *testing.T) {
 
 	router := gin.New()
 	router.Use(func(c *gin.Context) {
-		c.Set("user_id", "manager-a")
+		setControllerAuthContext(c, "manager-a", "")
 		c.Set(authdomain.CtxKeyActorScope, &authdomain.ActorScope{UserID: "manager-a", BaseRole: "store_manager", Mode: authdomain.ScopeModeOrg, StoreIDs: []string{"store_a"}})
 		c.Next()
 	})
@@ -260,7 +260,7 @@ func TestRunAIQueryRejectsNonSelect(t *testing.T) {
 
 	router := gin.New()
 	router.Use(func(c *gin.Context) {
-		c.Set("user_id", "manager-a")
+		setControllerAuthContext(c, "manager-a", "")
 		c.Set(authdomain.CtxKeyActorScope, &authdomain.ActorScope{UserID: "manager-a", BaseRole: "store_manager", Mode: authdomain.ScopeModeOrg, StoreIDs: []string{"store_a"}})
 		c.Next()
 	})
@@ -296,7 +296,7 @@ func TestRunAIQueryFailsClosedWhenLLMNotConfigured(t *testing.T) {
 
 	router := gin.New()
 	router.Use(func(c *gin.Context) {
-		c.Set("user_id", "owner-1")
+		setControllerAuthContext(c, "owner-1", "")
 		c.Set(authdomain.CtxKeyActorScope, &authdomain.ActorScope{UserID: "owner-1", BaseRole: "owner", Mode: authdomain.ScopeModeGlobal})
 		c.Next()
 	})
@@ -312,6 +312,25 @@ func TestRunAIQueryFailsClosedWhenLLMNotConfigured(t *testing.T) {
 	}
 }
 
+func TestRunAIQueryMissingServiceReturnsInternalError(t *testing.T) {
+	t.Parallel()
+
+	gin.SetMode(gin.TestMode)
+	ctrl := &Controllers{}
+
+	router := gin.New()
+	router.POST("/ai-query", ctrl.RunAIQuery)
+
+	req := httptest.NewRequest(http.MethodPost, "/ai-query", bytes.NewBufferString(`{"question":"查询"}`))
+	req.Header.Set("Content-Type", "application/json")
+	resp := httptest.NewRecorder()
+	router.ServeHTTP(resp, req)
+
+	if resp.Code != http.StatusInternalServerError {
+		t.Fatalf("expected 500, got %d body=%s", resp.Code, resp.Body.String())
+	}
+}
+
 func TestRunAIQueryLogsLLMError(t *testing.T) {
 	t.Parallel()
 
@@ -322,7 +341,7 @@ func TestRunAIQueryLogsLLMError(t *testing.T) {
 
 	router := gin.New()
 	router.Use(func(c *gin.Context) {
-		c.Set("user_id", "owner-1")
+		setControllerAuthContext(c, "owner-1", "")
 		c.Set(authdomain.CtxKeyActorScope, &authdomain.ActorScope{UserID: "owner-1", BaseRole: "owner", Mode: authdomain.ScopeModeGlobal})
 		c.Next()
 	})

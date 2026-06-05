@@ -25,7 +25,7 @@ func (c *Controllers) CreateFreightRecord(ctx *gin.Context) {
 		responses.BadRequest(ctx, "INVALID_REQUEST_BODY", "请求体格式错误")
 		return
 	}
-	item, err := c.freightService.CreateFreightRecord(ctx, actorScopeFromGin(ctx), strings.TrimSpace(ctx.GetString("user_id")), fnService.CreateFreightRecordParams{
+	item, err := c.freightService.CreateFreightRecord(ctx, actorScopeFromGin(ctx), strings.TrimSpace(currentUserID(ctx)), fnService.CreateFreightRecordParams{
 		BizType:       b.BizType,
 		BizID:         b.BizID,
 		Carrier:       b.Carrier,
@@ -84,7 +84,7 @@ func (c *Controllers) UpdateFreightRecord(ctx *gin.Context) {
 		responses.BadRequest(ctx, "INVALID_REQUEST_BODY", "请求体格式错误")
 		return
 	}
-	item, err := c.freightService.UpdateFreightRecord(ctx, actorScopeFromGin(ctx), strings.TrimSpace(ctx.GetString("user_id")), ctx.Param("id"), fnService.UpdateFreightRecordParams{
+	item, err := c.freightService.UpdateFreightRecord(ctx, actorScopeFromGin(ctx), strings.TrimSpace(currentUserID(ctx)), ctx.Param("id"), fnService.UpdateFreightRecordParams{
 		Carrier:       b.Carrier,
 		TrackingNo:    b.TrackingNo,
 		AmountCents:   b.AmountCents,
@@ -104,7 +104,7 @@ func (c *Controllers) UpdateFreightRecord(ctx *gin.Context) {
 }
 
 func (c *Controllers) MarkFreightRecordPaid(ctx *gin.Context) {
-	item, changed, err := c.freightService.MarkFreightRecordPaid(ctx, actorScopeFromGin(ctx), strings.TrimSpace(ctx.GetString("user_id")), ctx.Param("id"))
+	item, changed, err := c.freightService.MarkFreightRecordPaid(ctx, actorScopeFromGin(ctx), strings.TrimSpace(currentUserID(ctx)), ctx.Param("id"))
 	if err != nil {
 		handleFreightError(ctx, err)
 		return
@@ -120,7 +120,7 @@ func (c *Controllers) MarkFreightRecordPaid(ctx *gin.Context) {
 }
 
 func (c *Controllers) DeleteFreightRecord(ctx *gin.Context) {
-	item, err := c.freightService.DeleteFreightRecord(ctx, actorScopeFromGin(ctx), strings.TrimSpace(ctx.GetString("user_id")), ctx.Param("id"))
+	item, err := c.freightService.DeleteFreightRecord(ctx, actorScopeFromGin(ctx), strings.TrimSpace(currentUserID(ctx)), ctx.Param("id"))
 	if err != nil {
 		handleFreightError(ctx, err)
 		return
@@ -143,7 +143,7 @@ func (c *Controllers) SummarizeFreightRecords(ctx *gin.Context) {
 }
 
 func (c *Controllers) ListNotifications(ctx *gin.Context) {
-	items, err := c.freightService.ListNotifications(ctx, actorScopeFromGin(ctx), strings.TrimSpace(ctx.GetString("user_id")), parsePositiveInt(ctx.Query("limit"), 100, 500), strings.EqualFold(ctx.Query("include_dismissed"), "true"))
+	items, err := c.freightService.ListNotifications(ctx, actorScopeFromGin(ctx), strings.TrimSpace(currentUserID(ctx)), parsePositiveInt(ctx.Query("limit"), 100, 500), strings.EqualFold(ctx.Query("include_dismissed"), "true"))
 	if err != nil {
 		responses.InternalServerError(ctx, "INTERNAL_SERVER_ERROR", "服务器内部错误")
 		return
@@ -152,7 +152,7 @@ func (c *Controllers) ListNotifications(ctx *gin.Context) {
 }
 
 func (c *Controllers) GetNotificationUnreadCount(ctx *gin.Context) {
-	count, err := c.freightService.GetNotificationUnreadCount(ctx, actorScopeFromGin(ctx), strings.TrimSpace(ctx.GetString("user_id")))
+	count, err := c.freightService.GetNotificationUnreadCount(ctx, actorScopeFromGin(ctx), strings.TrimSpace(currentUserID(ctx)))
 	if err != nil {
 		responses.InternalServerError(ctx, "INTERNAL_SERVER_ERROR", "服务器内部错误")
 		return
@@ -161,7 +161,7 @@ func (c *Controllers) GetNotificationUnreadCount(ctx *gin.Context) {
 }
 
 func (c *Controllers) MarkNotificationRead(ctx *gin.Context) {
-	if err := c.freightService.MarkNotificationRead(ctx, strings.TrimSpace(ctx.GetString("user_id")), ctx.Param("source_type"), ctx.Param("source_id"), time.Now().UTC()); err != nil {
+	if err := c.freightService.MarkNotificationRead(ctx, strings.TrimSpace(currentUserID(ctx)), ctx.Param("source_type"), ctx.Param("source_id"), time.Now().UTC()); err != nil {
 		responses.InternalServerError(ctx, "INTERNAL_SERVER_ERROR", "服务器内部错误")
 		return
 	}
@@ -170,7 +170,7 @@ func (c *Controllers) MarkNotificationRead(ctx *gin.Context) {
 }
 
 func (c *Controllers) DismissNotification(ctx *gin.Context) {
-	if err := c.freightService.DismissNotification(ctx, strings.TrimSpace(ctx.GetString("user_id")), ctx.Param("source_type"), ctx.Param("source_id"), time.Now().UTC()); err != nil {
+	if err := c.freightService.DismissNotification(ctx, strings.TrimSpace(currentUserID(ctx)), ctx.Param("source_type"), ctx.Param("source_id"), time.Now().UTC()); err != nil {
 		responses.InternalServerError(ctx, "INTERNAL_SERVER_ERROR", "服务器内部错误")
 		return
 	}
@@ -179,7 +179,7 @@ func (c *Controllers) DismissNotification(ctx *gin.Context) {
 }
 
 func (c *Controllers) MarkAllNotificationsRead(ctx *gin.Context) {
-	if err := c.freightService.MarkAllNotificationsRead(ctx, actorScopeFromGin(ctx), strings.TrimSpace(ctx.GetString("user_id")), time.Now().UTC()); err != nil {
+	if err := c.freightService.MarkAllNotificationsRead(ctx, actorScopeFromGin(ctx), strings.TrimSpace(currentUserID(ctx)), time.Now().UTC()); err != nil {
 		responses.InternalServerError(ctx, "INTERNAL_SERVER_ERROR", "服务器内部错误")
 		return
 	}

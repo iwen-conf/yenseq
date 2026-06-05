@@ -13,11 +13,16 @@ import (
 )
 
 func (c *Controllers) GetBackupManifest(ctx *gin.Context) {
-	if c.backupService == nil {
+	service, err := c.backupServiceOrError()
+	if err != nil {
 		responses.InternalServerError(ctx, "INTERNAL_SERVER_ERROR", "服务器内部错误")
 		return
 	}
-	manifest, err := c.backupService.Manifest(ctx.Request.Context())
+	manifest, err := service.Manifest(ctx.Request.Context())
+	if errors.Is(err, backupService.ErrBackupUnavailable) {
+		responses.NotImplemented(ctx, "BACKUP_NOT_CONFIGURED", "当前数据库暂不支持备份")
+		return
+	}
 	if err != nil {
 		responses.InternalServerError(ctx, "INTERNAL_SERVER_ERROR", "服务器内部错误")
 		return
@@ -26,11 +31,16 @@ func (c *Controllers) GetBackupManifest(ctx *gin.Context) {
 }
 
 func (c *Controllers) ExportBackupArchive(ctx *gin.Context) {
-	if c.backupService == nil {
+	service, err := c.backupServiceOrError()
+	if err != nil {
 		responses.InternalServerError(ctx, "INTERNAL_SERVER_ERROR", "服务器内部错误")
 		return
 	}
-	archive, cleanup, err := c.backupService.PrepareArchive(ctx.Request.Context())
+	archive, cleanup, err := service.PrepareArchive(ctx.Request.Context())
+	if errors.Is(err, backupService.ErrBackupUnavailable) {
+		responses.NotImplemented(ctx, "BACKUP_NOT_CONFIGURED", "当前数据库暂不支持备份")
+		return
+	}
 	if err != nil {
 		responses.InternalServerError(ctx, "INTERNAL_SERVER_ERROR", "服务器内部错误")
 		return
@@ -52,11 +62,16 @@ func (c *Controllers) ExportBackupArchive(ctx *gin.Context) {
 }
 
 func (c *Controllers) SaveBackupArchive(ctx *gin.Context) {
-	if c.backupService == nil {
+	service, err := c.backupServiceOrError()
+	if err != nil {
 		responses.InternalServerError(ctx, "INTERNAL_SERVER_ERROR", "服务器内部错误")
 		return
 	}
-	saved, err := c.backupService.SaveArchive(ctx.Request.Context())
+	saved, err := service.SaveArchive(ctx.Request.Context())
+	if errors.Is(err, backupService.ErrBackupUnavailable) {
+		responses.NotImplemented(ctx, "BACKUP_NOT_CONFIGURED", "当前数据库暂不支持备份")
+		return
+	}
 	if errors.Is(err, storagegateway.ErrBackupDirNotConfigured) {
 		responses.InternalServerError(ctx, "BACKUP_DIR_NOT_CONFIGURED", "备份目录未配置")
 		return

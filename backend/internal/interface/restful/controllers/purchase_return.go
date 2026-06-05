@@ -29,8 +29,8 @@ func (c *Controllers) CreatePurchaseReturn(ctx *gin.Context) {
 	for _, item := range b.Lines {
 		lines = append(lines, prService.LineParam{SourceLineID: item.SourceLineID, Qty: item.Qty})
 	}
-	doc, err := c.prService.CreateDraft(shared.WithActorRole(ctx.Request.Context(), ctx.GetString("user_role")), prService.CreateDraftParams{
-		CreatedBy:   ctx.GetString("user_id"),
+	doc, err := c.purchaseReturnService.CreateDraft(shared.WithActorRole(ctx.Request.Context(), currentUserRole(ctx)), prService.CreateDraftParams{
+		CreatedBy:   currentUserID(ctx),
 		SourceDocID: b.SourceDocID,
 		Remark:      b.Remark,
 		OccurredAt:  b.OccurredAt,
@@ -49,7 +49,7 @@ func (c *Controllers) CreatePurchaseReturn(ctx *gin.Context) {
 }
 
 func (c *Controllers) ListPurchaseReturns(ctx *gin.Context) {
-	items, err := c.prService.List(ctx, ctx.Query("status"), 100)
+	items, err := c.purchaseReturnService.List(ctx, ctx.Query("status"), 100)
 	if err != nil {
 		responses.InternalServerError(ctx, "INTERNAL_SERVER_ERROR", "服务器内部错误")
 		return
@@ -58,7 +58,7 @@ func (c *Controllers) ListPurchaseReturns(ctx *gin.Context) {
 }
 
 func (c *Controllers) GetPurchaseReturn(ctx *gin.Context) {
-	doc, err := c.prService.Get(ctx, ctx.Param("id"))
+	doc, err := c.purchaseReturnService.Get(ctx, ctx.Param("id"))
 	if err != nil {
 		responses.InternalServerError(ctx, "INTERNAL_SERVER_ERROR", "服务器内部错误")
 		return
@@ -71,7 +71,7 @@ func (c *Controllers) GetPurchaseReturn(ctx *gin.Context) {
 }
 
 func (c *Controllers) SubmitPurchaseReturn(ctx *gin.Context) {
-	doc, err := c.prService.Submit(shared.WithActorRole(ctx.Request.Context(), ctx.GetString("user_role")), ctx.Param("id"), ctx.GetString("user_id"))
+	doc, err := c.purchaseReturnService.Submit(shared.WithActorRole(ctx.Request.Context(), currentUserRole(ctx)), ctx.Param("id"), currentUserID(ctx))
 	if err != nil {
 		handleDocumentActionError(ctx, err)
 		return
@@ -81,7 +81,7 @@ func (c *Controllers) SubmitPurchaseReturn(ctx *gin.Context) {
 }
 
 func (c *Controllers) ApprovePurchaseReturn(ctx *gin.Context) {
-	doc, err := c.prService.Approve(ctx, ctx.Param("id"), ctx.GetString("user_id"), ctx.GetString("user_role"))
+	doc, err := c.purchaseReturnService.Approve(ctx, ctx.Param("id"), currentUserID(ctx), currentUserRole(ctx))
 	if err != nil {
 		handleDocumentActionError(ctx, err)
 		return
@@ -91,7 +91,7 @@ func (c *Controllers) ApprovePurchaseReturn(ctx *gin.Context) {
 }
 
 func (c *Controllers) CancelPurchaseReturn(ctx *gin.Context) {
-	doc, err := c.prService.Cancel(ctx, ctx.Param("id"), ctx.GetString("user_id"), ctx.GetString("user_role"))
+	doc, err := c.purchaseReturnService.Cancel(ctx, ctx.Param("id"), currentUserID(ctx), currentUserRole(ctx))
 	if err != nil {
 		handleDocumentActionError(ctx, err)
 		return

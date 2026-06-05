@@ -31,10 +31,10 @@ func (c *Controllers) CreateStockAdjust(ctx *gin.Context) {
 	for _, ln := range b.Lines {
 		lines = append(lines, saService.LineParam{ProductID: ln.ProductID, ProductCode: ln.ProductCode, ProductName: ln.ProductName, QtyDelta: ln.QtyDelta})
 	}
-	requestCtx := shared.WithActorRole(ctx.Request.Context(), ctx.GetString("user_role"))
+	requestCtx := shared.WithActorRole(ctx.Request.Context(), currentUserRole(ctx))
 	requestCtx = shared.WithActorScope(requestCtx, actorScopeFromGin(ctx))
-	doc, err := c.saService.CreateDraft(requestCtx, saService.CreateDraftParams{
-		CreatedBy:           ctx.GetString("user_id"),
+	doc, err := c.stockAdjustService.CreateDraft(requestCtx, saService.CreateDraftParams{
+		CreatedBy:           currentUserID(ctx),
 		Reason:              b.Reason,
 		Remark:              b.Remark,
 		OccurredAt:          b.OccurredAt,
@@ -58,7 +58,7 @@ func (c *Controllers) CreateStockAdjust(ctx *gin.Context) {
 
 func (c *Controllers) ListStockAdjusts(ctx *gin.Context) {
 	requestCtx := shared.WithActorScope(ctx.Request.Context(), actorScopeFromGin(ctx))
-	items, err := c.saService.List(requestCtx, ctx.Query("status"), 100)
+	items, err := c.stockAdjustService.List(requestCtx, ctx.Query("status"), 100)
 	if err != nil {
 		responses.InternalServerError(ctx, "INTERNAL_SERVER_ERROR", "服务器内部错误")
 		return
@@ -68,7 +68,7 @@ func (c *Controllers) ListStockAdjusts(ctx *gin.Context) {
 
 func (c *Controllers) GetStockAdjust(ctx *gin.Context) {
 	requestCtx := shared.WithActorScope(ctx.Request.Context(), actorScopeFromGin(ctx))
-	doc, err := c.saService.Get(requestCtx, ctx.Param("id"))
+	doc, err := c.stockAdjustService.Get(requestCtx, ctx.Param("id"))
 	if err != nil {
 		responses.InternalServerError(ctx, "INTERNAL_SERVER_ERROR", "服务器内部错误")
 		return
@@ -81,9 +81,9 @@ func (c *Controllers) GetStockAdjust(ctx *gin.Context) {
 }
 
 func (c *Controllers) SubmitStockAdjust(ctx *gin.Context) {
-	requestCtx := shared.WithActorRole(ctx.Request.Context(), ctx.GetString("user_role"))
+	requestCtx := shared.WithActorRole(ctx.Request.Context(), currentUserRole(ctx))
 	requestCtx = shared.WithActorScope(requestCtx, actorScopeFromGin(ctx))
-	doc, err := c.saService.Submit(requestCtx, ctx.Param("id"), ctx.GetString("user_id"))
+	doc, err := c.stockAdjustService.Submit(requestCtx, ctx.Param("id"), currentUserID(ctx))
 	if err != nil {
 		handleDocumentActionError(ctx, err)
 		return
@@ -94,7 +94,7 @@ func (c *Controllers) SubmitStockAdjust(ctx *gin.Context) {
 
 func (c *Controllers) ApproveStockAdjust(ctx *gin.Context) {
 	requestCtx := shared.WithActorScope(ctx.Request.Context(), actorScopeFromGin(ctx))
-	doc, err := c.saService.Approve(requestCtx, ctx.Param("id"), ctx.GetString("user_id"), ctx.GetString("user_role"))
+	doc, err := c.stockAdjustService.Approve(requestCtx, ctx.Param("id"), currentUserID(ctx), currentUserRole(ctx))
 	if err != nil {
 		handleDocumentActionError(ctx, err)
 		return
@@ -105,7 +105,7 @@ func (c *Controllers) ApproveStockAdjust(ctx *gin.Context) {
 
 func (c *Controllers) CancelStockAdjust(ctx *gin.Context) {
 	requestCtx := shared.WithActorScope(ctx.Request.Context(), actorScopeFromGin(ctx))
-	doc, err := c.saService.Cancel(requestCtx, ctx.Param("id"), ctx.GetString("user_id"), ctx.GetString("user_role"))
+	doc, err := c.stockAdjustService.Cancel(requestCtx, ctx.Param("id"), currentUserID(ctx), currentUserRole(ctx))
 	if err != nil {
 		handleDocumentActionError(ctx, err)
 		return

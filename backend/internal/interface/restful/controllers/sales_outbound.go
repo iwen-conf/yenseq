@@ -33,10 +33,10 @@ func (c *Controllers) CreateSalesOutbound(ctx *gin.Context) {
 			UnitPriceCents: ln.UnitPriceCents,
 		})
 	}
-	requestCtx := shared.WithActorRole(ctx.Request.Context(), ctx.GetString("user_role"))
+	requestCtx := shared.WithActorRole(ctx.Request.Context(), currentUserRole(ctx))
 	requestCtx = shared.WithActorScope(requestCtx, actorScopeFromGin(ctx))
-	doc, err := c.soService.CreateDraft(requestCtx, soService.CreateDraftParams{
-		CreatedBy:    ctx.GetString("user_id"),
+	doc, err := c.salesOutboundService.CreateDraft(requestCtx, soService.CreateDraftParams{
+		CreatedBy:    currentUserID(ctx),
 		CustomerName: b.CustomerName,
 		Remark:       b.Remark,
 		OccurredAt:   b.OccurredAt,
@@ -58,7 +58,7 @@ func (c *Controllers) CreateSalesOutbound(ctx *gin.Context) {
 }
 
 func (c *Controllers) ListSalesOutbounds(ctx *gin.Context) {
-	items, err := c.soService.List(ctx, ctx.Query("status"), 100)
+	items, err := c.salesOutboundService.List(ctx, ctx.Query("status"), 100)
 	if err != nil {
 		responses.InternalServerError(ctx, "INTERNAL_SERVER_ERROR", "服务器内部错误")
 		return
@@ -67,7 +67,7 @@ func (c *Controllers) ListSalesOutbounds(ctx *gin.Context) {
 }
 
 func (c *Controllers) GetSalesOutbound(ctx *gin.Context) {
-	doc, err := c.soService.Get(ctx, ctx.Param("id"))
+	doc, err := c.salesOutboundService.Get(ctx, ctx.Param("id"))
 	if err != nil {
 		responses.InternalServerError(ctx, "INTERNAL_SERVER_ERROR", "服务器内部错误")
 		return
@@ -85,7 +85,7 @@ func (c *Controllers) GetSalesOutbound(ctx *gin.Context) {
 }
 
 func (c *Controllers) SubmitSalesOutbound(ctx *gin.Context) {
-	doc, err := c.soService.Submit(shared.WithActorRole(ctx.Request.Context(), ctx.GetString("user_role")), ctx.Param("id"), ctx.GetString("user_id"))
+	doc, err := c.salesOutboundService.Submit(shared.WithActorRole(ctx.Request.Context(), currentUserRole(ctx)), ctx.Param("id"), currentUserID(ctx))
 	if err != nil {
 		handleDocumentActionError(ctx, err)
 		return
@@ -95,7 +95,7 @@ func (c *Controllers) SubmitSalesOutbound(ctx *gin.Context) {
 }
 
 func (c *Controllers) ApproveSalesOutbound(ctx *gin.Context) {
-	doc, err := c.soService.Approve(ctx, ctx.Param("id"), ctx.GetString("user_id"), ctx.GetString("user_role"))
+	doc, err := c.salesOutboundService.Approve(ctx, ctx.Param("id"), currentUserID(ctx), currentUserRole(ctx))
 	if err != nil {
 		handleDocumentActionError(ctx, err)
 		return
@@ -105,7 +105,7 @@ func (c *Controllers) ApproveSalesOutbound(ctx *gin.Context) {
 }
 
 func (c *Controllers) CancelSalesOutbound(ctx *gin.Context) {
-	doc, err := c.soService.Cancel(ctx, ctx.Param("id"), ctx.GetString("user_id"), ctx.GetString("user_role"))
+	doc, err := c.salesOutboundService.Cancel(ctx, ctx.Param("id"), currentUserID(ctx), currentUserRole(ctx))
 	if err != nil {
 		handleDocumentActionError(ctx, err)
 		return

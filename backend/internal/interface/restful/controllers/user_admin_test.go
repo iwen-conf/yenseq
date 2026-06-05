@@ -212,6 +212,105 @@ func TestGetCurrentUserScopeNilScopeFailsSafe(t *testing.T) {
 	}
 }
 
+func TestUserAdminHandlersMissingServiceReturnInternalError(t *testing.T) {
+	t.Parallel()
+
+	gin.SetMode(gin.TestMode)
+	ctrl := &Controllers{}
+
+	tests := []struct {
+		name   string
+		method string
+		path   string
+		body   string
+		route  func(*gin.Engine)
+	}{
+		{
+			name:   "get current user",
+			method: http.MethodGet,
+			path:   "/me",
+			route: func(router *gin.Engine) {
+				router.GET("/me", ctrl.GetCurrentUser)
+			},
+		},
+		{
+			name:   "get current user scope",
+			method: http.MethodGet,
+			path:   "/me/scope",
+			route: func(router *gin.Engine) {
+				router.GET("/me/scope", ctrl.GetCurrentUserScope)
+			},
+		},
+		{
+			name:   "list users",
+			method: http.MethodGet,
+			path:   "/users",
+			route: func(router *gin.Engine) {
+				router.GET("/users", ctrl.ListUsers)
+			},
+		},
+		{
+			name:   "create user",
+			method: http.MethodPost,
+			path:   "/users",
+			body:   `{"email":"member@example.com","nickname":"成员","password":"password123","role":"seller"}`,
+			route: func(router *gin.Engine) {
+				router.POST("/users", ctrl.CreateUser)
+			},
+		},
+		{
+			name:   "update user role",
+			method: http.MethodPatch,
+			path:   "/users/member-1/role",
+			body:   `{"role":"buyer"}`,
+			route: func(router *gin.Engine) {
+				router.PATCH("/users/:id/role", ctrl.UpdateUserRole)
+			},
+		},
+		{
+			name:   "update user status",
+			method: http.MethodPatch,
+			path:   "/users/member-1/status",
+			body:   `{"status":"inactive"}`,
+			route: func(router *gin.Engine) {
+				router.PATCH("/users/:id/status", ctrl.UpdateUserStatus)
+			},
+		},
+		{
+			name:   "reset user password",
+			method: http.MethodPost,
+			path:   "/users/member-1/password",
+			body:   `{"password":"password123"}`,
+			route: func(router *gin.Engine) {
+				router.POST("/users/:id/password", ctrl.ResetUserPassword)
+			},
+		},
+	}
+
+	for _, tt := range tests {
+		tt := tt
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			router := gin.New()
+			router.Use(func(c *gin.Context) {
+				setControllerAuthContext(c, "owner-1", "owner")
+				c.Next()
+			})
+			tt.route(router)
+
+			req := httptest.NewRequest(tt.method, tt.path, bytes.NewBufferString(tt.body))
+			req.Header.Set("Content-Type", "application/json")
+			resp := httptest.NewRecorder()
+			router.ServeHTTP(resp, req)
+
+			if resp.Code != http.StatusInternalServerError {
+				t.Fatalf("expected 500, got %d body=%s", resp.Code, resp.Body.String())
+			}
+		})
+	}
+}
+
 func TestCreateUserWritesAuditLog(t *testing.T) {
 	t.Parallel()
 
@@ -225,8 +324,7 @@ func TestCreateUserWritesAuditLog(t *testing.T) {
 
 	router := gin.New()
 	router.Use(func(c *gin.Context) {
-		c.Set("user_id", "owner-1")
-		c.Set("user_role", "owner")
+		setControllerAuthContext(c, "owner-1", "owner")
 		c.Next()
 	})
 	router.POST("/users", ctrl.CreateUser)
@@ -282,8 +380,7 @@ func TestUpdateUserStatusWritesAuditLog(t *testing.T) {
 
 	router := gin.New()
 	router.Use(func(c *gin.Context) {
-		c.Set("user_id", "owner-1")
-		c.Set("user_role", "owner")
+		setControllerAuthContext(c, "owner-1", "owner")
 		c.Next()
 	})
 	router.PATCH("/users/:id/status", ctrl.UpdateUserStatus)
@@ -332,8 +429,7 @@ func TestUpdateUserRoleWritesAuditLog(t *testing.T) {
 
 	router := gin.New()
 	router.Use(func(c *gin.Context) {
-		c.Set("user_id", "owner-1")
-		c.Set("user_role", "owner")
+		setControllerAuthContext(c, "owner-1", "owner")
 		c.Next()
 	})
 	router.PATCH("/users/:id/role", ctrl.UpdateUserRole)

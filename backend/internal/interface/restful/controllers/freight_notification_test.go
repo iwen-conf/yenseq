@@ -241,7 +241,7 @@ func TestFreightRecordSoftDeleteAndScopeIsolation(t *testing.T) {
 	seedFreightBizDocs(t, db)
 	router := gin.New()
 	router.Use(func(c *gin.Context) {
-		c.Set("user_id", supplychaintest.UserManagerA)
+		setControllerAuthContext(c, supplychaintest.UserManagerA, "")
 		c.Set(authdomain.CtxKeyActorScope, &authdomain.ActorScope{
 			UserID:     supplychaintest.UserManagerA,
 			BaseRole:   "store_manager",
@@ -306,7 +306,7 @@ func TestFreightRecordSoftDeleteAndScopeIsolation(t *testing.T) {
 	managerBResp := httptest.NewRecorder()
 	routerB := gin.New()
 	routerB.Use(func(c *gin.Context) {
-		c.Set("user_id", supplychaintest.UserManagerB)
+		setControllerAuthContext(c, supplychaintest.UserManagerB, "")
 		c.Set(authdomain.CtxKeyActorScope, &authdomain.ActorScope{
 			UserID:     supplychaintest.UserManagerB,
 			BaseRole:   "store_manager",
@@ -333,7 +333,7 @@ func TestFreightRecordMutationsWriteAuditInUsecase(t *testing.T) {
 
 	router := gin.New()
 	router.Use(func(c *gin.Context) {
-		c.Set("user_id", supplychaintest.UserManagerA)
+		setControllerAuthContext(c, supplychaintest.UserManagerA, "")
 		c.Set(authdomain.CtxKeyActorScope, &authdomain.ActorScope{
 			UserID:     supplychaintest.UserManagerA,
 			BaseRole:   "store_manager",
@@ -436,7 +436,7 @@ func TestNotificationFeedCoversThreeSourcesAndUnreadCount(t *testing.T) {
 
 	router := gin.New()
 	router.Use(func(c *gin.Context) {
-		c.Set("user_id", supplychaintest.UserManagerA)
+		setControllerAuthContext(c, supplychaintest.UserManagerA, "")
 		c.Set(authdomain.CtxKeyActorScope, &authdomain.ActorScope{
 			UserID:     supplychaintest.UserManagerA,
 			BaseRole:   "store_manager",
@@ -503,7 +503,7 @@ func TestNotificationReadEndpointsAreIdempotentAndPublishSync(t *testing.T) {
 
 	router := gin.New()
 	router.Use(func(c *gin.Context) {
-		c.Set("user_id", supplychaintest.UserManagerA)
+		setControllerAuthContext(c, supplychaintest.UserManagerA, "")
 		c.Set(authdomain.CtxKeyActorScope, &authdomain.ActorScope{
 			UserID:     supplychaintest.UserManagerA,
 			BaseRole:   "store_manager",
@@ -626,7 +626,7 @@ func TestNotificationMutationRoutesPublishSyncScopes(t *testing.T) {
 
 	router := gin.New()
 	router.Use(func(c *gin.Context) {
-		c.Set("user_id", supplychaintest.UserManagerA)
+		setControllerAuthContext(c, supplychaintest.UserManagerA, "")
 		c.Set(authdomain.CtxKeyActorScope, &authdomain.ActorScope{
 			UserID:     supplychaintest.UserManagerA,
 			BaseRole:   "store_manager",
