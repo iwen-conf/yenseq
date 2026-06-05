@@ -10,6 +10,7 @@ import (
 
 	"cloudpsi-backend/internal/domain/entities"
 	sqlite "cloudpsi-backend/internal/infrastructure/gateways/persistence/sqlite"
+	repo "cloudpsi-backend/internal/infrastructure/gateways/persistence/sqlite/repository"
 	piUC "cloudpsi-backend/internal/usecase/purchaseinbound"
 	prUC "cloudpsi-backend/internal/usecase/purchasereturn"
 	soUC "cloudpsi-backend/internal/usecase/salesoutbound"
@@ -37,12 +38,68 @@ func newConversationTestService(t *testing.T, db *gorm.DB) Contract {
 	t.Helper()
 	return NewService(
 		db,
-		piUC.NewService(db),
-		prUC.NewService(db),
-		soUC.NewService(db),
-		srUC.NewService(db),
-		scUC.NewService(db),
-		saUC.NewService(db),
+		newConversationPurchaseInboundService(db),
+		newConversationPurchaseReturnService(db),
+		newConversationSalesOutboundService(db),
+		newConversationSalesReturnService(db),
+		newConversationStockCountService(db),
+		newConversationStockAdjustService(db),
+	)
+}
+
+func newConversationSalesReturnService(db *gorm.DB) srUC.Contract {
+	return srUC.NewService(
+		sqlite.NewGormQuerier(db),
+		sqlite.NewGormTxManager(db),
+		repo.NewSalesOutboundRepository(db),
+		repo.NewSalesReturnRepository(db),
+		repo.NewStockMovementRepository(db),
+	)
+}
+
+func newConversationSalesOutboundService(db *gorm.DB) soUC.Contract {
+	return soUC.NewService(
+		sqlite.NewGormQuerier(db),
+		sqlite.NewGormTxManager(db),
+		repo.NewSalesOutboundRepository(db),
+		repo.NewStockMovementRepository(db),
+	)
+}
+
+func newConversationPurchaseReturnService(db *gorm.DB) prUC.Contract {
+	return prUC.NewService(
+		sqlite.NewGormQuerier(db),
+		sqlite.NewGormTxManager(db),
+		repo.NewPurchaseInboundRepository(db),
+		repo.NewPurchaseReturnRepository(db),
+		repo.NewStockMovementRepository(db),
+	)
+}
+
+func newConversationPurchaseInboundService(db *gorm.DB) piUC.Contract {
+	return piUC.NewService(
+		sqlite.NewGormQuerier(db),
+		sqlite.NewGormTxManager(db),
+		repo.NewPurchaseInboundRepository(db),
+		repo.NewStockMovementRepository(db),
+	)
+}
+
+func newConversationStockCountService(db *gorm.DB) scUC.Contract {
+	return scUC.NewService(
+		sqlite.NewGormQuerier(db),
+		sqlite.NewGormTxManager(db),
+		repo.NewStockCountRepository(db),
+		repo.NewStockMovementRepository(db),
+	)
+}
+
+func newConversationStockAdjustService(db *gorm.DB) saUC.Contract {
+	return saUC.NewService(
+		sqlite.NewGormQuerier(db),
+		sqlite.NewGormTxManager(db),
+		repo.NewStockAdjustRepository(db),
+		repo.NewStockMovementRepository(db),
 	)
 }
 
@@ -132,7 +189,7 @@ func TestCommitSalesOutboundStopsAtPendingReview(t *testing.T) {
 	t.Parallel()
 
 	db := openConversationTestDB(t)
-	purchaseService := piUC.NewService(db)
+	purchaseService := newConversationPurchaseInboundService(db)
 	inbound, err := purchaseService.CreateDraft(context.Background(), piUC.CreateDraftParams{
 		CreatedBy:    "owner-1",
 		SupplierName: "预置供应商",
@@ -258,7 +315,7 @@ func TestCommitPurchaseReturnStopsAtPendingReview(t *testing.T) {
 	t.Parallel()
 
 	db := openConversationTestDB(t)
-	purchaseService := piUC.NewService(db)
+	purchaseService := newConversationPurchaseInboundService(db)
 	inbound, err := purchaseService.CreateDraft(context.Background(), piUC.CreateDraftParams{
 		CreatedBy:    "owner-1",
 		SupplierName: "退货供应商",
@@ -297,7 +354,7 @@ func TestCommitSalesReturnStopsAtPendingReview(t *testing.T) {
 	t.Parallel()
 
 	db := openConversationTestDB(t)
-	purchaseService := piUC.NewService(db)
+	purchaseService := newConversationPurchaseInboundService(db)
 	inbound, err := purchaseService.CreateDraft(context.Background(), piUC.CreateDraftParams{
 		CreatedBy:    "owner-1",
 		SupplierName: "预置供应商",
@@ -312,7 +369,7 @@ func TestCommitSalesReturnStopsAtPendingReview(t *testing.T) {
 	if _, err := purchaseService.Approve(context.Background(), inbound.ID, "owner-1", "owner"); err != nil {
 		t.Fatalf("approve inbound: %v", err)
 	}
-	salesService := soUC.NewService(db)
+	salesService := newConversationSalesOutboundService(db)
 	outbound, err := salesService.CreateDraft(context.Background(), soUC.CreateDraftParams{
 		CreatedBy:    "owner-1",
 		CustomerName: "零售客户",
@@ -351,7 +408,7 @@ func TestCommitPurchaseReturnAfterQuantityEdit(t *testing.T) {
 	t.Parallel()
 
 	db := openConversationTestDB(t)
-	purchaseService := piUC.NewService(db)
+	purchaseService := newConversationPurchaseInboundService(db)
 	inbound, err := purchaseService.CreateDraft(context.Background(), piUC.CreateDraftParams{
 		CreatedBy:    "owner-1",
 		SupplierName: "退货供应商",
@@ -400,7 +457,7 @@ func TestCommitSalesReturnAfterSourceSwitch(t *testing.T) {
 	t.Parallel()
 
 	db := openConversationTestDB(t)
-	purchaseService := piUC.NewService(db)
+	purchaseService := newConversationPurchaseInboundService(db)
 	for _, product := range []string{"面包", "可颂"} {
 		inbound, err := purchaseService.CreateDraft(context.Background(), piUC.CreateDraftParams{
 			CreatedBy:    "owner-1",
@@ -417,7 +474,7 @@ func TestCommitSalesReturnAfterSourceSwitch(t *testing.T) {
 			t.Fatalf("approve inbound: %v", err)
 		}
 	}
-	salesService := soUC.NewService(db)
+	salesService := newConversationSalesOutboundService(db)
 	first, err := salesService.CreateDraft(context.Background(), soUC.CreateDraftParams{
 		CreatedBy:    "owner-1",
 		CustomerName: "零售客户",
@@ -480,7 +537,7 @@ func TestQueryInventoryConversation(t *testing.T) {
 	t.Parallel()
 
 	db := openConversationTestDB(t)
-	purchaseService := piUC.NewService(db)
+	purchaseService := newConversationPurchaseInboundService(db)
 	doc, err := purchaseService.CreateDraft(context.Background(), piUC.CreateDraftParams{
 		CreatedBy:    "owner-1",
 		SupplierName: "库存供应商",
@@ -517,7 +574,7 @@ func TestQueryDocumentsConversation(t *testing.T) {
 	t.Parallel()
 
 	db := openConversationTestDB(t)
-	purchaseService := piUC.NewService(db)
+	purchaseService := newConversationPurchaseInboundService(db)
 	doc, err := purchaseService.CreateDraft(context.Background(), piUC.CreateDraftParams{
 		CreatedBy:    "owner-1",
 		SupplierName: "待审核供应商",
@@ -725,7 +782,7 @@ func TestDeleteAndAppendDraftLineBeforeCommit(t *testing.T) {
 	t.Parallel()
 
 	db := openConversationTestDB(t)
-	purchaseService := piUC.NewService(db)
+	purchaseService := newConversationPurchaseInboundService(db)
 	inbound, err := purchaseService.CreateDraft(context.Background(), piUC.CreateDraftParams{
 		CreatedBy:    "owner-1",
 		SupplierName: "预置供应商",

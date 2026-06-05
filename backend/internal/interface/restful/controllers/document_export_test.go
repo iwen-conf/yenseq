@@ -8,10 +8,13 @@ import (
 	"strings"
 	"testing"
 
+	sqlitepersist "cloudpsi-backend/internal/infrastructure/gateways/persistence/sqlite"
+	repo "cloudpsi-backend/internal/infrastructure/gateways/persistence/sqlite/repository"
 	piUC "cloudpsi-backend/internal/usecase/purchaseinbound"
 	prUC "cloudpsi-backend/internal/usecase/purchasereturn"
 	soUC "cloudpsi-backend/internal/usecase/salesoutbound"
 	srUC "cloudpsi-backend/internal/usecase/salesreturn"
+	setUC "cloudpsi-backend/internal/usecase/settlement"
 	saUC "cloudpsi-backend/internal/usecase/stockadjust"
 	scUC "cloudpsi-backend/internal/usecase/stockcount"
 	"github.com/gin-gonic/gin"
@@ -21,19 +24,83 @@ import (
 
 func newDocumentExportController(db *gorm.DB) *Controllers {
 	return &Controllers{
-		piService: piUC.NewService(db),
-		prService: prUC.NewService(db),
-		soService: soUC.NewService(db),
-		srService: srUC.NewService(db),
-		scService: scUC.NewService(db),
-		saService: saUC.NewService(db),
+		piService: newDocumentExportPurchaseInboundService(db),
+		prService: newDocumentExportPurchaseReturnService(db),
+		soService: newDocumentExportSalesOutboundService(db),
+		srService: newDocumentExportSalesReturnService(db),
+		scService: newDocumentExportStockCountService(db),
+		saService: newDocumentExportStockAdjustService(db),
 	}
+}
+
+func newDocumentExportSettlementService(db *gorm.DB) setUC.Contract {
+	return setUC.NewService(
+		sqlitepersist.NewGormQuerier(db),
+		sqlitepersist.NewGormTxManager(db),
+		repo.NewSettlementRepository(db),
+	)
+}
+
+func newDocumentExportSalesReturnService(db *gorm.DB) srUC.Contract {
+	return srUC.NewService(
+		sqlitepersist.NewGormQuerier(db),
+		sqlitepersist.NewGormTxManager(db),
+		repo.NewSalesOutboundRepository(db),
+		repo.NewSalesReturnRepository(db),
+		repo.NewStockMovementRepository(db),
+	)
+}
+
+func newDocumentExportSalesOutboundService(db *gorm.DB) soUC.Contract {
+	return soUC.NewService(
+		sqlitepersist.NewGormQuerier(db),
+		sqlitepersist.NewGormTxManager(db),
+		repo.NewSalesOutboundRepository(db),
+		repo.NewStockMovementRepository(db),
+	)
+}
+
+func newDocumentExportPurchaseReturnService(db *gorm.DB) prUC.Contract {
+	return prUC.NewService(
+		sqlitepersist.NewGormQuerier(db),
+		sqlitepersist.NewGormTxManager(db),
+		repo.NewPurchaseInboundRepository(db),
+		repo.NewPurchaseReturnRepository(db),
+		repo.NewStockMovementRepository(db),
+	)
+}
+
+func newDocumentExportPurchaseInboundService(db *gorm.DB) piUC.Contract {
+	return piUC.NewService(
+		sqlitepersist.NewGormQuerier(db),
+		sqlitepersist.NewGormTxManager(db),
+		repo.NewPurchaseInboundRepository(db),
+		repo.NewStockMovementRepository(db),
+	)
+}
+
+func newDocumentExportStockCountService(db *gorm.DB) scUC.Contract {
+	return scUC.NewService(
+		sqlitepersist.NewGormQuerier(db),
+		sqlitepersist.NewGormTxManager(db),
+		repo.NewStockCountRepository(db),
+		repo.NewStockMovementRepository(db),
+	)
+}
+
+func newDocumentExportStockAdjustService(db *gorm.DB) saUC.Contract {
+	return saUC.NewService(
+		sqlitepersist.NewGormQuerier(db),
+		sqlitepersist.NewGormTxManager(db),
+		repo.NewStockAdjustRepository(db),
+		repo.NewStockMovementRepository(db),
+	)
 }
 
 func approveCountForExport(t *testing.T, db *gorm.DB, productName string, countQty int64) string {
 	t.Helper()
 
-	service := scUC.NewService(db)
+	service := newDocumentExportStockCountService(db)
 	doc, err := service.CreateDraft(context.Background(), scUC.CreateDraftParams{
 		CreatedBy: "owner-1",
 		Remark:    "盘点导出",

@@ -28,7 +28,12 @@ type Repos struct {
 	AssetRepairs      repositories.AssetRepair
 	AssetScraps       repositories.AssetScrap
 	PurchaseInbounds  repositories.PurchaseInbound
+	PurchaseReturns   repositories.PurchaseReturn
+	SalesOutbounds    repositories.SalesOutbound
+	SalesReturns      repositories.SalesReturn
 	StockMovements    repositories.StockMovement
+	StockCounts       repositories.StockCount
+	StockAdjusts      repositories.StockAdjust
 	OrderRequests     repositories.OrderRequest
 	StoreTransfers    repositories.StoreTransfer
 	StockDamages      repositories.StockDamage
@@ -36,6 +41,7 @@ type Repos struct {
 	Shipments         repositories.Shipment
 	FreightRecords    repositories.FreightRecord
 	NotificationState repositories.NotificationState
+	Settlements       repositories.Settlement
 	WorkflowDefs      repositories.WorkflowDefinition
 	WorkflowInsts     repositories.WorkflowInstance
 	WorkflowTasks     repositories.WorkflowTask
@@ -70,7 +76,12 @@ func provideRepositories(db *gorm.DB, pool *pgxpool.Pool) Repos {
 			AssetRepairs:      repo.NewAssetRepairRepository(db),
 			AssetScraps:       repo.NewAssetScrapRepository(db),
 			PurchaseInbounds:  pgrepo.NewPurchaseInboundRepository(pool),
+			PurchaseReturns:   pgrepo.NewPurchaseReturnRepository(pool),
+			SalesOutbounds:    pgrepo.NewSalesOutboundRepository(pool),
+			SalesReturns:      pgrepo.NewSalesReturnRepository(pool),
 			StockMovements:    pgrepo.NewStockMovementRepository(pool),
+			StockCounts:       pgrepo.NewStockCountRepository(pool),
+			StockAdjusts:      pgrepo.NewStockAdjustRepository(pool),
 			OrderRequests:     pgrepo.NewOrderRequestRepository(pool),
 			StoreTransfers:    pgrepo.NewStoreTransferRepository(pool),
 			StockDamages:      pgrepo.NewStockDamageRepository(pool),
@@ -78,6 +89,7 @@ func provideRepositories(db *gorm.DB, pool *pgxpool.Pool) Repos {
 			Shipments:         pgrepo.NewShipmentRepository(pool),
 			FreightRecords:    pgrepo.NewFreightRecordRepository(pool),
 			NotificationState: pgrepo.NewNotificationStateRepository(pool),
+			Settlements:       pgrepo.NewSettlementRepository(pool),
 			WorkflowDefs:      repo.NewWorkflowDefinitionRepository(db),
 			WorkflowInsts:     repo.NewWorkflowInstanceRepository(db),
 			WorkflowTasks:     repo.NewWorkflowTaskRepository(db),
@@ -85,6 +97,7 @@ func provideRepositories(db *gorm.DB, pool *pgxpool.Pool) Repos {
 	}
 	return Repos{
 		Querier:           sqlitepersist.NewGormQuerier(db),
+		TxManager:         sqlitepersist.NewGormTxManager(db),
 		Users:             repo.NewUserRepository(db),
 		OrgNodes:          repo.NewOrgNodeRepository(db),
 		Stores:            repo.NewStoreRepository(db),
@@ -101,7 +114,12 @@ func provideRepositories(db *gorm.DB, pool *pgxpool.Pool) Repos {
 		AssetRepairs:      repo.NewAssetRepairRepository(db),
 		AssetScraps:       repo.NewAssetScrapRepository(db),
 		PurchaseInbounds:  repo.NewPurchaseInboundRepository(db),
+		PurchaseReturns:   repo.NewPurchaseReturnRepository(db),
+		SalesOutbounds:    repo.NewSalesOutboundRepository(db),
+		SalesReturns:      repo.NewSalesReturnRepository(db),
 		StockMovements:    repo.NewStockMovementRepository(db),
+		StockCounts:       repo.NewStockCountRepository(db),
+		StockAdjusts:      repo.NewStockAdjustRepository(db),
 		OrderRequests:     repo.NewOrderRequestRepository(db),
 		StoreTransfers:    repo.NewStoreTransferRepository(db),
 		StockDamages:      repo.NewStockDamageRepository(db),
@@ -109,6 +127,7 @@ func provideRepositories(db *gorm.DB, pool *pgxpool.Pool) Repos {
 		Shipments:         repo.NewShipmentRepository(db),
 		FreightRecords:    repo.NewFreightRecordRepository(db),
 		NotificationState: repo.NewNotificationStateRepository(db),
+		Settlements:       repo.NewSettlementRepository(db),
 		WorkflowDefs:      repo.NewWorkflowDefinitionRepository(db),
 		WorkflowInsts:     repo.NewWorkflowInstanceRepository(db),
 		WorkflowTasks:     repo.NewWorkflowTaskRepository(db),

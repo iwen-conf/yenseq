@@ -15,7 +15,6 @@ import (
 	sqlitepersist "cloudpsi-backend/internal/infrastructure/gateways/persistence/sqlite"
 	repo "cloudpsi-backend/internal/infrastructure/gateways/persistence/sqlite/repository"
 	ahpUC "cloudpsi-backend/internal/usecase/adhocpurchase"
-	piUC "cloudpsi-backend/internal/usecase/purchaseinbound"
 	"cloudpsi-backend/internal/usecase/supplychaintest"
 	workflowUC "cloudpsi-backend/internal/usecase/workflow"
 	"github.com/gin-gonic/gin"
@@ -39,7 +38,7 @@ func newAdHocPurchaseController(t *testing.T, db *gorm.DB) *Controllers {
 		repo.NewStoreRepository(db),
 		repo.NewProductRepository(db),
 		repo.NewStockMovementRepository(db),
-		piUC.NewService(db),
+		newDocumentExportPurchaseInboundService(db),
 	)
 	if srv, ok := svc.(*ahpUC.Service); ok {
 		srv.WithWorkflowEngine(engine)

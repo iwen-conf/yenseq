@@ -355,8 +355,8 @@ func TestDashboardOverviewAndAlerts(t *testing.T) {
 		t.Fatalf("create product: %v", err)
 	}
 
-	purchaseSvc := piUC.NewService(db)
-	salesSvc := soUC.NewService(db)
+	purchaseSvc := newDocumentExportPurchaseInboundService(db)
+	salesSvc := newDocumentExportSalesOutboundService(db)
 
 	purchaseDoc, err := purchaseSvc.CreateDraft(context.Background(), piUC.CreateDraftParams{
 		CreatedBy:    "owner-1",

@@ -12,7 +12,6 @@ import (
 	prUC "cloudpsi-backend/internal/usecase/purchasereturn"
 	soUC "cloudpsi-backend/internal/usecase/salesoutbound"
 	srUC "cloudpsi-backend/internal/usecase/salesreturn"
-	setUC "cloudpsi-backend/internal/usecase/settlement"
 	"github.com/gin-gonic/gin"
 	"github.com/xuri/excelize/v2"
 	"gorm.io/gorm"
@@ -20,14 +19,14 @@ import (
 
 func newSettlementController(db *gorm.DB) *Controllers {
 	return &Controllers{
-		settlementService: setUC.NewService(db),
+		settlementService: newDocumentExportSettlementService(db),
 	}
 }
 
 func approvePurchaseForExport(t *testing.T, db *gorm.DB, supplierName, productName string, qty int64, unitPrice int64) string {
 	t.Helper()
 
-	service := piUC.NewService(db)
+	service := newDocumentExportPurchaseInboundService(db)
 	doc, err := service.CreateDraft(context.Background(), piUC.CreateDraftParams{
 		CreatedBy:    "owner-1",
 		SupplierName: supplierName,
@@ -50,7 +49,7 @@ func approvePurchaseForExport(t *testing.T, db *gorm.DB, supplierName, productNa
 func approveSaleForExport(t *testing.T, db *gorm.DB, customerName, productName string, qty int64, unitPrice int64) string {
 	t.Helper()
 
-	service := soUC.NewService(db)
+	service := newDocumentExportSalesOutboundService(db)
 	doc, err := service.CreateDraft(context.Background(), soUC.CreateDraftParams{
 		CreatedBy:    "owner-1",
 		CustomerName: customerName,
@@ -73,7 +72,7 @@ func approveSaleForExport(t *testing.T, db *gorm.DB, customerName, productName s
 func approveSalesReturnForExport(t *testing.T, db *gorm.DB, sourceDocID string) {
 	t.Helper()
 
-	service := srUC.NewService(db)
+	service := newDocumentExportSalesReturnService(db)
 	doc, err := service.CreateDraft(context.Background(), srUC.CreateDraftParams{
 		CreatedBy:   "owner-1",
 		SourceDocID: sourceDocID,
@@ -92,7 +91,7 @@ func approveSalesReturnForExport(t *testing.T, db *gorm.DB, sourceDocID string) 
 func approvePurchaseReturnForExport(t *testing.T, db *gorm.DB, sourceDocID string) {
 	t.Helper()
 
-	service := prUC.NewService(db)
+	service := newDocumentExportPurchaseReturnService(db)
 	doc, err := service.CreateDraft(context.Background(), prUC.CreateDraftParams{
 		CreatedBy:   "owner-1",
 		SourceDocID: sourceDocID,

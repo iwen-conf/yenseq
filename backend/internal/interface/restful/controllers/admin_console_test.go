@@ -70,7 +70,7 @@ func TestDashboardAlertsRespectAdminConsolePolicies(t *testing.T) {
 		t.Fatalf("create product: %v", err)
 	}
 
-	purchaseSvc := piUC.NewService(db)
+	purchaseSvc := newDocumentExportPurchaseInboundService(db)
 	pendingDoc, err := purchaseSvc.CreateDraft(context.Background(), piUC.CreateDraftParams{
 		CreatedBy:    "owner-1",
 		SupplierName: "待审核供应商",

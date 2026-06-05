@@ -73,7 +73,7 @@ func newBackupControllerWithBackupDir(t *testing.T, db *gorm.DB, uploadDir strin
 	backupService := backupUC.NewService(db, backupSvc, fileStorage)
 	return &Controllers{
 		db:                      db,
-		settlementService:       setUC.NewService(db),
+		settlementService:       newDocumentExportSettlementService(db),
 		backupService:           backupService,
 		settlementAttachmentSvc: setattachmentUC.NewService(fileStorage, backupService),
 	}
@@ -123,7 +123,7 @@ func seedReferencedSettlementAttachment(t *testing.T, db *gorm.DB, uploadDir str
 		t.Fatalf("write attachment: %v", err)
 	}
 
-	service := setUC.NewService(db)
+	service := newDocumentExportSettlementService(db)
 	ledgerID := "ledger-backup-1"
 	if err := db.Create(&entities.SettlementLedger{
 		ID:                     ledgerID,
