@@ -1,0 +1,1016 @@
+import { useEffect, useMemo, useState } from 'react'
+import {
+  BotIcon,
+  FingerprintIcon,
+  KeyRoundIcon,
+  RefreshCwIcon,
+  SaveIcon,
+  Settings2Icon,
+  ShieldCheckIcon,
+  WandSparklesIcon,
+} from 'lucide-react'
+import { toast } from 'sonner'
+
+import { EmptyState } from '@/components/feedback/empty-state'
+import { ErrorState } from '@/components/feedback/error-state'
+import { PageHeader } from '@/components/layout/page-header'
+import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select'
+import { Skeleton } from '@/components/ui/skeleton'
+import { getErrorMessage } from '@/lib/api/envelope'
+import {
+  useAISettingsQuery,
+  useAdminConsoleQuery,
+  useActivateNexus,
+  useCheckNexusActivation,
+  useListAIModels,
+  useNexusActivationQuery,
+  useOnePassKeySettingsQuery,
+  useUpdateAISettings,
+  useUpdateAdminConsole,
+  useUpdateOnePassKeySettings,
+} from '@/lib/queries/admin'
+import type {
+  AIProtocol,
+  AISettings,
+  AdminConsoleSettings,
+  NexusActivationPayload,
+  NexusActivationStatus,
+  OnePassKeyHeaderSettings,
+  OnePassKeyRoleMapping,
+  OnePassKeySettings,
+  PermissionKey,
+  PermissionProfile,
+  UserRole,
+} from '@/types/api'
+import { MATRIX_ROLE_OPTIONS, PERMISSION_GROUPS } from '../admin-metadata'
+
+const AI_PROTOCOL_OPTIONS: Array<{ value: AIProtocol; label: string }> = [
+  { value: 'response', label: 'Response' },
+  { value: 'chat', label: 'Chat' },
+  { value: 'anthropic', label: 'Anthropic' },
+]
+
+export function AdminConsolePage() {
+  const consoleQuery = useAdminConsoleQuery()
+  const updateConsole = useUpdateAdminConsole()
+  const aiSettingsQuery = useAISettingsQuery()
+  const updateAISettings = useUpdateAISettings()
+  const listAIModels = useListAIModels()
+  const onePassKeySettingsQuery = useOnePassKeySettingsQuery()
+  const updateOnePassKeySettings = useUpdateOnePassKeySettings()
+  const activationQuery = useNexusActivationQuery()
+  const activateNexus = useActivateNexus()
+  const checkNexusActivation = useCheckNexusActivation()
+  const [draft, setDraft] = useState<AdminConsoleSettings | null>(null)
+  const [aiDraft, setAIDraft] = useState<AISettings | null>(null)
+  const [onePassKeyDraft, setOnePassKeyDraft] = useState<OnePassKeySettings | null>(null)
+  const [modelOptions, setModelOptions] = useState<string[]>([])
+  const [activationDraft, setActivationDraft] = useState<NexusActivationPayload>({
+    code: '',
+    organization: '',
+    email: '',
+  })
+
+  useEffect(() => {
+    if (consoleQuery.data) {
+      setDraft(cloneSettings(consoleQuery.data))
+    }
+  }, [consoleQuery.data])
+
+  useEffect(() => {
+    if (aiSettingsQuery.data) {
+      const next = cloneAISettings(aiSettingsQuery.data)
+      setAIDraft(next)
+      setModelOptions(next.model ? [next.model] : [])
+    }
+  }, [aiSettingsQuery.data])
+
+  useEffect(() => {
+    if (onePassKeySettingsQuery.data) {
+      setOnePassKeyDraft(cloneOnePassKeySettings(onePassKeySettingsQuery.data))
+    }
+  }, [onePassKeySettingsQuery.data])
+
+  const permissionTotal = useMemo(
+    () => PERMISSION_GROUPS.reduce((sum, group) => sum + group.permissions.length, 0),
+    [],
+  )
+
+  const enabledByRole = useMemo(() => {
+    if (!draft) return []
+    return MATRIX_ROLE_OPTIONS.map((role) => ({
+      role: role.value,
+      label: role.label,
+      count: countEnabled(draft.permissions[role.value] ?? {}),
+    }))
+  }, [draft])
+
+  const handlePermissionChange = (role: UserRole, permission: PermissionKey, checked: boolean) => {
+    setDraft((current) => {
+      if (!current) return current
+      return {
+        ...current,
+        permissions: {
+          ...current.permissions,
+          [role]: {
+            ...(current.permissions[role] ?? {}),
+            [permission]: checked,
+          },
+        },
+      }
+    })
+  }
+
+  const handleAlertChange = (key: keyof AdminConsoleSettings['alerts'], value: boolean | number) => {
+    setDraft((current) => {
+      if (!current) return current
+      return {
+        ...current,
+        alerts: {
+          ...current.alerts,
+          [key]: value,
+        },
+      }
+    })
+  }
+
+  const handleAISettingsChange = <K extends keyof AISettings>(key: K, value: AISettings[K]) => {
+    const shouldResetModel = key === 'protocol' || key === 'base_url'
+    if (shouldResetModel) {
+      setModelOptions([])
+    }
+    setAIDraft((current) =>
+      current
+        ? {
+            ...current,
+            [key]: value,
+            ...(shouldResetModel ? { model: '' } : {}),
+          }
+        : current,
+    )
+  }
+
+  const handleFetchAIModels = async () => {
+    if (!aiDraft) return
+    try {
+      const result = await listAIModels.mutateAsync({
+        protocol: aiDraft.protocol,
+        base_url: aiDraft.base_url,
+        model: aiDraft.model,
+      })
+      const nextModels = uniqueStrings([
+        ...result.models.map((model) => model.id),
+        aiDraft.model,
+      ])
+      setModelOptions(nextModels)
+      toast.success(nextModels.length > 0 ? '模型列表已更新' : '没有返回可选模型')
+    } catch (err) {
+      toast.error(getErrorMessage(err, '模型列表获取失败'))
+    }
+  }
+
+  const handleSaveAISettings = async () => {
+    if (!aiDraft) return
+    try {
+      const saved = await updateAISettings.mutateAsync(aiDraft)
+      setAIDraft(cloneAISettings(saved))
+      setModelOptions(uniqueStrings([saved.model, ...modelOptions]))
+      toast.success('AI 配置已保存')
+    } catch (err) {
+      toast.error(getErrorMessage(err, 'AI 配置保存失败'))
+    }
+  }
+
+  const handleOnePassKeyRootChange = <K extends keyof OnePassKeySettings>(
+    key: K,
+    value: OnePassKeySettings[K],
+  ) => {
+    setOnePassKeyDraft((current) => (current ? { ...current, [key]: value } : current))
+  }
+
+  const handleOnePassKeyHeaderChange = <K extends keyof OnePassKeyHeaderSettings>(
+    key: K,
+    value: OnePassKeyHeaderSettings[K],
+  ) => {
+    setOnePassKeyDraft((current) =>
+      current
+        ? {
+            ...current,
+            headers: {
+              ...current.headers,
+              [key]: value,
+            },
+          }
+        : current,
+    )
+  }
+
+  const handleOnePassKeyRoleChange = <K extends keyof OnePassKeyRoleMapping>(
+    key: K,
+    value: OnePassKeyRoleMapping[K],
+  ) => {
+    setOnePassKeyDraft((current) =>
+      current
+        ? {
+            ...current,
+            role_mapping: {
+              ...current.role_mapping,
+              [key]: value,
+            },
+          }
+        : current,
+    )
+  }
+
+  const handleSaveOnePassKeySettings = async () => {
+    if (!onePassKeyDraft) return
+    try {
+      const saved = await updateOnePassKeySettings.mutateAsync(onePassKeyDraft)
+      setOnePassKeyDraft(cloneOnePassKeySettings(saved))
+      toast.success('OnePassKey 配置已保存')
+    } catch (err) {
+      toast.error(getErrorMessage(err, 'OnePassKey 配置保存失败'))
+    }
+  }
+
+  const handleActivationChange = <K extends keyof NexusActivationPayload>(
+    key: K,
+    value: NexusActivationPayload[K],
+  ) => {
+    setActivationDraft((current) => ({ ...current, [key]: value }))
+  }
+
+  const handleActivateNexus = async () => {
+    try {
+      const email = activationDraft.email?.trim()
+      const status = await activateNexus.mutateAsync({
+        code: activationDraft.code.trim(),
+        organization: activationDraft.organization.trim(),
+        ...(email ? { email } : {}),
+      })
+      setActivationDraft({
+        code: '',
+        organization: activationDraft.organization,
+        email: activationDraft.email ?? '',
+      })
+      if (status.error_code) {
+        toast.warning(status.error_message || '激活已保存，等待校验配置补齐')
+      } else {
+        toast.success('Nexus 激活成功')
+      }
+    } catch (err) {
+      toast.error(getErrorMessage(err, 'Nexus 激活失败'))
+    }
+  }
+
+  const handleCheckNexusActivation = async () => {
+    try {
+      const status = await checkNexusActivation.mutateAsync()
+      if (status.error_code) {
+        toast.warning(status.error_message || 'Nexus 校验未通过')
+      } else {
+        toast.success('Nexus 校验通过')
+      }
+    } catch (err) {
+      toast.error(getErrorMessage(err, 'Nexus 校验失败'))
+    }
+  }
+
+  const handleSave = async () => {
+    if (!draft) return
+    try {
+      const saved = await updateConsole.mutateAsync(draft)
+      setDraft(cloneSettings(saved))
+      toast.success('控制台配置已保存')
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : '控制台配置保存失败')
+    }
+  }
+
+  return (
+    <div className="flex flex-col gap-6">
+      <PageHeader
+        title="权限与参数"
+        description="维护角色权限矩阵和关键提醒策略，变更会立即影响后台授权判断。"
+        actions={
+          <>
+            <Button variant="outline" onClick={() => consoleQuery.refetch()} disabled={consoleQuery.isFetching}>
+              <RefreshCwIcon className="size-4" aria-hidden="true" />
+              刷新
+            </Button>
+            <Button onClick={handleSave} disabled={!draft || updateConsole.isPending}>
+              <SaveIcon className="size-4" aria-hidden="true" />
+              保存控制台
+            </Button>
+          </>
+        }
+      />
+
+      {consoleQuery.isLoading ? (
+        <div className="space-y-4">
+          <Skeleton className="h-24 rounded-xl" />
+          <Skeleton className="h-96 rounded-xl" />
+        </div>
+      ) : consoleQuery.error ? (
+        <ErrorState error={consoleQuery.error} onRetry={() => consoleQuery.refetch()} />
+      ) : !draft ? (
+        <EmptyState
+          title="没有控制台配置"
+          description="后端没有返回角色权限矩阵。"
+          icon={<Settings2Icon className="size-6" aria-hidden="true" />}
+        />
+      ) : (
+        <>
+          <div className="grid gap-3 md:grid-cols-3">
+            <SummaryCard
+              label="角色矩阵"
+              value={`${MATRIX_ROLE_OPTIONS.length} 个角色`}
+              helper={`每个角色最多 ${permissionTotal} 项能力`}
+            />
+            <SummaryCard
+              label="结算宽限"
+              value={`${draft.alerts.settlement_overdue_grace_days} 天`}
+              helper="超过宽限期后生成逾期提醒"
+            />
+            <SummaryCard
+              label="最近更新"
+              value={formatDate(draft.updated_at)}
+              helper={draft.updated_by ? `操作者 ${draft.updated_by}` : '尚无操作者记录'}
+            />
+          </div>
+
+          <AISettingsPanel
+            draft={aiDraft}
+            modelOptions={modelOptions}
+            isLoading={aiSettingsQuery.isLoading}
+            error={aiSettingsQuery.error}
+            isFetchingModels={listAIModels.isPending}
+            isSaving={updateAISettings.isPending}
+            onChange={handleAISettingsChange}
+            onFetchModels={handleFetchAIModels}
+            onSave={handleSaveAISettings}
+            onRefresh={() => aiSettingsQuery.refetch()}
+          />
+
+          <OnePassKeySettingsPanel
+            draft={onePassKeyDraft}
+            isLoading={onePassKeySettingsQuery.isLoading}
+            error={onePassKeySettingsQuery.error}
+            isSaving={updateOnePassKeySettings.isPending}
+            onRootChange={handleOnePassKeyRootChange}
+            onHeaderChange={handleOnePassKeyHeaderChange}
+            onRoleChange={handleOnePassKeyRoleChange}
+            onSave={handleSaveOnePassKeySettings}
+            onRefresh={() => onePassKeySettingsQuery.refetch()}
+          />
+
+          <NexusActivationPanel
+            status={activationQuery.data ?? null}
+            draft={activationDraft}
+            isLoading={activationQuery.isLoading}
+            error={activationQuery.error}
+            isActivating={activateNexus.isPending}
+            isChecking={checkNexusActivation.isPending}
+            onChange={handleActivationChange}
+            onActivate={handleActivateNexus}
+            onCheck={handleCheckNexusActivation}
+            onRefresh={() => activationQuery.refetch()}
+          />
+
+          <section className="rounded-xl border bg-card p-4">
+            <div className="mb-4 space-y-1">
+              <h2 className="text-sm font-semibold">提醒策略</h2>
+              <p className="text-xs text-muted-foreground">
+                控制工作台、通知和结算提醒是否展示重点风险。
+              </p>
+            </div>
+            <div className="grid gap-4 md:grid-cols-4">
+              <CheckboxField
+                label="低库存提醒"
+                checked={draft.alerts.low_stock_enabled}
+                onChange={(checked) => handleAlertChange('low_stock_enabled', checked)}
+              />
+              <CheckboxField
+                label="待审核提醒"
+                checked={draft.alerts.pending_review_enabled}
+                onChange={(checked) => handleAlertChange('pending_review_enabled', checked)}
+              />
+              <CheckboxField
+                label="结算逾期提醒"
+                checked={draft.alerts.settlement_overdue_enabled}
+                onChange={(checked) => handleAlertChange('settlement_overdue_enabled', checked)}
+              />
+              <div className="space-y-1.5">
+                <Label htmlFor="settlement-overdue-grace-days">超期宽限天数</Label>
+                <Input
+                  id="settlement-overdue-grace-days"
+                  type="number"
+                  min={0}
+                  max={60}
+                  value={draft.alerts.settlement_overdue_grace_days}
+                  onChange={(event) =>
+                    handleAlertChange('settlement_overdue_grace_days', Number(event.target.value))
+                  }
+                />
+              </div>
+            </div>
+          </section>
+
+          <section className="space-y-4">
+            <div className="grid gap-3 md:grid-cols-3 xl:grid-cols-5">
+              {enabledByRole.map((item) => (
+                <div key={item.role} className="rounded-xl border bg-card px-4 py-3">
+                  <p className="text-xs font-medium text-muted-foreground">{item.label}</p>
+                  <p className="mt-1 text-xl font-semibold">
+                    {item.count}/{permissionTotal}
+                  </p>
+                </div>
+              ))}
+            </div>
+
+            {PERMISSION_GROUPS.map((group) => (
+              <div key={group.title} className="rounded-xl border bg-card">
+                <div className="border-b px-4 py-3">
+                  <h2 className="text-sm font-semibold">{group.title}</h2>
+                  <p className="mt-1 text-xs text-muted-foreground">{group.description}</p>
+                </div>
+                <div className="overflow-x-auto">
+                  <table className="w-full min-w-[980px] text-sm">
+                    <thead className="bg-muted/40">
+                      <tr>
+                        <th className="w-[220px] px-4 py-3 text-left font-medium">权限</th>
+                        {MATRIX_ROLE_OPTIONS.map((role) => (
+                          <th key={role.value} className="px-3 py-3 text-center font-medium">
+                            {role.label}
+                          </th>
+                        ))}
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {group.permissions.map((permission) => (
+                        <tr key={permission.key} className="border-t">
+                          <td className="px-4 py-2.5 text-muted-foreground">{permission.label}</td>
+                          {MATRIX_ROLE_OPTIONS.map((role) => {
+                            const checked = !!draft.permissions[role.value]?.[permission.key]
+                            const locked = role.value === 'owner'
+                            return (
+                              <td key={`${role.value}-${permission.key}`} className="px-3 py-2.5 text-center">
+                                <input
+                                  type="checkbox"
+                                  aria-label={`${role.value}-${permission.key}`}
+                                  checked={checked}
+                                  disabled={locked}
+                                  onChange={(event) =>
+                                    handlePermissionChange(role.value, permission.key, event.target.checked)
+                                  }
+                                  className="size-4 rounded border-border accent-[var(--primary)] disabled:opacity-60"
+                                />
+                              </td>
+                            )
+                          })}
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            ))}
+          </section>
+        </>
+      )}
+    </div>
+  )
+}
+
+function SummaryCard({ label, value, helper }: { label: string; value: string; helper: string }) {
+  return (
+    <div className="rounded-xl border bg-card px-4 py-3">
+      <p className="text-xs font-medium text-muted-foreground">{label}</p>
+      <p className="mt-1 text-xl font-semibold">{value}</p>
+      <p className="mt-1 text-xs text-muted-foreground">{helper}</p>
+    </div>
+  )
+}
+
+function NexusActivationPanel({
+  status,
+  draft,
+  isLoading,
+  error,
+  isActivating,
+  isChecking,
+  onChange,
+  onActivate,
+  onCheck,
+  onRefresh,
+}: {
+  status: NexusActivationStatus | null
+  draft: NexusActivationPayload
+  isLoading: boolean
+  error: unknown
+  isActivating: boolean
+  isChecking: boolean
+  onChange: <K extends keyof NexusActivationPayload>(key: K, value: NexusActivationPayload[K]) => void
+  onActivate: () => void
+  onCheck: () => void
+  onRefresh: () => void
+}) {
+  const canActivate =
+    !!status?.enabled && draft.code.trim().length > 0 && draft.organization.trim().length > 0 && !isActivating
+  const canCheck = !!status?.activated && !isChecking
+
+  return (
+    <section className="rounded-xl border bg-card p-4">
+      <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div className="space-y-1">
+          <h2 className="flex items-center gap-2 text-sm font-semibold">
+            <KeyRoundIcon className="size-4 text-muted-foreground" aria-hidden="true" />
+            Nexus 项目激活
+          </h2>
+          <p className="text-xs text-muted-foreground">兑换项目激活码，并同步当前许可证状态。</p>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <Button variant="outline" size="sm" onClick={onRefresh} disabled={isLoading}>
+            <RefreshCwIcon className="size-4" aria-hidden="true" />
+            刷新
+          </Button>
+          <Button variant="outline" size="sm" onClick={onCheck} disabled={!canCheck}>
+            <ShieldCheckIcon className="size-4" aria-hidden="true" />
+            复检
+          </Button>
+        </div>
+      </div>
+
+      {isLoading ? (
+        <div className="space-y-4">
+          <div className="grid gap-3 md:grid-cols-4">
+            <Skeleton className="h-20 rounded-lg" />
+            <Skeleton className="h-20 rounded-lg" />
+            <Skeleton className="h-20 rounded-lg" />
+            <Skeleton className="h-20 rounded-lg" />
+          </div>
+          <Skeleton className="h-20 rounded-lg" />
+        </div>
+      ) : error ? (
+        <ErrorState error={error} onRetry={onRefresh} className="py-8" />
+      ) : status ? (
+        <div className="space-y-4">
+          <div className="grid gap-3 md:grid-cols-4">
+            <SummaryCard
+              label="激活状态"
+              value={activationStateLabel(status)}
+              helper={status.activated ? `License *${status.license_key_suffix || '-'}` : '等待激活码'}
+            />
+            <SummaryCard
+              label="校验状态"
+              value={status.verifiable ? '可校验' : '待配置'}
+              helper={status.configured ? `${status.project_slug}/${status.component_slug}` : '缺少项目配置'}
+            />
+            <SummaryCard
+              label="到期时间"
+              value={formatDate(status.expires_at)}
+              helper="Nexus 返回的许可证有效期"
+            />
+            <SummaryCard
+              label="最近复检"
+              value={formatDate(status.last_checked_at)}
+              helper={status.updated_by ? `操作者 ${status.updated_by}` : '尚无记录'}
+            />
+          </div>
+
+          {status.error_code ? (
+            <div className="rounded-lg border border-destructive/30 bg-destructive/5 px-3 py-2 text-sm text-destructive">
+              <span className="font-medium">{status.error_code}</span>
+              {status.error_message ? <span className="ml-2">{status.error_message}</span> : null}
+            </div>
+          ) : (
+            <div className="flex flex-wrap items-center gap-2 rounded-lg border bg-background px-3 py-2">
+              <Badge variant={status.enabled ? 'default' : 'outline'}>
+                {status.enabled ? 'Nexus 已启用' : 'Nexus 未启用'}
+              </Badge>
+              <Badge variant={status.activated ? 'default' : 'outline'}>
+                {status.activated ? status.state : '未激活'}
+              </Badge>
+            </div>
+          )}
+
+          <div className="grid gap-4 md:grid-cols-[minmax(220px,1fr)_minmax(180px,0.8fr)_minmax(180px,0.8fr)_auto] md:items-end">
+            <div className="space-y-1.5">
+              <Label htmlFor="nexus-code">激活码</Label>
+              <Input
+                id="nexus-code"
+                value={draft.code}
+                onChange={(event) => onChange('code', event.target.value)}
+                placeholder="CDK-..."
+                autoComplete="off"
+              />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="nexus-organization">组织名称</Label>
+              <Input
+                id="nexus-organization"
+                value={draft.organization}
+                onChange={(event) => onChange('organization', event.target.value)}
+                placeholder="公司或团队"
+              />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="nexus-email">邮箱</Label>
+              <Input
+                id="nexus-email"
+                value={draft.email ?? ''}
+                onChange={(event) => onChange('email', event.target.value)}
+                placeholder="admin@example.com"
+                type="email"
+              />
+            </div>
+            <Button onClick={onActivate} disabled={!canActivate}>
+              <KeyRoundIcon className="size-4" aria-hidden="true" />
+              激活
+            </Button>
+          </div>
+        </div>
+      ) : (
+        <EmptyState
+          title="没有 Nexus 状态"
+          description="后端没有返回 Nexus 激活状态。"
+          icon={<KeyRoundIcon className="size-6" aria-hidden="true" />}
+        />
+      )}
+    </section>
+  )
+}
+
+function AISettingsPanel({
+  draft,
+  modelOptions,
+  isLoading,
+  error,
+  isFetchingModels,
+  isSaving,
+  onChange,
+  onFetchModels,
+  onSave,
+  onRefresh,
+}: {
+  draft: AISettings | null
+  modelOptions: string[]
+  isLoading: boolean
+  error: unknown
+  isFetchingModels: boolean
+  isSaving: boolean
+  onChange: <K extends keyof AISettings>(key: K, value: AISettings[K]) => void
+  onFetchModels: () => void
+  onSave: () => void
+  onRefresh: () => void
+}) {
+  return (
+    <section className="rounded-xl border bg-card p-4">
+      <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div className="space-y-1">
+          <h2 className="flex items-center gap-2 text-sm font-semibold">
+            <BotIcon className="size-4 text-muted-foreground" aria-hidden="true" />
+            AI 配置
+          </h2>
+          <p className="text-xs text-muted-foreground">配置数据问答使用的协议、BaseURL 和模型。</p>
+        </div>
+        <Button variant="outline" size="sm" onClick={onRefresh} disabled={isLoading}>
+          <RefreshCwIcon className="size-4" aria-hidden="true" />
+          刷新
+        </Button>
+      </div>
+
+      {isLoading ? (
+        <div className="grid gap-4 md:grid-cols-[180px_1fr_1fr_auto]">
+          <Skeleton className="h-16 rounded-lg" />
+          <Skeleton className="h-16 rounded-lg" />
+          <Skeleton className="h-16 rounded-lg" />
+          <Skeleton className="h-16 rounded-lg" />
+        </div>
+      ) : error ? (
+        <ErrorState error={error} onRetry={onRefresh} className="py-8" />
+      ) : draft ? (
+        <div className="grid gap-4 md:grid-cols-[180px_minmax(220px,1fr)_minmax(220px,1fr)_auto] md:items-end">
+          <div className="space-y-1.5">
+            <Label>提供商协议</Label>
+            <Select value={draft.protocol} onValueChange={(value) => onChange('protocol', value as AIProtocol)}>
+              <SelectTrigger className="w-full">
+                <SelectValue placeholder="选择协议" />
+              </SelectTrigger>
+              <SelectContent>
+                {AI_PROTOCOL_OPTIONS.map((option) => (
+                  <SelectItem key={option.value} value={option.value}>
+                    {option.label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+
+          <div className="space-y-1.5">
+            <Label htmlFor="ai-base-url">BaseURL</Label>
+            <Input
+              id="ai-base-url"
+              value={draft.base_url}
+              onChange={(event) => onChange('base_url', event.target.value)}
+              placeholder="https://api.openai.com/v1"
+            />
+          </div>
+
+          <div className="space-y-1.5">
+            <Label>模型</Label>
+            <Select
+              value={draft.model}
+              onValueChange={(value) => onChange('model', value)}
+              disabled={modelOptions.length === 0}
+            >
+              <SelectTrigger className="w-full">
+                <SelectValue placeholder="先获取模型" />
+              </SelectTrigger>
+              <SelectContent>
+                {modelOptions.map((model) => (
+                  <SelectItem key={model} value={model}>
+                    {model}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+
+          <div className="flex flex-wrap gap-2 md:justify-end">
+            <Button
+              variant="outline"
+              onClick={onFetchModels}
+              disabled={isFetchingModels || !draft.base_url.trim()}
+            >
+              <WandSparklesIcon className="size-4" aria-hidden="true" />
+              获取模型
+            </Button>
+            <Button onClick={onSave} disabled={isSaving || !draft.base_url.trim() || !draft.model.trim()}>
+              <SaveIcon className="size-4" aria-hidden="true" />
+              保存
+            </Button>
+          </div>
+        </div>
+      ) : (
+        <EmptyState
+          title="没有 AI 配置"
+          description="后端没有返回 AI 配置。"
+          icon={<Settings2Icon className="size-6" aria-hidden="true" />}
+        />
+      )}
+    </section>
+  )
+}
+
+function OnePassKeySettingsPanel({
+  draft,
+  isLoading,
+  error,
+  isSaving,
+  onRootChange,
+  onHeaderChange,
+  onRoleChange,
+  onSave,
+  onRefresh,
+}: {
+  draft: OnePassKeySettings | null
+  isLoading: boolean
+  error: unknown
+  isSaving: boolean
+  onRootChange: <K extends keyof OnePassKeySettings>(key: K, value: OnePassKeySettings[K]) => void
+  onHeaderChange: <K extends keyof OnePassKeyHeaderSettings>(key: K, value: OnePassKeyHeaderSettings[K]) => void
+  onRoleChange: <K extends keyof OnePassKeyRoleMapping>(key: K, value: OnePassKeyRoleMapping[K]) => void
+  onSave: () => void
+  onRefresh: () => void
+}) {
+  return (
+    <section className="rounded-xl border bg-card p-4">
+      <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div className="space-y-1">
+          <h2 className="flex items-center gap-2 text-sm font-semibold">
+            <FingerprintIcon className="size-4 text-muted-foreground" aria-hidden="true" />
+            OnePassKey 登录配置
+          </h2>
+          <p className="text-xs text-muted-foreground">配置 Lazycat 身份 Header、默认角色和账号生成规则。</p>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <Button variant="outline" size="sm" onClick={onRefresh} disabled={isLoading}>
+            <RefreshCwIcon className="size-4" aria-hidden="true" />
+            刷新
+          </Button>
+          <Button size="sm" onClick={onSave} disabled={!draft || isSaving}>
+            <SaveIcon className="size-4" aria-hidden="true" />
+            保存
+          </Button>
+        </div>
+      </div>
+
+      {isLoading ? (
+        <div className="grid gap-4 md:grid-cols-3">
+          <Skeleton className="h-16 rounded-lg" />
+          <Skeleton className="h-16 rounded-lg" />
+          <Skeleton className="h-16 rounded-lg" />
+        </div>
+      ) : error ? (
+        <ErrorState error={error} onRetry={onRefresh} className="py-8" />
+      ) : draft ? (
+        <div className="space-y-5">
+          <CheckboxField
+            label="启用 OnePassKey 登录"
+            checked={draft.enabled}
+            onChange={(checked) => onRootChange('enabled', checked)}
+          />
+
+          <div className="grid gap-4 md:grid-cols-3">
+            <div className="space-y-1.5">
+              <Label htmlFor="onepasskey-user-id-header">用户 ID Header</Label>
+              <Input
+                id="onepasskey-user-id-header"
+                value={draft.headers.user_id}
+                onChange={(event) => onHeaderChange('user_id', event.target.value)}
+                placeholder="X-HC-User-ID"
+              />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="onepasskey-user-role-header">用户角色 Header</Label>
+              <Input
+                id="onepasskey-user-role-header"
+                value={draft.headers.user_role}
+                onChange={(event) => onHeaderChange('user_role', event.target.value)}
+                placeholder="X-HC-User-Role"
+              />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="onepasskey-device-id-header">设备 Header</Label>
+              <Input
+                id="onepasskey-device-id-header"
+                value={draft.headers.device_id}
+                onChange={(event) => onHeaderChange('device_id', event.target.value)}
+                placeholder="X-HC-Device-ID"
+              />
+            </div>
+          </div>
+
+          <div className="grid gap-4 md:grid-cols-3">
+            <RoleSelect
+              label="ADMIN 映射"
+              value={draft.role_mapping.admin}
+              onChange={(value) => onRoleChange('admin', value)}
+            />
+            <RoleSelect
+              label="NORMAL 映射"
+              value={draft.role_mapping.normal}
+              onChange={(value) => onRoleChange('normal', value)}
+            />
+            <RoleSelect
+              label="首个用户角色"
+              value={draft.role_mapping.first_user}
+              onChange={(value) => onRoleChange('first_user', value)}
+            />
+          </div>
+
+          <div className="grid gap-4 md:grid-cols-2">
+            <div className="space-y-1.5">
+              <Label htmlFor="onepasskey-subject-prefix">Subject 前缀</Label>
+              <Input
+                id="onepasskey-subject-prefix"
+                value={draft.subject_prefix}
+                onChange={(event) => onRootChange('subject_prefix', event.target.value)}
+                placeholder="onepasskey:"
+              />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="onepasskey-email-domain">邮箱域</Label>
+              <Input
+                id="onepasskey-email-domain"
+                value={draft.email_domain}
+                onChange={(event) => onRootChange('email_domain', event.target.value)}
+                placeholder="onepasskey.local"
+              />
+            </div>
+          </div>
+        </div>
+      ) : (
+        <EmptyState
+          title="没有 OnePassKey 配置"
+          description="后端没有返回 OnePassKey 配置。"
+          icon={<FingerprintIcon className="size-6" aria-hidden="true" />}
+        />
+      )}
+    </section>
+  )
+}
+
+function RoleSelect({
+  label,
+  value,
+  onChange,
+}: {
+  label: string
+  value: string
+  onChange: (value: UserRole) => void
+}) {
+  return (
+    <div className="space-y-1.5">
+      <Label>{label}</Label>
+      <Select value={value} onValueChange={(nextValue) => onChange(nextValue as UserRole)}>
+        <SelectTrigger className="w-full">
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent>
+          {MATRIX_ROLE_OPTIONS.map((option) => (
+            <SelectItem key={option.value} value={option.value}>
+              {option.label}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+    </div>
+  )
+}
+
+function CheckboxField({
+  label,
+  checked,
+  onChange,
+}: {
+  label: string
+  checked: boolean
+  onChange: (checked: boolean) => void
+}) {
+  return (
+    <label className="flex min-h-10 items-center gap-2 rounded-md border bg-background px-3 py-2 text-sm">
+      <input
+        type="checkbox"
+        checked={checked}
+        onChange={(event) => onChange(event.target.checked)}
+        className="size-4 rounded border-border accent-[var(--primary)]"
+      />
+      {label}
+    </label>
+  )
+}
+
+function countEnabled(profile: PermissionProfile): number {
+  return PERMISSION_GROUPS.flatMap((group) => group.permissions).filter(
+    (permission) => !!profile[permission.key],
+  ).length
+}
+
+function cloneSettings(settings: AdminConsoleSettings): AdminConsoleSettings {
+  return JSON.parse(JSON.stringify(settings)) as AdminConsoleSettings
+}
+
+function cloneAISettings(settings: AISettings): AISettings {
+  return JSON.parse(JSON.stringify(settings)) as AISettings
+}
+
+function cloneOnePassKeySettings(settings: OnePassKeySettings): OnePassKeySettings {
+  return JSON.parse(JSON.stringify(settings)) as OnePassKeySettings
+}
+
+function uniqueStrings(values: string[]): string[] {
+  return Array.from(new Set(values.map((value) => value.trim()).filter(Boolean)))
+}
+
+function activationStateLabel(status: NexusActivationStatus): string {
+  if (!status.enabled) return '未启用'
+  if (!status.activated) return '未激活'
+  if (status.error_code) return '需处理'
+  switch (status.state) {
+    case 'ACTIVE':
+      return '已激活'
+    case 'GRACE':
+      return '宽限中'
+    case 'LOCKED':
+      return '已锁定'
+    case 'BANNED':
+      return '已封禁'
+    case 'ERROR':
+      return '异常'
+    default:
+      return status.state || '已激活'
+  }
+}
+
+function formatDate(value: string): string {
+  const date = new Date(value)
+  if (Number.isNaN(date.getTime())) return '-'
+  return date.toLocaleString('zh-CN', {
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+  })
+}
