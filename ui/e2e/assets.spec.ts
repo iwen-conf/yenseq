@@ -1,21 +1,16 @@
 import { test, expect } from '@playwright/test'
 
 test.describe('Fixed Assets', () => {
-  // We mock auth to admin for the first test
   test('Admin register and scrap flow', async ({ page }) => {
-    // 1. Mock Admin Login
     await page.goto('/login')
-    await page.fill('input[type="email"]', 'admin@example.com')
-    await page.fill('input[type="password"]', 'password')
+    await page.fill('input[type="email"]', 'owner_a@cloudpsi.local')
+    await page.fill('input[type="password"]', 'password123')
     await page.click('button[type="submit"]')
     await expect(page).toHaveURL(/.*dashboard.*/)
 
-    // 2. Go to Assets Registry
-    await page.click('text=固定资产')
-    await page.click('text=资产台账')
+    await page.goto('/assets/registry')
     await expect(page).toHaveURL(/.*assets\/registry.*/)
 
-    // 3. Register Asset
     await page.click('text=登记资产')
     await expect(page).toHaveURL(/.*assets\/registry\/new.*/)
     
@@ -34,18 +29,14 @@ test.describe('Fixed Assets', () => {
   test('Multi-user claim flow', async ({ page }) => {
     // 1. Store Clerk logs in
     await page.goto('/login')
-    await page.fill('input[type="email"]', 'clerk@example.com')
-    await page.fill('input[type="password"]', 'password')
+    await page.fill('input[type="email"]', 'store_clerk_a@cloudpsi.local')
+    await page.fill('input[type="password"]', 'password123')
     await page.click('button[type="submit"]')
+    await expect(page).toHaveURL(/\/dashboard|\/workflow\/inbox/)
 
-    // 2. Go to Claims
-    await page.click('text=固定资产')
-    await page.click('text=领用申请')
-    
-    // 3. Initiate Claim
+    await page.goto('/assets/claims')
     await expect(page.locator('text=资产领用申请单管理')).toBeVisible()
     
-    // We navigate to /assets/claims/new via URL to ensure it works
     await page.goto('/assets/claims/new?asset_id=test-asset-123')
     await expect(page.locator('text=申请领用')).toBeVisible()
     await expect(page.locator('text=提交审批')).toBeVisible()

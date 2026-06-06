@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test'
+import { mockAuthenticatedUser } from './helpers/auth'
 
 test.describe('scanner and camera widgets', () => {
   test('PhotoUploader previews, promotes, and removes images', async ({ page }) => {
@@ -149,6 +150,12 @@ test.describe('scanner and camera widgets', () => {
           async detect() { return [{ rawValue: 'SCANNED-PRODUCT-001' }] }
         },
       })
+    })
+    await mockAuthenticatedUser(page, {
+      id: 'scanner-owner',
+      email: 'scanner-owner@example.test',
+      nickname: 'Scanner Owner',
+      role: 'owner',
     })
 
     await page.goto('/supply-chain/order-requests/new')

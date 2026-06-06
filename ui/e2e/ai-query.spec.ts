@@ -1,12 +1,9 @@
 import { test, expect } from '@playwright/test'
+import { mockAuthenticatedUser } from './helpers/auth'
 
 test.describe('AI Query Page', () => {
   test.beforeEach(async ({ page }) => {
-    // Mock login state if needed or ensure routing to the ai-query page
-    // Assume auth happens elsewhere or we intercept to bypass
-    await page.route('/api/v1/auth/me', async (route) => {
-      await route.fulfill({ json: { success: true, code: 'OK', data: { id: 'u1', role: 'admin' } } })
-    })
+    await mockAuthenticatedUser(page, { id: 'u1', role: 'admin' })
     await page.goto('/ai-query')
   })
 
@@ -36,8 +33,8 @@ test.describe('AI Query Page', () => {
 
     // Assert table
     await expect(page.getByText('AI 生成的查询结果')).toBeVisible()
-    await expect(page.getByText('Store A')).toBeVisible()
-    await expect(page.getByText('5000')).toBeVisible()
+    await expect(page.getByRole('cell', { name: 'Store A' })).toBeVisible()
+    await expect(page.getByRole('cell', { name: '5000' })).toBeVisible()
 
     // Assert chart is rendered (Recharts container)
     await expect(page.locator('.recharts-responsive-container')).toBeVisible()

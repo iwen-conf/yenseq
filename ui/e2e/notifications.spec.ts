@@ -1,8 +1,8 @@
 import { expect, test } from '@playwright/test'
 
-const ownerEmail = 'owner@example.com'
+const ownerEmail = 'owner_a@cloudpsi.local'
 const ownerPassword = 'password123'
-const ownerNickname = 'E2E 账号'
+const ownerNickname = 'Owner A'
 
 async function ensureOwner(page: import('@playwright/test').Page) {
   await page.goto('/')
@@ -17,7 +17,7 @@ async function ensureOwner(page: import('@playwright/test').Page) {
     await expect(page.getByRole('button', { name: '通知' })).toBeVisible({ timeout: 5000 })
   } catch {
     await page.goto('/')
-    await page.getByRole('button', { name: '没有账号？去注册' }).click()
+    await page.getByRole('link', { name: '去注册' }).click()
     await page.getByLabel('邮箱').fill(ownerEmail)
     await page.getByLabel('密码').fill(ownerPassword)
     await page.getByLabel('昵称').fill(ownerNickname)

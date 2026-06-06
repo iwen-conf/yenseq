@@ -1,9 +1,9 @@
 import { expect, test } from '@playwright/test'
 
 // Shared setup matching other specs
-const ownerEmail = 'owner@example.com'
+const ownerEmail = 'owner_a@cloudpsi.local'
 const ownerPassword = 'password123'
-const ownerNickname = 'E2E 账号'
+const ownerNickname = 'Owner A'
 
 async function ensureOwner(page: import('@playwright/test').Page) {
   await page.goto('/')
@@ -15,15 +15,15 @@ async function ensureOwner(page: import('@playwright/test').Page) {
   await page.getByLabel('密码').fill(ownerPassword)
   await page.getByRole('button', { name: '登录' }).click()
   try {
-    await expect(page.locator('.sidebar-nav')).toBeVisible({ timeout: 5000 })
+    await expect(page.getByRole('button', { name: '通知' })).toBeVisible({ timeout: 5000 })
   } catch {
     await page.goto('/')
-    await page.getByRole('button', { name: '没有账号？去注册' }).click()
+    await page.getByRole('link', { name: '去注册' }).click()
     await page.getByLabel('邮箱').fill(ownerEmail)
     await page.getByLabel('密码').fill(ownerPassword)
     await page.getByLabel('昵称').fill(ownerNickname)
     await page.getByRole('button', { name: '注册并进入' }).click()
-    await expect(page.locator('.sidebar-nav')).toBeVisible()
+    await expect(page.getByRole('button', { name: '通知' })).toBeVisible()
   }
 }
 

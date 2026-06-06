@@ -1,40 +1,9 @@
 import { expect, test } from '@playwright/test'
+import { mockAuthenticatedUser } from './helpers/auth'
 
 test.describe('Ad Hoc Purchases', () => {
-  test.use({
-    storageState: {
-      cookies: [],
-      origins: [
-        {
-          origin: 'http://127.0.0.1:4173',
-          localStorage: [
-            {
-              name: 'cloudpsi:auth',
-              value: JSON.stringify({
-                state: {
-                  accessToken: 'mock-token',
-                  refreshToken: 'mock-refresh-token',
-                  accessTokenExpires: Date.now() + 3600000,
-                },
-                version: 0,
-              }),
-            },
-          ],
-        },
-      ],
-    },
-  })
-
   test.beforeEach(async ({ page }) => {
-    await page.route(/\/api\/v1\/auth\/me/, async (route) => {
-      await route.fulfill({
-        json: {
-          success: true,
-          code: 'OK',
-          data: { id: 'u1', role: 'store_clerk' },
-        },
-      })
-    })
+    await mockAuthenticatedUser(page, { id: 'u1', role: 'store_clerk' })
 
     await page.route(/\/api\/v1\/products/, async (route) => {
       await route.fulfill({
@@ -102,6 +71,7 @@ test.describe('Ad Hoc Purchases', () => {
 
     await page.getByPlaceholder('例如: store_a').fill('store_a')
     await page.getByPlaceholder('请填写申请原因').fill('紧急补货')
+    await page.getByRole('button', { name: '添加商品' }).click()
     await page.getByPlaceholder('product_id').fill('prod-1')
     await page.getByPlaceholder('输入数量').fill('5')
     await page.getByRole('button', { name: '提交单据' }).click()
@@ -162,6 +132,7 @@ test.describe('Ad Hoc Purchases', () => {
     await page.getByRole('button', { name: '物品登记' }).click()
     await page.getByPlaceholder('例如: store_a').fill('store_a')
     await page.getByPlaceholder('请填写申请原因').fill('固定陈列登记')
+    await page.getByRole('button', { name: '添加商品' }).click()
     await page.getByPlaceholder('product_id').fill('prod-1')
     await page.getByPlaceholder('输入数量').fill('1')
     await page.getByRole('button', { name: '提交单据' }).click()
