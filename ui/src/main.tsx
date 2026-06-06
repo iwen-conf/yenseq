@@ -1,6 +1,6 @@
 import { StrictMode, Suspense } from 'react'
 import { createRoot } from 'react-dom/client'
-import { RouterProvider } from 'react-router'
+import { RouterProvider } from '@tanstack/react-router'
 import '@/styles/globals.css'
 import { AppProviders } from '@/app/providers'
 import { RootErrorBoundary } from '@/app/error-boundary'

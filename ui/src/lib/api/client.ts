@@ -43,7 +43,7 @@ api.interceptors.response.use(
       return Promise.reject(error)
     }
     const url = original.url ?? ''
-    if (/\/auth\/(login|register|refresh|logout|options|oidc)/.test(url)) {
+    if (/\/auth\/(login|register|refresh|logout|options|oidc|onepasskey)/.test(url)) {
       return Promise.reject(error)
     }
     const store = getAuthStore.getState()

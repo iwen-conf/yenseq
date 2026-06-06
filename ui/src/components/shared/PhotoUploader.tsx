@@ -3,6 +3,7 @@ import { ArrowUpToLineIcon, ImagePlusIcon, Trash2Icon } from 'lucide-react'
 
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils/cn'
+import { LazycatFilePickerButton } from './LazycatFilePicker'
 
 const DEFAULT_MAX_FILE_SIZE_BYTES = 5 * 1024 * 1024
 
@@ -99,9 +100,8 @@ export function PhotoUploader({
     [isControlled, onChange],
   )
 
-  const handleFileSelection = React.useCallback(
-    (event: React.ChangeEvent<HTMLInputElement>) => {
-      const selectedFiles = Array.from(event.target.files ?? [])
+  const addFiles = React.useCallback(
+    (selectedFiles: File[]) => {
       if (selectedFiles.length === 0) return
 
       const acceptedFiles: File[] = []
@@ -110,7 +110,6 @@ export function PhotoUploader({
 
       if (remainingSlots === 0) {
         setMessage(`You can upload up to ${maxFiles} photos.`)
-        event.target.value = ''
         return
       }
 
@@ -133,9 +132,17 @@ export function PhotoUploader({
       }
 
       setMessage(errors[0] ?? null)
-      event.target.value = ''
     },
     [files, maxFileSizeBytes, maxFiles, updateFiles],
+  )
+
+  const handleFileSelection = React.useCallback(
+    (event: React.ChangeEvent<HTMLInputElement>) => {
+      const selectedFiles = Array.from(event.target.files ?? [])
+      addFiles(selectedFiles)
+      event.target.value = ''
+    },
+    [addFiles],
   )
 
   const handleRemove = React.useCallback(
@@ -182,16 +189,27 @@ export function PhotoUploader({
           disabled={disabled || files.length >= maxFiles}
           data-testid="photo-upload-input"
         />
-        <Button
-          type="button"
-          variant="outline"
-          className="border-dashed"
-          onClick={() => inputRef.current?.click()}
-          disabled={disabled || files.length >= maxFiles}
-        >
-          <ImagePlusIcon className="size-4" />
-          {buttonLabel}
-        </Button>
+        <div className="flex flex-wrap items-center justify-end gap-2">
+          <LazycatFilePickerButton
+            title="从懒猫网盘选择图片"
+            accept={accept}
+            multiple
+            filterSelectVisible
+            onFilesSelected={addFiles}
+            disabled={disabled || files.length >= maxFiles}
+            buttonLabel="懒猫网盘"
+          />
+          <Button
+            type="button"
+            variant="outline"
+            className="border-dashed"
+            onClick={() => inputRef.current?.click()}
+            disabled={disabled || files.length >= maxFiles}
+          >
+            <ImagePlusIcon className="size-4" />
+            {buttonLabel}
+          </Button>
+        </div>
       </div>
 
       {message ? (

@@ -29,8 +29,29 @@ export interface User {
   created_at: string
 }
 
+export interface UserCreatePayload {
+  email: string
+  nickname: string
+  password: string
+  role: UserRole | string
+}
+
+export interface UserRolePayload {
+  role: UserRole | string
+}
+
+export interface UserStatusPayload {
+  status: UserStatus | string
+}
+
+export interface UserPasswordPayload {
+  password: string
+}
+
 export interface AuthOptions {
   oidc_enabled: boolean
+  onepasskey_enabled?: boolean
+  onepasskey_available?: boolean
 }
 
 export interface AuthTokens {
@@ -145,6 +166,81 @@ export interface AdminConsoleSettings {
   alerts: AdminConsoleAlerts
   updated_by: string
   updated_at: string
+}
+
+export type AIProtocol = 'response' | 'chat' | 'anthropic'
+
+export interface AISettings {
+  protocol: AIProtocol
+  base_url: string
+  model: string
+  updated_by: string
+  updated_at: string
+}
+
+export interface AIModel {
+  id: string
+}
+
+export interface AIModelList {
+  models: AIModel[]
+}
+
+export interface OnePassKeyHeaderSettings {
+  user_id: string
+  user_role: string
+  device_id: string
+}
+
+export interface OnePassKeyRoleMapping {
+  admin: UserRole | string
+  normal: UserRole | string
+  first_user: UserRole | string
+}
+
+export interface OnePassKeySettings {
+  enabled: boolean
+  headers: OnePassKeyHeaderSettings
+  role_mapping: OnePassKeyRoleMapping
+  subject_prefix: string
+  email_domain: string
+  updated_by: string
+  updated_at: string
+}
+
+export interface NexusActivationStatus {
+  enabled: boolean
+  configured: boolean
+  activated: boolean
+  verifiable: boolean
+  server_url: string
+  project_slug: string
+  component_slug: string
+  license_key_suffix: string
+  state: string
+  expires_at: string
+  last_checked_at: string
+  error_code: string
+  error_message: string
+  updated_by: string
+  updated_at: string
+}
+
+export interface NexusActivationPayload {
+  code: string
+  organization: string
+  email?: string
+}
+
+export interface AuditLog {
+  id: string
+  action: string
+  doc_type: string
+  doc_id: string
+  doc_no: string
+  actor_id: string
+  detail?: unknown
+  created_at: string
 }
 
 /** 通用主数据状态。后端实际取值 active/inactive，但保留 string 兼容历史值。 */
@@ -265,6 +361,281 @@ export interface StockMovement {
   occurred_at: string
   created_by: string
   created_at: string
+}
+
+export type BusinessDocumentStatus = 'DRAFT' | 'PENDING_REVIEW' | 'COMPLETED' | 'CANCELED' | string
+
+export interface BusinessDocumentBase {
+  id: string
+  no: string
+  status: BusinessDocumentStatus
+  warehouse_id: string
+  warehouse_name: string
+  store_id?: string
+  org_node_id?: string
+  occurred_at: string
+  remark: string
+  evidence_attachments?: string[]
+  created_by: string
+  created_at: string
+  submitted_by: string
+  submitted_at: string
+  approved_by: string
+  approved_at: string
+  canceled_by: string
+  canceled_at: string
+  completed_at: string
+}
+
+export interface AmountDocumentBase extends BusinessDocumentBase {
+  amount_excl_tax_cents: number
+  amount_tax_cents: number
+  amount_total_cents: number
+  due_at: string
+  freight_summary?: Record<string, unknown>
+}
+
+export interface AmountDocumentLineBase {
+  id: string
+  product_id: string
+  product_name: string
+  qty: number
+  unit_price_cents: number
+  tax_mode: string
+  tax_rate_bps: number
+  line_subtotal_cents: number
+  line_tax_cents: number
+  line_total_cents: number
+  created_at: string
+}
+
+export interface PurchaseInboundLine extends AmountDocumentLineBase {
+  purchase_inbound_id: string
+}
+
+export interface PurchaseInbound extends AmountDocumentBase {
+  supplier_id: string
+  supplier_name: string
+  lines?: PurchaseInboundLine[]
+}
+
+export interface PurchaseReturnLine extends AmountDocumentLineBase {
+  purchase_return_id: string
+  source_line_id: string
+}
+
+export interface PurchaseReturn extends AmountDocumentBase {
+  source_doc_type: string
+  source_doc_id: string
+  source_doc_no: string
+  supplier_id: string
+  supplier_name: string
+  lines?: PurchaseReturnLine[]
+}
+
+export interface SalesOutboundLine extends AmountDocumentLineBase {
+  sales_outbound_id: string
+  unit_cost_cents: number
+  line_cost_cents: number
+  line_gross_profit_cents: number
+}
+
+export interface SalesOutbound extends AmountDocumentBase {
+  customer_id: string
+  customer_name: string
+  lines?: SalesOutboundLine[]
+}
+
+export interface SalesReturnLine extends AmountDocumentLineBase {
+  sales_return_id: string
+  source_line_id: string
+  unit_cost_cents: number
+  line_cost_cents: number
+}
+
+export interface SalesReturn extends AmountDocumentBase {
+  source_doc_type: string
+  source_doc_id: string
+  source_doc_no: string
+  customer_id: string
+  customer_name: string
+  lines?: SalesReturnLine[]
+}
+
+export interface StockCountLine {
+  id: string
+  stock_count_id: string
+  product_id: string
+  product_name: string
+  count_qty: number
+  snapshot_qty: number
+  difference_qty: number
+  created_at: string
+}
+
+export interface StockCount extends BusinessDocumentBase {
+  lines?: StockCountLine[]
+}
+
+export interface StockAdjustLine {
+  id: string
+  stock_adjust_id: string
+  product_id: string
+  product_name: string
+  qty_delta: number
+  created_at: string
+}
+
+export interface StockAdjust extends BusinessDocumentBase {
+  reason: string
+  lines?: StockAdjustLine[]
+}
+
+export type BusinessDocument =
+  | PurchaseInbound
+  | PurchaseReturn
+  | SalesOutbound
+  | SalesReturn
+  | StockCount
+  | StockAdjust
+
+export type BusinessDocumentLine =
+  | PurchaseInboundLine
+  | PurchaseReturnLine
+  | SalesOutboundLine
+  | SalesReturnLine
+  | StockCountLine
+  | StockAdjustLine
+
+export interface PriceDocumentLinePayload {
+  product_id?: string
+  product_code?: string
+  product_name: string
+  qty: number
+  unit_price_cents: number
+}
+
+export interface ReturnDocumentLinePayload {
+  source_line_id: string
+  qty: number
+}
+
+export interface PurchaseInboundCreatePayload {
+  supplier_name: string
+  remark: string
+  occurred_at?: string
+  evidence_attachments?: string[]
+  lines: PriceDocumentLinePayload[]
+}
+
+export interface PurchaseReturnCreatePayload {
+  source_doc_id: string
+  remark: string
+  occurred_at?: string
+  lines: ReturnDocumentLinePayload[]
+}
+
+export interface SalesOutboundCreatePayload {
+  customer_name: string
+  remark: string
+  occurred_at?: string
+  lines: PriceDocumentLinePayload[]
+}
+
+export interface SalesReturnCreatePayload {
+  source_doc_id: string
+  remark: string
+  occurred_at?: string
+  lines: ReturnDocumentLinePayload[]
+}
+
+export interface StockCountLinePayload {
+  product_id?: string
+  product_code?: string
+  product_name: string
+  count_qty: number
+}
+
+export interface StockCountCreatePayload {
+  remark: string
+  occurred_at?: string
+  evidence_attachments?: string[]
+  lines: StockCountLinePayload[]
+}
+
+export interface StockAdjustLinePayload {
+  product_id?: string
+  product_code?: string
+  product_name: string
+  qty_delta: number
+}
+
+export interface StockAdjustCreatePayload {
+  reason: string
+  remark: string
+  occurred_at?: string
+  evidence_attachments?: string[]
+  lines: StockAdjustLinePayload[]
+}
+
+export type BusinessDocumentCreatePayload =
+  | PurchaseInboundCreatePayload
+  | PurchaseReturnCreatePayload
+  | SalesOutboundCreatePayload
+  | SalesReturnCreatePayload
+  | StockCountCreatePayload
+  | StockAdjustCreatePayload
+
+export interface SettlementLedger {
+  id: string
+  direction: 'RECEIVABLE' | 'PAYABLE' | string
+  counterparty_type: 'CUSTOMER' | 'SUPPLIER' | string
+  counterparty_id: string
+  counterparty_name: string
+  source_doc_type: string
+  source_doc_id: string
+  source_doc_no: string
+  currency: string
+  amount_due_cents: number
+  amount_settled_cents: number
+  amount_outstanding_cents: number
+  status: string
+  due_at: string
+  occurred_at: string
+  last_settled_at: string
+  created_by: string
+  created_at: string
+  updated_at: string
+}
+
+export interface SettlementTransaction {
+  id: string
+  ledger_id: string
+  direction: string
+  amount_cents: number
+  occurred_at: string
+  remark: string
+  attachments?: string[]
+  created_by: string
+  created_at: string
+}
+
+export interface SettlementCounterpartySummary {
+  counterparty_id: string
+  counterparty_name: string
+  open_ledger_count: number
+  receivable_open_ledger_count: number
+  payable_open_ledger_count: number
+  amount_due_cents: number
+  amount_settled_cents: number
+  amount_outstanding_cents: number
+  receivable_due_cents: number
+  receivable_settled_cents: number
+  receivable_outstanding_cents: number
+  payable_due_cents: number
+  payable_settled_cents: number
+  payable_outstanding_cents: number
+  net_outstanding_cents: number
 }
 
 /** 后端 list 接口统一使用 `{ items }` 包装。 */

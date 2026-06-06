@@ -27,6 +27,10 @@ export const authApi = {
     const res = await api.post<Envelope<AuthTokens>>('/auth/login', payload)
     return unwrap(res.data)
   },
+  onepasskeyLogin: async () => {
+    const res = await api.post<Envelope<AuthTokens>>('/auth/onepasskey/login')
+    return unwrap(res.data)
+  },
   register: async (payload: RegisterPayload) => {
     const res = await api.post<Envelope<AuthTokens>>('/auth/register', payload)
     return unwrap(res.data)

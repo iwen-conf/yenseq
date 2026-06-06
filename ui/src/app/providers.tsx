@@ -1,7 +1,9 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { ReactQueryDevtools } from '@tanstack/react-query-devtools'
+import { useEffect } from 'react'
 import { TooltipProvider } from '@/components/ui/tooltip'
 import { Toaster } from '@/components/ui/sonner'
+import { useShellStore } from '@/lib/stores/shell-store'
 import type { PropsWithChildren } from 'react'
 
 const queryClient = new QueryClient({
@@ -21,6 +23,7 @@ const queryClient = new QueryClient({
 export function AppProviders({ children }: PropsWithChildren) {
   return (
     <QueryClientProvider client={queryClient}>
+      <ThemeSync />
       <TooltipProvider delayDuration={200}>
         {children}
         <Toaster position="top-right" richColors closeButton />
@@ -31,3 +34,23 @@ export function AppProviders({ children }: PropsWithChildren) {
 }
 
 export { queryClient }
+
+function ThemeSync() {
+  const theme = useShellStore((s) => s.theme)
+
+  useEffect(() => {
+    const media = window.matchMedia('(prefers-color-scheme: dark)')
+    const applyTheme = () => {
+      const shouldUseDark = theme === 'dark' || (theme === 'system' && media.matches)
+      document.documentElement.classList.toggle('dark', shouldUseDark)
+    }
+
+    applyTheme()
+    if (theme !== 'system') return
+
+    media.addEventListener('change', applyTheme)
+    return () => media.removeEventListener('change', applyTheme)
+  }, [theme])
+
+  return null
+}
