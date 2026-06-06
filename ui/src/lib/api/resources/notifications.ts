@@ -1,4 +1,5 @@
 import { api } from '../client'
+import { unwrap, type Envelope } from '../envelope'
 import type { ListEnvelope } from '@/types/api'
 
 export interface NotificationBizRef {
@@ -26,8 +27,8 @@ export interface NotificationFeedItem {
 }
 
 export async function fetchNotifications(params?: { limit?: number; include_dismissed?: boolean }) {
-  const { data } = await api.get<ListEnvelope<NotificationFeedItem>>('/notifications', { params })
-  return data.items ?? []
+  const { data } = await api.get<Envelope<ListEnvelope<NotificationFeedItem>>>('/notifications', { params })
+  return unwrap(data).items ?? []
 }
 
 export async function fetchNotificationUnreadCount() {

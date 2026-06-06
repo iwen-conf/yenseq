@@ -22,7 +22,7 @@ export default defineConfig({
   ],
   webServer: [
     {
-      command: 'rm -f /tmp/cloudpsi-e2e.db && go run . --addr 127.0.0.1:8115 --db /tmp/cloudpsi-e2e.db',
+      command: 'rm -f /tmp/cloudpsi-e2e.db && env -u GOROOT go run ./cmd/server --addr 127.0.0.1:8115 --db /tmp/cloudpsi-e2e.db',
       cwd: '../backend',
       url: 'http://127.0.0.1:8115/health',
       name: 'backend',

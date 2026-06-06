@@ -7,7 +7,9 @@ interface PageHeaderProps extends Omit<HTMLAttributes<HTMLDivElement>, 'title'> 
   actions?: ReactNode
 }
 
-export function PageHeader({ title, description, actions, className, ...rest }: PageHeaderProps) {
+export function PageHeader({ title, description, actions, children, className, ...rest }: PageHeaderProps) {
+  const renderedActions = actions ?? children
+
   return (
     <header
       className={cn(
@@ -22,7 +24,7 @@ export function PageHeader({ title, description, actions, className, ...rest }: 
           <p className="text-sm text-muted-foreground">{description}</p>
         ) : null}
       </div>
-      {actions ? <div className="flex shrink-0 items-center gap-2">{actions}</div> : null}
+      {renderedActions ? <div className="flex shrink-0 items-center gap-2">{renderedActions}</div> : null}
     </header>
   )
 }
