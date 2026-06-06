@@ -62,3 +62,17 @@ type WorkflowTaskHistoryItemResponse struct {
 type WorkflowTaskHistoryListResponse struct {
 	Items []WorkflowTaskHistoryItemResponse `json:"items"`
 }
+
+type WorkflowTaskResponse struct {
+	ID              string `json:"id"`
+	InstanceID      string `json:"instance_id"`
+	Node            string `json:"node"`
+	Status          string `json:"status"`
+	AssigneeType    string `json:"assignee_type"`
+	AssigneeRef     string `json:"assignee_ref"`
+	CandidateUserID string `json:"candidate_user_id,omitempty"`
+}
+
+type WorkflowTaskListResponse struct {
+	Items []WorkflowTaskResponse `json:"items"`
+}
