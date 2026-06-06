@@ -4,7 +4,7 @@ import { useShellStore } from '@/lib/stores/shell-store'
 import { UserMenu } from './user-menu'
 import { NotificationBell } from './notification-bell'
 
-export function Topbar() {
+export function Topbar({ onOpenMobileNav }: { onOpenMobileNav?: () => void }) {
   const toggleSidebar = useShellStore((s) => s.toggleSidebar)
   const setCommandOpen = useShellStore((s) => s.setCommandOpen)
 
@@ -13,8 +13,18 @@ export function Topbar() {
       <Button
         size="icon-sm"
         variant="ghost"
+        className="hidden md:inline-flex"
         onClick={toggleSidebar}
         aria-label="收起或展开侧栏"
+      >
+        <PanelLeftIcon className="size-4" aria-hidden="true" />
+      </Button>
+      <Button
+        size="icon-sm"
+        variant="ghost"
+        className="md:hidden"
+        onClick={onOpenMobileNav}
+        aria-label="打开主导航"
       >
         <PanelLeftIcon className="size-4" aria-hidden="true" />
       </Button>
@@ -22,7 +32,7 @@ export function Topbar() {
       <Button
         variant="outline"
         size="sm"
-        className="ml-1 w-60 justify-start gap-2 text-muted-foreground"
+        className="min-w-0 flex-1 justify-start gap-2 text-muted-foreground md:ml-1 md:max-w-sm lg:w-80 lg:flex-none"
         onClick={() => setCommandOpen(true)}
       >
         <SearchIcon className="size-4" aria-hidden="true" />

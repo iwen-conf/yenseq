@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Link } from 'react-router'
+import { Link } from '@/lib/router'
 import { PageHeader } from '@/components/layout/page-header'
 import {
   Table,

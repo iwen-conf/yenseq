@@ -1,4 +1,4 @@
-import { useParams } from 'react-router'
+import { useParams } from '@/lib/router'
 import { RefreshCcwIcon } from 'lucide-react'
 import { toast } from 'sonner'
 

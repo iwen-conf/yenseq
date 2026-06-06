@@ -1,4 +1,4 @@
-import { useNavigate, useParams } from 'react-router'
+import { useNavigate, useParams } from '@/lib/router'
 import { ArrowLeftIcon, RefreshCcwIcon } from 'lucide-react'
 import { toast } from 'sonner'
 

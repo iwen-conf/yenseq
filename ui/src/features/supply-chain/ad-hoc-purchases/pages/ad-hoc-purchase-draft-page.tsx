@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import { ArrowLeftIcon, PlusIcon, SaveIcon, Trash2Icon } from 'lucide-react'
-import { useNavigate } from 'react-router'
+import { useNavigate } from '@/lib/router'
 import { toast } from 'sonner'
 
 import { PageHeader } from '@/components/layout/page-header'

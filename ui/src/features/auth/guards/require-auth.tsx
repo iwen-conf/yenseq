@@ -1,5 +1,5 @@
 import type { PropsWithChildren } from 'react'
-import { Navigate, useLocation } from 'react-router'
+import { Navigate, useLocation } from '@/lib/router'
 import { useAuthStore } from '@/lib/stores/auth-store'
 import { BootSplash } from '@/app/suspense-fallback'
 import { useHydrateCurrentUser } from '../hooks/use-hydrate-current-user'

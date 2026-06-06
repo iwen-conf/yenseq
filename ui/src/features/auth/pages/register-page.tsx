@@ -1,5 +1,5 @@
 import { useEffect } from 'react'
-import { useNavigate } from 'react-router'
+import { useNavigate } from '@/lib/router'
 import { useAuthStore } from '@/lib/stores/auth-store'
 import { RegisterForm } from '../components/register-form'
 

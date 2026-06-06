@@ -1,9 +1,10 @@
 import { useEffect } from 'react'
-import { Link, useLocation, useNavigate } from 'react-router'
+import { Link, useLocation, useNavigate } from '@/lib/router'
 import { useAuthStore } from '@/lib/stores/auth-store'
 import { Separator } from '@/components/ui/separator'
 import { LoginForm } from '../components/login-form'
 import { OIDCButton } from '../components/oidc-button'
+import { OnePassKeyButton } from '../components/onepasskey-button'
 import { useAuthOptions } from '../hooks/use-auth-options'
 
 interface LocationState {
@@ -17,7 +18,10 @@ export function LoginPage() {
   const from = state?.from && state.from !== '/login' ? state.from : '/dashboard'
   const accessToken = useAuthStore((s) => s.accessToken)
   const optionsQuery = useAuthOptions()
+  const onePassKeyEnabled = !!optionsQuery.data?.onepasskey_enabled
   const oidcEnabled = !!optionsQuery.data?.oidc_enabled
+  const showOIDC = oidcEnabled && !onePassKeyEnabled
+  const showIdentityLogin = onePassKeyEnabled || showOIDC
 
   useEffect(() => {
     if (accessToken) navigate(from, { replace: true })
@@ -35,9 +39,12 @@ export function LoginPage() {
         </p>
       </header>
 
-      {oidcEnabled ? (
+      {showIdentityLogin ? (
         <div className="space-y-3">
-          <OIDCButton redirect={from} loading={optionsQuery.isPending} />
+          {onePassKeyEnabled ? (
+            <OnePassKeyButton onSuccess={() => navigate(from, { replace: true })} disabled={optionsQuery.isPending} />
+          ) : null}
+          {showOIDC ? <OIDCButton redirect={from} loading={optionsQuery.isPending} /> : null}
           <div className="flex items-center gap-3 text-xs text-muted-foreground">
             <Separator className="flex-1" />
             <span>或者</span>

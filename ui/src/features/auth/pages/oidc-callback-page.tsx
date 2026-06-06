@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Link, useNavigate } from 'react-router'
+import { Link, useNavigate } from '@/lib/router'
 import { AlertCircleIcon, Loader2Icon } from 'lucide-react'
 import { consumeOIDCCallback } from '@/lib/api/oidc'
 import { useAuthStore } from '@/lib/stores/auth-store'

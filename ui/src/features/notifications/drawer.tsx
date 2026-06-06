@@ -1,5 +1,5 @@
 import * as React from 'react'
-import { useNavigate } from 'react-router'
+import { useNavigate } from '@/lib/router'
 import { formatDistanceToNow } from 'date-fns'
 import { zhCN } from 'date-fns/locale'
 import { BellIcon, CheckIcon } from 'lucide-react'
@@ -8,6 +8,7 @@ import { toast } from 'sonner' // Assume sonner or whatever is used. I'll check 
 import {
   Sheet,
   SheetContent,
+  SheetDescription,
   SheetHeader,
   SheetTitle,
 } from '@/components/ui/sheet'
@@ -112,6 +113,9 @@ export function NotificationDrawer({ open, onOpenChange, onCountChange }: Notifi
               <BellIcon className="size-5" />
               通知
             </SheetTitle>
+            <SheetDescription className="sr-only">
+              查看未读和全部业务通知，并跳转到相关单据。
+            </SheetDescription>
             <Button variant="ghost" size="sm" onClick={handleMarkAllRead} className="h-8 text-xs">
               <CheckIcon className="mr-1 size-3" />
               全部已读

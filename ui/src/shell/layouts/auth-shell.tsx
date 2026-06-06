@@ -1,4 +1,4 @@
-import { Outlet } from 'react-router'
+import { Outlet } from '@/lib/router'
 import { PackageCheckIcon } from 'lucide-react'
 
 export function AuthShell() {

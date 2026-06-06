@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { useNavigate } from 'react-router'
+import { useNavigate } from '@/lib/router'
 import { PlusIcon, SaveIcon, Trash2Icon } from 'lucide-react'
 import { toast } from 'sonner'
 

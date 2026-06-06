@@ -1,4 +1,4 @@
-import { Outlet } from 'react-router'
+import { Outlet } from '@/lib/router'
 import type { ReactNode } from 'react'
 import { cn } from '@/lib/utils'
 

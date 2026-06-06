@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import { PlusIcon } from 'lucide-react'
-import { Link, useNavigate } from 'react-router'
+import { Link, useNavigate } from '@/lib/router'
 
 import { DataTable, type DataTableColumn } from '@/components/data-table/data-table'
 import { ErrorState } from '@/components/feedback/error-state'

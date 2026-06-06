@@ -3,6 +3,7 @@ import { useRef, useState, type ChangeEvent } from 'react'
 import { toast } from 'sonner'
 
 import { StatusPill } from '@/components/display/status-pill'
+import { LazycatFilePickerButton } from '@/components/shared/LazycatFilePicker'
 import { Button } from '@/components/ui/button'
 import {
   Dialog,
@@ -29,6 +30,9 @@ const IMPORT_STATUS_MAP = {
   failed: { label: '失败', tone: 'danger' as const },
   skipped: { label: '跳过', tone: 'muted' as const },
 }
+
+const IMPORT_ACCEPT = '.csv,.xlsx,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+const IMPORT_EXTENSIONS = '.csv,.xlsx'
 
 interface PartyImportDialogProps {
   kind: PartyKind
@@ -61,8 +65,7 @@ export function PartyImportDialog({ kind, open, onOpenChange }: PartyImportDialo
 
   const handlePick = () => fileInputRef.current?.click()
 
-  const handleFile = async (event: ChangeEvent<HTMLInputElement>) => {
-    const file = event.target.files?.[0]
+  const uploadFile = async (file: File | undefined) => {
     if (!file) return
     setFileName(file.name)
     try {
@@ -74,6 +77,14 @@ export function PartyImportDialog({ kind, open, onOpenChange }: PartyImportDialo
     } finally {
       if (fileInputRef.current) fileInputRef.current.value = ''
     }
+  }
+
+  const handleFile = async (event: ChangeEvent<HTMLInputElement>) => {
+    await uploadFile(event.target.files?.[0])
+  }
+
+  const handleLazycatFiles = (files: File[]) => {
+    void uploadFile(files[0])
   }
 
   const downloadTemplate = async () => {
@@ -122,6 +133,15 @@ export function PartyImportDialog({ kind, open, onOpenChange }: PartyImportDialo
                 )}
                 下载模板
               </Button>
+              <LazycatFilePickerButton
+                title={`从懒猫网盘选择${copy.entity}导入文件`}
+                accept={IMPORT_ACCEPT}
+                extname={IMPORT_EXTENSIONS}
+                confirmButtonTitle="上传导入"
+                onFilesSelected={handleLazycatFiles}
+                disabled={importMutation.isPending}
+                buttonLabel="懒猫网盘"
+              />
               <Button type="button" onClick={handlePick} disabled={importMutation.isPending}>
                 {importMutation.isPending ? (
                   <span className="inline-flex items-center gap-1">
@@ -129,13 +149,13 @@ export function PartyImportDialog({ kind, open, onOpenChange }: PartyImportDialo
                     上传中
                   </span>
                 ) : (
-                  '选择文件'
+                  '本地文件'
                 )}
               </Button>
               <input
                 ref={fileInputRef}
                 type="file"
-                accept=".csv,.xlsx,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+                accept={IMPORT_ACCEPT}
                 className="hidden"
                 onChange={handleFile}
               />

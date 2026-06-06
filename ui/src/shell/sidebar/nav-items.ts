@@ -12,6 +12,7 @@ import {
   CheckSquareIcon,
   InboxIcon,
   MonitorSmartphoneIcon,
+  SettingsIcon,
 } from 'lucide-react'
 import type { PermissionKey, UserRole } from '@/types/api'
 import { PORTAL_GATING, FEATURES } from '@/lib/rbac/portal-gating'
@@ -63,11 +64,9 @@ export const navItems: readonly NavItem[] = [
     {
       key: 'hq_view',
       label: '审批与发货',
+      to: '/workflow/inbox?scope=hq',
       icon: InboxIcon,
       roles: PORTAL_GATING.hq_approvals,
-      children: [
-        { label: '审批与发货', to: '/workflow/inbox', roles: PORTAL_GATING.hq_approvals },
-      ],
     }
   ] : []),
   { key: 'chat', label: '快速录单', to: '/chat', icon: MessagesSquareIcon },
@@ -141,4 +140,5 @@ export const navItems: readonly NavItem[] = [
       { label: '审计日志', to: '/admin/audit-logs', requires: ['view_audit'] },
     ],
   },
+  { key: 'settings', label: '偏好设置', to: '/settings', icon: SettingsIcon },
 ]

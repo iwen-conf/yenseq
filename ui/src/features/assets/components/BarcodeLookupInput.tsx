@@ -1,9 +1,17 @@
-/* eslint-disable @typescript-eslint/no-explicit-any */
-import React, { useState, useRef } from 'react'
+import { useCallback, useEffect, useRef, useState, type KeyboardEvent } from 'react'
+import { BrowserMultiFormatReader, type IScannerControls } from '@zxing/browser'
 import { ScanBarcodeIcon, SearchIcon } from 'lucide-react'
-import { useNavigate } from 'react-router'
+import { useNavigate } from '@/lib/router'
 import { toast } from 'sonner'
+
 import { Button } from '@/components/ui/button'
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { assetsApi } from '@/lib/api/resources/assets'
 
@@ -14,17 +22,21 @@ export interface BarcodeLookupInputProps {
 export function BarcodeLookupInput({ onLookupSuccess }: BarcodeLookupInputProps) {
   const [code, setCode] = useState('')
   const [loading, setLoading] = useState(false)
+  const [scanOpen, setScanOpen] = useState(false)
+  const [scanError, setScanError] = useState('')
   const navigate = useNavigate()
   const inputRef = useRef<HTMLInputElement>(null)
+  const videoRef = useRef<HTMLVideoElement>(null)
+  const controlsRef = useRef<IScannerControls | null>(null)
 
-  const handleLookup = async () => {
-    const trimmed = code.trim()
+  const lookupAsset = useCallback(async (rawCode: string) => {
+    const trimmed = rawCode.trim()
     if (!trimmed) return
-    
+
     setLoading(true)
     try {
       const res = await assetsApi.getAssetByCode(trimmed)
-      if (res && res.asset) {
+      if (res?.asset) {
         if (onLookupSuccess) {
           onLookupSuccess(res.asset.id)
         } else {
@@ -32,9 +44,8 @@ export function BarcodeLookupInput({ onLookupSuccess }: BarcodeLookupInputProps)
         }
         setCode('')
       }
-    } // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    catch (err: any) {
-      if (err.response?.status === 404) {
+    } catch (err: unknown) {
+      if (isNotFoundError(err)) {
         toast.error('未找到对应资产', { description: `条码: ${trimmed}` })
       } else {
         toast.error('查询失败')
@@ -42,45 +53,115 @@ export function BarcodeLookupInput({ onLookupSuccess }: BarcodeLookupInputProps)
     } finally {
       setLoading(false)
     }
+  }, [navigate, onLookupSuccess])
+
+  useEffect(() => {
+    if (!scanOpen) {
+      controlsRef.current?.stop()
+      controlsRef.current = null
+      return
+    }
+
+    let disposed = false
+    setScanError('')
+
+    const reader = new BrowserMultiFormatReader()
+    reader
+      .decodeFromVideoDevice(undefined, videoRef.current ?? undefined, (result) => {
+        const scanned = result?.getText().trim()
+        if (!scanned || disposed) return
+        disposed = true
+        controlsRef.current?.stop()
+        controlsRef.current = null
+        setScanOpen(false)
+        setCode(scanned)
+        lookupAsset(scanned)
+      })
+      .then((controls) => {
+        if (disposed) {
+          controls.stop()
+        } else {
+          controlsRef.current = controls
+        }
+      })
+      .catch(() => {
+        setScanError('无法打开摄像头，请检查浏览器权限。')
+      })
+
+    return () => {
+      disposed = true
+      controlsRef.current?.stop()
+      controlsRef.current = null
+    }
+  }, [lookupAsset, scanOpen])
+
+  const handleLookup = () => {
+    lookupAsset(code)
   }
 
-  const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
-    if (e.key === 'Enter') {
-      e.preventDefault()
+  const handleKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
+    if (event.key === 'Enter') {
+      event.preventDefault()
       handleLookup()
     }
   }
 
   return (
-    <div className="flex w-full max-w-sm items-center space-x-2">
-      <div className="relative flex-1">
-        <SearchIcon className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
-        <Input
-          ref={inputRef}
-          type="text"
-          placeholder="扫描或输入资产条码..."
-          value={code}
-          onChange={(e) => setCode(e.target.value)}
-          onKeyDown={handleKeyDown}
-          className="pl-9 pr-8"
-          disabled={loading}
-        />
-        {/* Scan trigger slot for Brief 05 */}
-        <Button 
-          type="button" 
-          variant="ghost" 
-          size="icon" 
-          className="absolute right-0 top-0 h-9 w-9 hover:bg-transparent"
-          onClick={() => {
-            // Brief 05 will wire the actual scanner here.
-            // For now, focus input so user can type.
-            inputRef.current?.focus()
-            toast.info('扫码功能即将在 M3 阶段上线，请手动输入。')
-          }}
-        >
-          <ScanBarcodeIcon className="h-4 w-4 text-muted-foreground" />
-        </Button>
+    <>
+      <div className="flex w-full max-w-sm items-center space-x-2">
+        <div className="relative flex-1">
+          <SearchIcon className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
+          <Input
+            ref={inputRef}
+            type="text"
+            placeholder="扫描或输入资产条码..."
+            value={code}
+            onChange={(event) => setCode(event.target.value)}
+            onKeyDown={handleKeyDown}
+            className="pl-9 pr-8"
+            disabled={loading}
+          />
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            className="absolute right-0 top-0 h-9 w-9 hover:bg-transparent"
+            onClick={() => setScanOpen(true)}
+            disabled={loading}
+            aria-label="扫描资产条码"
+          >
+            <ScanBarcodeIcon className="h-4 w-4 text-muted-foreground" />
+          </Button>
+        </div>
       </div>
-    </div>
+
+      <Dialog open={scanOpen} onOpenChange={setScanOpen}>
+        <DialogContent className="sm:max-w-xl">
+          <DialogHeader>
+            <DialogTitle>扫描资产条码</DialogTitle>
+            <DialogDescription>识别成功后会自动打开资产详情。</DialogDescription>
+          </DialogHeader>
+          <div className="overflow-hidden rounded-lg border bg-black">
+            <video
+              ref={videoRef}
+              className="aspect-video w-full object-cover"
+              muted
+              playsInline
+            />
+          </div>
+          {scanError ? (
+            <p className="text-sm text-destructive">{scanError}</p>
+          ) : (
+            <p className="text-sm text-muted-foreground">正在等待条码进入取景框...</p>
+          )}
+        </DialogContent>
+      </Dialog>
+    </>
   )
+}
+
+function isNotFoundError(err: unknown): boolean {
+  if (typeof err !== 'object' || err === null || !('response' in err)) return false
+  const response = (err as { response?: { status?: unknown } }).response
+  return response?.status === 404
 }

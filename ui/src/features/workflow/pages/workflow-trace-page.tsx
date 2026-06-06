@@ -1,4 +1,4 @@
-import { useNavigate, useParams } from 'react-router'
+import { useNavigate, useParams } from '@/lib/router'
 import { ArrowLeftIcon } from 'lucide-react'
 
 import { PageHeader } from '@/components/layout/page-header'

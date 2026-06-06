@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { useParams, useNavigate } from 'react-router'
+import { useParams, useNavigate } from '@/lib/router'
 import { toast } from 'sonner'
 import { PageHeader } from '@/components/layout/page-header'
 import { assetsApi, type AssetClaim } from '@/lib/api/resources/assets'

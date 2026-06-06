@@ -1,5 +1,5 @@
 import { LogOutIcon, UserCircle2Icon } from 'lucide-react'
-import { useNavigate } from 'react-router'
+import { useNavigate } from '@/lib/router'
 import {
   DropdownMenu,
   DropdownMenuContent,

@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Navigate } from 'react-router'
+import { Navigate } from '@/lib/router'
 
 import { BarcodeScanButton, PhotoUploader } from '@/components/shared'
 
