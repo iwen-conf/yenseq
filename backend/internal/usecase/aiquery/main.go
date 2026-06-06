@@ -26,12 +26,13 @@ const (
 var ()
 
 type Service struct {
-	q          repositories.Querier
-	llm        domainai.LLMClient
-	guard      domainai.SQLGuard
-	rowLimit   int
-	timeout    time.Duration
-	schemaHint string
+	q           repositories.Querier
+	llm         domainai.LLMClient
+	llmResolver func(ctx context.Context) (domainai.LLMClient, error)
+	guard       domainai.SQLGuard
+	rowLimit    int
+	timeout     time.Duration
+	schemaHint  string
 }
 
 func New(q repositories.Querier, llm domainai.LLMClient, guard domainai.SQLGuard) Contract {
@@ -45,13 +46,25 @@ func New(q repositories.Querier, llm domainai.LLMClient, guard domainai.SQLGuard
 	}
 }
 
+func (s *Service) WithLLMResolver(resolver func(ctx context.Context) (domainai.LLMClient, error)) {
+	if s == nil {
+		return
+	}
+	s.llmResolver = resolver
+}
+
 func (s *Service) Run(ctx context.Context, actor *authdomain.ActorScope, userID, question string) (*Result, error) {
 	question = strings.TrimSpace(question)
 	userID = strings.TrimSpace(userID)
 	if question == "" {
 		return nil, ErrQuestionRequired
 	}
-	if s.llm == nil {
+	llm, err := s.resolveLLM(ctx)
+	if err != nil {
+		s.writeLog(ctx, userID, question, "", "", statusLLMError, err.Error(), 0, 0)
+		return nil, err
+	}
+	if llm == nil {
 		s.writeLog(ctx, userID, question, "", "", statusLLMError, ErrLLMNotConfigured.Error(), 0, 0)
 		return nil, ErrLLMNotConfigured
 	}
@@ -68,7 +81,7 @@ func (s *Service) Run(ctx context.Context, actor *authdomain.ActorScope, userID,
 	}
 
 	startedAt := time.Now()
-	generatedSQL, err := s.llm.GenerateSQL(runCtx, question, s.schemaHint)
+	generatedSQL, err := llm.GenerateSQL(runCtx, question, s.schemaHint)
 	if err != nil {
 		s.writeLog(ctx, userID, question, generatedSQL, "", statusLLMError, err.Error(), 0, time.Since(startedAt))
 		return nil, err
@@ -94,6 +107,19 @@ func (s *Service) Run(ctx context.Context, actor *authdomain.ActorScope, userID,
 	result.SQL = safeSQL
 	s.writeLog(ctx, userID, question, generatedSQL, safeSQL, statusOK, "", int64(result.RowCount), time.Since(startedAt))
 	return result, nil
+}
+
+func (s *Service) resolveLLM(ctx context.Context) (domainai.LLMClient, error) {
+	if s == nil {
+		return nil, nil
+	}
+	if s.llmResolver != nil {
+		llm, err := s.llmResolver(ctx)
+		if err != nil || llm != nil {
+			return llm, err
+		}
+	}
+	return s.llm, nil
 }
 
 func (s *Service) executeReadOnly(ctx context.Context, safeSQL string) (*Result, error) {

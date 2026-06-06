@@ -3,6 +3,7 @@ package controllers
 import (
 	"errors"
 
+	activationService "cloudpsi-backend/internal/usecase/activation"
 	adminconsoleService "cloudpsi-backend/internal/usecase/adminconsole"
 	aiqueryService "cloudpsi-backend/internal/usecase/aiquery"
 	backupService "cloudpsi-backend/internal/usecase/backup"
@@ -13,6 +14,13 @@ import (
 	setattachmentService "cloudpsi-backend/internal/usecase/settlementattachment"
 	useradminService "cloudpsi-backend/internal/usecase/useradmin"
 )
+
+func (c *Controllers) activationServiceOrError() (activationService.Contract, error) {
+	if c.activationService == nil {
+		return nil, errors.New("missing activation service")
+	}
+	return c.activationService, nil
+}
 
 func (c *Controllers) adminConsoleServiceOrError() (adminconsoleService.Contract, error) {
 	if c.adminConsoleService == nil {

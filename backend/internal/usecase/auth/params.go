@@ -16,3 +16,18 @@ type OIDCProfile struct {
 	Email   string
 	Name    string
 }
+
+type OnePassKeyIdentity struct {
+	UserID   string
+	UserRole string
+	DeviceID string
+	Config   OnePassKeyConfig
+}
+
+type OnePassKeyConfig struct {
+	SubjectPrefix string
+	EmailDomain   string
+	AdminRole     string
+	NormalRole    string
+	FirstUserRole string
+}

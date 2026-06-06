@@ -19,6 +19,7 @@ func newControllers(
 ) *controllers.Controllers {
 	return controllers.New(
 		services.auth,
+		services.activation,
 		services.aiQuery,
 		services.conversation,
 		services.purchaseInbound,

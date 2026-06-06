@@ -5,6 +5,7 @@ import (
 	workflowdomain "cloudpsi-backend/internal/domain/workflow"
 	"cloudpsi-backend/internal/infrastructure/support/security"
 	"cloudpsi-backend/internal/interface/restful/livesync"
+	activationService "cloudpsi-backend/internal/usecase/activation"
 	ahpService "cloudpsi-backend/internal/usecase/adhocpurchase"
 	adminconsoleService "cloudpsi-backend/internal/usecase/adminconsole"
 	aiqueryService "cloudpsi-backend/internal/usecase/aiquery"
@@ -36,6 +37,7 @@ import (
 
 type Controllers struct {
 	authService                 authService.Contract
+	activationService           activationService.Contract
 	aiQueryService              aiqueryService.Contract
 	conversationService         convService.Contract
 	purchaseInboundService      piService.Contract
@@ -71,6 +73,7 @@ type Controllers struct {
 
 func New(
 	authServiceContract authService.Contract,
+	activationServiceContract activationService.Contract,
 	aiQueryServiceContract aiqueryService.Contract,
 	conversationService convService.Contract,
 	purchaseInboundService piService.Contract,
@@ -105,6 +108,7 @@ func New(
 ) *Controllers {
 	return &Controllers{
 		authService:                 authServiceContract,
+		activationService:           activationServiceContract,
 		aiQueryService:              aiQueryServiceContract,
 		conversationService:         conversationService,
 		purchaseInboundService:      purchaseInboundService,

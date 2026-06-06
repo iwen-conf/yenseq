@@ -1,12 +1,15 @@
 package wire
 
 import (
+	"context"
+
 	"cloudpsi-backend/configs"
 	domainai "cloudpsi-backend/internal/domain/aiquery"
 	workflowdomain "cloudpsi-backend/internal/domain/workflow"
 	llmclient "cloudpsi-backend/internal/infrastructure/gateways/llm"
 	storagegateway "cloudpsi-backend/internal/infrastructure/gateways/storage"
 	"cloudpsi-backend/internal/infrastructure/support/security"
+	activationService "cloudpsi-backend/internal/usecase/activation"
 	ahpService "cloudpsi-backend/internal/usecase/adhocpurchase"
 	adminconsoleService "cloudpsi-backend/internal/usecase/adminconsole"
 	aiqueryService "cloudpsi-backend/internal/usecase/aiquery"
@@ -27,6 +30,7 @@ import (
 	srService "cloudpsi-backend/internal/usecase/salesreturn"
 	setService "cloudpsi-backend/internal/usecase/settlement"
 	setattachmentService "cloudpsi-backend/internal/usecase/settlementattachment"
+	"cloudpsi-backend/internal/usecase/shared"
 	shipService "cloudpsi-backend/internal/usecase/shipment"
 	saService "cloudpsi-backend/internal/usecase/stockadjust"
 	scService "cloudpsi-backend/internal/usecase/stockcount"
@@ -39,6 +43,7 @@ import (
 
 type usecaseSet struct {
 	auth                 authService.Contract
+	activation           activationService.Contract
 	adminConsole         adminconsoleService.Contract
 	dashboard            dashboardService.Contract
 	bi                   biService.Contract
@@ -78,7 +83,30 @@ func newUsecaseSet(cfg *configs.Config, db *gorm.DB, repos repositorySet, jwtSer
 		aiLLM = nil
 	}
 	aiQuery := aiqueryService.New(repos.querier, aiLLM, guard)
+	if srv, ok := aiQuery.(*aiqueryService.Service); ok {
+		baseLLMConfig := cfg.AIQuery.LLMConfig()
+		srv.WithLLMResolver(func(ctx context.Context) (domainai.LLMClient, error) {
+			settings, err := shared.LoadAISettingsWithDefault(ctx, repos.querier, shared.AISettingsFromValues(baseLLMConfig.Provider, baseLLMConfig.Endpoint, baseLLMConfig.Model))
+			if err != nil {
+				return nil, err
+			}
+			effective := llmclient.Config{
+				Provider: settings.Protocol,
+				Endpoint: settings.BaseURL,
+				Model:    settings.Model,
+				APIKey:   baseLLMConfig.APIKey,
+			}
+			client, err := llmclient.NewClient(effective, nil)
+			if err != nil {
+				return nil, aiqueryService.ErrLLMNotConfigured
+			}
+			return client, nil
+		})
+	}
 	adminConsole := adminconsoleService.New(repos.querier)
+	if srv, ok := adminConsole.(*adminconsoleService.Service); ok {
+		srv.WithAIBaseConfig(cfg.AIQuery.LLMConfig())
+	}
 	dashboard := dashboardService.New(repos.querier, adminConsole)
 	bi := biService.New(repos.querier)
 	inventory := inventoryService.New(repos.querier, repos.warehouses, repos.stockMovements)
@@ -125,9 +153,22 @@ func newUsecaseSet(cfg *configs.Config, db *gorm.DB, repos repositorySet, jwtSer
 		srv.WithStores(repos.stores)
 	}
 	conversation := convService.New(repos.querier, repos.txManager, purchaseInbound, purchaseReturn, salesOutbound, salesReturn, stockCount, stockAdjust)
+	activation := activationService.New(repos.querier, activationService.Config{
+		Enabled:           cfg.Nexus.Enabled,
+		ServerURL:         cfg.Nexus.ServerURL,
+		LicenseKey:        cfg.Nexus.LicenseKey,
+		PublicKeyPEM:      cfg.Nexus.PublicKeyPEM,
+		ProjectSlug:       cfg.Nexus.ProjectSlug,
+		ComponentSlug:     cfg.Nexus.ComponentSlug,
+		AllowSystemTrust:  cfg.Nexus.AllowSystemTrust,
+		PinnedSPKIHashes:  cfg.Nexus.PinnedSPKIHashes,
+		ActivationTimeout: cfg.Nexus.ActivationTimeout,
+		HeartbeatInterval: cfg.Nexus.HeartbeatInterval,
+	})
 
 	return usecaseSet{
 		auth:                 auth,
+		activation:           activation,
 		adminConsole:         adminConsole,
 		dashboard:            dashboard,
 		bi:                   bi,

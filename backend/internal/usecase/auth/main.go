@@ -140,6 +140,53 @@ func (s *Service) SyncOIDCUser(ctx context.Context, profile OIDCProfile) (*AuthR
 		nick = localNickname(email)
 	}
 
+	return s.syncExternalUser(ctx, externalUserProfile{
+		Subject:      subject,
+		Email:        email,
+		Nickname:     nick,
+		AuthProvider: "oidc",
+	})
+}
+
+func (s *Service) SyncOnePassKeyUser(ctx context.Context, identity OnePassKeyIdentity) (*AuthResult, error) {
+	userID := strings.TrimSpace(identity.UserID)
+	if userID == "" {
+		return nil, errors.New("INVALID_ONEPASSKEY_IDENTITY")
+	}
+
+	cfg := normalizeOnePassKeyConfig(identity.Config)
+	roleHint := cfg.NormalRole
+	if isOnePassKeyAdmin(identity.UserRole) {
+		roleHint = cfg.AdminRole
+	}
+
+	return s.syncExternalUser(ctx, externalUserProfile{
+		Subject:      cfg.SubjectPrefix + userID,
+		Email:        generatedOnePassKeyEmail(userID, cfg.EmailDomain),
+		Nickname:     userID,
+		AuthProvider: "onepasskey",
+		RoleHint:     roleHint,
+		FirstRole:    cfg.FirstUserRole,
+	})
+}
+
+type externalUserProfile struct {
+	Subject      string
+	Email        string
+	Nickname     string
+	AuthProvider string
+	RoleHint     string
+	FirstRole    string
+}
+
+func (s *Service) syncExternalUser(ctx context.Context, p externalUserProfile) (*AuthResult, error) {
+	subject := strings.TrimSpace(p.Subject)
+	email := normalizeEmail(p.Email)
+	nick := strings.TrimSpace(p.Nickname)
+	if nick == "" {
+		nick = localNickname(email)
+	}
+
 	u, err := s.users.GetByOIDCSubject(ctx, subject)
 	if err != nil {
 		return nil, err
@@ -152,7 +199,7 @@ func (s *Service) SyncOIDCUser(ctx context.Context, profile OIDCProfile) (*AuthR
 	}
 
 	if u == nil {
-		role, err := s.nextDefaultRole(ctx)
+		role, err := s.nextExternalRole(ctx, p.RoleHint, p.FirstRole)
 		if err != nil {
 			return nil, err
 		}
@@ -163,7 +210,7 @@ func (s *Service) SyncOIDCUser(ctx context.Context, profile OIDCProfile) (*AuthR
 			Email:        email,
 			Nickname:     nick,
 			Role:         role,
-			AuthProvider: "oidc",
+			AuthProvider: strings.TrimSpace(p.AuthProvider),
 			OIDCSubject:  stringPtr(subject),
 			CreatedAt:    now,
 		}
@@ -177,18 +224,12 @@ func (s *Service) SyncOIDCUser(ctx context.Context, profile OIDCProfile) (*AuthR
 		return nil, errors.New("ACCOUNT_INACTIVE")
 	}
 
-	if nick == "" {
-		nick = strings.TrimSpace(u.Nickname)
-	}
-	if nick == "" {
-		nick = localNickname(email)
-	}
 	if strings.TrimSpace(u.Status) == "" {
 		u.Status = "active"
 	}
 	u.Email = email
 	u.Nickname = nick
-	u.AuthProvider = "oidc"
+	u.AuthProvider = strings.TrimSpace(p.AuthProvider)
 	u.OIDCSubject = stringPtr(subject)
 	if err := s.users.Update(ctx, u); err != nil {
 		return nil, err
@@ -206,6 +247,23 @@ func (s *Service) nextDefaultRole(ctx context.Context) (string, error) {
 		role = roleOwner
 	}
 	return role, nil
+}
+
+func (s *Service) nextExternalRole(ctx context.Context, roleHint, firstRole string) (string, error) {
+	totalUsers, err := s.users.Count(ctx)
+	if err != nil {
+		return "", err
+	}
+	if totalUsers == 0 {
+		if role := strings.TrimSpace(firstRole); role != "" {
+			return role, nil
+		}
+		return roleOwner, nil
+	}
+	if role := strings.TrimSpace(roleHint); role != "" {
+		return role, nil
+	}
+	return roleWarehouseClerk, nil
 }
 
 func (s *Service) issueAuthResult(u *entities.User) (*AuthResult, error) {
@@ -248,6 +306,68 @@ func localNickname(email string) string {
 		return prefix
 	}
 	return "user"
+}
+
+func generatedOnePassKeyEmail(userID, domain string) string {
+	userID = strings.TrimSpace(userID)
+	domain = strings.TrimSpace(domain)
+	if domain == "" {
+		domain = "onepasskey.local"
+	}
+	if userID == "" {
+		return "user@" + domain
+	}
+	return onePassKeyEmailLocalPart(userID) + "@" + domain
+}
+
+func isOnePassKeyAdmin(role string) bool {
+	return strings.EqualFold(strings.TrimSpace(role), "ADMIN")
+}
+
+func normalizeOnePassKeyConfig(cfg OnePassKeyConfig) OnePassKeyConfig {
+	cfg.SubjectPrefix = strings.TrimSpace(cfg.SubjectPrefix)
+	cfg.EmailDomain = strings.ToLower(strings.TrimSpace(cfg.EmailDomain))
+	cfg.AdminRole = strings.TrimSpace(cfg.AdminRole)
+	cfg.NormalRole = strings.TrimSpace(cfg.NormalRole)
+	cfg.FirstUserRole = strings.TrimSpace(cfg.FirstUserRole)
+	if cfg.SubjectPrefix == "" {
+		cfg.SubjectPrefix = "onepasskey:"
+	}
+	if cfg.EmailDomain == "" {
+		cfg.EmailDomain = "onepasskey.local"
+	}
+	if cfg.AdminRole == "" {
+		cfg.AdminRole = "admin"
+	}
+	if cfg.NormalRole == "" {
+		cfg.NormalRole = roleWarehouseClerk
+	}
+	if cfg.FirstUserRole == "" {
+		cfg.FirstUserRole = roleOwner
+	}
+	return cfg
+}
+
+func onePassKeyEmailLocalPart(userID string) string {
+	userID = strings.ToLower(strings.TrimSpace(userID))
+	var b strings.Builder
+	for _, r := range userID {
+		switch {
+		case r >= 'a' && r <= 'z':
+			b.WriteRune(r)
+		case r >= '0' && r <= '9':
+			b.WriteRune(r)
+		case r == '.', r == '_', r == '-':
+			b.WriteRune(r)
+		default:
+			b.WriteByte('-')
+		}
+	}
+	value := strings.Trim(b.String(), ".-_")
+	if value == "" {
+		return "user"
+	}
+	return value
 }
 
 func hasOIDCBinding(u *entities.User) bool {

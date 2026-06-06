@@ -9,12 +9,58 @@ import (
 
 	"cloudpsi-backend/internal/interface/restful/dto/responses"
 	authService "cloudpsi-backend/internal/usecase/auth"
+	"cloudpsi-backend/internal/usecase/shared"
 	"github.com/gin-gonic/gin"
 )
 
 func (c *Controllers) AuthOptions(ctx *gin.Context) {
+	onePassKeySettings, err := c.loadOnePassKeySettings(ctx.Request.Context())
+	if err != nil {
+		responses.InternalServerError(ctx, "INTERNAL_SERVER_ERROR", "服务器内部错误")
+		return
+	}
 	responses.Success(ctx, gin.H{
-		"oidc_enabled": c.oidcManager != nil && c.oidcManager.Enabled(),
+		"oidc_enabled":         c.oidcManager != nil && c.oidcManager.Enabled(),
+		"onepasskey_enabled":   onePassKeySettings.Enabled,
+		"onepasskey_available": onePassKeySettings.Enabled && onePassKeyIdentityFromRequest(ctx, onePassKeySettings).UserID != "",
+	})
+}
+
+func (c *Controllers) OnePassKeyLogin(ctx *gin.Context) {
+	settings, err := c.loadOnePassKeySettings(ctx.Request.Context())
+	if err != nil {
+		responses.InternalServerError(ctx, "INTERNAL_SERVER_ERROR", "服务器内部错误")
+		return
+	}
+	if !settings.Enabled {
+		responses.Unauthorized(ctx, "ONEPASSKEY_DISABLED", "当前环境未启用 OnePassKey 登录")
+		return
+	}
+	identity := onePassKeyIdentityFromRequest(ctx, settings)
+	if identity.UserID == "" {
+		responses.Unauthorized(ctx, "ONEPASSKEY_UNAVAILABLE", "当前环境未检测到 OnePassKey 身份")
+		return
+	}
+
+	result, err := c.authService.SyncOnePassKeyUser(ctx.Request.Context(), identity)
+	if err != nil {
+		switch err.Error() {
+		case "INVALID_ONEPASSKEY_IDENTITY":
+			responses.Unauthorized(ctx, "ONEPASSKEY_UNAVAILABLE", "当前环境未检测到 OnePassKey 身份")
+		case "ACCOUNT_INACTIVE":
+			responses.Forbidden(ctx, "ACCOUNT_INACTIVE", "当前账号已停用")
+		default:
+			responses.InternalServerError(ctx, "INTERNAL_SERVER_ERROR", "暂时无法完成 OnePassKey 登录，请稍后重试")
+		}
+		return
+	}
+
+	responses.Success(ctx, gin.H{
+		"access_token":          result.AccessToken,
+		"refresh_token":         result.RefreshToken,
+		"access_token_expires":  result.AccessTokenExpires,
+		"refresh_token_expires": result.RefreshTokenExpires,
+		"user":                  result.User,
 	})
 }
 
@@ -118,4 +164,26 @@ func requestBaseURL(ctx *gin.Context) string {
 		}
 	}
 	return scheme + "://" + host
+}
+
+func onePassKeyIdentityFromRequest(ctx *gin.Context, settings *shared.OnePassKeySettings) authService.OnePassKeyIdentity {
+	if ctx == nil {
+		return authService.OnePassKeyIdentity{}
+	}
+	if settings == nil {
+		defaults := shared.DefaultOnePassKeySettings()
+		settings = &defaults
+	}
+	return authService.OnePassKeyIdentity{
+		UserID:   strings.TrimSpace(ctx.GetHeader(settings.Headers.UserID)),
+		UserRole: strings.TrimSpace(ctx.GetHeader(settings.Headers.UserRole)),
+		DeviceID: strings.TrimSpace(ctx.GetHeader(settings.Headers.DeviceID)),
+		Config: authService.OnePassKeyConfig{
+			SubjectPrefix: settings.SubjectPrefix,
+			EmailDomain:   settings.EmailDomain,
+			AdminRole:     settings.RoleMapping.Admin,
+			NormalRole:    settings.RoleMapping.Normal,
+			FirstUserRole: settings.RoleMapping.FirstUser,
+		},
+	}
 }

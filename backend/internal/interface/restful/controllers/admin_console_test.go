@@ -48,6 +48,138 @@ func TestGetAdminConsoleSettingsReturnsDefaults(t *testing.T) {
 	}
 }
 
+func TestAISettingsCanBeSavedAndLoaded(t *testing.T) {
+	t.Parallel()
+
+	gin.SetMode(gin.TestMode)
+	db := openControllerTestDB(t)
+	ctrl := newDataController(db)
+
+	router := gin.New()
+	router.Use(func(c *gin.Context) {
+		setControllerAuthContext(c, "owner-1", "owner")
+		c.Next()
+	})
+	router.GET("/admin-console/ai-settings", ctrl.GetAISettings)
+	router.PATCH("/admin-console/ai-settings", ctrl.UpdateAISettings)
+
+	getReq := httptest.NewRequest(http.MethodGet, "/admin-console/ai-settings", nil)
+	getResp := httptest.NewRecorder()
+	router.ServeHTTP(getResp, getReq)
+	if getResp.Code != http.StatusOK {
+		t.Fatalf("expected 200, got %d, body=%s", getResp.Code, getResp.Body.String())
+	}
+	if !bytes.Contains(getResp.Body.Bytes(), []byte(`"protocol":"chat"`)) {
+		t.Fatalf("expected default chat protocol, body=%s", getResp.Body.String())
+	}
+
+	updateReq := httptest.NewRequest(
+		http.MethodPatch,
+		"/admin-console/ai-settings",
+		strings.NewReader(`{"protocol":"response","base_url":"https://llm.example.com/v1","model":"gpt-test"}`),
+	)
+	updateReq.Header.Set("Content-Type", "application/json")
+	updateResp := httptest.NewRecorder()
+	router.ServeHTTP(updateResp, updateReq)
+	if updateResp.Code != http.StatusOK {
+		t.Fatalf("expected 200, got %d, body=%s", updateResp.Code, updateResp.Body.String())
+	}
+	if !bytes.Contains(updateResp.Body.Bytes(), []byte(`"base_url":"https://llm.example.com/v1"`)) ||
+		!bytes.Contains(updateResp.Body.Bytes(), []byte(`"model":"gpt-test"`)) {
+		t.Fatalf("expected saved ai settings, body=%s", updateResp.Body.String())
+	}
+}
+
+func TestOnePassKeySettingsCanBeSavedAndLoaded(t *testing.T) {
+	t.Parallel()
+
+	gin.SetMode(gin.TestMode)
+	db := openControllerTestDB(t)
+	ctrl := newDataController(db)
+
+	router := gin.New()
+	router.Use(func(c *gin.Context) {
+		setControllerAuthContext(c, "owner-1", "owner")
+		c.Next()
+	})
+	router.GET("/admin-console/onepasskey-settings", ctrl.GetOnePassKeySettings)
+	router.PATCH("/admin-console/onepasskey-settings", ctrl.UpdateOnePassKeySettings)
+
+	getReq := httptest.NewRequest(http.MethodGet, "/admin-console/onepasskey-settings", nil)
+	getResp := httptest.NewRecorder()
+	router.ServeHTTP(getResp, getReq)
+	if getResp.Code != http.StatusOK {
+		t.Fatalf("expected 200, got %d, body=%s", getResp.Code, getResp.Body.String())
+	}
+	if !bytes.Contains(getResp.Body.Bytes(), []byte(`"user_id":"X-HC-User-ID"`)) ||
+		!bytes.Contains(getResp.Body.Bytes(), []byte(`"subject_prefix":"onepasskey:"`)) {
+		t.Fatalf("expected default onepasskey settings, body=%s", getResp.Body.String())
+	}
+
+	updateReq := httptest.NewRequest(
+		http.MethodPatch,
+		"/admin-console/onepasskey-settings",
+		strings.NewReader(`{
+			"enabled": false,
+			"headers": {"user_id":"X-Test-User","user_role":"X-Test-Role","device_id":"X-Test-Device"},
+			"role_mapping": {"admin":"operations_lead","normal":"store_clerk","first_user":"admin"},
+			"subject_prefix":"opk:",
+			"email_domain":"opk.local"
+		}`),
+	)
+	updateReq.Header.Set("Content-Type", "application/json")
+	updateResp := httptest.NewRecorder()
+	router.ServeHTTP(updateResp, updateReq)
+	if updateResp.Code != http.StatusOK {
+		t.Fatalf("expected 200, got %d, body=%s", updateResp.Code, updateResp.Body.String())
+	}
+	if !bytes.Contains(updateResp.Body.Bytes(), []byte(`"enabled":false`)) ||
+		!bytes.Contains(updateResp.Body.Bytes(), []byte(`"user_id":"X-Test-User"`)) ||
+		!bytes.Contains(updateResp.Body.Bytes(), []byte(`"admin":"operations_lead"`)) {
+		t.Fatalf("expected saved onepasskey settings, body=%s", updateResp.Body.String())
+	}
+}
+
+func TestListAIModelsUsesSubmittedBaseURL(t *testing.T) {
+	t.Parallel()
+
+	gin.SetMode(gin.TestMode)
+	db := openControllerTestDB(t)
+	ctrl := newDataController(db)
+	modelServer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/v1/models" {
+			t.Fatalf("unexpected model path: %s", r.URL.Path)
+		}
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"data":[{"id":"z-model"},{"id":"a-model"}]}`))
+	}))
+	defer modelServer.Close()
+
+	router := gin.New()
+	router.Use(func(c *gin.Context) {
+		setControllerAuthContext(c, "owner-1", "owner")
+		c.Next()
+	})
+	router.POST("/admin-console/ai-settings/models", ctrl.ListAIModels)
+
+	req := httptest.NewRequest(
+		http.MethodPost,
+		"/admin-console/ai-settings/models",
+		strings.NewReader(`{"protocol":"chat","base_url":"`+modelServer.URL+`/v1"}`),
+	)
+	req.Header.Set("Content-Type", "application/json")
+	resp := httptest.NewRecorder()
+	router.ServeHTTP(resp, req)
+
+	if resp.Code != http.StatusOK {
+		t.Fatalf("expected 200, got %d, body=%s", resp.Code, resp.Body.String())
+	}
+	if !bytes.Contains(resp.Body.Bytes(), []byte(`"id":"a-model"`)) ||
+		!bytes.Contains(resp.Body.Bytes(), []byte(`"id":"z-model"`)) {
+		t.Fatalf("expected model ids, body=%s", resp.Body.String())
+	}
+}
+
 func TestDashboardAlertsRespectAdminConsolePolicies(t *testing.T) {
 	t.Parallel()
 

@@ -4,6 +4,7 @@ import (
 	"flag"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 )
@@ -186,6 +187,51 @@ func TestLoadWithDurationAndEnvFields(t *testing.T) {
 	}
 	if len(cfg.OIDC.Scopes) != 3 || cfg.OIDC.Scopes[2] != "custom" {
 		t.Fatalf("unexpected scopes: %#v", cfg.OIDC.Scopes)
+	}
+}
+
+func TestLoadWithNexusEnvFields(t *testing.T) {
+	t.Parallel()
+
+	cfg := mustLoadForTest(t, nil, map[string]string{
+		envNexusEnabled:           "true",
+		envNexusServerURL:         "https://guard.example.com/",
+		envNexusLicenseKey:        "LIC-001",
+		envNexusPublicKeyPEM:      "-----BEGIN PUBLIC KEY-----\\nabc\\n-----END PUBLIC KEY-----",
+		envNexusProjectSlug:       "cloudpsi-test",
+		envNexusComponentSlug:     "api",
+		envNexusAllowSystemTrust:  "true",
+		envNexusPinnedSPKIHashes:  "pin-a, pin-b",
+		envNexusActivationTimeout: "15s",
+		envNexusHeartbeatInterval: "30m",
+	}, "")
+
+	if !cfg.Nexus.Enabled {
+		t.Fatalf("expected nexus enabled")
+	}
+	if cfg.Nexus.ServerURL != "https://guard.example.com" {
+		t.Fatalf("expected trimmed nexus server url, got %q", cfg.Nexus.ServerURL)
+	}
+	if cfg.Nexus.LicenseKey != "LIC-001" {
+		t.Fatalf("expected license key, got %q", cfg.Nexus.LicenseKey)
+	}
+	if !strings.Contains(cfg.Nexus.PublicKeyPEM, "\nabc\n") {
+		t.Fatalf("expected escaped newlines to be normalized, got %q", cfg.Nexus.PublicKeyPEM)
+	}
+	if cfg.Nexus.ProjectSlug != "cloudpsi-test" || cfg.Nexus.ComponentSlug != "api" {
+		t.Fatalf("unexpected nexus slugs: %#v", cfg.Nexus)
+	}
+	if !cfg.Nexus.AllowSystemTrust {
+		t.Fatalf("expected allow system trust")
+	}
+	if len(cfg.Nexus.PinnedSPKIHashes) != 2 || cfg.Nexus.PinnedSPKIHashes[1] != "pin-b" {
+		t.Fatalf("unexpected pins: %#v", cfg.Nexus.PinnedSPKIHashes)
+	}
+	if cfg.Nexus.ActivationTimeout != 15*time.Second {
+		t.Fatalf("expected activation timeout, got %s", cfg.Nexus.ActivationTimeout)
+	}
+	if cfg.Nexus.HeartbeatInterval != 30*time.Minute {
+		t.Fatalf("expected heartbeat interval, got %s", cfg.Nexus.HeartbeatInterval)
 	}
 }
 

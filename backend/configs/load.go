@@ -27,6 +27,16 @@ const (
 	envAIQueryEndpoint         = "AI_QUERY_LLM_ENDPOINT"
 	envAIQueryModel            = "AI_QUERY_LLM_MODEL"
 	envAIQueryAPIKey           = "AI_QUERY_LLM_API_KEY"
+	envNexusEnabled            = "NEXUS_ENABLED"
+	envNexusServerURL          = "NEXUS_SERVER_URL"
+	envNexusLicenseKey         = "NEXUS_LICENSE_KEY"
+	envNexusPublicKeyPEM       = "NEXUS_PUBLIC_KEY_PEM"
+	envNexusProjectSlug        = "NEXUS_PROJECT_SLUG"
+	envNexusComponentSlug      = "NEXUS_COMPONENT_SLUG"
+	envNexusAllowSystemTrust   = "NEXUS_ALLOW_SYSTEM_TRUST"
+	envNexusPinnedSPKIHashes   = "NEXUS_PINNED_SPKI_HASHES"
+	envNexusActivationTimeout  = "NEXUS_ACTIVATION_TIMEOUT"
+	envNexusHeartbeatInterval  = "NEXUS_HEARTBEAT_INTERVAL"
 	envDBHost                  = "DB_HOST"
 	envDBPort                  = "DB_PORT"
 	envDBUser                  = "DB_USER"
@@ -79,6 +89,16 @@ func loadWith(fs *flag.FlagSet, args []string, lookup envLookup, configPath stri
 	aiQueryEndpointFlag := fs.String("ai-query-llm-endpoint", "", "AI query LLM endpoint")
 	aiQueryModelFlag := fs.String("ai-query-llm-model", "", "AI query LLM model")
 	aiQueryAPIKeyFlag := fs.String("ai-query-llm-api-key", "", "AI query LLM api key")
+	nexusEnabledFlag := fs.Bool("nexus-enabled", false, "启用 Nexus 项目激活入口")
+	nexusServerURLFlag := fs.String("nexus-server-url", "", "Nexus guard 服务地址")
+	nexusLicenseKeyFlag := fs.String("nexus-license-key", "", "Nexus license key")
+	nexusPublicKeyPEMFlag := fs.String("nexus-public-key-pem", "", "Nexus Ed25519 公钥 PEM")
+	nexusProjectSlugFlag := fs.String("nexus-project-slug", "", "Nexus project slug")
+	nexusComponentSlugFlag := fs.String("nexus-component-slug", "", "Nexus component slug")
+	nexusAllowSystemTrustFlag := fs.Bool("nexus-allow-system-trust", false, "Nexus HTTPS 允许系统 CA 信任")
+	nexusPinnedSPKIHashesFlag := fs.String("nexus-pinned-spki-hashes", "", "逗号分隔的 Nexus TLS SPKI pin")
+	nexusActivationTimeoutFlag := fs.Duration("nexus-activation-timeout", 0, "Nexus 激活请求超时")
+	nexusHeartbeatIntervalFlag := fs.Duration("nexus-heartbeat-interval", 0, "Nexus 心跳间隔")
 
 	if err := fs.Parse(args); err != nil {
 		return nil, err
@@ -170,6 +190,19 @@ func loadWith(fs *flag.FlagSet, args []string, lookup envLookup, configPath stri
 	cfg.AIQuery.Model = chooseString(visited["ai-query-llm-model"], *aiQueryModelFlag, firstEnv(lookup, envAIQueryModel), fileV.GetString("ai_query.llm_model"))
 	cfg.AIQuery.APIKey = chooseString(visited["ai-query-llm-api-key"], *aiQueryAPIKeyFlag, firstEnv(lookup, envAIQueryAPIKey), fileV.GetString("ai_query.llm_api_key"))
 
+	nexusEnabledEnv, nexusEnabledEnvOK := boolEnv(lookup, envNexusEnabled)
+	nexusAllowSystemTrustEnv, nexusAllowSystemTrustEnvOK := boolEnv(lookup, envNexusAllowSystemTrust)
+	cfg.Nexus.Enabled = chooseBool(visited["nexus-enabled"], *nexusEnabledFlag, nexusEnabledEnv, nexusEnabledEnvOK, fileV.GetBool("nexus.enabled"))
+	cfg.Nexus.ServerURL = chooseString(visited["nexus-server-url"], *nexusServerURLFlag, firstEnv(lookup, envNexusServerURL), fileV.GetString("nexus.server_url"))
+	cfg.Nexus.LicenseKey = chooseString(visited["nexus-license-key"], *nexusLicenseKeyFlag, firstEnv(lookup, envNexusLicenseKey), fileV.GetString("nexus.license_key"))
+	cfg.Nexus.PublicKeyPEM = chooseString(visited["nexus-public-key-pem"], *nexusPublicKeyPEMFlag, firstEnv(lookup, envNexusPublicKeyPEM), fileV.GetString("nexus.public_key_pem"))
+	cfg.Nexus.ProjectSlug = chooseString(visited["nexus-project-slug"], *nexusProjectSlugFlag, firstEnv(lookup, envNexusProjectSlug), fileV.GetString("nexus.project_slug"))
+	cfg.Nexus.ComponentSlug = chooseString(visited["nexus-component-slug"], *nexusComponentSlugFlag, firstEnv(lookup, envNexusComponentSlug), fileV.GetString("nexus.component_slug"))
+	cfg.Nexus.AllowSystemTrust = chooseBool(visited["nexus-allow-system-trust"], *nexusAllowSystemTrustFlag, nexusAllowSystemTrustEnv, nexusAllowSystemTrustEnvOK, fileV.GetBool("nexus.allow_system_trust"))
+	cfg.Nexus.PinnedSPKIHashes = chooseStringList(visited["nexus-pinned-spki-hashes"], *nexusPinnedSPKIHashesFlag, firstEnv(lookup, envNexusPinnedSPKIHashes), fileV.GetStringSlice("nexus.pinned_spki_hashes"))
+	cfg.Nexus.ActivationTimeout = chooseDuration(visited["nexus-activation-timeout"], *nexusActivationTimeoutFlag, parseDurationWithDefault(firstEnv(lookup, envNexusActivationTimeout), 0), fileV.GetDuration("nexus.activation_timeout"))
+	cfg.Nexus.HeartbeatInterval = chooseDuration(visited["nexus-heartbeat-interval"], *nexusHeartbeatIntervalFlag, parseDurationWithDefault(firstEnv(lookup, envNexusHeartbeatInterval), 0), fileV.GetDuration("nexus.heartbeat_interval"))
+
 	if err := cfg.Validate(); err != nil {
 		return nil, err
 	}
@@ -250,6 +283,26 @@ func chooseDuration(hasFlag bool, flagValue, envValue, fileValue time.Duration) 
 	return fileValue
 }
 
+func chooseBool(hasFlag bool, flagValue, envValue bool, hasEnv bool, fileValue bool) bool {
+	if hasFlag {
+		return flagValue
+	}
+	if hasEnv {
+		return envValue
+	}
+	return fileValue
+}
+
+func chooseStringList(hasFlag bool, flagValue, envValue string, fileValue []string) []string {
+	if hasFlag {
+		return splitCSV(flagValue)
+	}
+	if strings.TrimSpace(envValue) != "" {
+		return splitCSV(envValue)
+	}
+	return append([]string(nil), fileValue...)
+}
+
 func chooseScopes(hasFlag bool, flagValue, envValue string) []string {
 	if hasFlag {
 		return splitAndTrim(flagValue)
@@ -258,6 +311,30 @@ func chooseScopes(hasFlag bool, flagValue, envValue string) []string {
 		return splitAndTrim(envValue)
 	}
 	return nil
+}
+
+func boolEnv(lookup envLookup, key string) (bool, bool) {
+	raw, ok := lookup(key)
+	if !ok {
+		return false, false
+	}
+	value, err := strconv.ParseBool(strings.TrimSpace(raw))
+	if err != nil {
+		return false, false
+	}
+	return value, true
+}
+
+func splitCSV(raw string) []string {
+	values := strings.Split(raw, ",")
+	out := make([]string, 0, len(values))
+	for _, value := range values {
+		value = strings.TrimSpace(value)
+		if value != "" {
+			out = append(out, value)
+		}
+	}
+	return out
 }
 
 func parseInt64WithDefault(raw string, fallback int64) int64 {
