@@ -463,7 +463,11 @@ func (c *Controllers) ListMyWorkflowTasks(ctx *gin.Context) {
 		responses.InternalServerError(ctx, "INTERNAL_SERVER_ERROR", "服务器内部错误")
 		return
 	}
-	responses.Success(ctx, gin.H{"items": items})
+	result := make([]responses.WorkflowTaskResponse, 0, len(items))
+	for _, item := range items {
+		result = append(result, buildWorkflowTaskResponse(item))
+	}
+	responses.Success(ctx, responses.WorkflowTaskListResponse{Items: result})
 }
 
 func (c *Controllers) GetWorkflowInstance(ctx *gin.Context) {
@@ -590,5 +594,17 @@ func buildWorkflowInstanceResponse(item *workflowdomain.InstanceView) responses.
 		StartedBy:  item.StartedBy,
 		StartedAt:  item.StartedAt,
 		FinishedAt: item.FinishedAt,
+	}
+}
+
+func buildWorkflowTaskResponse(item workflowdomain.TaskView) responses.WorkflowTaskResponse {
+	return responses.WorkflowTaskResponse{
+		ID:              item.ID,
+		InstanceID:      item.InstanceID,
+		Node:            item.Node,
+		Status:          item.Status,
+		AssigneeType:    item.AssigneeType,
+		AssigneeRef:     item.AssigneeRef,
+		CandidateUserID: item.CandidateUserID,
 	}
 }

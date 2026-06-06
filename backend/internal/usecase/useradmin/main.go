@@ -33,6 +33,20 @@ var allowedStatuses = map[string]struct{}{
 	"inactive": {},
 }
 
+var globalScopeRoles = map[string]struct{}{
+	"owner":             {},
+	"admin":             {},
+	"product_lead":      {},
+	"operations_lead":   {},
+	"supply_chain_lead": {},
+}
+
+var storeDefaultRoles = map[string]struct{}{
+	"store_manager":   {},
+	"store_clerk":     {},
+	"warehouse_clerk": {},
+}
+
 type Service struct {
 	users     repositories.User
 	stores    repositories.Store
@@ -177,7 +191,11 @@ func (s *Service) CreateUser(ctx context.Context, actorID, actorRole string, p C
 			`, user.ID, user.Status, user.Email, user.Nickname, user.Role, user.AuthProvider, user.OIDCSubject, user.PasswordHash, user.CreatedAt); err != nil {
 				return err
 			}
-			return shared.WriteAuditLog(txCtx, shared.NewTxQuerier(tx), "user.created", "User", user.ID, user.Email, actorID, map[string]any{
+			q := shared.NewTxQuerier(tx)
+			if err := createDefaultMembership(txCtx, q, user.ID, user.Role, now); err != nil {
+				return err
+			}
+			return shared.WriteAuditLog(txCtx, q, "user.created", "User", user.ID, user.Email, actorID, map[string]any{
 				"email":    user.Email,
 				"nickname": user.Nickname,
 				"role":     user.Role,
@@ -190,6 +208,9 @@ func (s *Service) CreateUser(ctx context.Context, actorID, actorRole string, p C
 		return user, nil
 	}
 	if err := s.users.Create(ctx, user); err != nil {
+		return nil, err
+	}
+	if err := createDefaultMembership(ctx, s.q, user.ID, user.Role, now); err != nil {
 		return nil, err
 	}
 	return user, nil
@@ -257,7 +278,14 @@ func (s *Service) UpdateUserRole(ctx context.Context, actorID, actorRole, target
 			if tag.RowsAffected() == 0 {
 				return errors.New("NOT_FOUND")
 			}
-			return shared.WriteAuditLog(txCtx, shared.NewTxQuerier(tx), "user.role_updated", "User", target.ID, target.Email, actorID, map[string]any{
+			q := shared.NewTxQuerier(tx)
+			if _, err := tx.Exec(txCtx, `UPDATE user_store_memberships SET role = $2 WHERE user_id = $1`, target.ID, nextRole); err != nil {
+				return err
+			}
+			if err := ensureDefaultMembership(txCtx, q, target.ID, nextRole, time.Now().UTC()); err != nil {
+				return err
+			}
+			return shared.WriteAuditLog(txCtx, q, "user.role_updated", "User", target.ID, target.Email, actorID, map[string]any{
 				"from_role": prevRole,
 				"to_role":   nextRole,
 			})
@@ -272,6 +300,14 @@ func (s *Service) UpdateUserRole(ctx context.Context, actorID, actorRole, target
 		return nil, err
 	}
 	target.Role = nextRole
+	if s.q != nil {
+		if err := s.q.Exec(ctx, `UPDATE user_store_memberships SET role = $2 WHERE user_id = $1`, target.ID, nextRole); err != nil {
+			return nil, err
+		}
+		if err := ensureDefaultMembership(ctx, s.q, target.ID, nextRole, time.Now().UTC()); err != nil {
+			return nil, err
+		}
+	}
 	return target, nil
 }
 
@@ -429,6 +465,101 @@ func currentStatus(status string) string {
 		return "active"
 	}
 	return strings.TrimSpace(status)
+}
+
+func createDefaultMembership(ctx context.Context, q repositories.Querier, userID, role string, now time.Time) error {
+	userID = strings.TrimSpace(userID)
+	role = strings.TrimSpace(role)
+	if q == nil || userID == "" || role == "" || isGlobalScopeRole(role) {
+		return nil
+	}
+	orgNodeID, err := defaultMembershipOrgNodeID(ctx, q, role)
+	if err != nil {
+		return err
+	}
+	if orgNodeID == "" {
+		return nil
+	}
+	if now.IsZero() {
+		now = time.Now().UTC()
+	}
+	return q.Exec(ctx, `
+		INSERT INTO user_store_memberships (id, user_id, org_node_id, role, is_primary, created_at)
+		VALUES ($1, $2, $3, $4, $5, $6)
+	`, uuid.NewString(), userID, orgNodeID, role, true, now)
+}
+
+func ensureDefaultMembership(ctx context.Context, q repositories.Querier, userID, role string, now time.Time) error {
+	userID = strings.TrimSpace(userID)
+	role = strings.TrimSpace(role)
+	if q == nil || userID == "" || role == "" || isGlobalScopeRole(role) {
+		return nil
+	}
+	count, err := membershipCount(ctx, q, userID)
+	if err != nil {
+		return err
+	}
+	if count > 0 {
+		return nil
+	}
+	return createDefaultMembership(ctx, q, userID, role, now)
+}
+
+func membershipCount(ctx context.Context, q repositories.Querier, userID string) (int, error) {
+	if q == nil {
+		return 0, nil
+	}
+	var count int
+	if err := q.QueryRow(ctx, `
+		SELECT COUNT(*)
+		FROM user_store_memberships
+		WHERE user_id = $1
+	`, strings.TrimSpace(userID)).Scan(&count); err != nil {
+		return 0, err
+	}
+	return count, nil
+}
+
+func defaultMembershipOrgNodeID(ctx context.Context, q repositories.Querier, role string) (string, error) {
+	if q == nil {
+		return "", nil
+	}
+	query := `
+		SELECT COALESCE((
+			SELECT id
+			FROM org_nodes
+			WHERE code = 'company' AND status = 'active'
+			ORDER BY depth ASC, id ASC
+			LIMIT 1
+		), (
+			SELECT org_node_id
+			FROM stores
+			WHERE status = 'active'
+			ORDER BY id ASC
+			LIMIT 1
+		), '')
+	`
+	if _, ok := storeDefaultRoles[strings.TrimSpace(role)]; ok {
+		query = `
+			SELECT COALESCE((
+				SELECT org_node_id
+				FROM stores
+				WHERE status = 'active'
+				ORDER BY id ASC
+				LIMIT 1
+			), '')
+		`
+	}
+	var orgNodeID string
+	if err := q.QueryRow(ctx, query).Scan(&orgNodeID); err != nil {
+		return "", err
+	}
+	return strings.TrimSpace(orgNodeID), nil
+}
+
+func isGlobalScopeRole(role string) bool {
+	_, ok := globalScopeRoles[strings.TrimSpace(role)]
+	return ok
 }
 
 func normalizeUserEmail(raw string) string {

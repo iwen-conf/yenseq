@@ -9,7 +9,11 @@ import (
 
 	"cloudpsi-backend/internal/domain/entities"
 	"cloudpsi-backend/internal/domain/repositories"
+	sqlitepersist "cloudpsi-backend/internal/infrastructure/gateways/persistence/sqlite"
+	repo "cloudpsi-backend/internal/infrastructure/gateways/persistence/sqlite/repository"
+	supportscopes "cloudpsi-backend/internal/infrastructure/support/scopes"
 	"cloudpsi-backend/internal/usecase/shared"
+	"cloudpsi-backend/internal/usecase/supplychaintest"
 )
 
 type fakeUserRepo struct {
@@ -198,6 +202,50 @@ func TestCreateUserAllowsOwnerCreateMember(t *testing.T) {
 	}
 }
 
+func TestCreateUserCreatesDefaultMembership(t *testing.T) {
+	t.Parallel()
+
+	db := supplychaintest.OpenDB(t, t.Name())
+	supplychaintest.Seed(t, db)
+	userRepo := repo.NewUserRepository(db)
+	membershipRepo := repo.NewUserStoreMembershipRepository(db)
+	service := New(userRepo).(*Service)
+	service.WithQuerier(sqlitepersist.NewGormQuerier(db))
+	service.WithTxManager(sqlitepersist.NewGormTxManager(db))
+
+	user, err := service.CreateUser(context.Background(), supplychaintest.UserOwnerID, "owner", CreateUserParams{
+		Email:    "buyer.created@example.com",
+		Nickname: "Created Buyer",
+		Password: "password123",
+		Role:     "buyer",
+	})
+	if err != nil {
+		t.Fatalf("create user: %v", err)
+	}
+
+	memberships, err := membershipRepo.ListByUserID(context.Background(), user.ID)
+	if err != nil {
+		t.Fatalf("list memberships: %v", err)
+	}
+	if !hasUserAdminMembership(memberships, supplychaintest.OrgCompanyID, "buyer") {
+		t.Fatalf("expected buyer company membership, got %+v", memberships)
+	}
+
+	resolver := supportscopes.NewScopeResolver(
+		userRepo,
+		repo.NewOrgNodeRepository(db),
+		repo.NewStoreRepository(db),
+		membershipRepo,
+	)
+	scope, err := resolver.Resolve(context.Background(), user.ID)
+	if err != nil {
+		t.Fatalf("resolve scope: %v", err)
+	}
+	if len(scope.StoreIDs) == 0 || len(scope.WarehouseIDs) == 0 {
+		t.Fatalf("expected non-empty store and warehouse scope, got %+v", scope)
+	}
+}
+
 func TestCreateUserRejectsByDynamicPermission(t *testing.T) {
 	t.Parallel()
 
@@ -302,4 +350,13 @@ func TestResetUserPasswordRejectsAdminResetOwner(t *testing.T) {
 	if err == nil || err.Error() != "OWNER_PASSWORD_RESET_FORBIDDEN" {
 		t.Fatalf("expected OWNER_PASSWORD_RESET_FORBIDDEN, got %v", err)
 	}
+}
+
+func hasUserAdminMembership(items []entities.UserStoreMembership, orgNodeID, role string) bool {
+	for _, item := range items {
+		if item.OrgNodeID == orgNodeID && item.Role == role {
+			return true
+		}
+	}
+	return false
 }

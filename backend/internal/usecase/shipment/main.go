@@ -364,6 +364,13 @@ func (s *Service) receiveOrderRequest(ctx context.Context, documentID, actorID s
 	if s.inbound == nil {
 		return errors.New("service unavailable")
 	}
+	store, err := s.stores.GetByID(ctx, doc.StoreID)
+	if err != nil {
+		return err
+	}
+	if store == nil {
+		return errors.New("STORE_NOT_FOUND")
+	}
 	lines := make([]piService.LineParam, 0, len(doc.Items))
 	for _, item := range doc.Items {
 		product, err := s.products.GetByID(ctx, item.ProductID)
@@ -384,6 +391,14 @@ func (s *Service) receiveOrderRequest(ctx context.Context, documentID, actorID s
 		})
 	}
 	actorCtx := shared.WithActorRole(ctx, "buyer")
+	actorCtx = shared.WithActorScope(actorCtx, &authdomain.ActorScope{
+		UserID:       strings.TrimSpace(actorID),
+		BaseRole:     "buyer",
+		Mode:         authdomain.ScopeModeOrg,
+		OrgNodeIDs:   []string{store.OrgNodeID},
+		StoreIDs:     []string{store.ID},
+		WarehouseIDs: []string{store.WarehouseID},
+	})
 	inboundDoc, err := s.inbound.CreateDraft(actorCtx, piService.CreateDraftParams{
 		CreatedBy:    strings.TrimSpace(actorID),
 		SupplierName: "供应链补货",
@@ -396,7 +411,7 @@ func (s *Service) receiveOrderRequest(ctx context.Context, documentID, actorID s
 	if _, err := s.inbound.Submit(actorCtx, inboundDoc.ID, strings.TrimSpace(actorID)); err != nil {
 		return err
 	}
-	if _, err := s.inbound.Approve(ctx, inboundDoc.ID, strings.TrimSpace(actorID), "admin"); err != nil {
+	if _, err := s.inbound.Approve(actorCtx, inboundDoc.ID, strings.TrimSpace(actorID), "admin"); err != nil {
 		return err
 	}
 	return nil

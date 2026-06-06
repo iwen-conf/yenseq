@@ -5,6 +5,7 @@ import (
 
 	sqlite "cloudpsi-backend/internal/infrastructure/gateways/persistence/sqlite"
 	repo "cloudpsi-backend/internal/infrastructure/gateways/persistence/sqlite/repository"
+	"golang.org/x/crypto/bcrypt"
 )
 
 func TestSeedSupplyChainDataUsesRepositoryBundle(t *testing.T) {
@@ -51,6 +52,8 @@ func TestSeedSupplyChainDataUsesRepositoryBundle(t *testing.T) {
 	}
 	if got, err := seedRepos.Users.GetByID(t.Context(), "owner_a"); err != nil || got == nil {
 		t.Fatalf("expected seeded user, got=%+v err=%v", got, err)
+	} else if err := bcrypt.CompareHashAndPassword([]byte(got.PasswordHash), []byte("password123")); err != nil {
+		t.Fatalf("expected seeded owner password to match password123: %v", err)
 	}
 	memberships, err := seedRepos.UserMemberships.ListByUserID(t.Context(), "store_manager_a")
 	if err != nil {
