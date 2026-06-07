@@ -177,4 +177,24 @@ jobs:
 
 ## 13. 升级旧数据
 
-无。后端数据库、字段、枚举不变；新前端只是替换展示层。升级路径 = 只替换 `dist/web/`。
+当前版本支持从旧 CloudPSI SQLite 数据库迁移式升级。包名、子域名和数据库路径保持不变：
+
+- `package`: `cloud.lazycat.app.cloudpsi`
+- `application.subdomain`: `cloudpsi`
+- SQLite 路径：`/lzcapp/var/backend.db`
+- 文件路径：`/_lzc/files/home/cloudpsi`
+
+升级时 Lazycat 会按同一应用包替换 lpk；后端启动后先执行当前 schema 初始化，再在 seed 运行后执行 `bootstrap.BackfillLegacyData`：
+
+1. 补旧商品分类：由旧 `products.category_name` 生成 `product_categories` 并回填 `products.category_id`。
+2. 补旧默认仓库归属：如果存在旧 `wh_default`，创建 `org_legacy_default` / `store_legacy_default`，并给旧非全局角色用户补 `user_store_memberships`。
+3. 补旧单据金额：由旧行项目 `qty * unit_price_cents` 回填 `line_subtotal_cents`、`line_total_cents`、单据汇总金额和 `due_at`。
+4. 补旧数据域：按 `warehouse_id` 回填进销存单据和库存流水的 `store_id` / `org_node_id`。
+
+验证入口：
+
+```bash
+cd backend && go test ./internal/bootstrap -run TestBackfillLegacyDataMigratesV04SQLiteData -count=1
+make build
+lzc-cli lpk lint cloudpsi.lpk
+```

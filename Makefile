@@ -35,7 +35,7 @@ release-prep: verify capture-screenshots
 # 1. 构建任务
 build:
 	@echo "构建中..."
-	lzc-cli project build -o $(LPK_FILE)
+	lzc-cli project release -o $(LPK_FILE)
 
 # 2. 安装任务 (依赖于 build，所以 build 会先执行)
 install: build
