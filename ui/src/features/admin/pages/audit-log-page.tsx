@@ -9,6 +9,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Skeleton } from '@/components/ui/skeleton'
+import { canonicalBusinessObjectType, formatBusinessObjectType } from '@/lib/format'
 import { useAuditLogsQuery } from '@/lib/queries/admin'
 import type { AuditLog } from '@/types/api'
 import { AUDIT_ACTION_LABELS } from '../admin-metadata'
@@ -23,7 +24,7 @@ export function AuditLogPage() {
   const handleSubmit = (event: FormEvent) => {
     event.preventDefault()
     setFilters({
-      doc_type: docTypeInput.trim(),
+      doc_type: canonicalBusinessObjectType(docTypeInput),
       doc_id: docIdInput.trim(),
       actor_id: actorInput.trim(),
       limit: 200,
@@ -60,7 +61,7 @@ export function AuditLogPage() {
             id="audit-doc-type"
             value={docTypeInput}
             onChange={(event) => setDocTypeInput(event.target.value)}
-            placeholder="User / PurchaseInbound"
+            placeholder="成员账号 / 采购入库"
           />
         </div>
         <div className="space-y-1.5">
@@ -123,7 +124,7 @@ function AuditLogCard({ log }: { log: AuditLog }) {
         <div className="min-w-0 space-y-2">
           <div className="flex flex-wrap items-center gap-2">
             <h2 className="text-sm font-semibold">{actionLabel}</h2>
-            <Badge variant="outline">{log.doc_type}</Badge>
+            <Badge variant="outline">{formatBusinessObjectType(log.doc_type)}</Badge>
           </div>
           <p className="truncate text-sm text-muted-foreground">{subject}</p>
           <p className="text-xs text-muted-foreground">
@@ -154,7 +155,10 @@ function subjectLabel(log: AuditLog): string {
   if (log.doc_type === 'User') {
     return `成员账号 · ${log.doc_no || log.doc_id}`
   }
-  return `${log.doc_no || log.doc_id} · ${log.doc_id}`
+  const docType = formatBusinessObjectType(log.doc_type)
+  const primary = log.doc_no || log.doc_id
+  if (!log.doc_id || log.doc_id === primary) return `${docType} · ${primary}`
+  return `${docType} · ${primary} · ${log.doc_id}`
 }
 
 function formatDetail(detail: unknown): string {

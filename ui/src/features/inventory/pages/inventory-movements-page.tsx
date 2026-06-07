@@ -19,7 +19,12 @@ import {
 } from '@/components/ui/select'
 import { Skeleton } from '@/components/ui/skeleton'
 import { getErrorMessage } from '@/lib/api/envelope'
-import { useProductsQuery } from '@/lib/queries/master-data'
+import {
+  formatDocumentType,
+  formatStockMovementType,
+  STOCK_MOVEMENT_TYPE_PILL_MAP,
+} from '@/lib/format'
+import { useProductsQuery, useWarehousesQuery } from '@/lib/queries/master-data'
 import {
   useStockMovementsExportMutation,
   useStockMovementsQuery,
@@ -39,6 +44,7 @@ export function InventoryMovementsPage() {
     productId === ALL_PRODUCT ? { limit } : { product_id: productId, limit },
   )
   const exportMutation = useStockMovementsExportMutation()
+  const warehouses = useWarehousesQuery()
 
   const rows = movements.data ?? []
   const virtualizer = useVirtualizer({
@@ -49,6 +55,14 @@ export function InventoryMovementsPage() {
   })
 
   const productOptions = useMemo(() => products.data ?? [], [products.data])
+  const productNameById = useMemo(
+    () => new Map(productOptions.map((product) => [product.id, product.name])),
+    [productOptions],
+  )
+  const warehouseNameById = useMemo(
+    () => new Map((warehouses.data ?? []).map((warehouse) => [warehouse.id, warehouse.name])),
+    [warehouses.data],
+  )
 
   const onExport = async () => {
     try {
@@ -158,6 +172,11 @@ export function InventoryMovementsPage() {
                 const row = rows[virtualRow.index]
                 if (!row) return null
                 const isOutbound = row.qty_delta < 0
+                const productName = productNameById.get(row.product_id)?.trim()
+                const productLabel = productName || `商品 ${row.product_id.slice(0, 8)}`
+                const docRef = row.doc_no || row.doc_id || '—'
+                const warehouseName = warehouseNameById.get(row.warehouse_id)?.trim()
+                const warehouseLabel = warehouseName || row.warehouse_id.slice(-6)
                 return (
                   <div
                     key={row.id}
@@ -173,12 +192,16 @@ export function InventoryMovementsPage() {
                       <DateTimeDisplay value={row.occurred_at} mode="datetime" />
                     </div>
                     <div className="col-span-2">
-                      <StatusPill status={row.movement_type} />
+                      <StatusPill
+                        status={row.movement_type}
+                        map={STOCK_MOVEMENT_TYPE_PILL_MAP}
+                        fallback={formatStockMovementType(row.movement_type)}
+                      />
                     </div>
                     <div className="col-span-3 truncate">
-                      <div className="font-medium text-foreground">商品 {row.product_id.slice(0, 8)}</div>
+                      <div className="font-medium text-foreground">{productLabel}</div>
                       <div className="text-xs text-muted-foreground">
-                        {row.doc_type ? `${row.doc_type} · ${row.doc_no || row.doc_id}` : '—'}
+                        {row.doc_type ? `${formatDocumentType(row.doc_type)} · ${docRef}` : '—'}
                       </div>
                     </div>
                     <div
@@ -194,7 +217,7 @@ export function InventoryMovementsPage() {
                       <AmountDisplay value={row.unit_cost_cents} />
                     </div>
                     <div className="col-span-1 text-right text-xs text-muted-foreground">
-                      {row.warehouse_id.slice(-6)}
+                      {warehouseLabel}
                     </div>
                   </div>
                 )

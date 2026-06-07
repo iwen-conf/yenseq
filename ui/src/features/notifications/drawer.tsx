@@ -16,6 +16,7 @@ import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Button } from '@/components/ui/button'
 import { ScrollArea } from '@/components/ui/scroll-area'
 import { Badge } from '@/components/ui/badge'
+import { canonicalBusinessObjectType, formatBusinessObjectType } from '@/lib/format'
 
 import {
   fetchNotifications,
@@ -25,6 +26,12 @@ import {
 } from '@/lib/api/resources/notifications'
 
 const resolvers: Record<string, (id: string) => string> = {
+  PurchaseInbound: (id: string) => `/documents/purchase-inbounds/${id}`,
+  PurchaseReturn: (id: string) => `/documents/purchase-returns/${id}`,
+  SalesOutbound: (id: string) => `/documents/sales-outbounds/${id}`,
+  SalesReturn: (id: string) => `/documents/sales-returns/${id}`,
+  StockCount: (id: string) => `/documents/stock-counts/${id}`,
+  StockAdjust: (id: string) => `/documents/stock-adjusts/${id}`,
   OrderRequest: (id: string) => `/supply-chain/order-requests/${id}`,
   StoreTransfer: (id: string) => `/supply-chain/store-transfers/${id}`,
   StockDamage: (id: string) => `/supply-chain/stock-damages/${id}`,
@@ -93,7 +100,7 @@ export function NotificationDrawer({ open, onOpenChange, onCountChange }: Notifi
     const id = item.biz_ref?.id
     if (!type || !id) return
 
-    const resolver = resolvers[type]
+    const resolver = resolvers[canonicalBusinessObjectType(type)] ?? resolvers[type]
     if (resolver) {
       onOpenChange(false)
       navigate(resolver(id))
@@ -169,7 +176,7 @@ export function NotificationDrawer({ open, onOpenChange, onCountChange }: Notifi
                       <p className="text-sm text-muted-foreground line-clamp-2">{item.summary}</p>
                       {item.biz_ref?.type && (
                         <Badge variant="secondary" className="mt-2 text-[10px]">
-                          {item.biz_ref.type}
+                          {formatBusinessObjectType(item.biz_ref.type)}
                         </Badge>
                       )}
                     </button>

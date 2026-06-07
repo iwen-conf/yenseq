@@ -12,6 +12,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+import { formatDocumentType } from '@/lib/format'
 import {
   usePayablesQuery,
   useReceivablesQuery,
@@ -73,7 +74,7 @@ function SettlementLedgerListPage({ mode }: { mode: 'receivable' | 'payable' }) 
       hideOnMobile: true,
       cell: (row) => (
         <div className="text-sm">
-          <p>{docTypeLabel(row.source_doc_type)}</p>
+          <p>{formatDocumentType(row.source_doc_type)}</p>
           <p className="text-xs text-muted-foreground">{row.source_doc_no}</p>
         </div>
       ),
@@ -220,7 +221,7 @@ function SettlementLedgerListPage({ mode }: { mode: 'receivable' | 'payable' }) 
             <div>
               <h2 className="text-sm font-semibold">{selectedLedger.counterparty_name}</h2>
               <p className="text-xs text-muted-foreground">
-                {docTypeLabel(selectedLedger.source_doc_type)} · {selectedLedger.source_doc_no}
+                {formatDocumentType(selectedLedger.source_doc_type)} · {selectedLedger.source_doc_no}
               </p>
             </div>
             <StatusPill status={selectedLedger.status} map={LEDGER_STATUS_MAP} />
@@ -357,14 +358,4 @@ function normalizeLedgerStatus(value: string): 'open' | 'partial' | 'closed' {
 function percent(value: number, total: number): number {
   if (total <= 0) return 0
   return Math.round((value / total) * 100)
-}
-
-function docTypeLabel(value: string): string {
-  const map: Record<string, string> = {
-    PurchaseInbound: '采购入库',
-    PurchaseReturn: '采购退货',
-    SalesOutbound: '销售出库',
-    SalesReturn: '销售退货',
-  }
-  return map[value] ?? value
 }
