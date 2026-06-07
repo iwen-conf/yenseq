@@ -107,6 +107,9 @@ func newApplicationWithDeps(ctx context.Context, cfg *configs.Config, deps appli
 	if err := seedRuntimeData(ctx, deps, repos); err != nil {
 		return nil, fmt.Errorf("seed runtime data failed: %w", err)
 	}
+	if err := deps.backfillLegacyData(ctx, repos.querier); err != nil {
+		return nil, fmt.Errorf("backfill legacy data failed: %w", err)
+	}
 
 	srv := &http.Server{
 		Addr:              cfg.Server.Addr,

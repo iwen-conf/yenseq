@@ -6,11 +6,17 @@ import (
 	"log"
 	"os"
 	"os/signal"
+	"strings"
 	"syscall"
 	"time"
 
 	"cloudpsi-backend/configs"
 	"cloudpsi-backend/internal/wire"
+)
+
+const (
+	defaultStartupTimeout = 15 * time.Minute
+	startupTimeoutEnv     = "CLOUDPSI_STARTUP_TIMEOUT"
 )
 
 var (
@@ -53,7 +59,7 @@ func main() {
 }
 
 func run(deps mainDeps) error {
-	ctx, cancel := deps.withTimeout(context.Background(), 30*time.Second)
+	ctx, cancel := deps.withTimeout(context.Background(), startupTimeout())
 	defer cancel()
 
 	cfg := deps.loadConfig()
@@ -86,4 +92,17 @@ func run(deps mainDeps) error {
 	}
 
 	return nil
+}
+
+func startupTimeout() time.Duration {
+	raw := strings.TrimSpace(os.Getenv(startupTimeoutEnv))
+	if raw == "" {
+		return defaultStartupTimeout
+	}
+	timeout, err := time.ParseDuration(raw)
+	if err != nil || timeout <= 0 {
+		log.Printf("invalid %s=%q, using default %s", startupTimeoutEnv, raw, defaultStartupTimeout)
+		return defaultStartupTimeout
+	}
+	return timeout
 }

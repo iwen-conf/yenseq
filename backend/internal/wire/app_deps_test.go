@@ -138,6 +138,9 @@ func testApplicationDeps(cfg *configs.Config) applicationDeps {
 		seedSupplyChain: func(context.Context, bootstrap.SupplyChainSeedRepos) error {
 			return nil
 		},
+		backfillLegacyData: func(context.Context, repositories.Querier) error {
+			return nil
+		},
 		newManager: func(server *http.Server, _ *controllers.Controllers, _ *security.JWTService, _ repositories.User, _ repositories.Querier, _ authdomain.ScopeResolver, _ authdomain.Contract, _ int64) managerSetup {
 			return testManager{server: server}
 		},
@@ -310,6 +313,15 @@ func TestNewApplicationWithDepsFailureBranches(t *testing.T) {
 			want: "seed runtime data failed: seed supply chain data failed: runtime-seed failed",
 			patch: func(deps *applicationDeps, err error) {
 				deps.seedSupplyChain = func(context.Context, bootstrap.SupplyChainSeedRepos) error {
+					return err
+				}
+			},
+		},
+		{
+			name: "legacy-backfill",
+			want: "backfill legacy data failed: legacy-backfill failed",
+			patch: func(deps *applicationDeps, err error) {
+				deps.backfillLegacyData = func(context.Context, repositories.Querier) error {
 					return err
 				}
 			},

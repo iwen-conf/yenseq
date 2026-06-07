@@ -38,6 +38,7 @@ type applicationDeps struct {
 	newCache                       func(configs.CacheConfig) (cacheinfra.Contract, func() error, error)
 	newLiveSyncBus                 func() livesync.Bus
 	seedSupplyChain                func(context.Context, bootstrap.SupplyChainSeedRepos) error
+	backfillLegacyData             func(context.Context, repositories.Querier) error
 	newManager                     func(*http.Server, *controllers.Controllers, *security.JWTService, repositories.User, repositories.Querier, authdomain.ScopeResolver, authdomain.Contract, int64) managerSetup
 }
 
@@ -59,6 +60,7 @@ func defaultApplicationDeps() applicationDeps {
 		newCache:                       newCacheService,
 		newLiveSyncBus:                 newLiveSyncBus,
 		seedSupplyChain:                bootstrap.SeedSupplyChainData,
+		backfillLegacyData:             bootstrap.BackfillLegacyData,
 		newManager: func(server *http.Server, ctrl *controllers.Controllers, jwtService *security.JWTService, userRepo repositories.User, querier repositories.Querier, scopeResolver authdomain.ScopeResolver, authorization authdomain.Contract, uploadMaxBytes int64) managerSetup {
 			return appRouter.NewManager(server, ctrl, jwtService, userRepo, querier, scopeResolver, authorization, uploadMaxBytes)
 		},
