@@ -83,15 +83,17 @@ export function SettingsPage() {
               <RadioGroup value={theme} onValueChange={handleThemeChange} className="grid gap-2 sm:grid-cols-3">
                 {THEME_OPTIONS.map((option) => {
                   const Icon = option.icon
+                  const id = `theme-${option.value}`
                   return (
-                    <label
+                    <Label
                       key={option.value}
+                      htmlFor={id}
                       className="flex cursor-pointer items-center gap-3 rounded-lg border bg-background px-3 py-2 text-sm transition-colors has-[[data-state=checked]]:border-primary has-[[data-state=checked]]:bg-accent"
                     >
-                      <RadioGroupItem value={option.value} aria-label={option.label} />
+                      <RadioGroupItem id={id} value={option.value} aria-label={option.label} />
                       <Icon className="size-4 text-muted-foreground" aria-hidden="true" />
                       {option.label}
-                    </label>
+                    </Label>
                   )
                 })}
               </RadioGroup>

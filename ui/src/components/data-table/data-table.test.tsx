@@ -26,9 +26,14 @@ describe('DataTable', () => {
     expect(screen.getByText('Row 3')).toBeInTheDocument()
   })
 
-  it('shows empty state when no rows', () => {
+  it('shows empty state when no rows', async () => {
     render(<DataTable columns={columns} data={[]} rowKey={(row) => row.id} />)
-    expect(screen.getByText(/暂无数据/)).toBeInTheDocument()
+    expect(await screen.findByText(/暂无数据/)).toBeInTheDocument()
+  })
+
+  it('does not show empty state while loading', () => {
+    render(<DataTable columns={columns} data={[]} loading rowKey={(row) => row.id} />)
+    expect(screen.queryByText(/暂无数据/)).not.toBeInTheDocument()
   })
 
   it('paginates rows', async () => {

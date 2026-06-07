@@ -6,9 +6,20 @@ import { LoginForm } from '../components/login-form'
 import { OIDCButton } from '../components/oidc-button'
 import { OnePassKeyButton } from '../components/onepasskey-button'
 import { useAuthOptions } from '../hooks/use-auth-options'
+import type { AuthOptions } from '@/types/api'
 
 interface LocationState {
   from?: string
+}
+
+export function identityLoginVisibility(options?: Pick<AuthOptions, 'oidc_enabled' | 'onepasskey_enabled' | 'onepasskey_available'>) {
+  const showOnePassKey = !!options?.onepasskey_enabled && !!options?.onepasskey_available
+  const showOIDC = !!options?.oidc_enabled
+  return {
+    showOnePassKey,
+    showOIDC,
+    showIdentityLogin: showOnePassKey || showOIDC,
+  }
 }
 
 export function LoginPage() {
@@ -18,10 +29,7 @@ export function LoginPage() {
   const from = state?.from && state.from !== '/login' ? state.from : '/dashboard'
   const accessToken = useAuthStore((s) => s.accessToken)
   const optionsQuery = useAuthOptions()
-  const onePassKeyEnabled = !!optionsQuery.data?.onepasskey_enabled
-  const oidcEnabled = !!optionsQuery.data?.oidc_enabled
-  const showOIDC = oidcEnabled && !onePassKeyEnabled
-  const showIdentityLogin = onePassKeyEnabled || showOIDC
+  const { showIdentityLogin, showOIDC, showOnePassKey } = identityLoginVisibility(optionsQuery.data)
 
   useEffect(() => {
     if (accessToken) navigate(from, { replace: true })
@@ -41,7 +49,7 @@ export function LoginPage() {
 
       {showIdentityLogin ? (
         <div className="space-y-3">
-          {onePassKeyEnabled ? (
+          {showOnePassKey ? (
             <OnePassKeyButton onSuccess={() => navigate(from, { replace: true })} disabled={optionsQuery.isPending} />
           ) : null}
           {showOIDC ? <OIDCButton redirect={from} loading={optionsQuery.isPending} /> : null}

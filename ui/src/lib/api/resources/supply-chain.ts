@@ -262,8 +262,8 @@ export const workflow = {
   listInstanceTasksByBiz(bizType: string, bizId: string) {
     return api.get<Envelope<ListEnvelope<WorkflowTask>>>(`/workflow/instances/${bizType}/${bizId}/tasks`).then(res => unwrap(res.data))
   },
-  listMyTasks() {
-    return api.get<Envelope<ListEnvelope<WorkflowTask>>>('/workflow/tasks').then(res => unwrap(res.data))
+  listMyTasks(params?: { scope?: 'hq' }) {
+    return api.get<Envelope<ListEnvelope<WorkflowTask>>>('/workflow/tasks', { params }).then(res => unwrap(res.data))
   },
   approve(id: string, comment: string = '') {
     return api.post<Envelope<{ ok: boolean }>>(`/workflow/tasks/${id}/approve`, { comment }).then(res => unwrap(res.data))

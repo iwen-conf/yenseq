@@ -1,4 +1,4 @@
-import { forwardRef, useCallback, useMemo } from 'react'
+import { forwardRef, startTransition, useCallback, useMemo } from 'react'
 import type { AnchorHTMLAttributes, ComponentType, MouseEvent, ReactNode } from 'react'
 import {
   Navigate as TanStackNavigate,
@@ -61,7 +61,9 @@ export const Link = forwardRef<HTMLAnchorElement, LinkProps>(function Link(
     const options: NavigateOptions = {}
     if (replace !== undefined) options.replace = replace
     if (state !== undefined) options.state = state
-    navigate(to, options)
+    startTransition(() => {
+      void navigate(to, options)
+    })
   }, [navigate, onClick, replace, state, target, to])
 
   return (
@@ -104,7 +106,9 @@ export function useNavigate() {
     const next: Record<string, unknown> = { to }
     if (options.replace !== undefined) next.replace = options.replace
     if (options.state !== undefined) next.state = options.state
-    return navigate(next as never)
+    startTransition(() => {
+      void navigate(next as never)
+    })
   }, [navigate, router])
 }
 

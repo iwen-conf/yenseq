@@ -47,6 +47,8 @@ export interface DataTableProps<T> {
   rowKey: (row: T, index: number) => string
   /** 加载中显示骨架；优先级高于空态 */
   loading?: boolean
+  /** 避免路由切换或快速请求时短暂露出空态 */
+  emptyStateDelayMs?: number
   /** 自定义空态 */
   empty?: ReactNode
   /** 是否启用客户端分页，未传则为 false */
@@ -70,6 +72,8 @@ const DENSITY_PADDING: Record<DataTableDensity, string> = {
   normal: 'py-3',
 }
 
+const DEFAULT_EMPTY_STATE_DELAY_MS = 160
+
 function alignToClass(align?: DataTableAlign): string | undefined {
   if (align === 'right') return 'text-right'
   if (align === 'center') return 'text-center'
@@ -81,6 +85,7 @@ export function DataTable<T>({
   data,
   rowKey,
   loading = false,
+  emptyStateDelayMs = DEFAULT_EMPTY_STATE_DELAY_MS,
   empty,
   paginated = false,
   pageSize: pageSizeProp,
@@ -94,10 +99,26 @@ export function DataTable<T>({
   const [pageSize, setPageSize] = useState<number>(initialSize)
   const [pageIndex, setPageIndex] = useState(0)
   const [internalDensity, setInternalDensity] = useState<DataTableDensity>(density)
+  const [emptyStateReady, setEmptyStateReady] = useState(false)
 
   useEffect(() => {
     setPageIndex(0)
   }, [data.length, pageSize])
+
+  useEffect(() => {
+    if (loading || data.length > 0) {
+      setEmptyStateReady(false)
+      return
+    }
+
+    if (emptyStateDelayMs <= 0) {
+      setEmptyStateReady(true)
+      return
+    }
+
+    const timer = window.setTimeout(() => setEmptyStateReady(true), emptyStateDelayMs)
+    return () => window.clearTimeout(timer)
+  }, [data.length, emptyStateDelayMs, loading])
 
   const totalPages = paginated ? Math.max(1, Math.ceil(data.length / pageSize)) : 1
   const currentPage = Math.min(pageIndex, totalPages - 1)
@@ -108,6 +129,8 @@ export function DataTable<T>({
   }, [currentPage, data, pageSize, paginated])
 
   const padding = DENSITY_PADDING[internalDensity]
+  const emptyStatePending = !loading && pageData.length === 0 && !emptyStateReady
+  const showLoading = loading || emptyStatePending
 
   return (
     <div data-slot="data-table" className={cn('space-y-3', className)}>
@@ -152,7 +175,7 @@ export function DataTable<T>({
             </TableRow>
           </TableHeader>
           <TableBody>
-            {loading ? (
+            {showLoading ? (
               renderSkeleton(columns, padding, pageSize)
             ) : pageData.length === 0 ? (
               <TableRow>

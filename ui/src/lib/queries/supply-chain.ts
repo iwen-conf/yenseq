@@ -148,10 +148,10 @@ export function useResubmitAdHocPurchase() {
 
 // -- Workflow --
 
-export function useMyTasksQuery() {
+export function useMyTasksQuery(scope?: 'hq') {
   return useQuery({
-    queryKey: ['workflow', 'my-tasks'],
-    queryFn: () => workflow.listMyTasks(),
+    queryKey: ['workflow', 'my-tasks', scope ?? 'personal'],
+    queryFn: () => workflow.listMyTasks(scope ? { scope } : undefined),
     refetchInterval: 30_000, // polls every 30s
     refetchIntervalInBackground: false, // pause on blur
   })

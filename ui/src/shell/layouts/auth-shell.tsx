@@ -1,5 +1,5 @@
 import { Outlet } from '@/lib/router'
-import { PackageCheckIcon } from 'lucide-react'
+import { AppLogo } from '@/components/brand/app-logo'
 
 export function AuthShell() {
   return (
@@ -11,9 +11,7 @@ export function AuthShell() {
       <div className="mx-auto grid min-h-dvh w-full max-w-6xl grid-cols-1 items-center gap-10 px-6 py-10 lg:grid-cols-[1.1fr_1fr]">
         <aside className="hidden flex-col justify-between gap-10 lg:flex">
           <div className="inline-flex items-center gap-3">
-            <span className="inline-flex size-10 items-center justify-center rounded-xl bg-brand-500 text-primary-foreground shadow-sm">
-              <PackageCheckIcon className="size-5" aria-hidden="true" />
-            </span>
+            <AppLogo className="size-10 rounded-xl" />
             <div className="space-y-0.5">
               <p className="text-sm font-semibold tracking-tight">CloudPSI</p>
               <p className="text-xs text-muted-foreground">进销库存 · 对话式录单</p>
@@ -48,6 +46,13 @@ export function AuthShell() {
         </aside>
         <section className="w-full">
           <div className="mx-auto flex w-full max-w-md flex-col gap-6">
+            <div className="inline-flex items-center gap-3 lg:hidden">
+              <AppLogo className="size-10 rounded-xl" />
+              <div className="space-y-0.5">
+                <p className="text-sm font-semibold tracking-tight">CloudPSI</p>
+                <p className="text-xs text-muted-foreground">进销库存 · 对话式录单</p>
+              </div>
+            </div>
             <Outlet />
           </div>
         </section>

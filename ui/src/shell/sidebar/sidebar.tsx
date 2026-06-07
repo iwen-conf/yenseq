@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
 import { Link, useLocation } from '@/lib/router'
-import { ChevronDownIcon, PackageCheckIcon } from 'lucide-react'
+import { ChevronDownIcon } from 'lucide-react'
+import { AppLogo } from '@/components/brand/app-logo'
 import { cn } from '@/lib/utils'
 import { useShellStore } from '@/lib/stores/shell-store'
 import { useAuthStore } from '@/lib/stores/auth-store'
@@ -60,9 +61,7 @@ export function Sidebar({ className, forceExpanded = false, onNavigate }: Sideba
     >
       <div className="flex items-center gap-3 px-4 py-4">
         <Link to="/dashboard" className="inline-flex items-center gap-3" onClick={onNavigate}>
-          <span className="inline-flex size-9 items-center justify-center rounded-lg bg-brand-500 text-primary-foreground shadow-sm">
-            <PackageCheckIcon className="size-5" aria-hidden="true" />
-          </span>
+          <AppLogo />
           {collapsed ? null : (
             <div className="min-w-0 leading-tight">
               <p className="truncate text-sm font-semibold tracking-tight">CloudPSI</p>

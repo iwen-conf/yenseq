@@ -11,10 +11,14 @@ import { Textarea } from '@/components/ui/textarea'
 import { useMyTasksQuery, useApproveTask, useRejectTask } from '@/lib/queries/supply-chain'
 import type { WorkflowTask } from '@/lib/api/resources/supply-chain'
 import { getErrorMessage } from '@/lib/api/envelope'
+import { useSearchParams } from '@/lib/router'
 import { toast } from 'sonner'
 
 export function InboxPage() {
-  const { data, isLoading, error, refetch } = useMyTasksQuery()
+  const [searchParams] = useSearchParams()
+  const taskScope = searchParams.get('scope') === 'hq' ? 'hq' : undefined
+  const isHqScope = taskScope === 'hq'
+  const { data, isLoading, error, refetch } = useMyTasksQuery(taskScope)
   const approveMutation = useApproveTask()
   const rejectMutation = useRejectTask()
 
@@ -48,7 +52,10 @@ export function InboxPage() {
 
   return (
     <div className="flex h-full flex-col">
-      <PageHeader title="我的待办" description="需要您审批的工作流任务" />
+      <PageHeader
+        title={isHqScope ? '审批与发货' : '我的待办'}
+        description={isHqScope ? '总部审批与供应链执行任务' : '需要您审批的工作流任务'}
+      />
       <div className="flex-1 overflow-auto p-4 md:p-6">
         {isLoading ? (
           <div className="flex h-40 items-center justify-center">
@@ -60,7 +67,7 @@ export function InboxPage() {
           <EmptyState
             icon={<InboxIcon />}
             title="暂无待办"
-            description="您目前没有需要审批的任务"
+            description={isHqScope ? '总部暂无待处理的审批或发货任务' : '您目前没有需要审批的任务'}
           />
         ) : (
           <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">

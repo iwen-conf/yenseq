@@ -39,10 +39,12 @@ function ThemeSync() {
   const theme = useShellStore((s) => s.theme)
 
   useEffect(() => {
+    const root = document.documentElement
     const media = window.matchMedia('(prefers-color-scheme: dark)')
     const applyTheme = () => {
       const shouldUseDark = theme === 'dark' || (theme === 'system' && media.matches)
-      document.documentElement.classList.toggle('dark', shouldUseDark)
+      root.classList.toggle('dark', shouldUseDark)
+      root.classList.toggle('light', theme === 'light')
     }
 
     applyTheme()

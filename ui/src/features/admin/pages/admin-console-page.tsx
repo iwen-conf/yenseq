@@ -72,7 +72,7 @@ export function AdminConsolePage() {
   const activateNexus = useActivateNexus()
   const checkNexusActivation = useCheckNexusActivation()
   const [draft, setDraft] = useState<AdminConsoleSettings | null>(null)
-  const [aiDraft, setAIDraft] = useState<AISettings | null>(null)
+  const [aiDraft, setAIDraft] = useState<AISettings>(() => createDefaultAISettings())
   const [onePassKeyDraft, setOnePassKeyDraft] = useState<OnePassKeySettings | null>(null)
   const [modelOptions, setModelOptions] = useState<string[]>([])
   const [activationDraft, setActivationDraft] = useState<NexusActivationPayload>({
@@ -88,12 +88,12 @@ export function AdminConsolePage() {
   }, [consoleQuery.data])
 
   useEffect(() => {
-    if (aiSettingsQuery.data) {
+    if (aiSettingsQuery.isSuccess) {
       const next = cloneAISettings(aiSettingsQuery.data)
       setAIDraft(next)
       setModelOptions(next.model ? [next.model] : [])
     }
-  }, [aiSettingsQuery.data])
+  }, [aiSettingsQuery.data, aiSettingsQuery.isSuccess])
 
   useEffect(() => {
     if (onePassKeySettingsQuery.data) {
@@ -150,18 +150,15 @@ export function AdminConsolePage() {
       setModelOptions([])
     }
     setAIDraft((current) =>
-      current
-        ? {
-            ...current,
-            [key]: value,
-            ...(shouldResetModel ? { model: '' } : {}),
-          }
-        : current,
+      ({
+        ...current,
+        [key]: value,
+        ...(shouldResetModel ? { model: '' } : {}),
+      }),
     )
   }
 
   const handleFetchAIModels = async () => {
-    if (!aiDraft) return
     try {
       const result = await listAIModels.mutateAsync({
         protocol: aiDraft.protocol,
@@ -180,7 +177,6 @@ export function AdminConsolePage() {
   }
 
   const handleSaveAISettings = async () => {
-    if (!aiDraft) return
     try {
       const saved = await updateAISettings.mutateAsync(aiDraft)
       setAIDraft(cloneAISettings(saved))
@@ -663,7 +659,7 @@ function AISettingsPanel({
   onSave,
   onRefresh,
 }: {
-  draft: AISettings | null
+  draft: AISettings
   modelOptions: string[]
   isLoading: boolean
   error: unknown
@@ -699,7 +695,7 @@ function AISettingsPanel({
         </div>
       ) : error ? (
         <ErrorState error={error} onRetry={onRefresh} className="py-8" />
-      ) : draft ? (
+      ) : (
         <div className="grid gap-4 md:grid-cols-[180px_minmax(220px,1fr)_minmax(220px,1fr)_auto] md:items-end">
           <div className="space-y-1.5">
             <Label>提供商协议</Label>
@@ -762,12 +758,6 @@ function AISettingsPanel({
             </Button>
           </div>
         </div>
-      ) : (
-        <EmptyState
-          title="没有 AI 配置"
-          description="后端没有返回 AI 配置。"
-          icon={<Settings2Icon className="size-6" aria-hidden="true" />}
-        />
       )}
     </section>
   )
@@ -972,8 +962,27 @@ function cloneSettings(settings: AdminConsoleSettings): AdminConsoleSettings {
   return JSON.parse(JSON.stringify(settings)) as AdminConsoleSettings
 }
 
-function cloneAISettings(settings: AISettings): AISettings {
-  return JSON.parse(JSON.stringify(settings)) as AISettings
+function cloneAISettings(settings: Partial<AISettings> | null | undefined): AISettings {
+  const cloned = JSON.parse(JSON.stringify(settings ?? {})) as Partial<AISettings>
+  return {
+    ...createDefaultAISettings(),
+    ...cloned,
+    protocol: cloned.protocol ?? 'chat',
+    base_url: cloned.base_url ?? '',
+    model: cloned.model ?? '',
+    updated_by: cloned.updated_by ?? '',
+    updated_at: cloned.updated_at ?? '',
+  }
+}
+
+function createDefaultAISettings(): AISettings {
+  return {
+    protocol: 'chat',
+    base_url: '',
+    model: '',
+    updated_by: '',
+    updated_at: '',
+  }
 }
 
 function cloneOnePassKeySettings(settings: OnePassKeySettings): OnePassKeySettings {

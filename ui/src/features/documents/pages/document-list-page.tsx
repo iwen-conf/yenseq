@@ -1,5 +1,6 @@
-import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react'
+import { useCallback, useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react'
 import {
+  ArrowLeftIcon,
   CheckCircleIcon,
   ClipboardListIcon,
   DownloadIcon,
@@ -36,6 +37,7 @@ import { Textarea } from '@/components/ui/textarea'
 import { documentsApi, type DocumentKind } from '@/lib/api/resources/documents'
 import { getErrorMessage } from '@/lib/api/envelope'
 import { useLiveSyncInvalidation } from '@/lib/hooks/use-live-sync'
+import { useNavigate, useParams } from '@/lib/router'
 import {
   useCreateDocumentMutation,
   useDocumentActionMutation,
@@ -64,6 +66,7 @@ interface DocumentPageConfig {
   description: string
   partyLabel: string
   createTitle: string
+  detailPath?: string
 }
 
 const CONFIGS: Record<DocumentKind, DocumentPageConfig> = {
@@ -73,6 +76,7 @@ const CONFIGS: Record<DocumentKind, DocumentPageConfig> = {
     description: '跟踪供应商采购入库、审核、入账与库存增加。',
     partyLabel: '供应商',
     createTitle: '新建采购入库',
+    detailPath: '/documents/purchase-inbounds',
   },
   'purchase-return': {
     kind: 'purchase-return',
@@ -130,6 +134,10 @@ export function PurchaseInboundPage() {
   return <DocumentListPage config={CONFIGS['purchase-inbound']} />
 }
 
+export function PurchaseInboundDetailPage() {
+  return <DocumentDetailPage config={CONFIGS['purchase-inbound']} />
+}
+
 export function PurchaseReturnPage() {
   return <DocumentListPage config={CONFIGS['purchase-return']} />
 }
@@ -151,6 +159,7 @@ export function StockAdjustPage() {
 }
 
 function DocumentListPage({ config }: { config: DocumentPageConfig }) {
+  const navigate = useNavigate()
   const [status, setStatus] = useState('all')
   const [keyword, setKeyword] = useState('')
   const [selectedId, setSelectedId] = useState<string | null>(null)
@@ -178,6 +187,13 @@ function DocumentListPage({ config }: { config: DocumentPageConfig }) {
   )
   const selectedFromList = documents.find((item) => item.id === selectedId) ?? null
   const selected = detailQuery.data ?? selectedFromList
+  const openDocument = useCallback((id: string) => {
+    if (config.detailPath) {
+      navigate(`${config.detailPath}/${encodeURIComponent(id)}`)
+      return
+    }
+    setSelectedId(id)
+  }, [config.detailPath, navigate])
 
   const columns = useMemo<DataTableColumn<BusinessDocument>[]>(
     () => [
@@ -190,7 +206,7 @@ function DocumentListPage({ config }: { config: DocumentPageConfig }) {
             className="font-medium text-brand-600 hover:underline"
             onClick={(event) => {
               event.stopPropagation()
-              setSelectedId(row.id)
+              openDocument(row.id)
             }}
           >
             {row.no}
@@ -238,7 +254,7 @@ function DocumentListPage({ config }: { config: DocumentPageConfig }) {
         cell: (row) => <StatusPill status={row.status} map={STATUS_MAP} />,
       },
     ],
-    [config.kind, config.partyLabel],
+    [config.kind, config.partyLabel, openDocument],
   )
 
   const handleAction = async (action: 'submit' | 'approve' | 'cancel', id: string) => {
@@ -348,8 +364,8 @@ function DocumentListPage({ config }: { config: DocumentPageConfig }) {
           paginated
           pageSize={20}
           density="compact"
-          selectedKey={selectedId ?? ''}
-          onRowClick={(row) => setSelectedId(row.id)}
+          selectedKey={config.detailPath ? '' : selectedId ?? ''}
+          onRowClick={(row) => openDocument(row.id)}
           empty={
             <EmptyState
               title="暂无单据"
@@ -377,10 +393,111 @@ function DocumentListPage({ config }: { config: DocumentPageConfig }) {
         onOpenChange={setDraftOpen}
         config={config}
         onCreated={(document) => {
-          setSelectedId(document.id)
           setDraftOpen(false)
+          openDocument(document.id)
         }}
       />
+    </div>
+  )
+}
+
+function DocumentDetailPage({ config }: { config: DocumentPageConfig }) {
+  const { id } = useParams<{ id: string }>()
+  const navigate = useNavigate()
+  const [exporting, setExporting] = useState(false)
+  const detailQuery = useDocumentQuery(config.kind, id ?? null)
+  const submitMutation = useDocumentActionMutation(config.kind, 'submit')
+  const approveMutation = useDocumentActionMutation(config.kind, 'approve')
+  const cancelMutation = useDocumentActionMutation(config.kind, 'cancel')
+
+  useLiveSyncInvalidation(() => {
+    detailQuery.refetch()
+  })
+
+  const handleAction = async (action: 'submit' | 'approve' | 'cancel', documentId: string) => {
+    const labels = {
+      submit: '提交审核',
+      approve: '审核通过',
+      cancel: '作废',
+    }
+    try {
+      const mutation =
+        action === 'submit'
+          ? submitMutation
+          : action === 'approve'
+            ? approveMutation
+            : cancelMutation
+      await mutation.mutateAsync(documentId)
+      toast.success(`${labels[action]}已完成`)
+      detailQuery.refetch()
+    } catch (err) {
+      toast.error(getErrorMessage(err, `${labels[action]}失败`))
+    }
+  }
+
+  const handleExport = async (document: BusinessDocument) => {
+    setExporting(true)
+    try {
+      await documentsApi.export(config.kind, document.id)
+      toast.success('导出已开始')
+    } catch (err) {
+      toast.error(getErrorMessage(err, '导出失败'))
+    } finally {
+      setExporting(false)
+    }
+  }
+
+  const busy =
+    submitMutation.isPending ||
+    approveMutation.isPending ||
+    cancelMutation.isPending ||
+    exporting
+
+  const title = detailQuery.data ? `${config.title}: ${detailQuery.data.no}` : `${config.title}详情`
+
+  return (
+    <div className="mx-auto flex w-full max-w-screen-2xl flex-col gap-6">
+      <PageHeader
+        title={
+          <div className="flex min-w-0 items-center gap-2">
+            <Button variant="ghost" size="icon" onClick={() => navigate(config.detailPath ?? '/documents/purchase-inbounds')}>
+              <ArrowLeftIcon className="size-4" aria-hidden="true" />
+            </Button>
+            <span className="truncate">{title}</span>
+          </div>
+        }
+        description="单据审核、导出和作废操作在当前详情页完成。"
+        actions={
+          <Button variant="outline" onClick={() => detailQuery.refetch()} disabled={detailQuery.isFetching}>
+            <RefreshCwIcon className={detailQuery.isFetching ? 'size-4 animate-spin' : 'size-4'} aria-hidden="true" />
+            刷新
+          </Button>
+        }
+      />
+
+      {detailQuery.error ? (
+        <ErrorState error={detailQuery.error} onRetry={() => detailQuery.refetch()} />
+      ) : detailQuery.isLoading ? (
+        <section className="rounded-xl border bg-card p-6 text-sm text-muted-foreground">
+          正在加载单据详情...
+        </section>
+      ) : detailQuery.data ? (
+        <DocumentDetail
+          document={detailQuery.data}
+          loading={detailQuery.isLoading}
+          busy={busy}
+          onSubmit={() => handleAction('submit', detailQuery.data.id)}
+          onApprove={() => handleAction('approve', detailQuery.data.id)}
+          onCancel={() => handleAction('cancel', detailQuery.data.id)}
+          onExport={() => handleExport(detailQuery.data)}
+        />
+      ) : (
+        <EmptyState
+          title="未找到单据"
+          description="该采购入库单不存在或已被删除。"
+          icon={<ClipboardListIcon className="size-6" aria-hidden="true" />}
+        />
+      )}
     </div>
   )
 }

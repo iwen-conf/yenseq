@@ -70,6 +70,7 @@ const CustomersPage = lazy(() => import('@/features/master-data/customers'))
 const WarehousesPage = lazy(() => import('@/features/master-data/warehouses'))
 
 const PurchaseInboundPage = lazy(() => import('@/features/documents/pages/document-list-page').then(m => ({ default: m.PurchaseInboundPage })))
+const PurchaseInboundDetailPage = lazy(() => import('@/features/documents/pages/document-list-page').then(m => ({ default: m.PurchaseInboundDetailPage })))
 const PurchaseReturnPage = lazy(() => import('@/features/documents/pages/document-list-page').then(m => ({ default: m.PurchaseReturnPage })))
 const SalesOutboundPage = lazy(() => import('@/features/documents/pages/document-list-page').then(m => ({ default: m.SalesOutboundPage })))
 const SalesReturnPage = lazy(() => import('@/features/documents/pages/document-list-page').then(m => ({ default: m.SalesReturnPage })))
@@ -204,6 +205,7 @@ const assetCategoriesRoute = createRoute({ getParentRoute: () => assetsRoute, pa
 const documentsRoute = createRoute({ getParentRoute: () => protectedRoute, path: 'documents', component: Outlet })
 const documentsIndexRoute = createRoute({ getParentRoute: () => documentsRoute, path: '/', component: () => <Navigate to="/documents/purchase-inbounds" replace /> })
 const purchaseInboundsRoute = createRoute({ getParentRoute: () => documentsRoute, path: 'purchase-inbounds', component: PurchaseInboundPage })
+const purchaseInboundDetailRoute = createRoute({ getParentRoute: () => documentsRoute, path: 'purchase-inbounds/$id', component: PurchaseInboundDetailPage })
 const purchaseReturnsRoute = createRoute({ getParentRoute: () => documentsRoute, path: 'purchase-returns', component: PurchaseReturnPage })
 const salesOutboundsRoute = createRoute({ getParentRoute: () => documentsRoute, path: 'sales-outbounds', component: SalesOutboundPage })
 const salesReturnsRoute = createRoute({ getParentRoute: () => documentsRoute, path: 'sales-returns', component: SalesReturnPage })
@@ -323,6 +325,7 @@ const routeTree = rootRoute.addChildren([
     documentsRoute.addChildren([
       documentsIndexRoute,
       purchaseInboundsRoute,
+      purchaseInboundDetailRoute,
       purchaseReturnsRoute,
       salesOutboundsRoute,
       salesReturnsRoute,
