@@ -20,6 +20,7 @@ type repositorySet struct {
 	productCategories repositories.ProductCategory
 	products          repositories.Product
 	suppliers         repositories.Supplier
+	supplierProducts  repositories.SupplierProduct
 	customers         repositories.Customer
 	assetCategories   repositories.AssetCategory
 	assets            repositories.Asset
@@ -59,6 +60,7 @@ func newSQLiteRepositorySet(db *gorm.DB) repositorySet {
 		productCategories: repo.NewProductCategoryRepository(db),
 		products:          repo.NewProductRepository(db),
 		suppliers:         repo.NewSupplierRepository(db),
+		supplierProducts:  repo.NewSupplierProductRepository(db),
 		customers:         repo.NewCustomerRepository(db),
 		assetCategories:   repo.NewAssetCategoryRepository(db),
 		assets:            repo.NewAssetRepository(db),
@@ -106,6 +108,7 @@ func newPostgresRepositorySet(pool *pgxpool.Pool) repositorySet {
 		productCategories: pgrepo.NewProductCategoryRepository(pool),
 		products:          pgrepo.NewProductRepository(pool),
 		suppliers:         pgrepo.NewSupplierRepository(pool),
+		supplierProducts:  pgrepo.NewSupplierProductRepository(pool),
 		customers:         pgrepo.NewCustomerRepository(pool),
 		assetCategories:   pgrepo.NewAssetCategoryRepository(pool),
 		assets:            pgrepo.NewAssetRepository(pool),

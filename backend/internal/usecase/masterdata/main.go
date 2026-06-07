@@ -14,6 +14,7 @@ type Service struct {
 	products          repositories.Product
 	productCategories repositories.ProductCategory
 	suppliers         repositories.Supplier
+	supplierProducts  repositories.SupplierProduct
 	customers         repositories.Customer
 }
 
@@ -21,12 +22,14 @@ func New(
 	products repositories.Product,
 	productCategories repositories.ProductCategory,
 	suppliers repositories.Supplier,
+	supplierProducts repositories.SupplierProduct,
 	customers repositories.Customer,
 ) Contract {
 	return &Service{
 		products:          products,
 		productCategories: productCategories,
 		suppliers:         suppliers,
+		supplierProducts:  supplierProducts,
 		customers:         customers,
 	}
 }
@@ -184,6 +187,77 @@ func (s *Service) UpdateSupplier(ctx context.Context, id string, params PartyPar
 		return nil, err
 	}
 	return item, nil
+}
+
+func (s *Service) ListSupplierProducts(ctx context.Context, supplierID string, limit int) ([]entities.SupplierProduct, error) {
+	return s.supplierProducts.ListBySupplier(ctx, strings.TrimSpace(supplierID), limit)
+}
+
+func (s *Service) SaveSupplierProduct(ctx context.Context, supplierID string, params SupplierProductParams) (*entities.SupplierProduct, error) {
+	supplierID = strings.TrimSpace(supplierID)
+	supplier, err := s.suppliers.GetByID(ctx, supplierID)
+	if err != nil {
+		return nil, err
+	}
+	if supplier == nil {
+		return nil, fieldError("SUPPLIER_NOT_FOUND")
+	}
+	product, err := s.resolveSupplierProductProduct(ctx, params)
+	if err != nil {
+		return nil, err
+	}
+	current, err := s.resolveSupplierProductCurrent(ctx, supplierID, params.ID, product.ID)
+	if err != nil {
+		return nil, err
+	}
+	item, err := buildSupplierProductEntity(current, supplier, product, params)
+	if err != nil {
+		return nil, err
+	}
+	now := time.Now().UTC()
+	if item.ID == "" {
+		item.ID = uuid.NewString()
+		item.CreatedAt = now
+	}
+	item.UpdatedAt = now
+	if item.IsPrimary {
+		if err := s.supplierProducts.ClearPrimaryForProduct(ctx, item.ProductID, item.ID); err != nil {
+			return nil, err
+		}
+	}
+	if current == nil {
+		if err := s.supplierProducts.Create(ctx, item); err != nil {
+			return nil, err
+		}
+		return item, nil
+	}
+	if err := s.supplierProducts.Update(ctx, item); err != nil {
+		return nil, err
+	}
+	return item, nil
+}
+
+func (s *Service) DeleteSupplierProduct(ctx context.Context, supplierID, id string) (bool, error) {
+	supplierID = strings.TrimSpace(supplierID)
+	id = strings.TrimSpace(id)
+	if supplierID == "" || id == "" {
+		return false, nil
+	}
+	current, err := s.supplierProducts.GetByID(ctx, id)
+	if err != nil {
+		return false, err
+	}
+	if current == nil {
+		return false, nil
+	}
+	if current.SupplierID != supplierID {
+		return false, fieldError("SUPPLIER_PRODUCT_NOT_FOUND")
+	}
+	return s.supplierProducts.Delete(ctx, id)
+}
+
+func (s *Service) FindEffectiveSupplierProduct(ctx context.Context, supplierID, productID string, at time.Time) (*entities.SupplierProduct, error) {
+	return s.supplierProducts.FindEffective(ctx, strings.TrimSpace(supplierID), strings.TrimSpace(productID), at)
 }
 
 func (s *Service) ListCustomers(ctx context.Context, limit int, keyword string) ([]entities.Customer, error) {
@@ -496,6 +570,97 @@ func buildSupplierEntity(current *entities.Supplier, params PartyParams) (*entit
 	item.PaymentTermDays = params.PaymentTermDays
 	item.Status = normalizeStatus(params.Status)
 	return item, nil
+}
+
+func (s *Service) resolveSupplierProductProduct(ctx context.Context, params SupplierProductParams) (*entities.Product, error) {
+	if productID := strings.TrimSpace(params.ProductID); productID != "" {
+		product, err := s.products.GetByID(ctx, productID)
+		if err != nil {
+			return nil, err
+		}
+		if product == nil {
+			return nil, fieldError("PRODUCT_NOT_FOUND")
+		}
+		return product, nil
+	}
+	if productName := strings.TrimSpace(params.ProductName); productName != "" {
+		product, err := s.products.GetByName(ctx, productName)
+		if err != nil {
+			return nil, err
+		}
+		if product == nil {
+			return nil, fieldError("PRODUCT_NOT_FOUND")
+		}
+		return product, nil
+	}
+	return nil, fieldError("PRODUCT_REQUIRED")
+}
+
+func (s *Service) resolveSupplierProductCurrent(ctx context.Context, supplierID, id, productID string) (*entities.SupplierProduct, error) {
+	id = strings.TrimSpace(id)
+	if id != "" {
+		current, err := s.supplierProducts.GetByID(ctx, id)
+		if err != nil {
+			return nil, err
+		}
+		if current == nil || current.SupplierID != supplierID {
+			return nil, fieldError("SUPPLIER_PRODUCT_NOT_FOUND")
+		}
+		return current, nil
+	}
+	return s.supplierProducts.GetBySupplierAndProduct(ctx, supplierID, productID)
+}
+
+func buildSupplierProductEntity(current *entities.SupplierProduct, supplier *entities.Supplier, product *entities.Product, params SupplierProductParams) (*entities.SupplierProduct, error) {
+	if supplier == nil {
+		return nil, fieldError("SUPPLIER_NOT_FOUND")
+	}
+	if product == nil {
+		return nil, fieldError("PRODUCT_NOT_FOUND")
+	}
+	if params.PriceCents < 0 || params.MinOrderQty < 0 {
+		return nil, fieldError("INVALID_AMOUNT")
+	}
+	if params.TaxRateBps < 0 || params.TaxRateBps > 10000 {
+		return nil, fieldError("INVALID_TAX_RATE")
+	}
+	if params.LeadDays < 0 {
+		return nil, fieldError("INVALID_LEAD_DAYS")
+	}
+	validFrom := normalizeTimePtr(params.ValidFrom)
+	validTo := normalizeTimePtr(params.ValidTo)
+	if validFrom != nil && validTo != nil && validTo.Before(*validFrom) {
+		return nil, fieldError("INVALID_VALID_RANGE")
+	}
+
+	item := &entities.SupplierProduct{}
+	if current != nil {
+		*item = *current
+	}
+	item.SupplierID = supplier.ID
+	item.SupplierName = supplier.Name
+	item.ProductID = product.ID
+	item.ProductName = product.Name
+	item.SupplierSKU = strings.TrimSpace(params.SupplierSKU)
+	item.Status = normalizeStatus(params.Status)
+	item.IsPrimary = params.IsPrimary
+	item.PriceCents = params.PriceCents
+	item.TaxRateBps = params.TaxRateBps
+	item.MinOrderQty = params.MinOrderQty
+	item.LeadDays = params.LeadDays
+	item.DeliveryWeekdays = strings.TrimSpace(params.DeliveryWeekdays)
+	item.CutoffTime = strings.TrimSpace(params.CutoffTime)
+	item.ValidFrom = validFrom
+	item.ValidTo = validTo
+	return item, nil
+}
+
+func normalizeTimePtr(value *time.Time) *time.Time {
+	if value == nil || value.IsZero() {
+		return nil
+	}
+	normalized := value.UTC()
+	return &normalized
 }
 
 func buildCustomerEntity(current *entities.Customer, params PartyParams) (*entities.Customer, error) {

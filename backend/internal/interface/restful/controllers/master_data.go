@@ -2,6 +2,7 @@ package controllers
 
 import (
 	"strings"
+	"time"
 
 	"cloudpsi-backend/internal/interface/restful/dto/responses"
 	masterdataService "cloudpsi-backend/internal/usecase/masterdata"
@@ -42,6 +43,23 @@ type partyBody struct {
 	TaxNo           string `json:"tax_no"`
 	PaymentTermDays int    `json:"payment_term_days"`
 	Status          string `json:"status"`
+}
+
+type supplierProductBody struct {
+	ID               string     `json:"id"`
+	ProductID        string     `json:"product_id"`
+	ProductName      string     `json:"product_name"`
+	SupplierSKU      string     `json:"supplier_sku"`
+	Status           string     `json:"status"`
+	IsPrimary        bool       `json:"is_primary"`
+	PriceCents       int64      `json:"price_cents"`
+	TaxRateBps       int        `json:"tax_rate_bps"`
+	MinOrderQty      int64      `json:"min_order_qty"`
+	LeadDays         int        `json:"lead_days"`
+	DeliveryWeekdays string     `json:"delivery_weekdays"`
+	CutoffTime       string     `json:"cutoff_time"`
+	ValidFrom        *time.Time `json:"valid_from"`
+	ValidTo          *time.Time `json:"valid_to"`
 }
 
 func (c *Controllers) ListProducts(ctx *gin.Context) {
@@ -309,6 +327,95 @@ func (c *Controllers) UpdateSupplier(ctx *gin.Context) {
 	responses.Success(ctx, item)
 }
 
+func (c *Controllers) ListSupplierProducts(ctx *gin.Context) {
+	service, err := c.masterDataServiceOrError()
+	if err != nil {
+		responses.InternalServerError(ctx, "INTERNAL_SERVER_ERROR", "服务器内部错误")
+		return
+	}
+	items, err := service.ListSupplierProducts(ctx.Request.Context(), ctx.Param("id"), parsePositiveInt(ctx.Query("limit"), 100, 500))
+	if err != nil {
+		responses.InternalServerError(ctx, "INTERNAL_SERVER_ERROR", "服务器内部错误")
+		return
+	}
+	responses.Success(ctx, gin.H{"items": items})
+}
+
+func (c *Controllers) SaveSupplierProduct(ctx *gin.Context) {
+	service, err := c.masterDataServiceOrError()
+	if err != nil {
+		responses.InternalServerError(ctx, "INTERNAL_SERVER_ERROR", "服务器内部错误")
+		return
+	}
+	var b supplierProductBody
+	if err := ctx.ShouldBindJSON(&b); err != nil {
+		responses.BadRequest(ctx, "INVALID_REQUEST_BODY", "请求体格式错误")
+		return
+	}
+	if itemID := strings.TrimSpace(ctx.Param("productRelationID")); itemID != "" {
+		b.ID = itemID
+	}
+	item, err := service.SaveSupplierProduct(ctx.Request.Context(), ctx.Param("id"), supplierProductParamsFromBody(b))
+	if err != nil {
+		if handleSupplierProductError(ctx, err) {
+			return
+		}
+		respondMasterDataWriteError(ctx, err, "供应商商品已存在")
+		return
+	}
+	c.publishLiveSync(scopeMasterdata, scopePurchaseDocs, scopeInventory, scopeDashboard, scopeSettlement)
+	responses.Success(ctx, item)
+}
+
+func (c *Controllers) DeleteSupplierProduct(ctx *gin.Context) {
+	service, err := c.masterDataServiceOrError()
+	if err != nil {
+		responses.InternalServerError(ctx, "INTERNAL_SERVER_ERROR", "服务器内部错误")
+		return
+	}
+	deleted, err := service.DeleteSupplierProduct(ctx.Request.Context(), ctx.Param("id"), ctx.Param("productRelationID"))
+	if err != nil {
+		if handleSupplierProductError(ctx, err) {
+			return
+		}
+		responses.InternalServerError(ctx, "INTERNAL_SERVER_ERROR", "服务器内部错误")
+		return
+	}
+	if !deleted {
+		responses.NotFound(ctx, "NOT_FOUND", "供应商商品不存在")
+		return
+	}
+	c.publishLiveSync(scopeMasterdata, scopePurchaseDocs, scopeInventory, scopeDashboard, scopeSettlement)
+	responses.Success(ctx, gin.H{"deleted": true})
+}
+
+func (c *Controllers) GetSupplierProductQuote(ctx *gin.Context) {
+	service, err := c.masterDataServiceOrError()
+	if err != nil {
+		responses.InternalServerError(ctx, "INTERNAL_SERVER_ERROR", "服务器内部错误")
+		return
+	}
+	at := time.Now().UTC()
+	if raw := strings.TrimSpace(ctx.Query("at")); raw != "" {
+		parsed, err := time.Parse(time.RFC3339, raw)
+		if err != nil {
+			responses.BadRequest(ctx, "INVALID_TIME", "时间格式不合法")
+			return
+		}
+		at = parsed.UTC()
+	}
+	item, err := service.FindEffectiveSupplierProduct(ctx.Request.Context(), ctx.Param("id"), ctx.Query("product_id"), at)
+	if err != nil {
+		responses.InternalServerError(ctx, "INTERNAL_SERVER_ERROR", "服务器内部错误")
+		return
+	}
+	if item == nil {
+		responses.NotFound(ctx, "NOT_FOUND", "当前没有有效协议价")
+		return
+	}
+	responses.Success(ctx, item)
+}
+
 func (c *Controllers) ListCustomers(ctx *gin.Context) {
 	service, err := c.masterDataServiceOrError()
 	if err != nil {
@@ -447,6 +554,25 @@ func partyParamsFromBody(b partyBody) masterdataService.PartyParams {
 	}
 }
 
+func supplierProductParamsFromBody(b supplierProductBody) masterdataService.SupplierProductParams {
+	return masterdataService.SupplierProductParams{
+		ID:               b.ID,
+		ProductID:        b.ProductID,
+		ProductName:      b.ProductName,
+		SupplierSKU:      b.SupplierSKU,
+		Status:           b.Status,
+		IsPrimary:        b.IsPrimary,
+		PriceCents:       b.PriceCents,
+		TaxRateBps:       b.TaxRateBps,
+		MinOrderQty:      b.MinOrderQty,
+		LeadDays:         b.LeadDays,
+		DeliveryWeekdays: b.DeliveryWeekdays,
+		CutoffTime:       b.CutoffTime,
+		ValidFrom:        b.ValidFrom,
+		ValidTo:          b.ValidTo,
+	}
+}
+
 func respondMasterDataWriteError(ctx *gin.Context, err error, message string) {
 	if isUniqueConstraintText(err) {
 		responses.Conflict(ctx, "NAME_CONFLICT", message)
@@ -496,6 +622,30 @@ func handlePartyFieldError(ctx *gin.Context, err error, message string) bool {
 	default:
 		return false
 	}
+}
+
+func handleSupplierProductError(ctx *gin.Context, err error) bool {
+	switch err.Error() {
+	case "SUPPLIER_NOT_FOUND":
+		responses.NotFound(ctx, "SUPPLIER_NOT_FOUND", "供应商不存在")
+	case "PRODUCT_NOT_FOUND":
+		responses.BadRequest(ctx, "PRODUCT_NOT_FOUND", "商品不存在")
+	case "PRODUCT_REQUIRED":
+		responses.BadRequest(ctx, "PRODUCT_REQUIRED", "缺少商品")
+	case "SUPPLIER_PRODUCT_NOT_FOUND":
+		responses.NotFound(ctx, "SUPPLIER_PRODUCT_NOT_FOUND", "供应商商品不存在")
+	case "INVALID_AMOUNT":
+		responses.BadRequest(ctx, "INVALID_AMOUNT", "协议价或起订量不能为负")
+	case "INVALID_TAX_RATE":
+		responses.BadRequest(ctx, "INVALID_TAX_RATE", "税率必须在 0~10000 之间")
+	case "INVALID_LEAD_DAYS":
+		responses.BadRequest(ctx, "INVALID_LEAD_DAYS", "交期不能为负")
+	case "INVALID_VALID_RANGE":
+		responses.BadRequest(ctx, "INVALID_VALID_RANGE", "有效期结束时间不能早于开始时间")
+	default:
+		return false
+	}
+	return true
 }
 
 func isUniqueConstraintText(err error) bool {

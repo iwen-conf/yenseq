@@ -45,13 +45,14 @@ func newDataController(db *gorm.DB) *Controllers {
 	productCategories := repo.NewProductCategoryRepository(db)
 	products := repo.NewProductRepository(db)
 	suppliers := repo.NewSupplierRepository(db)
+	supplierProducts := repo.NewSupplierProductRepository(db)
 	customers := repo.NewCustomerRepository(db)
 	return &Controllers{
 		adminConsoleService: adminConsoleService,
 		dashboardService:    dashboardService.New(sqlite.NewGormQuerier(db), adminConsoleService),
 		biService:           biService.New(sqlite.NewGormQuerier(db)),
 		inventoryService:    inventoryService.New(sqlite.NewGormQuerier(db), warehouses, stockMovements),
-		masterDataService:   masterdataService.New(products, productCategories, suppliers, customers),
+		masterDataService:   masterdataService.New(products, productCategories, suppliers, supplierProducts, customers),
 	}
 }
 
@@ -104,6 +105,74 @@ func TestCreateAndUpdateProduct(t *testing.T) {
 	}
 	if !bytes.Contains(listResp.Body.Bytes(), []byte("经典可乐升级款")) {
 		t.Fatalf("list response missing updated product: %s", listResp.Body.String())
+	}
+}
+
+func TestSupplierProductAgreementQuote(t *testing.T) {
+	t.Parallel()
+
+	gin.SetMode(gin.TestMode)
+	db := openControllerTestDB(t)
+	ctrl := newDataController(db)
+	router := gin.New()
+	router.POST("/products", ctrl.CreateProduct)
+	router.POST("/suppliers", ctrl.CreateSupplier)
+	router.POST("/suppliers/:id/products", ctrl.SaveSupplierProduct)
+	router.GET("/suppliers/:id/products", ctrl.ListSupplierProducts)
+	router.GET("/suppliers/:id/products/quote", ctrl.GetSupplierProductQuote)
+
+	productResp := httptest.NewRecorder()
+	productReq := httptest.NewRequest(http.MethodPost, "/products", bytes.NewBufferString(`{"name":"协议可乐","sku_code":"AG-COLA","default_purchase_price_cents":500,"default_tax_rate_bps":600}`))
+	productReq.Header.Set("Content-Type", "application/json")
+	router.ServeHTTP(productResp, productReq)
+	if productResp.Code != http.StatusCreated {
+		t.Fatalf("create product: status=%d body=%s", productResp.Code, productResp.Body.String())
+	}
+	var productCreated struct {
+		Data entities.Product `json:"data"`
+	}
+	if err := json.Unmarshal(productResp.Body.Bytes(), &productCreated); err != nil {
+		t.Fatalf("decode product: %v", err)
+	}
+
+	supplierResp := httptest.NewRecorder()
+	supplierReq := httptest.NewRequest(http.MethodPost, "/suppliers", bytes.NewBufferString(`{"name":"协议供应商","payment_term_days":7}`))
+	supplierReq.Header.Set("Content-Type", "application/json")
+	router.ServeHTTP(supplierResp, supplierReq)
+	if supplierResp.Code != http.StatusCreated {
+		t.Fatalf("create supplier: status=%d body=%s", supplierResp.Code, supplierResp.Body.String())
+	}
+	var supplierCreated struct {
+		Data entities.Supplier `json:"data"`
+	}
+	if err := json.Unmarshal(supplierResp.Body.Bytes(), &supplierCreated); err != nil {
+		t.Fatalf("decode supplier: %v", err)
+	}
+
+	saveBody := fmt.Sprintf(`{"product_id":%q,"supplier_sku":"S-COLA","price_cents":420,"tax_rate_bps":600,"min_order_qty":12,"lead_days":2,"is_primary":true,"status":"active"}`, productCreated.Data.ID)
+	saveResp := httptest.NewRecorder()
+	saveReq := httptest.NewRequest(http.MethodPost, "/suppliers/"+supplierCreated.Data.ID+"/products", bytes.NewBufferString(saveBody))
+	saveReq.Header.Set("Content-Type", "application/json")
+	router.ServeHTTP(saveResp, saveReq)
+	if saveResp.Code != http.StatusOK {
+		t.Fatalf("save supplier product: status=%d body=%s", saveResp.Code, saveResp.Body.String())
+	}
+
+	listResp := httptest.NewRecorder()
+	listReq := httptest.NewRequest(http.MethodGet, "/suppliers/"+supplierCreated.Data.ID+"/products", nil)
+	router.ServeHTTP(listResp, listReq)
+	if listResp.Code != http.StatusOK || !bytes.Contains(listResp.Body.Bytes(), []byte("S-COLA")) {
+		t.Fatalf("list supplier products: status=%d body=%s", listResp.Code, listResp.Body.String())
+	}
+
+	quoteResp := httptest.NewRecorder()
+	quoteReq := httptest.NewRequest(http.MethodGet, "/suppliers/"+supplierCreated.Data.ID+"/products/quote?product_id="+productCreated.Data.ID, nil)
+	router.ServeHTTP(quoteResp, quoteReq)
+	if quoteResp.Code != http.StatusOK {
+		t.Fatalf("quote supplier product: status=%d body=%s", quoteResp.Code, quoteResp.Body.String())
+	}
+	if !bytes.Contains(quoteResp.Body.Bytes(), []byte(`"price_cents":420`)) {
+		t.Fatalf("quote response missing agreement price: %s", quoteResp.Body.String())
 	}
 }
 

@@ -2,6 +2,7 @@ package masterdata
 
 import (
 	"context"
+	"time"
 
 	"cloudpsi-backend/internal/domain/entities"
 )
@@ -22,6 +23,10 @@ type Contract interface {
 	GetSupplier(ctx context.Context, id string) (*entities.Supplier, error)
 	CreateSupplier(ctx context.Context, params PartyParams) (*entities.Supplier, error)
 	UpdateSupplier(ctx context.Context, id string, params PartyParams) (*entities.Supplier, error)
+	ListSupplierProducts(ctx context.Context, supplierID string, limit int) ([]entities.SupplierProduct, error)
+	SaveSupplierProduct(ctx context.Context, supplierID string, params SupplierProductParams) (*entities.SupplierProduct, error)
+	DeleteSupplierProduct(ctx context.Context, supplierID, id string) (bool, error)
+	FindEffectiveSupplierProduct(ctx context.Context, supplierID, productID string, at time.Time) (*entities.SupplierProduct, error)
 
 	ListCustomers(ctx context.Context, limit int, keyword string) ([]entities.Customer, error)
 	GetCustomer(ctx context.Context, id string) (*entities.Customer, error)
@@ -67,6 +72,23 @@ type PartyParams struct {
 	TaxNo           string
 	PaymentTermDays int
 	Status          string
+}
+
+type SupplierProductParams struct {
+	ID               string
+	ProductID        string
+	ProductName      string
+	SupplierSKU      string
+	Status           string
+	IsPrimary        bool
+	PriceCents       int64
+	TaxRateBps       int
+	MinOrderQty      int64
+	LeadDays         int
+	DeliveryWeekdays string
+	CutoffTime       string
+	ValidFrom        *time.Time
+	ValidTo          *time.Time
 }
 
 type ProductImportRow struct {

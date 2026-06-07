@@ -110,7 +110,7 @@ func newUsecaseSet(cfg *configs.Config, db *gorm.DB, repos repositorySet, jwtSer
 	dashboard := dashboardService.New(repos.querier, adminConsole)
 	bi := biService.New(repos.querier)
 	inventory := inventoryService.New(repos.querier, repos.warehouses, repos.stockMovements)
-	masterData := masterdataService.New(repos.products, repos.productCategories, repos.suppliers, repos.customers)
+	masterData := masterdataService.New(repos.products, repos.productCategories, repos.suppliers, repos.supplierProducts, repos.customers)
 	purchaseInbound := piService.New(repos.querier, repos.txManager, repos.purchaseInbounds, repos.stockMovements)
 	purchaseReturn := prService.New(repos.querier, repos.txManager, repos.purchaseInbounds, repos.purchaseReturns, repos.stockMovements)
 	salesOutbound := soService.New(repos.querier, repos.txManager, repos.salesOutbounds, repos.stockMovements)

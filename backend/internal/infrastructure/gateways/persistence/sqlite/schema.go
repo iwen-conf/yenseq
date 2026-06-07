@@ -25,6 +25,7 @@ func InitSchema(db *gorm.DB) error {
 		&entities.ProductCategory{},
 		&entities.Product{},
 		&entities.Supplier{},
+		&entities.SupplierProduct{},
 		&entities.Customer{},
 		&entities.AssetCategory{},
 		&entities.Asset{},

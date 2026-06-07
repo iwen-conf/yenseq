@@ -126,11 +126,27 @@ func (s *Service) CreateDraft(ctx context.Context, p CreateDraftParams) (*entiti
 			if err != nil {
 				return err
 			}
-			unitPriceCents, err := shared.ResolveDocumentUnitPrice(settings, role, shared.PermissionEditPurchasePrice, ln.UnitPriceCents, product.DefaultPurchasePriceCents)
+			defaultPurchasePriceCents := product.DefaultPurchasePriceCents
+			defaultTaxRateBps := product.DefaultTaxRateBps
+			quote, err := shared.FindEffectiveSupplierProduct(txCtx, q, supplier.ID, product.ID, occurredAt)
 			if err != nil {
 				return err
 			}
-			tax := shared.CalculateTaxSummary(ln.Qty, unitPriceCents, product.TaxMode, product.DefaultTaxRateBps)
+			if quote != nil {
+				defaultPurchasePriceCents = quote.PriceCents
+				if quote.TaxRateBps > 0 {
+					defaultTaxRateBps = quote.TaxRateBps
+				}
+			}
+			requestedUnitPriceCents := ln.UnitPriceCents
+			if requestedUnitPriceCents == 0 && defaultPurchasePriceCents > 0 {
+				requestedUnitPriceCents = defaultPurchasePriceCents
+			}
+			unitPriceCents, err := shared.ResolveDocumentUnitPrice(settings, role, shared.PermissionEditPurchasePrice, requestedUnitPriceCents, defaultPurchasePriceCents)
+			if err != nil {
+				return err
+			}
+			tax := shared.CalculateTaxSummary(ln.Qty, unitPriceCents, product.TaxMode, defaultTaxRateBps)
 			amountExclTaxCents += tax.LineSubtotalCents
 			amountTaxCents += tax.LineTaxCents
 			lines = append(lines, entities.PurchaseInboundLine{
