@@ -42,11 +42,17 @@ import {
   useDocumentQuery,
   useDocumentsQuery,
 } from '@/lib/queries/documents'
+import {
+  useProductsQuery,
+  useSupplierProductQuoteQuery,
+  useSuppliersQuery,
+} from '@/lib/queries/master-data'
 import type {
   BusinessDocument,
   BusinessDocumentCreatePayload,
   BusinessDocumentLine,
   PriceDocumentLinePayload,
+  Product,
   ReturnDocumentLinePayload,
   StockAdjustLinePayload,
   StockCountLinePayload,
@@ -165,7 +171,7 @@ function DocumentListPage({ config }: { config: DocumentPageConfig }) {
     if (selectedId) detailQuery.refetch()
   })
 
-  const documents = query.data ?? []
+  const documents = useMemo(() => query.data ?? [], [query.data])
   const filtered = useMemo(
     () => documents.filter((item) => matchesKeyword(item, keyword)),
     [documents, keyword],
@@ -492,6 +498,7 @@ function DocumentDetail({
 
 interface DraftLine {
   id: string
+  productId: string
   productName: string
   qty: string
   unitPrice: string
@@ -501,6 +508,7 @@ interface DraftLine {
 }
 
 interface DraftForm {
+  partyId: string
   partyName: string
   sourceDocId: string
   reason: string
@@ -523,6 +531,11 @@ function DocumentDraftDialog({
 }) {
   const [form, setForm] = useState<DraftForm>(() => initialDraftForm())
   const createMutation = useCreateDocumentMutation(config.kind)
+  const canUseAgreementPrice = config.kind === 'purchase-inbound'
+  const suppliersQuery = useSuppliersQuery({ limit: 300 }, { enabled: open && canUseAgreementPrice })
+  const productsQuery = useProductsQuery({ limit: 300 }, { enabled: open && canUseAgreementPrice })
+  const suppliers = suppliersQuery.data ?? []
+  const products = productsQuery.data ?? []
 
   useEffect(() => {
     if (open) setForm(initialDraftForm())
@@ -573,7 +586,34 @@ function DocumentDraftDialog({
 
         <form className="space-y-4" onSubmit={handleSubmit}>
           <div className="grid gap-3 md:grid-cols-3">
-            {needsParty ? (
+            {needsParty && canUseAgreementPrice ? (
+              <div className="space-y-1.5">
+                <Label htmlFor={`${config.kind}-party`}>{config.partyLabel}</Label>
+                <Select
+                  value={form.partyId}
+                  onValueChange={(value) => {
+                    const supplier = suppliers.find((item) => item.id === value)
+                    setForm((prev) => ({
+                      ...prev,
+                      partyId: value,
+                      partyName: supplier?.name ?? '',
+                      lines: prev.lines.map((line) => ({ ...line, unitPrice: '' })),
+                    }))
+                  }}
+                >
+                  <SelectTrigger id={`${config.kind}-party`} className="w-full">
+                    <SelectValue placeholder={`选择${config.partyLabel}`} />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {suppliers.map((supplier) => (
+                      <SelectItem key={supplier.id} value={supplier.id}>
+                        {supplier.name}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+            ) : needsParty ? (
               <div className="space-y-1.5">
                 <Label htmlFor={`${config.kind}-party`}>{config.partyLabel}</Label>
                 <Input
@@ -650,6 +690,13 @@ function DocumentDraftDialog({
                         required
                       />
                     </div>
+                  ) : canUseAgreementPrice ? (
+                    <PurchaseInboundDraftProductField
+                      line={line}
+                      products={products}
+                      supplierId={form.partyId}
+                      updateLine={updateLine}
+                    />
                   ) : (
                     <div className="space-y-1.5">
                       <Label htmlFor={`${line.id}-product`}>商品</Label>
@@ -737,6 +784,64 @@ function DocumentDraftDialog({
   )
 }
 
+function PurchaseInboundDraftProductField({
+  line,
+  products,
+  supplierId,
+  updateLine,
+}: {
+  line: DraftLine
+  products: Product[]
+  supplierId: string
+  updateLine: (id: string, patch: Partial<DraftLine>) => void
+}) {
+  const quoteQuery = useSupplierProductQuoteQuery(supplierId || undefined, line.productId || undefined, {
+    enabled: Boolean(supplierId && line.productId),
+  })
+
+  useEffect(() => {
+    const quote = quoteQuery.data
+    if (!quote) return
+    if (line.unitPrice && line.unitPrice !== '0') return
+    updateLine(line.id, { unitPrice: centsToYuan(quote.price_cents) || '0' })
+  }, [line.id, line.unitPrice, quoteQuery.data, updateLine])
+
+  return (
+    <div className="space-y-1.5">
+      <Label htmlFor={`${line.id}-product`}>商品</Label>
+      <Select
+        value={line.productId}
+        onValueChange={(value) => {
+          const product = products.find((item) => item.id === value)
+          updateLine(line.id, {
+            productId: value,
+            productName: product?.name ?? '',
+            unitPrice: '',
+          })
+        }}
+      >
+        <SelectTrigger id={`${line.id}-product`} className="w-full">
+          <SelectValue placeholder="选择商品" />
+        </SelectTrigger>
+        <SelectContent>
+          {products.map((product) => (
+            <SelectItem key={product.id} value={product.id}>
+              {product.name}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+      {quoteQuery.data ? (
+        <p className="text-xs text-muted-foreground">
+          协议价 <AmountDisplay value={quoteQuery.data.price_cents} />，
+          起订 <span className="tabular-nums">{quoteQuery.data.min_order_qty || 0}</span>，
+          交期 <span className="tabular-nums">{quoteQuery.data.lead_days || 0}</span> 天
+        </p>
+      ) : null}
+    </div>
+  )
+}
+
 function SummaryCard({ label, value, helper }: { label: string; value: ReactNode; helper: string }) {
   return (
     <div className="rounded-xl border bg-card px-4 py-3">
@@ -758,6 +863,7 @@ function InfoItem({ label, value }: { label: string; value: ReactNode }) {
 
 function initialDraftForm(): DraftForm {
   return {
+    partyId: '',
     partyName: '',
     sourceDocId: '',
     reason: '',
@@ -771,6 +877,7 @@ function initialDraftForm(): DraftForm {
 function createDraftLine(): DraftLine {
   return {
     id: `${Date.now()}-${Math.random().toString(36).slice(2)}`,
+    productId: '',
     productName: '',
     qty: '1',
     unitPrice: '0',
@@ -797,6 +904,7 @@ function buildPayload(kind: DocumentKind, form: DraftForm): BusinessDocumentCrea
       supplier_name: form.partyName.trim(),
       ...(attachments.length > 0 ? { evidence_attachments: attachments } : {}),
       lines: form.lines.map((line): PriceDocumentLinePayload => ({
+        ...(line.productId ? { product_id: line.productId } : {}),
         product_name: line.productName.trim(),
         qty: toInt(line.qty),
         unit_price_cents: yuanToCents(line.unitPrice),
@@ -808,6 +916,7 @@ function buildPayload(kind: DocumentKind, form: DraftForm): BusinessDocumentCrea
       ...base,
       customer_name: form.partyName.trim(),
       lines: form.lines.map((line): PriceDocumentLinePayload => ({
+        ...(line.productId ? { product_id: line.productId } : {}),
         product_name: line.productName.trim(),
         qty: toInt(line.qty),
         unit_price_cents: yuanToCents(line.unitPrice),
@@ -933,4 +1042,9 @@ function toInt(value: string): number {
 function yuanToCents(value: string): number {
   const parsed = Number(value)
   return Number.isFinite(parsed) ? Math.round(parsed * 100) : 0
+}
+
+function centsToYuan(value: number): string {
+  if (!Number.isFinite(value)) return ''
+  return (value / 100).toFixed(2).replace(/\.00$/, '')
 }

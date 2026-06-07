@@ -11,6 +11,8 @@ import type {
   Product,
   ProductWritePayload,
   Supplier,
+  SupplierProduct,
+  SupplierProductWritePayload,
   Warehouse,
 } from '@/types/api'
 
@@ -82,6 +84,41 @@ export const suppliersApi = {
   },
   update: async (id: string, payload: PartyWritePayload) => {
     const res = await api.patch<Envelope<Supplier>>(`/suppliers/${encodeURIComponent(id)}`, payload)
+    return unwrap(res.data)
+  },
+  listProducts: async (id: string, signal?: AbortSignal) => {
+    const cfg: AxiosRequestConfig = signal ? { signal } : {}
+    const res = await api.get<Envelope<ListEnvelope<SupplierProduct>>>(
+      `/suppliers/${encodeURIComponent(id)}/products`,
+      cfg,
+    )
+    return unwrap(res.data).items
+  },
+  saveProduct: async (supplierId: string, payload: SupplierProductWritePayload) => {
+    const relationId = payload.id?.trim()
+    const path = relationId
+      ? `/suppliers/${encodeURIComponent(supplierId)}/products/${encodeURIComponent(relationId)}`
+      : `/suppliers/${encodeURIComponent(supplierId)}/products`
+    const res = relationId
+      ? await api.patch<Envelope<SupplierProduct>>(path, payload)
+      : await api.post<Envelope<SupplierProduct>>(path, payload)
+    return unwrap(res.data)
+  },
+  deleteProduct: async (supplierId: string, relationId: string) => {
+    const res = await api.delete<Envelope<{ deleted: boolean }>>(
+      `/suppliers/${encodeURIComponent(supplierId)}/products/${encodeURIComponent(relationId)}`,
+    )
+    return unwrap(res.data)
+  },
+  quoteProduct: async (supplierId: string, productId: string, signal?: AbortSignal) => {
+    const cfg: AxiosRequestConfig = {
+      params: { product_id: productId },
+    }
+    if (signal) cfg.signal = signal
+    const res = await api.get<Envelope<SupplierProduct>>(
+      `/suppliers/${encodeURIComponent(supplierId)}/products/quote`,
+      cfg,
+    )
     return unwrap(res.data)
   },
   import: async (file: File, signal?: AbortSignal) => {

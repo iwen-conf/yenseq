@@ -13,6 +13,8 @@ export const queryKeys = {
   suppliers: {
     all: ['suppliers'] as const,
     list: (keyword = '') => ['suppliers', 'list', keyword] as const,
+    products: (id = '') => ['suppliers', 'products', id] as const,
+    quote: (id = '', productId = '') => ['suppliers', 'quote', id, productId] as const,
   },
   customers: {
     all: ['customers'] as const,

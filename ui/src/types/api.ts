@@ -308,6 +308,44 @@ export interface PartyWritePayload {
   status: MasterDataStatus
 }
 
+export interface SupplierProduct {
+  id: string
+  supplier_id: string
+  supplier_name: string
+  product_id: string
+  product_name: string
+  supplier_sku: string
+  status: MasterDataStatus
+  is_primary: boolean
+  price_cents: number
+  tax_rate_bps: number
+  min_order_qty: number
+  lead_days: number
+  delivery_weekdays: string
+  cutoff_time: string
+  valid_from?: string
+  valid_to?: string
+  created_at: string
+  updated_at: string
+}
+
+export interface SupplierProductWritePayload {
+  id?: string
+  product_id: string
+  product_name?: string
+  supplier_sku: string
+  status: MasterDataStatus
+  is_primary: boolean
+  price_cents: number
+  tax_rate_bps: number
+  min_order_qty: number
+  lead_days: number
+  delivery_weekdays: string
+  cutoff_time: string
+  valid_from?: string
+  valid_to?: string
+}
+
 export interface Warehouse {
   id: string
   status: MasterDataStatus

@@ -19,6 +19,8 @@ import type {
   Product,
   ProductWritePayload,
   Supplier,
+  SupplierProduct,
+  SupplierProductWritePayload,
   Warehouse,
 } from '@/types/api'
 
@@ -106,6 +108,54 @@ export function useSupplierSaveMutation() {
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: queryKeys.suppliers.all })
     },
+  })
+}
+
+export function useSupplierProductsQuery(supplierId: string | undefined, options?: ListQueryOptions<SupplierProduct>) {
+  return useQuery<SupplierProduct[], Error, SupplierProduct[], readonly unknown[]>({
+    queryKey: queryKeys.suppliers.products(supplierId ?? ''),
+    queryFn: ({ signal }) => suppliersApi.listProducts(supplierId as string, signal),
+    enabled: Boolean(supplierId),
+    staleTime: NORMAL_STALE,
+    ...options,
+  })
+}
+
+export function useSupplierProductSaveMutation() {
+  const qc = useQueryClient()
+  return useMutation<SupplierProduct, Error, { supplierId: string; payload: SupplierProductWritePayload }>({
+    mutationFn: ({ supplierId, payload }) => suppliersApi.saveProduct(supplierId, payload),
+    onSuccess: (item) => {
+      qc.invalidateQueries({ queryKey: queryKeys.suppliers.products(item.supplier_id) })
+      qc.invalidateQueries({ queryKey: queryKeys.suppliers.all })
+      qc.invalidateQueries({ queryKey: queryKeys.products.all })
+    },
+  })
+}
+
+export function useSupplierProductDeleteMutation() {
+  const qc = useQueryClient()
+  return useMutation<{ deleted: boolean }, Error, { supplierId: string; relationId: string }>({
+    mutationFn: ({ supplierId, relationId }) => suppliersApi.deleteProduct(supplierId, relationId),
+    onSuccess: (_result, variables) => {
+      qc.invalidateQueries({ queryKey: queryKeys.suppliers.products(variables.supplierId) })
+      qc.invalidateQueries({ queryKey: queryKeys.suppliers.all })
+    },
+  })
+}
+
+export function useSupplierProductQuoteQuery(
+  supplierId: string | undefined,
+  productId: string | undefined,
+  options?: DetailQueryOptions<SupplierProduct>,
+) {
+  return useQuery<SupplierProduct, Error, SupplierProduct, readonly unknown[]>({
+    queryKey: queryKeys.suppliers.quote(supplierId ?? '', productId ?? ''),
+    queryFn: ({ signal }) => suppliersApi.quoteProduct(supplierId as string, productId as string, signal),
+    enabled: Boolean(supplierId && productId),
+    staleTime: NORMAL_STALE,
+    retry: false,
+    ...options,
   })
 }
 
