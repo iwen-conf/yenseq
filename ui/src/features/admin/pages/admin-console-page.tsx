@@ -39,6 +39,7 @@ import {
   useUpdateAdminConsole,
   useUpdateOnePassKeySettings,
 } from '@/lib/queries/admin'
+import { useSearchParams } from '@/lib/router'
 import type {
   AIProtocol,
   AISettings,
@@ -60,32 +61,43 @@ const AI_PROTOCOL_OPTIONS: Array<{ value: AIProtocol; label: string }> = [
   { value: 'anthropic', label: 'Anthropic' },
 ]
 
+type AdminConsoleSection = 'ai' | 'security' | 'roles' | 'license'
+
+function normalizeAdminConsoleSection(value: string | null): AdminConsoleSection {
+  switch (value) {
+    case 'ai':
+    case 'security':
+    case 'license':
+    case 'roles':
+      return value
+    default:
+      return 'roles'
+  }
+}
+
 export function AdminConsolePage() {
-  const consoleQuery = useAdminConsoleQuery()
-  const updateConsole = useUpdateAdminConsole()
+  const [searchParams] = useSearchParams()
+  const section = normalizeAdminConsoleSection(searchParams.get('section'))
+
+  switch (section) {
+    case 'ai':
+      return <AISettingsSection />
+    case 'security':
+      return <SecuritySection />
+    case 'license':
+      return <LicenseSection />
+    case 'roles':
+    default:
+      return <RolesPermissionsSection />
+  }
+}
+
+function AISettingsSection() {
   const aiSettingsQuery = useAISettingsQuery()
   const updateAISettings = useUpdateAISettings()
   const listAIModels = useListAIModels()
-  const onePassKeySettingsQuery = useOnePassKeySettingsQuery()
-  const updateOnePassKeySettings = useUpdateOnePassKeySettings()
-  const activationQuery = useNexusActivationQuery()
-  const activateNexus = useActivateNexus()
-  const checkNexusActivation = useCheckNexusActivation()
-  const [draft, setDraft] = useState<AdminConsoleSettings | null>(null)
   const [aiDraft, setAIDraft] = useState<AISettings>(() => createDefaultAISettings())
-  const [onePassKeyDraft, setOnePassKeyDraft] = useState<OnePassKeySettings | null>(null)
   const [modelOptions, setModelOptions] = useState<string[]>([])
-  const [activationDraft, setActivationDraft] = useState<NexusActivationPayload>({
-    code: '',
-    organization: '',
-    email: '',
-  })
-
-  useEffect(() => {
-    if (consoleQuery.data) {
-      setDraft(cloneSettings(consoleQuery.data))
-    }
-  }, [consoleQuery.data])
 
   useEffect(() => {
     if (aiSettingsQuery.isSuccess) {
@@ -94,55 +106,6 @@ export function AdminConsolePage() {
       setModelOptions(next.model ? [next.model] : [])
     }
   }, [aiSettingsQuery.data, aiSettingsQuery.isSuccess])
-
-  useEffect(() => {
-    if (onePassKeySettingsQuery.data) {
-      setOnePassKeyDraft(cloneOnePassKeySettings(onePassKeySettingsQuery.data))
-    }
-  }, [onePassKeySettingsQuery.data])
-
-  const permissionTotal = useMemo(
-    () => PERMISSION_GROUPS.reduce((sum, group) => sum + group.permissions.length, 0),
-    [],
-  )
-
-  const enabledByRole = useMemo(() => {
-    if (!draft) return []
-    return MATRIX_ROLE_OPTIONS.map((role) => ({
-      role: role.value,
-      label: role.label,
-      count: countEnabled(draft.permissions[role.value] ?? {}),
-    }))
-  }, [draft])
-
-  const handlePermissionChange = (role: UserRole, permission: PermissionKey, checked: boolean) => {
-    setDraft((current) => {
-      if (!current) return current
-      return {
-        ...current,
-        permissions: {
-          ...current.permissions,
-          [role]: {
-            ...(current.permissions[role] ?? {}),
-            [permission]: checked,
-          },
-        },
-      }
-    })
-  }
-
-  const handleAlertChange = (key: keyof AdminConsoleSettings['alerts'], value: boolean | number) => {
-    setDraft((current) => {
-      if (!current) return current
-      return {
-        ...current,
-        alerts: {
-          ...current.alerts,
-          [key]: value,
-        },
-      }
-    })
-  }
 
   const handleAISettingsChange = <K extends keyof AISettings>(key: K, value: AISettings[K]) => {
     const shouldResetModel = key === 'protocol' || key === 'base_url'
@@ -185,6 +148,62 @@ export function AdminConsolePage() {
     } catch (err) {
       toast.error(getErrorMessage(err, 'AI 配置保存失败'))
     }
+  }
+
+  return (
+    <div className="flex flex-col gap-6">
+      <PageHeader
+        title="AI 配置"
+        description="配置数据问答使用的协议、BaseURL 和模型，变更后会影响 AI 查询入口。"
+      />
+
+      <AISettingsPanel
+        draft={aiDraft}
+        modelOptions={modelOptions}
+        isLoading={aiSettingsQuery.isLoading}
+        error={aiSettingsQuery.error}
+        isFetchingModels={listAIModels.isPending}
+        isSaving={updateAISettings.isPending}
+        onChange={handleAISettingsChange}
+        onFetchModels={handleFetchAIModels}
+        onSave={handleSaveAISettings}
+        onRefresh={() => aiSettingsQuery.refetch()}
+      />
+    </div>
+  )
+}
+
+function SecuritySection() {
+  const consoleQuery = useAdminConsoleQuery()
+  const updateConsole = useUpdateAdminConsole()
+  const onePassKeySettingsQuery = useOnePassKeySettingsQuery()
+  const updateOnePassKeySettings = useUpdateOnePassKeySettings()
+  const [draft, setDraft] = useState<AdminConsoleSettings | null>(null)
+  const [onePassKeyDraft, setOnePassKeyDraft] = useState<OnePassKeySettings | null>(null)
+
+  useEffect(() => {
+    if (consoleQuery.data) {
+      setDraft(cloneSettings(consoleQuery.data))
+    }
+  }, [consoleQuery.data])
+
+  useEffect(() => {
+    if (onePassKeySettingsQuery.data) {
+      setOnePassKeyDraft(cloneOnePassKeySettings(onePassKeySettingsQuery.data))
+    }
+  }, [onePassKeySettingsQuery.data])
+
+  const handleAlertChange = (key: keyof AdminConsoleSettings['alerts'], value: boolean | number) => {
+    setDraft((current) => {
+      if (!current) return current
+      return {
+        ...current,
+        alerts: {
+          ...current.alerts,
+          [key]: value,
+        },
+      }
+    })
   }
 
   const handleOnePassKeyRootChange = <K extends keyof OnePassKeySettings>(
@@ -239,47 +258,107 @@ export function AdminConsolePage() {
     }
   }
 
-  const handleActivationChange = <K extends keyof NexusActivationPayload>(
-    key: K,
-    value: NexusActivationPayload[K],
-  ) => {
-    setActivationDraft((current) => ({ ...current, [key]: value }))
-  }
-
-  const handleActivateNexus = async () => {
+  const handleSaveAlerts = async () => {
+    if (!draft) return
     try {
-      const email = activationDraft.email?.trim()
-      const status = await activateNexus.mutateAsync({
-        code: activationDraft.code.trim(),
-        organization: activationDraft.organization.trim(),
-        ...(email ? { email } : {}),
-      })
-      setActivationDraft({
-        code: '',
-        organization: activationDraft.organization,
-        email: activationDraft.email ?? '',
-      })
-      if (status.error_code) {
-        toast.warning(status.error_message || '激活已保存，等待校验配置补齐')
-      } else {
-        toast.success('Nexus 激活成功')
-      }
+      const saved = await updateConsole.mutateAsync(draft)
+      setDraft(cloneSettings(saved))
+      toast.success('安全提醒已保存')
     } catch (err) {
-      toast.error(getErrorMessage(err, 'Nexus 激活失败'))
+      toast.error(err instanceof Error ? err.message : '安全提醒保存失败')
     }
   }
 
-  const handleCheckNexusActivation = async () => {
-    try {
-      const status = await checkNexusActivation.mutateAsync()
-      if (status.error_code) {
-        toast.warning(status.error_message || 'Nexus 校验未通过')
-      } else {
-        toast.success('Nexus 校验通过')
-      }
-    } catch (err) {
-      toast.error(getErrorMessage(err, 'Nexus 校验失败'))
+  const handleRefresh = () => {
+    void consoleQuery.refetch()
+    void onePassKeySettingsQuery.refetch()
+  }
+
+  return (
+    <div className="flex flex-col gap-6">
+      <PageHeader
+        title="安全"
+        description="维护 OnePassKey 登录映射、身份 Header 和控制台风险提醒策略。"
+        actions={
+          <>
+            <Button
+              variant="outline"
+              onClick={handleRefresh}
+              disabled={consoleQuery.isFetching || onePassKeySettingsQuery.isFetching}
+            >
+              <RefreshCwIcon className="size-4" aria-hidden="true" />
+              刷新
+            </Button>
+            <Button onClick={handleSaveAlerts} disabled={!draft || updateConsole.isPending}>
+              <SaveIcon className="size-4" aria-hidden="true" />
+              保存提醒
+            </Button>
+          </>
+        }
+      />
+
+      <OnePassKeySettingsPanel
+        draft={onePassKeyDraft}
+        isLoading={onePassKeySettingsQuery.isLoading}
+        error={onePassKeySettingsQuery.error}
+        isSaving={updateOnePassKeySettings.isPending}
+        onRootChange={handleOnePassKeyRootChange}
+        onHeaderChange={handleOnePassKeyHeaderChange}
+        onRoleChange={handleOnePassKeyRoleChange}
+        onSave={handleSaveOnePassKeySettings}
+        onRefresh={() => onePassKeySettingsQuery.refetch()}
+      />
+
+      <AlertPolicyPanel
+        draft={draft}
+        isLoading={consoleQuery.isLoading}
+        error={consoleQuery.error}
+        onChange={handleAlertChange}
+        onRefresh={() => consoleQuery.refetch()}
+      />
+    </div>
+  )
+}
+
+function RolesPermissionsSection() {
+  const consoleQuery = useAdminConsoleQuery()
+  const updateConsole = useUpdateAdminConsole()
+  const [draft, setDraft] = useState<AdminConsoleSettings | null>(null)
+
+  useEffect(() => {
+    if (consoleQuery.data) {
+      setDraft(cloneSettings(consoleQuery.data))
     }
+  }, [consoleQuery.data])
+
+  const permissionTotal = useMemo(
+    () => PERMISSION_GROUPS.reduce((sum, group) => sum + group.permissions.length, 0),
+    [],
+  )
+
+  const enabledByRole = useMemo(() => {
+    if (!draft) return []
+    return MATRIX_ROLE_OPTIONS.map((role) => ({
+      role: role.value,
+      label: role.label,
+      count: countEnabled(draft.permissions[role.value] ?? {}),
+    }))
+  }, [draft])
+
+  const handlePermissionChange = (role: UserRole, permission: PermissionKey, checked: boolean) => {
+    setDraft((current) => {
+      if (!current) return current
+      return {
+        ...current,
+        permissions: {
+          ...current.permissions,
+          [role]: {
+            ...(current.permissions[role] ?? {}),
+            [permission]: checked,
+          },
+        },
+      }
+    })
   }
 
   const handleSave = async () => {
@@ -296,8 +375,8 @@ export function AdminConsolePage() {
   return (
     <div className="flex flex-col gap-6">
       <PageHeader
-        title="权限与参数"
-        description="维护角色权限矩阵和关键提醒策略，变更会立即影响后台授权判断。"
+        title="角色与权限"
+        description="维护各角色的业务能力矩阵，保存后会立即影响后台授权判断。"
         actions={
           <>
             <Button variant="outline" onClick={() => consoleQuery.refetch()} disabled={consoleQuery.isFetching}>
@@ -329,14 +408,14 @@ export function AdminConsolePage() {
         <>
           <div className="grid gap-3 md:grid-cols-3">
             <SummaryCard
-              label="角色矩阵"
+              label="角色数量"
               value={`${MATRIX_ROLE_OPTIONS.length} 个角色`}
-              helper={`每个角色最多 ${permissionTotal} 项能力`}
+              helper="覆盖老板、管理员和门店协作角色"
             />
             <SummaryCard
-              label="结算宽限"
-              value={`${draft.alerts.settlement_overdue_grace_days} 天`}
-              helper="超过宽限期后生成逾期提醒"
+              label="权限点"
+              value={`${permissionTotal} 项`}
+              helper="按单据、审批和后台能力分组"
             />
             <SummaryCard
               label="最近更新"
@@ -344,83 +423,6 @@ export function AdminConsolePage() {
               helper={draft.updated_by ? `操作者 ${draft.updated_by}` : '尚无操作者记录'}
             />
           </div>
-
-          <AISettingsPanel
-            draft={aiDraft}
-            modelOptions={modelOptions}
-            isLoading={aiSettingsQuery.isLoading}
-            error={aiSettingsQuery.error}
-            isFetchingModels={listAIModels.isPending}
-            isSaving={updateAISettings.isPending}
-            onChange={handleAISettingsChange}
-            onFetchModels={handleFetchAIModels}
-            onSave={handleSaveAISettings}
-            onRefresh={() => aiSettingsQuery.refetch()}
-          />
-
-          <OnePassKeySettingsPanel
-            draft={onePassKeyDraft}
-            isLoading={onePassKeySettingsQuery.isLoading}
-            error={onePassKeySettingsQuery.error}
-            isSaving={updateOnePassKeySettings.isPending}
-            onRootChange={handleOnePassKeyRootChange}
-            onHeaderChange={handleOnePassKeyHeaderChange}
-            onRoleChange={handleOnePassKeyRoleChange}
-            onSave={handleSaveOnePassKeySettings}
-            onRefresh={() => onePassKeySettingsQuery.refetch()}
-          />
-
-          <NexusActivationPanel
-            status={activationQuery.data ?? null}
-            draft={activationDraft}
-            isLoading={activationQuery.isLoading}
-            error={activationQuery.error}
-            isActivating={activateNexus.isPending}
-            isChecking={checkNexusActivation.isPending}
-            onChange={handleActivationChange}
-            onActivate={handleActivateNexus}
-            onCheck={handleCheckNexusActivation}
-            onRefresh={() => activationQuery.refetch()}
-          />
-
-          <section className="rounded-xl border bg-card p-4">
-            <div className="mb-4 space-y-1">
-              <h2 className="text-sm font-semibold">提醒策略</h2>
-              <p className="text-xs text-muted-foreground">
-                控制工作台、通知和结算提醒是否展示重点风险。
-              </p>
-            </div>
-            <div className="grid gap-4 md:grid-cols-4">
-              <CheckboxField
-                label="低库存提醒"
-                checked={draft.alerts.low_stock_enabled}
-                onChange={(checked) => handleAlertChange('low_stock_enabled', checked)}
-              />
-              <CheckboxField
-                label="待审核提醒"
-                checked={draft.alerts.pending_review_enabled}
-                onChange={(checked) => handleAlertChange('pending_review_enabled', checked)}
-              />
-              <CheckboxField
-                label="结算逾期提醒"
-                checked={draft.alerts.settlement_overdue_enabled}
-                onChange={(checked) => handleAlertChange('settlement_overdue_enabled', checked)}
-              />
-              <div className="space-y-1.5">
-                <Label htmlFor="settlement-overdue-grace-days">超期宽限天数</Label>
-                <Input
-                  id="settlement-overdue-grace-days"
-                  type="number"
-                  min={0}
-                  max={60}
-                  value={draft.alerts.settlement_overdue_grace_days}
-                  onChange={(event) =>
-                    handleAlertChange('settlement_overdue_grace_days', Number(event.target.value))
-                  }
-                />
-              </div>
-            </div>
-          </section>
 
           <section className="space-y-4">
             <div className="grid gap-3 md:grid-cols-3 xl:grid-cols-5">
@@ -485,6 +487,167 @@ export function AdminConsolePage() {
         </>
       )}
     </div>
+  )
+}
+
+function LicenseSection() {
+  const activationQuery = useNexusActivationQuery()
+  const activateNexus = useActivateNexus()
+  const checkNexusActivation = useCheckNexusActivation()
+  const [activationDraft, setActivationDraft] = useState<NexusActivationPayload>({
+    code: '',
+    organization: '',
+    email: '',
+  })
+
+  const handleActivationChange = <K extends keyof NexusActivationPayload>(
+    key: K,
+    value: NexusActivationPayload[K],
+  ) => {
+    setActivationDraft((current) => ({ ...current, [key]: value }))
+  }
+
+  const handleActivateNexus = async () => {
+    try {
+      const email = activationDraft.email?.trim()
+      const status = await activateNexus.mutateAsync({
+        code: activationDraft.code.trim(),
+        organization: activationDraft.organization.trim(),
+        ...(email ? { email } : {}),
+      })
+      setActivationDraft({
+        code: '',
+        organization: activationDraft.organization,
+        email: activationDraft.email ?? '',
+      })
+      if (status.error_code) {
+        toast.warning(status.error_message || '激活已保存，等待校验配置补齐')
+      } else {
+        toast.success('Nexus 激活成功')
+      }
+    } catch (err) {
+      toast.error(getErrorMessage(err, 'Nexus 激活失败'))
+    }
+  }
+
+  const handleCheckNexusActivation = async () => {
+    try {
+      const status = await checkNexusActivation.mutateAsync()
+      if (status.error_code) {
+        toast.warning(status.error_message || 'Nexus 校验未通过')
+      } else {
+        toast.success('Nexus 校验通过')
+      }
+    } catch (err) {
+      toast.error(getErrorMessage(err, 'Nexus 校验失败'))
+    }
+  }
+
+  return (
+    <div className="flex flex-col gap-6">
+      <PageHeader
+        title="许可证"
+        description="兑换项目激活码，复检并查看当前 Nexus 许可证状态。"
+      />
+
+      <NexusActivationPanel
+        status={activationQuery.data ?? null}
+        draft={activationDraft}
+        isLoading={activationQuery.isLoading}
+        error={activationQuery.error}
+        isActivating={activateNexus.isPending}
+        isChecking={checkNexusActivation.isPending}
+        onChange={handleActivationChange}
+        onActivate={handleActivateNexus}
+        onCheck={handleCheckNexusActivation}
+        onRefresh={() => activationQuery.refetch()}
+      />
+    </div>
+  )
+}
+
+function AlertPolicyPanel({
+  draft,
+  isLoading,
+  error,
+  onChange,
+  onRefresh,
+}: {
+  draft: AdminConsoleSettings | null
+  isLoading: boolean
+  error: unknown
+  onChange: (key: keyof AdminConsoleSettings['alerts'], value: boolean | number) => void
+  onRefresh: () => void
+}) {
+  if (isLoading) {
+    return (
+      <section className="rounded-xl border bg-card p-4">
+        <Skeleton className="h-24 rounded-lg" />
+      </section>
+    )
+  }
+
+  if (error) {
+    return (
+      <section className="rounded-xl border bg-card p-4">
+        <ErrorState error={error} onRetry={onRefresh} className="py-8" />
+      </section>
+    )
+  }
+
+  if (!draft) {
+    return (
+      <section className="rounded-xl border bg-card p-4">
+        <EmptyState
+          title="没有提醒策略"
+          description="后端没有返回控制台提醒配置。"
+          icon={<Settings2Icon className="size-6" aria-hidden="true" />}
+        />
+      </section>
+    )
+  }
+
+  return (
+    <section className="rounded-xl border bg-card p-4">
+      <div className="mb-4 space-y-1">
+        <h2 className="text-sm font-semibold">提醒策略</h2>
+        <p className="text-xs text-muted-foreground">
+          控制工作台、通知和结算提醒是否展示重点风险。
+        </p>
+      </div>
+      <div className="grid gap-4 md:grid-cols-4">
+        <CheckboxField
+          label="低库存提醒"
+          ariaLabel="low_stock_enabled"
+          checked={draft.alerts.low_stock_enabled}
+          onChange={(checked) => onChange('low_stock_enabled', checked)}
+        />
+        <CheckboxField
+          label="待审核提醒"
+          ariaLabel="pending_review_enabled"
+          checked={draft.alerts.pending_review_enabled}
+          onChange={(checked) => onChange('pending_review_enabled', checked)}
+        />
+        <CheckboxField
+          label="结算逾期提醒"
+          ariaLabel="settlement_overdue_enabled"
+          checked={draft.alerts.settlement_overdue_enabled}
+          onChange={(checked) => onChange('settlement_overdue_enabled', checked)}
+        />
+        <div className="space-y-1.5">
+          <Label htmlFor="settlement-overdue-grace-days">超期宽限天数</Label>
+          <Input
+            id="settlement-overdue-grace-days"
+            aria-label="settlement_overdue_grace_days"
+            type="number"
+            min={0}
+            max={60}
+            value={draft.alerts.settlement_overdue_grace_days}
+            onChange={(event) => onChange('settlement_overdue_grace_days', Number(event.target.value))}
+          />
+        </div>
+      </div>
+    </section>
   )
 }
 
@@ -932,10 +1095,12 @@ function RoleSelect({
 
 function CheckboxField({
   label,
+  ariaLabel,
   checked,
   onChange,
 }: {
   label: string
+  ariaLabel?: string
   checked: boolean
   onChange: (checked: boolean) => void
 }) {
@@ -943,6 +1108,7 @@ function CheckboxField({
     <label className="flex min-h-10 items-center gap-2 rounded-md border bg-background px-3 py-2 text-sm">
       <input
         type="checkbox"
+        aria-label={ariaLabel}
         checked={checked}
         onChange={(event) => onChange(event.target.checked)}
         className="size-4 rounded border-border accent-[var(--primary)]"

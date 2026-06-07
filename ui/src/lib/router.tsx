@@ -14,6 +14,7 @@ const RouterNavigate = TanStackNavigate as ComponentType<Record<string, unknown>
 interface LinkProps extends Omit<AnchorHTMLAttributes<HTMLAnchorElement>, 'href'> {
   to: string
   replace?: boolean
+  resetScroll?: boolean
   state?: unknown
   children?: ReactNode
 }
@@ -21,11 +22,13 @@ interface LinkProps extends Omit<AnchorHTMLAttributes<HTMLAnchorElement>, 'href'
 interface NavigateProps {
   to: string
   replace?: boolean
+  resetScroll?: boolean
   state?: unknown
 }
 
 interface NavigateOptions {
   replace?: boolean
+  resetScroll?: boolean
   state?: unknown
 }
 
@@ -36,10 +39,11 @@ type SearchParamsInit =
   | Iterable<readonly [string, string]>
 
 export const Link = forwardRef<HTMLAnchorElement, LinkProps>(function Link(
-  { to, replace, state, onClick, target, ...props },
+  { to, replace, resetScroll, state, onClick, target, ...props },
   ref,
 ) {
   const navigate = useNavigate()
+  const location = useTanStackLocation()
   const handleClick = useCallback((event: MouseEvent<HTMLAnchorElement>) => {
     onClick?.(event)
 
@@ -58,20 +62,25 @@ export const Link = forwardRef<HTMLAnchorElement, LinkProps>(function Link(
 
     event.preventDefault()
 
+    const targetLocation = toLocationString(to)
+    const currentLocation = `${location.pathname}${location.searchStr || ''}${location.hash || ''}`
+    if (targetLocation === currentLocation) return
+
     const options: NavigateOptions = {}
     if (replace !== undefined) options.replace = replace
+    if (resetScroll !== undefined) options.resetScroll = resetScroll
     if (state !== undefined) options.state = state
     startTransition(() => {
       void navigate(to, options)
     })
-  }, [navigate, onClick, replace, state, target, to])
+  }, [location.hash, location.pathname, location.searchStr, navigate, onClick, replace, resetScroll, state, target, to])
 
   return (
     <a {...props} href={to} ref={ref} target={target} onClick={handleClick} />
   )
 })
 
-export function Navigate({ to, replace, state }: NavigateProps) {
+export function Navigate({ to, replace, resetScroll, state }: NavigateProps) {
   const location = useTanStackLocation()
   const target = toLocationString(to)
   const current = `${location.pathname}${location.searchStr || ''}${location.hash || ''}`
@@ -80,6 +89,7 @@ export function Navigate({ to, replace, state }: NavigateProps) {
 
   const props: Record<string, unknown> = { to }
   if (replace !== undefined) props.replace = replace
+  if (resetScroll !== undefined) props.resetScroll = resetScroll
   if (state !== undefined) props.state = state
 
   return (
@@ -105,6 +115,7 @@ export function useNavigate() {
 
     const next: Record<string, unknown> = { to }
     if (options.replace !== undefined) next.replace = options.replace
+    if (options.resetScroll !== undefined) next.resetScroll = options.resetScroll
     if (options.state !== undefined) next.state = options.state
     startTransition(() => {
       void navigate(next as never)

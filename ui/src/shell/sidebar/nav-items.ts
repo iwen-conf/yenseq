@@ -136,7 +136,10 @@ export const navItems: readonly NavItem[] = [
     roles: ['owner', 'admin', 'auditor'],
     children: [
       { label: '成员与角色', to: '/admin/users', roles: ['owner', 'admin'] },
-      { label: '权限与参数', to: '/admin/console', roles: ['owner', 'admin'] },
+      { label: 'AI 配置', to: '/admin/console?section=ai', roles: ['owner', 'admin'] },
+      { label: '安全', to: '/admin/console?section=security', roles: ['owner', 'admin'] },
+      { label: '角色与权限', to: '/admin/console', roles: ['owner', 'admin'] },
+      { label: '许可证', to: '/admin/console?section=license', roles: ['owner', 'admin'] },
       { label: '审计日志', to: '/admin/audit-logs', requires: ['view_audit'] },
     ],
   },

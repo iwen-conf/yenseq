@@ -39,15 +39,15 @@ export function Sidebar({ className, forceExpanded = false, onNavigate }: Sideba
   const collapsed = forceExpanded ? false : storeCollapsed
   const role = useAuthStore((s) => s.me?.role)
   const profile = useAuthStore((s) => s.permissionProfile)
-  const ctx = { role, profile }
+  const ctx = useMemo(() => ({ role, profile }), [profile, role])
   const location = useLocation()
   const visibleItems = useMemo(
     () => navItems.filter((item) => itemVisible(item, ctx)),
-    [ctx.profile, ctx.role],
+    [ctx],
   )
   const activeKey = useMemo(
     () => resolveActiveKey(visibleItems, ctx, location.pathname, location.search),
-    [ctx.profile, ctx.role, location.pathname, location.search, visibleItems],
+    [ctx, location.pathname, location.search, visibleItems],
   )
 
   return (
@@ -60,7 +60,7 @@ export function Sidebar({ className, forceExpanded = false, onNavigate }: Sideba
       )}
     >
       <div className="flex items-center gap-3 px-4 py-4">
-        <Link to="/dashboard" className="inline-flex items-center gap-3" onClick={onNavigate}>
+        <Link to="/dashboard" resetScroll={false} className="inline-flex items-center gap-3" onClick={onNavigate}>
           <AppLogo />
           {collapsed ? null : (
             <div className="min-w-0 leading-tight">
@@ -117,6 +117,7 @@ function SidebarItem({ item, collapsed, ctx, activeKey, onNavigate }: SidebarIte
           )}
           title={collapsed ? item.label : undefined}
           aria-current={itemActive ? 'page' : undefined}
+          resetScroll={false}
           onClick={onNavigate}
         >
           <Icon className="size-5 shrink-0" aria-hidden="true" />
@@ -160,6 +161,7 @@ function SidebarItem({ item, collapsed, ctx, activeKey, onNavigate }: SidebarIte
                   activeKey === leafKey(item, leaf) && 'bg-accent/70 text-accent-foreground',
                 )}
                 aria-current={activeKey === leafKey(item, leaf) ? 'page' : undefined}
+                resetScroll={false}
                 onClick={onNavigate}
               >
                 {leaf.label}
