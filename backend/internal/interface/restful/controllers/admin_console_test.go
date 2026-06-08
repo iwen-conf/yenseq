@@ -81,10 +81,26 @@ func TestAISettingsCanBeSavedAndLoaded(t *testing.T) {
 	updateReq.Header.Set("Content-Type", "application/json")
 	updateResp := httptest.NewRecorder()
 	router.ServeHTTP(updateResp, updateReq)
+	if updateResp.Code != http.StatusBadRequest {
+		t.Fatalf("expected 400 without api key, got %d, body=%s", updateResp.Code, updateResp.Body.String())
+	}
+	if !bytes.Contains(updateResp.Body.Bytes(), []byte(`AI_API_KEY_REQUIRED`)) {
+		t.Fatalf("expected api key validation error, body=%s", updateResp.Body.String())
+	}
+
+	updateReq = httptest.NewRequest(
+		http.MethodPatch,
+		"/admin-console/ai-settings",
+		strings.NewReader(`{"protocol":"response","base_url":"https://llm.example.com/v1","api_key":"sk-test","model":"gpt-test"}`),
+	)
+	updateReq.Header.Set("Content-Type", "application/json")
+	updateResp = httptest.NewRecorder()
+	router.ServeHTTP(updateResp, updateReq)
 	if updateResp.Code != http.StatusOK {
 		t.Fatalf("expected 200, got %d, body=%s", updateResp.Code, updateResp.Body.String())
 	}
 	if !bytes.Contains(updateResp.Body.Bytes(), []byte(`"base_url":"https://llm.example.com/v1"`)) ||
+		!bytes.Contains(updateResp.Body.Bytes(), []byte(`"api_key":"sk-test"`)) ||
 		!bytes.Contains(updateResp.Body.Bytes(), []byte(`"model":"gpt-test"`)) {
 		t.Fatalf("expected saved ai settings, body=%s", updateResp.Body.String())
 	}
@@ -150,6 +166,9 @@ func TestListAIModelsUsesSubmittedBaseURL(t *testing.T) {
 		if r.URL.Path != "/v1/models" {
 			t.Fatalf("unexpected model path: %s", r.URL.Path)
 		}
+		if got := r.Header.Get("Authorization"); got != "Bearer sk-model-list" {
+			t.Fatalf("unexpected authorization header: %q", got)
+		}
 		w.Header().Set("Content-Type", "application/json")
 		_, _ = w.Write([]byte(`{"data":[{"id":"z-model"},{"id":"a-model"}]}`))
 	}))
@@ -165,7 +184,7 @@ func TestListAIModelsUsesSubmittedBaseURL(t *testing.T) {
 	req := httptest.NewRequest(
 		http.MethodPost,
 		"/admin-console/ai-settings/models",
-		strings.NewReader(`{"protocol":"chat","base_url":"`+modelServer.URL+`/v1"}`),
+		strings.NewReader(`{"protocol":"chat","base_url":"`+modelServer.URL+`/v1","api_key":"sk-model-list"}`),
 	)
 	req.Header.Set("Content-Type", "application/json")
 	resp := httptest.NewRecorder()

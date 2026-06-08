@@ -196,7 +196,7 @@ func isAISettingsValidationError(err error) bool {
 
 func isAISettingsValidationCode(code string) bool {
 	switch code {
-	case "INVALID_AI_PROTOCOL", "INVALID_AI_BASE_URL", "AI_MODEL_REQUIRED":
+	case "INVALID_AI_PROTOCOL", "INVALID_AI_BASE_URL", "AI_API_KEY_REQUIRED", "AI_MODEL_REQUIRED":
 		return true
 	default:
 		return false
@@ -225,6 +225,8 @@ func validationMessageForAISettings(err error) string {
 		return "请选择有效的提供商协议"
 	case "INVALID_AI_BASE_URL":
 		return "请输入有效的 BaseURL"
+	case "AI_API_KEY_REQUIRED":
+		return "请输入 API Key"
 	case "AI_MODEL_REQUIRED":
 		return "请选择模型"
 	default:

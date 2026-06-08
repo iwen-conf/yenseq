@@ -44,6 +44,7 @@ func (s *Service) GetAISettings(ctx context.Context) (*shared.AISettings, error)
 }
 
 func (s *Service) UpdateAISettings(ctx context.Context, settings shared.AISettings) (*shared.AISettings, error) {
+	settings = mergeWithDefaultAISettings(s.defaultAISettings(), settings)
 	if err := shared.ValidateAISettings(settings); err != nil {
 		return nil, err
 	}
@@ -62,7 +63,7 @@ func (s *Service) ListAIModels(ctx context.Context, settings shared.AISettings) 
 		Provider: settings.Protocol,
 		Endpoint: settings.BaseURL,
 		Model:    settings.Model,
-		APIKey:   s.aiBaseConfig.APIKey,
+		APIKey:   settings.APIKey,
 	}, nil)
 	if err != nil {
 		return nil, err
@@ -92,7 +93,12 @@ func (s *Service) defaultAISettings() shared.AISettings {
 	if s == nil {
 		return shared.DefaultAISettings()
 	}
-	return shared.AISettingsFromValues(s.aiBaseConfig.Provider, s.aiBaseConfig.Endpoint, s.aiBaseConfig.Model)
+	return shared.AISettingsFromValues(
+		s.aiBaseConfig.Provider,
+		s.aiBaseConfig.Endpoint,
+		s.aiBaseConfig.Model,
+		s.aiBaseConfig.APIKey,
+	)
 }
 
 func mergeWithDefaultAISettings(defaults, current shared.AISettings) shared.AISettings {
@@ -103,6 +109,9 @@ func mergeWithDefaultAISettings(defaults, current shared.AISettings) shared.AISe
 	}
 	if strings.TrimSpace(current.BaseURL) == "" {
 		current.BaseURL = defaults.BaseURL
+	}
+	if strings.TrimSpace(current.APIKey) == "" {
+		current.APIKey = defaults.APIKey
 	}
 	if strings.TrimSpace(current.Model) == "" {
 		current.Model = defaults.Model

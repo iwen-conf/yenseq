@@ -86,7 +86,16 @@ func newUsecaseSet(cfg *configs.Config, db *gorm.DB, repos repositorySet, jwtSer
 	if srv, ok := aiQuery.(*aiqueryService.Service); ok {
 		baseLLMConfig := cfg.AIQuery.LLMConfig()
 		srv.WithLLMResolver(func(ctx context.Context) (domainai.LLMClient, error) {
-			settings, err := shared.LoadAISettingsWithDefault(ctx, repos.querier, shared.AISettingsFromValues(baseLLMConfig.Provider, baseLLMConfig.Endpoint, baseLLMConfig.Model))
+			settings, err := shared.LoadAISettingsWithDefault(
+				ctx,
+				repos.querier,
+				shared.AISettingsFromValues(
+					baseLLMConfig.Provider,
+					baseLLMConfig.Endpoint,
+					baseLLMConfig.Model,
+					baseLLMConfig.APIKey,
+				),
+			)
 			if err != nil {
 				return nil, err
 			}
@@ -94,7 +103,7 @@ func newUsecaseSet(cfg *configs.Config, db *gorm.DB, repos repositorySet, jwtSer
 				Provider: settings.Protocol,
 				Endpoint: settings.BaseURL,
 				Model:    settings.Model,
-				APIKey:   baseLLMConfig.APIKey,
+				APIKey:   settings.APIKey,
 			}
 			client, err := llmclient.NewClient(effective, nil)
 			if err != nil {

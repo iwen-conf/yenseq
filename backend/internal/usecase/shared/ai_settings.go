@@ -23,6 +23,7 @@ const (
 type AISettings struct {
 	Protocol  string    `json:"protocol"`
 	BaseURL   string    `json:"base_url"`
+	APIKey    string    `json:"api_key"`
 	Model     string    `json:"model"`
 	UpdatedBy string    `json:"updated_by"`
 	UpdatedAt time.Time `json:"updated_at"`
@@ -40,13 +41,14 @@ func DefaultAISettings() AISettings {
 	return AISettings{Protocol: AIProtocolChat}
 }
 
-func AISettingsFromValues(protocol, baseURL, model string) AISettings {
+func AISettingsFromValues(protocol, baseURL, model, apiKey string) AISettings {
 	settings := DefaultAISettings()
 	if normalized := NormalizeAIProtocol(protocol); normalized != "" {
 		settings.Protocol = normalized
 	}
 	settings.BaseURL = strings.TrimSpace(baseURL)
 	settings.Model = strings.TrimSpace(model)
+	settings.APIKey = strings.TrimSpace(apiKey)
 	return settings
 }
 
@@ -139,12 +141,16 @@ func ValidateAISettingsForModelList(settings AISettings) error {
 	if !isValidBaseURL(settings.BaseURL) {
 		return errors.New("INVALID_AI_BASE_URL")
 	}
+	if strings.TrimSpace(settings.APIKey) == "" {
+		return errors.New("AI_API_KEY_REQUIRED")
+	}
 	return nil
 }
 
 func normalizeAISettings(settings AISettings) AISettings {
 	settings.Protocol = NormalizeAIProtocol(settings.Protocol)
 	settings.BaseURL = strings.TrimRight(strings.TrimSpace(settings.BaseURL), "/")
+	settings.APIKey = strings.TrimSpace(settings.APIKey)
 	settings.Model = strings.TrimSpace(settings.Model)
 	settings.UpdatedBy = strings.TrimSpace(settings.UpdatedBy)
 	return settings
@@ -158,6 +164,9 @@ func mergeAISettings(defaults, current AISettings) AISettings {
 	}
 	if current.BaseURL == "" {
 		current.BaseURL = defaults.BaseURL
+	}
+	if current.APIKey == "" {
+		current.APIKey = defaults.APIKey
 	}
 	if current.Model == "" {
 		current.Model = defaults.Model
