@@ -11,6 +11,10 @@ type LoginParams struct {
 	Password string `json:"password"`
 }
 
+type WechatLoginParams struct {
+	Code string `json:"code"`
+}
+
 type OIDCProfile struct {
 	Subject string
 	Email   string

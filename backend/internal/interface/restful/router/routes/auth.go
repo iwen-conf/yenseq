@@ -8,6 +8,7 @@ import (
 func RegisterAuthRoutes(r *gin.RouterGroup, c *controllers.Controllers) {
 	r.GET("/options", c.AuthOptions)
 	r.POST("/onepasskey/login", c.OnePassKeyLogin)
+	r.POST("/wechat/login", c.WechatLogin)
 	r.GET("/oidc/start", c.OIDCStart)
 	r.GET("/oidc/callback", c.OIDCCallback)
 	r.POST("/register", c.Register)

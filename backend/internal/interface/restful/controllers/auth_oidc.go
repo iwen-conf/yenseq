@@ -23,6 +23,7 @@ func (c *Controllers) AuthOptions(ctx *gin.Context) {
 		"oidc_enabled":         c.oidcManager != nil && c.oidcManager.Enabled(),
 		"onepasskey_enabled":   onePassKeySettings.Enabled,
 		"onepasskey_available": onePassKeySettings.Enabled && onePassKeyIdentityFromRequest(ctx, onePassKeySettings).UserID != "",
+		"wechat_login_enabled": c.wechatMiniProgram != nil && c.wechatMiniProgram.Enabled(),
 	})
 }
 

@@ -15,6 +15,22 @@ type fakeUserRepo struct {
 	byOIDCSubject map[string]*entities.User
 }
 
+type fakeWechatExchanger struct {
+	enabled bool
+	session WechatSession
+	err     error
+	code    string
+}
+
+func (e *fakeWechatExchanger) Enabled() bool {
+	return e.enabled
+}
+
+func (e *fakeWechatExchanger) ExchangeCode(_ context.Context, code string) (WechatSession, error) {
+	e.code = code
+	return e.session, e.err
+}
+
 func newFakeUserRepo() *fakeUserRepo {
 	return &fakeUserRepo{
 		byID:          map[string]*entities.User{},
@@ -282,6 +298,72 @@ func TestSyncOnePassKeyUserCreatesAdminForLazycatAdmin(t *testing.T) {
 	}
 	if result.User.Role != "admin" {
 		t.Fatalf("expected lazycat admin to become app admin, got %q", result.User.Role)
+	}
+}
+
+func TestLoginWithWechatCodeCreatesOwnerForFirstUser(t *testing.T) {
+	t.Parallel()
+
+	repo := newFakeUserRepo()
+	exchanger := &fakeWechatExchanger{
+		enabled: true,
+		session: WechatSession{OpenID: "OPENID_001", UnionID: "UNION_001"},
+	}
+	service := New(repo).(*Service)
+	service.WithWechatCodeExchanger(exchanger)
+
+	result, err := service.LoginWithWechatCode(context.Background(), WechatLoginParams{Code: "wx-code"})
+	if err != nil {
+		t.Fatalf("login with wechat code: %v", err)
+	}
+	if exchanger.code != "wx-code" {
+		t.Fatalf("expected exchanger to receive wx-code, got %q", exchanger.code)
+	}
+	if result.User.Role != roleOwner {
+		t.Fatalf("expected first wechat user to become owner, got %q", result.User.Role)
+	}
+	if result.User.AuthProvider != "wechat" {
+		t.Fatalf("expected auth provider wechat, got %q", result.User.AuthProvider)
+	}
+	if result.User.OIDCSubject != "wechat:OPENID_001" {
+		t.Fatalf("expected wechat subject, got %q", result.User.OIDCSubject)
+	}
+	if result.User.Email != "openid_001@wechat.local" {
+		t.Fatalf("expected generated wechat email, got %q", result.User.Email)
+	}
+}
+
+func TestLoginWithWechatCodeReusesExistingOpenID(t *testing.T) {
+	t.Parallel()
+
+	repo := newFakeUserRepo()
+	exchanger := &fakeWechatExchanger{
+		enabled: true,
+		session: WechatSession{OpenID: "openid-reuse"},
+	}
+	service := New(repo).(*Service)
+	service.WithWechatCodeExchanger(exchanger)
+
+	first, err := service.LoginWithWechatCode(context.Background(), WechatLoginParams{Code: "first-code"})
+	if err != nil {
+		t.Fatalf("first wechat login: %v", err)
+	}
+	second, err := service.LoginWithWechatCode(context.Background(), WechatLoginParams{Code: "second-code"})
+	if err != nil {
+		t.Fatalf("second wechat login: %v", err)
+	}
+	if second.User.ID != first.User.ID {
+		t.Fatalf("expected existing wechat user to be reused, got %q want %q", second.User.ID, first.User.ID)
+	}
+}
+
+func TestLoginWithWechatCodeRequiresConfiguredExchanger(t *testing.T) {
+	t.Parallel()
+
+	service := New(newFakeUserRepo())
+	_, err := service.LoginWithWechatCode(context.Background(), WechatLoginParams{Code: "wx-code"})
+	if err == nil || err.Error() != "WECHAT_LOGIN_DISABLED" {
+		t.Fatalf("expected WECHAT_LOGIN_DISABLED, got %v", err)
 	}
 }
 

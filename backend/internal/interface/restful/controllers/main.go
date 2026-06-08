@@ -1,6 +1,7 @@
 package controllers
 
 import (
+	"cloudpsi-backend/configs"
 	authdomain "cloudpsi-backend/internal/domain/auth"
 	workflowdomain "cloudpsi-backend/internal/domain/workflow"
 	"cloudpsi-backend/internal/infrastructure/support/security"
@@ -59,6 +60,7 @@ type Controllers struct {
 	userAdminService            useradminService.Contract
 	tokenManager                *security.JWTService
 	oidcManager                 *authService.Manager
+	wechatMiniProgram           authService.WechatCodeExchanger
 	freightOverdueThreshold     time.Duration
 	liveSyncHub                 livesync.Bus
 	adminConsoleService         adminconsoleService.Contract
@@ -69,6 +71,7 @@ type Controllers struct {
 	backupService               backupService.Contract
 	settlementAttachmentService setattachmentService.Contract
 	scopeResolver               authdomain.ScopeResolver
+	miniappConfig               configs.MiniappConfig
 }
 
 func New(
@@ -95,6 +98,7 @@ func New(
 	userAdminService useradminService.Contract,
 	tokenManager *security.JWTService,
 	oidcManager *authService.Manager,
+	wechatMiniProgram authService.WechatCodeExchanger,
 	freightOverdueThreshold time.Duration,
 	liveSyncHub livesync.Bus,
 	adminConsoleService adminconsoleService.Contract,
@@ -105,6 +109,7 @@ func New(
 	backupService backupService.Contract,
 	settlementAttachmentService setattachmentService.Contract,
 	scopeResolver authdomain.ScopeResolver,
+	miniappConfig configs.MiniappConfig,
 ) *Controllers {
 	return &Controllers{
 		authService:                 authServiceContract,
@@ -130,6 +135,7 @@ func New(
 		userAdminService:            userAdminService,
 		tokenManager:                tokenManager,
 		oidcManager:                 oidcManager,
+		wechatMiniProgram:           wechatMiniProgram,
 		freightOverdueThreshold:     freightOverdueThreshold,
 		liveSyncHub:                 liveSyncHub,
 		adminConsoleService:         adminConsoleService,
@@ -140,5 +146,6 @@ func New(
 		backupService:               backupService,
 		settlementAttachmentService: settlementAttachmentService,
 		scopeResolver:               scopeResolver,
+		miniappConfig:               miniappConfig,
 	}
 }

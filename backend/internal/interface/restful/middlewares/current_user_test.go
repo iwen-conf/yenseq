@@ -148,6 +148,60 @@ func TestRequireConsolePermissionAllowsConfiguredRole(t *testing.T) {
 	}
 }
 
+func TestRequireAnyConsolePermissionAllowsOneMatchingCapability(t *testing.T) {
+	t.Parallel()
+
+	gin.SetMode(gin.TestMode)
+	db := openMiddlewareTestDB(t)
+
+	router := gin.New()
+	router.Use(func(c *gin.Context) {
+		c.Set(ContextUserIDKey, "u_warehouse")
+		c.Next()
+	})
+	router.Use(LoadCurrentUser(&stubUserRepo{user: &entities.User{ID: "u_warehouse", Status: "active", Role: "warehouse_clerk"}}))
+	router.Use(RequireAnyConsolePermission(sqlite.NewGormQuerier(db),
+		ConsolePermissionRequirement{Capability: shared.PermissionManageSettlement, Roles: []string{"owner", "admin"}},
+		ConsolePermissionRequirement{Capability: shared.PermissionCreateStockAdjust, Roles: []string{"warehouse_clerk"}},
+	))
+	router.POST("/attachments", func(c *gin.Context) { c.Status(http.StatusNoContent) })
+
+	recorder := httptest.NewRecorder()
+	req := httptest.NewRequest(http.MethodPost, "/attachments", nil)
+	router.ServeHTTP(recorder, req)
+
+	if recorder.Code != http.StatusNoContent {
+		t.Fatalf("expected 204, got %d", recorder.Code)
+	}
+}
+
+func TestRequireAnyConsolePermissionRejectsWhenAllCapabilitiesFail(t *testing.T) {
+	t.Parallel()
+
+	gin.SetMode(gin.TestMode)
+	db := openMiddlewareTestDB(t)
+
+	router := gin.New()
+	router.Use(func(c *gin.Context) {
+		c.Set(ContextUserIDKey, "u_auditor")
+		c.Next()
+	})
+	router.Use(LoadCurrentUser(&stubUserRepo{user: &entities.User{ID: "u_auditor", Status: "active", Role: "auditor"}}))
+	router.Use(RequireAnyConsolePermission(sqlite.NewGormQuerier(db),
+		ConsolePermissionRequirement{Capability: shared.PermissionManageSettlement, Roles: []string{"owner", "admin"}},
+		ConsolePermissionRequirement{Capability: shared.PermissionCreateStockAdjust, Roles: []string{"warehouse_clerk"}},
+	))
+	router.POST("/attachments", func(c *gin.Context) { c.Status(http.StatusNoContent) })
+
+	recorder := httptest.NewRecorder()
+	req := httptest.NewRequest(http.MethodPost, "/attachments", nil)
+	router.ServeHTTP(recorder, req)
+
+	if recorder.Code != http.StatusForbidden {
+		t.Fatalf("expected 403, got %d", recorder.Code)
+	}
+}
+
 func openMiddlewareTestDB(t *testing.T) *gorm.DB {
 	t.Helper()
 

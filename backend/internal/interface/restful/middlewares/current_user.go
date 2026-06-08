@@ -66,6 +66,11 @@ func RequireRoles(roles ...string) gin.HandlerFunc {
 	}
 }
 
+type ConsolePermissionRequirement struct {
+	Capability string
+	Roles      []string
+}
+
 func RequireConsolePermission(q repositories.Querier, capability string, roles ...string) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		role := strings.TrimSpace(c.GetString(ContextCurrentRoleKey))
@@ -80,5 +85,29 @@ func RequireConsolePermission(q repositories.Querier, capability string, roles .
 			return
 		}
 		c.Next()
+	}
+}
+
+func RequireAnyConsolePermission(q repositories.Querier, requirements ...ConsolePermissionRequirement) gin.HandlerFunc {
+	return func(c *gin.Context) {
+		role := strings.TrimSpace(c.GetString(ContextCurrentRoleKey))
+		var internalErr error
+		for _, requirement := range requirements {
+			err := shared.EnsureAdminConsolePermission(c.Request.Context(), q, role, requirement.Capability, requirement.Roles...)
+			if err == nil {
+				c.Next()
+				return
+			}
+			if err.Error() != "ROLE_REQUIRED" && err.Error() != "FORBIDDEN" {
+				internalErr = err
+			}
+		}
+		if internalErr != nil {
+			responses.InternalServerError(c, "INTERNAL_SERVER_ERROR", "服务器内部错误")
+			c.Abort()
+			return
+		}
+		responses.Forbidden(c, "FORBIDDEN", "当前账号没有执行该操作的权限")
+		c.Abort()
 	}
 }

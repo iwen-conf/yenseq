@@ -2,6 +2,7 @@ package controllers
 
 import (
 	"context"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -12,6 +13,9 @@ import (
 )
 
 type stubAuthService struct {
+	wechatParams       authService.WechatLoginParams
+	wechatResult       *authService.AuthResult
+	wechatErr          error
 	onePassKeyIdentity authService.OnePassKeyIdentity
 	onePassKeyResult   *authService.AuthResult
 	onePassKeyErr      error
@@ -23,6 +27,11 @@ func (s *stubAuthService) Register(context.Context, authService.RegisterParams) 
 
 func (s *stubAuthService) Login(context.Context, authService.LoginParams) (*authService.AuthResult, error) {
 	return nil, nil
+}
+
+func (s *stubAuthService) LoginWithWechatCode(_ context.Context, p authService.WechatLoginParams) (*authService.AuthResult, error) {
+	s.wechatParams = p
+	return s.wechatResult, s.wechatErr
 }
 
 func (s *stubAuthService) SyncOIDCUser(context.Context, authService.OIDCProfile) (*authService.AuthResult, error) {
@@ -137,5 +146,66 @@ func TestOnePassKeyLoginRejectsMissingHeader(t *testing.T) {
 	}
 	if !strings.Contains(resp.Body.String(), `"code":"ONEPASSKEY_UNAVAILABLE"`) {
 		t.Fatalf("expected ONEPASSKEY_UNAVAILABLE, body=%s", resp.Body.String())
+	}
+}
+
+func TestWechatLoginUsesCodeAndReturnsTokens(t *testing.T) {
+	t.Parallel()
+
+	gin.SetMode(gin.TestMode)
+	authStub := &stubAuthService{
+		wechatResult: &authService.AuthResult{
+			AccessToken:         "wechat-access",
+			RefreshToken:        "wechat-refresh",
+			AccessTokenExpires:  3600,
+			RefreshTokenExpires: 7200,
+			User: authService.CurrentUser{
+				ID:           "wechat-user",
+				Status:       "active",
+				Email:        "openid@wechat.local",
+				Nickname:     "微信用户",
+				Role:         "warehouse_clerk",
+				AuthProvider: "wechat",
+			},
+		},
+	}
+	ctrl := &Controllers{authService: authStub}
+	router := gin.New()
+	router.POST("/auth/wechat/login", ctrl.WechatLogin)
+
+	req := httptest.NewRequest(http.MethodPost, "/auth/wechat/login", strings.NewReader(`{"code":"wx-code"}`))
+	req.Header.Set("Content-Type", "application/json")
+	resp := httptest.NewRecorder()
+	router.ServeHTTP(resp, req)
+
+	if resp.Code != http.StatusOK {
+		t.Fatalf("expected 200, got %d, body=%s", resp.Code, resp.Body.String())
+	}
+	if authStub.wechatParams.Code != "wx-code" {
+		t.Fatalf("expected controller to pass wx-code, got %#v", authStub.wechatParams)
+	}
+	if !strings.Contains(resp.Body.String(), `"access_token":"wechat-access"`) {
+		t.Fatalf("expected access token in response, body=%s", resp.Body.String())
+	}
+}
+
+func TestWechatLoginReportsDisabled(t *testing.T) {
+	t.Parallel()
+
+	gin.SetMode(gin.TestMode)
+	ctrl := &Controllers{authService: &stubAuthService{wechatErr: errors.New("WECHAT_LOGIN_DISABLED")}}
+	router := gin.New()
+	router.POST("/auth/wechat/login", ctrl.WechatLogin)
+
+	req := httptest.NewRequest(http.MethodPost, "/auth/wechat/login", strings.NewReader(`{"code":"wx-code"}`))
+	req.Header.Set("Content-Type", "application/json")
+	resp := httptest.NewRecorder()
+	router.ServeHTTP(resp, req)
+
+	if resp.Code != http.StatusUnauthorized {
+		t.Fatalf("expected 401, got %d, body=%s", resp.Code, resp.Body.String())
+	}
+	if !strings.Contains(resp.Body.String(), `"code":"WECHAT_LOGIN_DISABLED"`) {
+		t.Fatalf("expected WECHAT_LOGIN_DISABLED, body=%s", resp.Body.String())
 	}
 }

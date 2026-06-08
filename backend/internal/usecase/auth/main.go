@@ -15,8 +15,9 @@ import (
 )
 
 type Service struct {
-	users repositories.User
-	jwt   *security.JWTService
+	users          repositories.User
+	jwt            *security.JWTService
+	wechatExchange WechatCodeExchanger
 }
 
 const (
@@ -30,6 +31,11 @@ func New(users repositories.User) Contract {
 
 func (s *Service) WithJWTService(jwtService *security.JWTService) *Service {
 	s.jwt = jwtService
+	return s
+}
+
+func (s *Service) WithWechatCodeExchanger(exchanger WechatCodeExchanger) *Service {
+	s.wechatExchange = exchanger
 	return s
 }
 
@@ -123,6 +129,46 @@ func (s *Service) Login(ctx context.Context, p LoginParams) (*AuthResult, error)
 	}
 
 	return s.issueAuthResult(u)
+}
+
+func (s *Service) LoginWithWechatCode(ctx context.Context, p WechatLoginParams) (*AuthResult, error) {
+	code := strings.TrimSpace(p.Code)
+	if code == "" {
+		return nil, errors.New("INVALID_REQUEST_BODY")
+	}
+	if s.wechatExchange == nil || !s.wechatExchange.Enabled() {
+		return nil, errors.New("WECHAT_LOGIN_DISABLED")
+	}
+	session, err := s.wechatExchange.ExchangeCode(ctx, code)
+	if err != nil {
+		if errors.Is(err, ErrWechatLoginDisabled) {
+			return nil, errors.New("WECHAT_LOGIN_DISABLED")
+		}
+		if err.Error() == "INVALID_WECHAT_CODE" {
+			return nil, errors.New("INVALID_REQUEST_BODY")
+		}
+		return nil, err
+	}
+	openID := strings.TrimSpace(session.OpenID)
+	if openID == "" {
+		return nil, errors.New("INVALID_WECHAT_SESSION")
+	}
+	subject := "wechat:" + openID
+	email := generatedWechatEmail(openID)
+	nickname := "微信用户"
+	if strings.TrimSpace(session.UnionID) != "" {
+		nickname = "微信用户-" + shortExternalID(session.UnionID)
+	} else {
+		nickname = "微信用户-" + shortExternalID(openID)
+	}
+	return s.syncExternalUser(ctx, externalUserProfile{
+		Subject:      subject,
+		Email:        email,
+		Nickname:     nickname,
+		AuthProvider: "wechat",
+		RoleHint:     roleWarehouseClerk,
+		FirstRole:    roleOwner,
+	})
 }
 
 func (s *Service) SyncOIDCUser(ctx context.Context, profile OIDCProfile) (*AuthResult, error) {
@@ -368,6 +414,40 @@ func onePassKeyEmailLocalPart(userID string) string {
 		return "user"
 	}
 	return value
+}
+
+func generatedWechatEmail(openID string) string {
+	local := safeExternalLocalPart(openID)
+	if local == "" {
+		local = "user"
+	}
+	return local + "@wechat.local"
+}
+
+func shortExternalID(value string) string {
+	value = safeExternalLocalPart(value)
+	if len(value) > 8 {
+		return value[:8]
+	}
+	return value
+}
+
+func safeExternalLocalPart(value string) string {
+	value = strings.ToLower(strings.TrimSpace(value))
+	var b strings.Builder
+	for _, r := range value {
+		switch {
+		case r >= 'a' && r <= 'z':
+			b.WriteRune(r)
+		case r >= '0' && r <= '9':
+			b.WriteRune(r)
+		case r == '.', r == '_', r == '-':
+			b.WriteRune(r)
+		default:
+			b.WriteByte('-')
+		}
+	}
+	return strings.Trim(b.String(), ".-_")
 }
 
 func hasOIDCBinding(u *entities.User) bool {
