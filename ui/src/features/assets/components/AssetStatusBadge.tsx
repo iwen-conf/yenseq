@@ -1,5 +1,6 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { Badge } from '@/components/ui/badge'
+import { formatStatusLabel } from '@/lib/format'
 import { cn } from '@/lib/utils'
 
 export interface AssetStatusBadgeProps {
@@ -15,7 +16,7 @@ const statusConfig: Record<string, { label: string; colorClass: string }> = {
 }
 
 export function AssetStatusBadge({ status, className }: AssetStatusBadgeProps) {
-  const config = statusConfig[status] || { label: status, colorClass: 'bg-gray-100 text-gray-700' }
+  const config = statusConfig[status.toLowerCase()] || { label: formatStatusLabel(status), colorClass: 'bg-gray-100 text-gray-700' }
   
   return (
     <Badge variant="outline" className={cn('border-transparent font-medium', config.colorClass, className)}>

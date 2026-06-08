@@ -1,17 +1,11 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { format } from 'date-fns'
 import type { AssetEvent } from '@/lib/api/resources/assets'
+import { formatAssetEventType } from '@/lib/format'
 import { AssetStatusBadge } from './AssetStatusBadge'
 
 export interface AssetEventTimelineProps {
   events: AssetEvent[]
-}
-
-const eventTypeLabels: Record<string, string> = {
-  assigned: '领用出库',
-  repair_started: '开始维修',
-  repair_completed: '维修完成',
-  scrapped: '资产报废',
 }
 
 export function AssetEventTimeline({ events }: AssetEventTimelineProps) {
@@ -30,7 +24,7 @@ export function AssetEventTimeline({ events }: AssetEventTimelineProps) {
           <div className="flex-1 pb-4">
             <div className="flex items-center justify-between">
               <p className="text-sm font-medium">
-                {eventTypeLabels[evt.event_type] || evt.event_type}
+                {formatAssetEventType(evt.event_type)}
               </p>
               <span className="text-xs text-muted-foreground">
                 {evt.occurred_at ? format(new Date(evt.occurred_at), 'yyyy-MM-dd HH:mm') : ''}

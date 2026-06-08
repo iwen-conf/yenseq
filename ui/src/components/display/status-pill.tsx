@@ -1,6 +1,7 @@
 import type { ComponentProps } from 'react'
 
 import { Badge } from '@/components/ui/badge'
+import { formatStatusLabel } from '@/lib/format/business-labels'
 import { cn } from '@/lib/utils/cn'
 
 type Tone = 'neutral' | 'info' | 'success' | 'warning' | 'danger' | 'muted'
@@ -30,6 +31,7 @@ const COMMON_STATUS_MAP: Record<string, { label: string; tone: Tone }> = {
   inactive: { label: '停用', tone: 'muted' },
   draft: { label: '草稿', tone: 'neutral' },
   submitted: { label: '待审核', tone: 'info' },
+  pending_review: { label: '待审核', tone: 'warning' },
   approved: { label: '已审核', tone: 'success' },
   fulfilled: { label: '已执行', tone: 'success' },
   completed: { label: '已完成', tone: 'success' },
@@ -38,16 +40,31 @@ const COMMON_STATUS_MAP: Record<string, { label: string; tone: Tone }> = {
   rejected: { label: '已驳回', tone: 'danger' },
   running: { label: '进行中', tone: 'info' },
   pending: { label: '待处理', tone: 'warning' },
+  in_progress: { label: '进行中', tone: 'info' },
   done: { label: '已处理', tone: 'success' },
-  superseded: { label: '已替代', tone: 'muted' },
+  returned: { label: '已归还', tone: 'success' },
+  superseded: { label: '已失效', tone: 'muted' },
   failed: { label: '失败', tone: 'danger' },
+  created: { label: '已新增', tone: 'success' },
+  updated: { label: '已更新', tone: 'info' },
+  skipped: { label: '已跳过', tone: 'muted' },
+  open: { label: '未结', tone: 'warning' },
+  partial: { label: '部分结算', tone: 'info' },
+  closed: { label: '已结清', tone: 'success' },
+  allocating: { label: '配货中', tone: 'warning' },
+  shipped: { label: '已发货', tone: 'info' },
+  received: { label: '已收货', tone: 'success' },
+  in_stock: { label: '在库', tone: 'info' },
+  assigned: { label: '领用中', tone: 'success' },
+  under_repair: { label: '维修中', tone: 'warning' },
+  retired: { label: '已报废', tone: 'muted' },
 }
 
 export function StatusPill({ status, map, fallback, className, ...rest }: StatusPillProps) {
   const raw = (status ?? '').toString().trim()
   const lowered = raw.toLowerCase()
   const entry = (map && map[lowered]) || COMMON_STATUS_MAP[lowered]
-  const label = entry?.label ?? (fallback ?? raw) ?? '—'
+  const label = entry?.label ?? fallback ?? formatStatusLabel(raw)
   const tone: Tone = entry?.tone ?? DEFAULT_TONE
 
   return (

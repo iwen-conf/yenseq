@@ -2,8 +2,10 @@ import { describe, expect, it } from 'vitest'
 
 import {
   canonicalBusinessObjectType,
+  formatAssetEventType,
   formatBusinessObjectType,
   formatDocumentType,
+  formatStatusLabel,
   formatStockMovementType,
 } from './business-labels'
 
@@ -24,6 +26,13 @@ describe('business label formatters', () => {
     expect(formatBusinessObjectType('OrderRequest')).toBe('订货申请')
     expect(formatBusinessObjectType('StockDamage')).toBe('库存报损')
     expect(formatBusinessObjectType('User')).toBe('成员账号')
+  })
+
+  it('formats common statuses and asset events to Chinese', () => {
+    expect(formatStatusLabel('PENDING_REVIEW')).toBe('待审核')
+    expect(formatStatusLabel('under_repair')).toBe('维修中')
+    expect(formatStatusLabel('CREATED')).toBe('已新增')
+    expect(formatAssetEventType('repair_completed')).toBe('维修完成')
   })
 
   it('keeps unknown values as fallback', () => {

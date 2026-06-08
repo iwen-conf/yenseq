@@ -41,6 +41,52 @@ const STOCK_MOVEMENT_TYPE_LABELS: Record<string, string> = {
   stockdamage: '库存报损',
 }
 
+const STATUS_LABELS: Record<string, string> = {
+  active: '启用',
+  inactive: '停用',
+  enabled: '启用',
+  disabled: '停用',
+  draft: '草稿',
+  submitted: '待审核',
+  pendingreview: '待审核',
+  pending: '待处理',
+  approved: '已审核',
+  fulfilled: '已完成',
+  completed: '已完成',
+  canceled: '已作废',
+  cancelled: '已作废',
+  rejected: '已驳回',
+  running: '进行中',
+  inprogress: '进行中',
+  done: '已处理',
+  returned: '已归还',
+  superseded: '已失效',
+  failed: '失败',
+  created: '已新增',
+  updated: '已更新',
+  skipped: '已跳过',
+  open: '未结',
+  partial: '部分结算',
+  closed: '已结清',
+  allocating: '配货中',
+  shipped: '已发货',
+  received: '已收货',
+  instock: '在库',
+  assigned: '领用中',
+  underrepair: '维修中',
+  retired: '已报废',
+}
+
+const ASSET_EVENT_TYPE_LABELS: Record<string, string> = {
+  created: '资产登记',
+  registered: '资产登记',
+  assigned: '领用出库',
+  returned: '归还入库',
+  repairstarted: '开始维修',
+  repaircompleted: '维修完成',
+  scrapped: '资产报废',
+}
+
 const BUSINESS_OBJECT_TYPE_LABELS: Record<string, string> = {
   ...DOCUMENT_TYPE_LABELS,
   orderrequest: '订货申请',
@@ -48,9 +94,9 @@ const BUSINESS_OBJECT_TYPE_LABELS: Record<string, string> = {
   stockdamage: '库存报损',
   adhocpurchase: '临时采购',
   asset: '资产',
+  assetclaim: '资产领用',
   assetrepair: '资产维修',
   assetscrap: '资产报废',
-  assetclaim: '资产领用',
   product: '商品',
   warehouse: '仓库',
   supplier: '供应商',
@@ -77,6 +123,12 @@ const BUSINESS_OBJECT_TYPE_VALUES: Record<string, string> = {
   临时采购: 'AdHocPurchase',
   asset: 'Asset',
   资产: 'Asset',
+  assetclaim: 'AssetClaim',
+  资产领用: 'AssetClaim',
+  assetrepair: 'AssetRepair',
+  资产维修: 'AssetRepair',
+  assetscrap: 'AssetScrap',
+  资产报废: 'AssetScrap',
   product: 'Product',
   商品: 'Product',
   warehouse: 'Warehouse',
@@ -121,6 +173,14 @@ export function formatStockMovementType(value: string | null | undefined): strin
 
 export function formatBusinessObjectType(value: string | null | undefined): string {
   return formatBusinessLabel(value, BUSINESS_OBJECT_TYPE_LABELS)
+}
+
+export function formatStatusLabel(value: string | null | undefined): string {
+  return formatBusinessLabel(value, STATUS_LABELS)
+}
+
+export function formatAssetEventType(value: string | null | undefined): string {
+  return formatBusinessLabel(value, ASSET_EVENT_TYPE_LABELS)
 }
 
 export function canonicalBusinessObjectType(value: string | null | undefined): string {
