@@ -1,0 +1,65 @@
+<view class="login-page">
+  <view class="brand">
+    <view class="brand-mark">C</view>
+    <view>
+      <view class="brand-title">CloudPSI</view>
+      <view class="brand-subtitle">门店移动端</view>
+    </view>
+  </view>
+
+  <view class="surface login-panel">
+    <view class="section-title">账号登录</view>
+    <view class="stack">
+      <t-input
+        value="{{email}}"
+        label="邮箱"
+        placeholder="name@cloudpsi.local"
+        clearable
+        bind:change="onEmailChange"
+      />
+      <t-input
+        value="{{password}}"
+        label="密码"
+        type="password"
+        placeholder="请输入密码"
+        clearable
+        bind:change="onPasswordChange"
+      />
+      <t-button
+        theme="primary"
+        size="large"
+        block
+        loading="{{submitting}}"
+        bind:tap="onPasswordLogin"
+      >
+        登录
+      </t-button>
+    </view>
+
+    <t-divider content="微信身份" />
+
+    <t-button
+      theme="light"
+      size="large"
+      block
+      loading="{{submitting}}"
+      bind:tap="onWechatLogin"
+    >
+      微信登录
+    </t-button>
+  </view>
+
+  <view class="surface endpoint-panel">
+    <view class="section-title small">联调接口</view>
+    <t-input
+      value="{{apiBaseURL}}"
+      label="API"
+      placeholder="http://127.0.0.1:8115/api/v1"
+      clearable
+      bind:change="onApiBaseChange"
+    />
+    <view class="endpoint-action">
+      <t-button variant="outline" size="medium" bind:tap="onSaveEndpoint">保存接口地址</t-button>
+    </view>
+  </view>
+</view>

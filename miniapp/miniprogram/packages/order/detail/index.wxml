@@ -1,0 +1,35 @@
+<view class="page">
+  <view class="surface section">
+    <view class="row between">
+      <view class="section-title">{{order.no || '订货单'}}</view>
+      <status-badge status="{{order.status}}" />
+    </view>
+    <t-cell-group>
+      <t-cell title="门店" note="{{order.storeId}}" />
+      <t-cell title="金额" note="¥{{order.amount}}" />
+      <t-cell title="创建时间" note="{{order.createdAt}}" />
+      <t-cell title="备注" note="{{order.remark}}" />
+    </t-cell-group>
+  </view>
+
+  <view class="surface section">
+    <view class="section-title">明细</view>
+    <t-empty wx:if="{{items.length === 0}}" description="暂无明细" />
+    <t-cell-group wx:else>
+      <t-cell
+        wx:for="{{items}}"
+        wx:key="id"
+        title="{{item.title}}"
+        note="{{item.note}}"
+      >
+        <view slot="right-icon" class="line-amount">x{{item.qty}}  ¥{{item.amount}}</view>
+      </t-cell>
+    </t-cell-group>
+  </view>
+
+  <view class="submit-bar">
+    <t-button theme="primary" size="large" block loading="{{submitting}}" bind:tap="onResubmit">
+      重新送审
+    </t-button>
+  </view>
+</view>

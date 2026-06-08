@@ -1,0 +1,38 @@
+<view class="page with-tabbar">
+  <view class="surface section">
+    <view class="section-title">库存查询</view>
+    <view class="search-row">
+      <t-input
+        value="{{keyword}}"
+        placeholder="商品名、SKU、条码"
+        clearable
+        bind:change="onKeywordChange"
+      />
+      <t-button theme="primary" bind:tap="onSearch">查询</t-button>
+    </view>
+    <view class="scan-row">
+      <t-button variant="outline" block bind:tap="onScan">扫码查询</t-button>
+    </view>
+  </view>
+
+  <view class="surface section">
+    <view class="row between">
+      <view class="section-title">库存列表</view>
+      <t-tag variant="light">{{items.length}} 项</t-tag>
+    </view>
+    <t-loading wx:if="{{loading}}" theme="circular" />
+    <t-empty wx:elif="{{items.length === 0}}" description="暂无库存" />
+    <t-cell-group wx:else>
+      <t-cell
+        wx:for="{{items}}"
+        wx:key="id"
+        title="{{item.title}}"
+        note="{{item.note}}"
+      >
+        <view slot="right-icon" class="qty">{{item.qty}}{{item.unit}}</view>
+      </t-cell>
+    </t-cell-group>
+  </view>
+
+  <app-tab-bar />
+</view>

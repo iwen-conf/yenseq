@@ -1,0 +1,10 @@
+<view class="tabbar-shell">
+  <t-tab-bar value="{{value}}" fixed="{{false}}" safe-area-inset-bottom="{{false}}" split="{{false}}" bind:change="onChange">
+    <t-tab-bar-item
+      wx:for="{{tabs}}"
+      wx:key="value"
+      value="{{item.value}}"
+      label="{{item.label}}"
+    />
+  </t-tab-bar>
+</view>

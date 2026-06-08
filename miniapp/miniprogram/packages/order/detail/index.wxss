@@ -1,0 +1,12 @@
+.line-amount {
+  color: #0f766e;
+  font-size: 26rpx;
+  font-weight: 700;
+}
+
+.submit-bar {
+  position: fixed;
+  right: 24rpx;
+  bottom: 32rpx;
+  left: 24rpx;
+}

@@ -1,0 +1,109 @@
+page {
+  --td-brand-color: #0f766e;
+  --td-brand-color-active: #0d5f59;
+  --td-brand-color-focus: #ccfbf1;
+  --td-success-color: #15803d;
+  --td-warning-color: #b45309;
+  --td-error-color: #b91c1c;
+  --td-radius-medium: 8px;
+  min-height: 100%;
+  background: #f4f7f6;
+  color: #172026;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+}
+
+.page {
+  min-height: 100vh;
+  padding: 24rpx;
+  box-sizing: border-box;
+}
+
+.page.with-tabbar {
+  padding-bottom: 152rpx;
+}
+
+.section {
+  margin: 0 0 24rpx;
+}
+
+.surface {
+  background: #ffffff;
+  border: 1rpx solid #dbe4e1;
+  border-radius: 8px;
+  padding: 24rpx;
+  box-sizing: border-box;
+}
+
+.section-title {
+  margin: 0 0 16rpx;
+  color: #172026;
+  font-size: 32rpx;
+  font-weight: 700;
+  line-height: 1.35;
+}
+
+.section-subtitle {
+  color: #62716c;
+  font-size: 24rpx;
+  line-height: 1.45;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+}
+
+.row.between {
+  justify-content: space-between;
+}
+
+.stack {
+  display: flex;
+  flex-direction: column;
+  gap: 16rpx;
+}
+
+.grid-2 {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16rpx;
+}
+
+.metric {
+  min-height: 136rpx;
+  background: #ffffff;
+  border: 1rpx solid #dbe4e1;
+  border-radius: 8px;
+  padding: 20rpx;
+  box-sizing: border-box;
+}
+
+.metric-label {
+  color: #62716c;
+  font-size: 23rpx;
+}
+
+.metric-value {
+  margin-top: 10rpx;
+  color: #0f2f2a;
+  font-size: 38rpx;
+  font-weight: 800;
+  line-height: 1.15;
+}
+
+.muted {
+  color: #6b7a75;
+}
+
+.danger {
+  color: #b91c1c;
+}
+
+.action-row {
+  display: flex;
+  gap: 16rpx;
+}
+
+.action-row t-button {
+  flex: 1;
+}

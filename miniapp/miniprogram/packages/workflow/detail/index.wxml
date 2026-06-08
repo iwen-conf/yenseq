@@ -1,0 +1,29 @@
+<view class="page">
+  <view class="surface section">
+    <view class="row between">
+      <view class="section-title">{{task.title || '审批任务'}}</view>
+      <status-badge status="{{task.status}}" />
+    </view>
+    <t-cell-group>
+      <t-cell title="任务 ID" note="{{task.id || id}}" />
+      <t-cell title="流程实例" note="{{task.instanceId}}" />
+      <t-cell title="候选人" note="{{task.assignee}}" />
+      <t-cell title="创建时间" note="{{task.createdAt}}" />
+    </t-cell-group>
+  </view>
+
+  <view class="surface section">
+    <view class="section-title">处理意见</view>
+    <t-textarea
+      value="{{comment}}"
+      placeholder="审批通过可留空，驳回必须填写原因"
+      autosize
+      bind:change="onCommentChange"
+    />
+  </view>
+
+  <view class="action-row">
+    <t-button theme="light" size="large" loading="{{submitting}}" bind:tap="onReject">驳回</t-button>
+    <t-button theme="primary" size="large" loading="{{submitting}}" bind:tap="onApprove">通过</t-button>
+  </view>
+</view>

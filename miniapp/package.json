@@ -1,0 +1,12 @@
+{
+  "name": "cloudpsi-miniapp",
+  "version": "0.1.0",
+  "private": true,
+  "description": "CloudPSI WeChat mini program client",
+  "scripts": {
+    "verify": "node scripts/verify-structure.js"
+  },
+  "dependencies": {
+    "tdesign-miniprogram": "1.15.1"
+  }
+}

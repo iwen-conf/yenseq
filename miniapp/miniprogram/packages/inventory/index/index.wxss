@@ -1,0 +1,16 @@
+.search-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 144rpx;
+  gap: 16rpx;
+  align-items: center;
+}
+
+.scan-row {
+  margin-top: 18rpx;
+}
+
+.qty {
+  color: #0f766e;
+  font-size: 30rpx;
+  font-weight: 800;
+}

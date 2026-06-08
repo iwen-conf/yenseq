@@ -1,0 +1,37 @@
+{
+  "description": "CloudPSI WeChat mini program",
+  "projectname": "cloudpsi-miniapp",
+  "appid": "touristappid",
+  "compileType": "miniprogram",
+  "miniprogramRoot": "miniprogram/",
+  "setting": {
+    "urlCheck": false,
+    "es6": true,
+    "enhance": true,
+    "postcss": true,
+    "minified": true,
+    "coverView": true,
+    "packNpmManually": false,
+    "babelSetting": {
+      "ignore": [],
+      "disablePlugins": [],
+      "outputPath": ""
+    }
+  },
+  "condition": {
+    "miniprogram": {
+      "list": [
+        {
+          "name": "M0 login",
+          "pathName": "pages/auth/login/index",
+          "query": ""
+        },
+        {
+          "name": "M1 home",
+          "pathName": "pages/home/index",
+          "query": ""
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,6 @@
+.action-row {
+  position: fixed;
+  right: 24rpx;
+  bottom: 32rpx;
+  left: 24rpx;
+}
