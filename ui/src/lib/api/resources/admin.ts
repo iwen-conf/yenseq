@@ -82,7 +82,7 @@ export const adminConsoleApi = {
     const res = await api.patch<Envelope<AISettings>>('/admin-console/ai-settings', payload)
     return unwrap(res.data)
   },
-  listAIModels: async (payload: Pick<AISettings, 'protocol' | 'base_url' | 'model'>) => {
+  listAIModels: async (payload: Pick<AISettings, 'protocol' | 'base_url' | 'api_key' | 'model'>) => {
     const res = await api.post<Envelope<AIModelList>>('/admin-console/ai-settings/models', payload)
     return unwrap(res.data)
   },

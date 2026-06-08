@@ -173,6 +173,7 @@ export type AIProtocol = 'response' | 'chat' | 'anthropic'
 export interface AISettings {
   protocol: AIProtocol
   base_url: string
+  api_key: string
   model: string
   updated_by: string
   updated_at: string

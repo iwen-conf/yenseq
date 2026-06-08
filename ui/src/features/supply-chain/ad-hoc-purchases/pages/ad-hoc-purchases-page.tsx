@@ -6,7 +6,7 @@ import { DataTable, type DataTableColumn } from '@/components/data-table/data-ta
 import { ErrorState } from '@/components/feedback/error-state'
 import { PageHeader } from '@/components/layout/page-header'
 import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { AmountDisplay } from '@/components/display/amount-display'
 import { DateTimeDisplay } from '@/components/display/datetime-display'
 import { DocumentStatusBadge } from '@/features/shared/document-status-badge'
@@ -15,8 +15,9 @@ import type { AdHocPurchase } from '@/lib/api/resources/supply-chain'
 
 export function AdHocPurchasesPage() {
   const navigate = useNavigate()
-  const [status, setStatus] = useState('')
-  const { data, isLoading, error, refetch } = useAdHocPurchasesQuery(status ? { status } : undefined)
+  const [status, setStatus] = useState('all')
+  const queryStatus = status === 'all' ? '' : status
+  const { data, isLoading, error, refetch } = useAdHocPurchasesQuery(queryStatus ? { status: queryStatus } : undefined)
 
   const columns = useMemo<DataTableColumn<AdHocPurchase>[]>(
     () => [
@@ -67,12 +68,17 @@ export function AdHocPurchasesPage() {
         description="管理门店临时采购与非库存影响的物品登记单据"
         actions={
           <div className="flex items-center gap-3">
-            <Input
-              value={status}
-              onChange={(event) => setStatus(event.target.value)}
-              placeholder="按状态筛选，例如 draft"
-              className="w-56"
-            />
+            <Select value={status} onValueChange={setStatus}>
+              <SelectTrigger className="w-40" aria-label="按状态筛选">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">全部状态</SelectItem>
+                <SelectItem value="draft">草稿</SelectItem>
+                <SelectItem value="submitted">待审核</SelectItem>
+                <SelectItem value="approved">已完成</SelectItem>
+              </SelectContent>
+            </Select>
             <Button onClick={() => navigate('/supply-chain/ad-hoc-purchases/new')}>
               <PlusIcon className="mr-2 size-4" />
               新建单据

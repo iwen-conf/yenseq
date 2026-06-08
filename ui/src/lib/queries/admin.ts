@@ -110,7 +110,7 @@ export function useUpdateAISettings() {
 
 export function useListAIModels() {
   return useMutation({
-    mutationFn: (payload: Pick<AISettings, 'protocol' | 'base_url' | 'model'>) =>
+    mutationFn: (payload: Pick<AISettings, 'protocol' | 'base_url' | 'api_key' | 'model'>) =>
       adminConsoleApi.listAIModels(payload),
   })
 }

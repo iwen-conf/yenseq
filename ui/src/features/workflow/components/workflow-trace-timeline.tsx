@@ -7,6 +7,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { ErrorState } from '@/components/feedback/error-state'
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip'
 import { Badge } from '@/components/ui/badge'
+import { formatStatusLabel } from '@/lib/format'
 import type { WorkflowTask } from '@/lib/api/resources/supply-chain'
 
 interface WorkflowTraceTimelineProps {
@@ -115,7 +116,7 @@ export function WorkflowTraceTimeline({ bizType, bizId }: WorkflowTraceTimelineP
                     
                     <div className="flex items-center gap-2 mt-2">
                       <Badge variant={isPending ? 'outline' : (isApproved ? 'default' : (isRejected ? 'destructive' : 'secondary'))}>
-                        {isPending ? '待处理' : (isApproved ? '已同意' : (isRejected ? '已驳回' : (isSuperseded ? '已失效' : task.status)))}
+                        {isPending ? '待处理' : (isApproved ? '已同意' : (isRejected ? '已驳回' : (isSuperseded ? '已失效' : formatStatusLabel(task.status))))}
                       </Badge>
                       {task.comment && (
                         <span className="text-muted-foreground text-xs line-clamp-2">

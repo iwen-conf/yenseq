@@ -9,21 +9,8 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import { Avatar, AvatarFallback } from '@/components/ui/avatar'
+import { roleLabel } from '@/features/admin/admin-metadata'
 import { useAuthStore } from '@/lib/stores/auth-store'
-
-const ROLE_LABELS: Record<string, string> = {
-  owner: '老板',
-  admin: '管理员',
-  buyer: '采购',
-  seller: '销售',
-  warehouse_clerk: '仓管',
-  auditor: '审计',
-  store_clerk: '店员',
-  store_manager: '店长',
-  product_lead: '产品负责人',
-  operations_lead: '运营负责人',
-  supply_chain_lead: '供应链负责人',
-}
 
 export function UserMenu() {
   const navigate = useNavigate()
@@ -54,7 +41,7 @@ export function UserMenu() {
           <p className="truncate text-sm font-medium">{me?.nickname || me?.email || '—'}</p>
           <p className="truncate text-xs text-muted-foreground">
             {me?.email}
-            {me?.role ? ` · ${ROLE_LABELS[me.role] ?? me.role}` : ''}
+            {me?.role ? ` · ${roleLabel(me.role)}` : ''}
           </p>
         </DropdownMenuLabel>
         <DropdownMenuSeparator />
