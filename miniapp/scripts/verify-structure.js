@@ -15,6 +15,18 @@ function assertFile(file) {
   }
 }
 
+function resolveLocalModule(fromFile, request) {
+  const base = path.resolve(path.dirname(fromFile), request)
+  const candidates = [
+    base,
+    `${base}.js`,
+    `${base}.json`,
+    path.join(base, 'index.js'),
+    path.join(base, 'index.json'),
+  ]
+  return candidates.find((file) => fs.existsSync(file))
+}
+
 function walk(dir, result = []) {
   for (const name of fs.readdirSync(dir)) {
     const file = path.join(dir, name)
@@ -69,9 +81,23 @@ for (const file of walk(miniRoot).filter((p) => p.endsWith('.json'))) {
   }
 }
 
+for (const file of walk(miniRoot).filter((p) => p.endsWith('.js'))) {
+  const content = fs.readFileSync(file, 'utf8')
+  const requires = content.matchAll(/require\((['"])([^'"]+)\1\)/g)
+  for (const match of requires) {
+    const request = match[2]
+    if (!request.startsWith('.')) continue
+    if (!resolveLocalModule(file, request)) {
+      throw new Error(`Missing local module: ${request} from ${path.relative(root, file)}`)
+    }
+  }
+}
+
 const pkg = readJson(path.join(root, 'package.json'))
 if (pkg.dependencies?.['tdesign-miniprogram'] !== '1.15.1') {
   throw new Error('tdesign-miniprogram must stay pinned to 1.15.1 until the next component audit')
 }
 
-console.log(`verified ${pageRoots.length} pages and ${walk(miniRoot).filter((p) => p.endsWith('.json')).length} json files`)
+const jsonCount = walk(miniRoot).filter((p) => p.endsWith('.json')).length
+const jsCount = walk(miniRoot).filter((p) => p.endsWith('.js')).length
+console.log(`verified ${pageRoots.length} pages, ${jsonCount} json files, and ${jsCount} js imports`)

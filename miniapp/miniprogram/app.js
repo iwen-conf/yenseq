@@ -6,6 +6,7 @@ App({
   globalData: {
     user: null,
     scope: null,
+    activeRole: '',
     skyline: null,
   },
 
@@ -18,14 +19,16 @@ App({
 
   refreshActor() {
     return loadCurrentUser()
-      .then(({ user, scope }) => {
+      .then(({ user, scope, activeRole }) => {
         this.globalData.user = user
         this.globalData.scope = scope
-        return { user, scope }
+        this.globalData.activeRole = activeRole
+        return { user, scope, activeRole }
       })
       .catch(() => {
         this.globalData.user = null
         this.globalData.scope = null
+        this.globalData.activeRole = ''
         return null
       })
   },

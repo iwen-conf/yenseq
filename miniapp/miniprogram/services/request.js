@@ -1,5 +1,6 @@
 const config = require('../config/index')
 const storage = require('../utils/storage')
+const sessionRole = require('../utils/session-role')
 const { createIdempotencyKey, shouldAttach } = require('../utils/idempotency')
 
 let refreshInflight = null
@@ -32,6 +33,10 @@ function request(options) {
   if (!options.skipAuth && tokens.accessToken && !headers.Authorization) {
     headers.Authorization = `Bearer ${tokens.accessToken}`
   }
+  if (!options.skipAuth && tokens.accessToken && !headers['X-CloudPSI-Role']) {
+    const activeRole = sessionRole.getStoredActiveRole()
+    if (activeRole) headers['X-CloudPSI-Role'] = activeRole
+  }
   if (shouldAttach(method) && !headers['Idempotency-Key']) {
     headers['Idempotency-Key'] = createIdempotencyKey()
   }
@@ -55,10 +60,18 @@ function handleResponse(res, originalOptions) {
         throw err
       })
   }
+  if (status === 403 && !originalOptions.skipAuth && !originalOptions._retryRole && isRoleUnavailable(body)) {
+    sessionRole.clearActiveRole()
+    return request({ ...originalOptions, _retryRole: true })
+  }
   if (status < 200 || status >= 300 || body.success === false || body.error) {
     throw normalizeError(status, body)
   }
   return body.data !== undefined ? body.data : body
+}
+
+function isRoleUnavailable(body) {
+  return body?.error?.code === 'ROLE_NOT_AVAILABLE' || body?.code === 'ROLE_NOT_AVAILABLE'
 }
 
 function normalizeError(status, body) {

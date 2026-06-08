@@ -6,9 +6,12 @@
       <view class="hero-title">{{roleLabel}}</view>
       <view class="hero-user">{{user.nickname || user.email || '未登录'}}</view>
     </view>
-    <t-badge count="{{unread}}" max-count="99">
-      <t-button size="small" variant="outline" bind:tap="onLogout">退出</t-button>
-    </t-badge>
+    <view class="hero-actions">
+      <t-button wx:if="{{canSwitchRole}}" size="small" theme="light" bind:tap="onSwitchRole">切换身份</t-button>
+      <t-badge count="{{unread}}" max-count="99">
+        <t-button size="small" variant="outline" bind:tap="onLogout">退出</t-button>
+      </t-badge>
+    </view>
   </view>
 
   <view class="section quick-actions">

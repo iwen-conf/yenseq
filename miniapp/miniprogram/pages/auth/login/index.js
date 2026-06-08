@@ -1,5 +1,6 @@
 const auth = require('../../../services/auth')
 const storage = require('../../../utils/storage')
+const sessionRole = require('../../../utils/session-role')
 const { extractMessage } = require('../../../services/request')
 
 Page({
@@ -64,7 +65,7 @@ Page({
         const app = getApp()
         return app.refreshActor()
       })
-      .then(() => wx.reLaunch({ url: '/pages/home/index' }))
+      .then(routeAfterLogin)
       .catch((err) => {
         wx.showToast({ title: extractMessage(err, '登录失败'), icon: 'none' })
       })
@@ -75,7 +76,7 @@ Page({
     this.setData({ submitting: true })
     auth.loginWithWechat()
       .then(() => getApp().refreshActor())
-      .then(() => wx.reLaunch({ url: '/pages/home/index' }))
+      .then(routeAfterLogin)
       .catch((err) => {
         wx.showToast({
           title: extractMessage(err, '微信登录桥接尚未可用'),
@@ -90,4 +91,11 @@ function buildLogoURL(apiBaseURL) {
   const base = String(apiBaseURL || '').replace(/\/$/, '')
   if (!base) return ''
   return `${base}/branding/logo.png`
+}
+
+function routeAfterLogin(actor) {
+  if (sessionRole.hasMultipleRoles(actor?.user, actor?.scope)) {
+    return wx.reLaunch({ url: '/pages/auth/role-select/index' })
+  }
+  return wx.reLaunch({ url: '/pages/home/index' })
 }

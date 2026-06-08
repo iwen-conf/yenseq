@@ -1,5 +1,6 @@
 const storage = require('../../utils/storage')
 const { roleLabel, quickActions } = require('../../utils/role')
+const sessionRole = require('../../utils/session-role')
 const { cents, dateTime } = require('../../utils/format')
 const dashboard = require('../../services/dashboard')
 const workflow = require('../../services/workflow')
@@ -15,6 +16,7 @@ Page({
     tasks: [],
     unread: 0,
     actions: [],
+    canSwitchRole: false,
   },
 
   onShow() {
@@ -27,12 +29,14 @@ Page({
 
   load() {
     const user = storage.get(storage.keys.user, null)
-    const role = user && user.role ? user.role : ''
+    const scope = storage.get(storage.keys.scope, null)
+    const role = sessionRole.ensureActiveRole(user, scope)
     this.setData({
       loading: true,
       user,
       roleLabel: roleLabel(role),
       actions: quickActions(role),
+      canSwitchRole: sessionRole.hasMultipleRoles(user, scope),
     })
 
     Promise.all([
@@ -53,6 +57,10 @@ Page({
   onNavigate(event) {
     const url = event.currentTarget.dataset.url
     if (url) wx.navigateTo({ url })
+  },
+
+  onSwitchRole() {
+    wx.navigateTo({ url: '/pages/auth/role-select/index?from=home' })
   },
 
   onOpenTask(event) {

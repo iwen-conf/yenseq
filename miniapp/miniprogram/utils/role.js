@@ -16,6 +16,21 @@ const quickActionMap = {
     { label: '订货请求', url: '/packages/order/list/index', tone: 'neutral' },
     { label: '库存预警', url: '/packages/inventory/index/index', tone: 'warning' },
   ],
+  buyer: [
+    { label: '采购待办', url: '/packages/workflow/inbox/index', tone: 'primary' },
+    { label: '查库存', url: '/packages/inventory/index/index', tone: 'success' },
+    { label: '扫码', url: '/pages/scan/index', tone: 'neutral' },
+  ],
+  seller: [
+    { label: '销售待办', url: '/packages/workflow/inbox/index', tone: 'primary' },
+    { label: '查库存', url: '/packages/inventory/index/index', tone: 'success' },
+    { label: '扫码', url: '/pages/scan/index', tone: 'neutral' },
+  ],
+  warehouse_clerk: [
+    { label: '库存', url: '/packages/inventory/index/index', tone: 'success' },
+    { label: '仓库待办', url: '/packages/workflow/inbox/index', tone: 'primary' },
+    { label: '扫码', url: '/pages/scan/index', tone: 'neutral' },
+  ],
 }
 
 const defaultActions = [
@@ -26,7 +41,7 @@ const defaultActions = [
 
 const tabs = [
   { value: 'home', label: '工作台', url: '/pages/home/index', roles: ['*'] },
-  { value: 'workflow', label: '待办', url: '/packages/workflow/inbox/index', roles: ['store_manager', 'supply_chain_lead', 'product_lead', 'operations_lead', 'owner', 'admin'] },
+  { value: 'workflow', label: '待办', url: '/packages/workflow/inbox/index', roles: ['store_manager', 'supply_chain_lead', 'product_lead', 'operations_lead', 'buyer', 'seller', 'warehouse_clerk', 'owner', 'admin'] },
   { value: 'inventory', label: '库存', url: '/packages/inventory/index/index', roles: ['*'] },
   { value: 'order', label: '订货', url: '/packages/order/list/index', roles: ['store_clerk', 'store_manager', 'supply_chain_lead', 'owner', 'admin'] },
 ]

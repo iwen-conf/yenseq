@@ -1,6 +1,7 @@
 {
   "pages": [
     "pages/auth/login/index",
+    "pages/auth/role-select/index",
     "pages/home/index",
     "pages/scan/index"
   ],

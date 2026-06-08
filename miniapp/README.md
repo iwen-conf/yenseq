@@ -10,6 +10,7 @@ CloudPSI 门店小程序端初始化工程，当前基线来自飞书项目空�
 - 全局使用 Skyline + glass-easel，保留低版本自动 WebView fallback。
 - 主包保留登录、首页、扫描和公共组件；待办、库存、订货进入分包。
 - 服务层统一从 `/api/v1` 后端接口读取数据，写操作自动补 `Idempotency-Key`。
+- 小程序会持久化当前身份，并在已登录请求里附带 `X-CloudPSI-Role`，由后端校验后生效。
 
 ## 本地启动
 
@@ -32,14 +33,16 @@ Skyline 调试需要在微信开发者工具中开启 Skyline 渲染调试。当
 ## 当前页面
 
 - `pages/auth/login`：账号登录、预留微信登录桥接入口。
+- `pages/auth/role-select`：多身份账号登录后选择身份，首页可再次切换。
 - `pages/home`：角色化工作台、待办数、未读通知、库存预警。
 - `packages/workflow`：我的待办与审批动作。
 - `packages/inventory`：库存查询与扫码回填。
-- `packages/order`：订货请求列表、草稿、详情。
-- `pages/scan`：统一扫码入口。
+- `packages/order`：订货请求列表、详情、多商品草稿、草稿续填、扫码添加商品。
+- `pages/scan`：统一扫码入口，可跳转库存查询或带码进入订货草稿。
 
 ## 后续缺口
 
 - 后端新增 `POST /api/v1/auth/wechat/login` 后，补真实 `wx.login` 绑定流。
 - 微信开发者工具构建 npm 后，提交 `miniprogram_npm` 产物或在发布流程中显式构建。
-- 收货、报损、资产、AI 快录进入 M2/M3 分包。
+- 收货、报损、盘点、资产、AI 快录进入 M2/M3 分包。
+- 移动端附件上传和微信订阅消息仍需后端适配后接入。

@@ -1,0 +1,25 @@
+.role-page {
+  padding-top: 24rpx;
+}
+
+.hero {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background: var(--td-brand-color, var(--td-primary-color-7, #0052d9));
+  color: var(--td-text-color-anti, var(--td-font-white-1, #fff));
+  border-color: var(--td-brand-color, var(--td-primary-color-7, #0052d9));
+}
+
+.hero .section-subtitle {
+  color: var(--td-font-white-2, rgba(255, 255, 255, 0.55));
+}
+
+.hero-title {
+  margin-top: 8rpx;
+  max-width: 450rpx;
+  font-size: 36rpx;
+  font-weight: 800;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}

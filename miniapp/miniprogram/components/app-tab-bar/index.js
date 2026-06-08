@@ -1,5 +1,6 @@
 const { visibleTabs, currentTab } = require('../../utils/role')
 const storage = require('../../utils/storage')
+const sessionRole = require('../../utils/session-role')
 
 Component({
   properties: {
@@ -29,7 +30,8 @@ Component({
   methods: {
     refresh() {
       const user = storage.get(storage.keys.user, null)
-      const role = user?.role || ''
+      const scope = storage.get(storage.keys.scope, null)
+      const role = sessionRole.getActiveRole(user, scope)
       const pages = getCurrentPages()
       const route = this.data.path || pages[pages.length - 1]?.route || '/pages/home/index'
       this.setData({

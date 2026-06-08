@@ -9,6 +9,8 @@ const keys = {
   scope: 'cloudpsi.scope',
   apiBaseURL: 'cloudpsi.api_base_url',
   selectedTask: 'cloudpsi.selected_task',
+  orderDraft: 'cloudpsi.order_request_draft',
+  activeRole: 'cloudpsi.active_role',
 }
 
 function get(key, fallback = null) {
@@ -55,6 +57,7 @@ function clearSession() {
   remove(keys.refreshExpires)
   remove(keys.user)
   remove(keys.scope)
+  remove(keys.activeRole)
 }
 
 function hasAccessToken() {

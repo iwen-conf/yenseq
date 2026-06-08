@@ -1,7 +1,9 @@
 const { request } = require('./request')
 const storage = require('../utils/storage')
+const sessionRole = require('../utils/session-role')
 
 function saveSession(payload) {
+  sessionRole.clearActiveRole()
   storage.setTokens(payload)
   if (payload.user) storage.set(storage.keys.user, payload.user)
   return payload
@@ -43,7 +45,8 @@ function loadCurrentUser() {
   ]).then(([user, scope]) => {
     storage.set(storage.keys.user, user)
     if (scope) storage.set(storage.keys.scope, scope)
-    return { user, scope }
+    const activeRole = sessionRole.ensureActiveRole(user, scope)
+    return { user, scope, activeRole }
   })
 }
 

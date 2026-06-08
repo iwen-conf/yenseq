@@ -31,6 +31,13 @@ Page({
     })
   },
 
+  onOrderDraft() {
+    if (!this.data.result) return
+    wx.navigateTo({
+      url: `/packages/order/draft/index?keyword=${encodeURIComponent(this.data.result)}`,
+    })
+  },
+
   onAsset() {
     wx.showToast({ title: '资产分包将在 M3 接入', icon: 'none' })
   },

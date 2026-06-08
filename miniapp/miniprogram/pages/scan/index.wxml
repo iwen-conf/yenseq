@@ -15,6 +15,7 @@
     </t-cell-group>
     <view class="action-row scan-actions">
       <t-button theme="primary" bind:tap="onInventory">查库存</t-button>
+      <t-button theme="light" bind:tap="onOrderDraft">加入订货</t-button>
       <t-button theme="light" bind:tap="onAsset">查资产</t-button>
     </view>
   </view>
