@@ -28,6 +28,10 @@ async function ensureOwner(page: import('@playwright/test').Page) {
 
 test.describe('Notification Bell and Drawer', () => {
   test.beforeEach(async ({ page }) => {
+    await page.addInitScript(() => {
+      localStorage.setItem('cloudpsi:shell', JSON.stringify({ state: { sidebarCollapsed: false, theme: 'system' }, version: 0 }))
+    })
+
     await page.route('**/api/v1/sync/events', async (route) => {
       // Mock SSE with empty stream
       await route.fulfill({
@@ -98,6 +102,28 @@ test.describe('Notification Bell and Drawer', () => {
 
     // Should navigate to OrderRequest detail page
     await expect(page).toHaveURL(/\/supply-chain\/order-requests\/OR-123/)
+  })
+
+  test('should collapse main sidebar when notification drawer opens', async ({ page }) => {
+    await page.route('**/api/v1/notifications/unread-count', async route => {
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ data: { count: 0 } }) })
+    })
+    await page.route('**/api/v1/notifications?*', async route => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ data: { items: [] } })
+      })
+    })
+
+    await page.reload()
+    const sidebar = page.locator('aside[data-collapsed]').first()
+    await expect(sidebar).toHaveAttribute('data-collapsed', 'false')
+
+    await page.getByRole('button', { name: '通知' }).click()
+
+    await expect(page.getByRole('dialog')).toBeVisible()
+    await expect(sidebar).toHaveAttribute('data-collapsed', 'true')
   })
 
   test('should show fallback toast for unresolved biz_ref', async ({ page }) => {

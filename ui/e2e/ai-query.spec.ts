@@ -50,9 +50,9 @@ test.describe('AI Query Page', () => {
         status: 400,
         json: {
           success: false,
-          code: 'UNSUPPORTED_QUERY',
+          code: 'MULTI_TABLE_UNSUPPORTED',
           error: {
-            code: 'UNSUPPORTED_QUERY',
+            code: 'MULTI_TABLE_UNSUPPORTED',
             message: '暂不支持跨表查询'
           }
         }
