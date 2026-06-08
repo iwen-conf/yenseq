@@ -11,6 +11,7 @@ import (
 	"testing"
 	"time"
 
+	"cloudpsi-backend/configs"
 	authdomain "cloudpsi-backend/internal/domain/auth"
 	"cloudpsi-backend/internal/domain/entities"
 	sqlitepersist "cloudpsi-backend/internal/infrastructure/gateways/persistence/sqlite"
@@ -468,6 +469,31 @@ func TestNotificationFeedCoversThreeSourcesAndUnreadCount(t *testing.T) {
 	router.ServeHTTP(countResp, countReq)
 	if !bytes.Contains(countResp.Body.Bytes(), []byte(`"count":3`)) {
 		t.Fatalf("expected unread count 3, got %s", countResp.Body.String())
+	}
+}
+
+func TestNotificationSubscribeOptionsExposeConfiguredMiniappTemplates(t *testing.T) {
+	t.Parallel()
+
+	gin.SetMode(gin.TestMode)
+	ctrl := &Controllers{miniappConfig: configs.MiniappConfig{
+		WorkflowSubscribeTemplateID: "tpl-workflow",
+		RejectedSubscribeTemplateID: "tpl-rejected",
+	}}
+	router := gin.New()
+	router.GET("/notifications/subscribe-options", ctrl.GetNotificationSubscribeOptions)
+
+	resp := httptest.NewRecorder()
+	router.ServeHTTP(resp, httptest.NewRequest(http.MethodGet, "/notifications/subscribe-options", nil))
+
+	if resp.Code != http.StatusOK {
+		t.Fatalf("expected 200, got %d body=%s", resp.Code, resp.Body.String())
+	}
+	body := resp.Body.String()
+	if !strings.Contains(body, `"enabled":true`) ||
+		!strings.Contains(body, `"template_id":"tpl-workflow"`) ||
+		!strings.Contains(body, `"template_id":"tpl-rejected"`) {
+		t.Fatalf("expected configured template ids in body=%s", body)
 	}
 }
 

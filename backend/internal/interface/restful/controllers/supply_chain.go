@@ -470,6 +470,23 @@ func (c *Controllers) ListMyWorkflowTasks(ctx *gin.Context) {
 	responses.Success(ctx, responses.WorkflowTaskListResponse{Items: result})
 }
 
+func (c *Controllers) GetMyWorkflowTask(ctx *gin.Context) {
+	if c.workflowEngine == nil {
+		responses.InternalServerError(ctx, "INTERNAL_SERVER_ERROR", "服务器内部错误")
+		return
+	}
+	item, err := c.workflowEngine.GetMyTask(ctx, ctx.Param("id"), currentUserID(ctx), actorScopeFromGin(ctx))
+	if err != nil {
+		responses.InternalServerError(ctx, "INTERNAL_SERVER_ERROR", "服务器内部错误")
+		return
+	}
+	if item == nil {
+		responses.NotFound(ctx, "NOT_FOUND", "待办任务不存在")
+		return
+	}
+	responses.Success(ctx, buildWorkflowTaskResponse(*item))
+}
+
 func (c *Controllers) GetWorkflowInstance(ctx *gin.Context) {
 	if c.workflowEngine == nil {
 		responses.InternalServerError(ctx, "INTERNAL_SERVER_ERROR", "服务器内部错误")

@@ -18,6 +18,7 @@ func RegisterFreightNotificationRoutes(r *gin.RouterGroup, c *controllers.Contro
 	notifications := r.Group("/notifications")
 	notifications.GET("", c.ListNotifications)
 	notifications.GET("/unread-count", c.GetNotificationUnreadCount)
+	notifications.GET("/subscribe-options", c.GetNotificationSubscribeOptions)
 	notifications.POST("/mark-all-read", c.MarkAllNotificationsRead)
 	notifications.POST("/:source_type/:source_id/read", c.MarkNotificationRead)
 	notifications.POST("/:source_type/:source_id/dismiss", c.DismissNotification)

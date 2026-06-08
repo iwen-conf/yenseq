@@ -160,6 +160,28 @@ func (c *Controllers) GetNotificationUnreadCount(ctx *gin.Context) {
 	responses.Success(ctx, gin.H{"count": count})
 }
 
+func (c *Controllers) GetNotificationSubscribeOptions(ctx *gin.Context) {
+	templates := make([]gin.H, 0, 2)
+	if c.miniappConfig.WorkflowSubscribeTemplateID != "" {
+		templates = append(templates, gin.H{
+			"type":        "workflow_task",
+			"template_id": c.miniappConfig.WorkflowSubscribeTemplateID,
+			"title":       "待办审批提醒",
+		})
+	}
+	if c.miniappConfig.RejectedSubscribeTemplateID != "" {
+		templates = append(templates, gin.H{
+			"type":        "document_rejected",
+			"template_id": c.miniappConfig.RejectedSubscribeTemplateID,
+			"title":       "单据驳回提醒",
+		})
+	}
+	responses.Success(ctx, gin.H{
+		"enabled":   len(templates) > 0,
+		"templates": templates,
+	})
+}
+
 func (c *Controllers) MarkNotificationRead(ctx *gin.Context) {
 	if err := c.freightService.MarkNotificationRead(ctx, strings.TrimSpace(currentUserID(ctx)), ctx.Param("source_type"), ctx.Param("source_id"), time.Now().UTC()); err != nil {
 		responses.InternalServerError(ctx, "INTERNAL_SERVER_ERROR", "服务器内部错误")

@@ -42,6 +42,7 @@ func RegisterSupplyChainRoutes(r *gin.RouterGroup, c *controllers.Controllers) {
 	workflow.GET("/instances/:bizType/:bizID", c.GetWorkflowInstance)
 	workflow.GET("/instances/:bizType/:bizID/tasks", c.ListWorkflowInstanceTasks)
 	workflow.GET("/tasks", c.ListMyWorkflowTasks)
+	workflow.GET("/tasks/:id", c.GetMyWorkflowTask)
 	workflow.POST("/tasks/:id/approve", c.ApproveWorkflowTask)
 	workflow.POST("/tasks/:id/reject", c.RejectWorkflowTask)
 }
