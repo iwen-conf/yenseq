@@ -32,6 +32,9 @@ func TestCORSAllowsRequestIDHeader(t *testing.T) {
 	if headers := recorder.Header().Get("Access-Control-Allow-Headers"); !strings.Contains(headers, "X-Request-Id") {
 		t.Fatalf("expected X-Request-Id in allow headers, got %q", headers)
 	}
+	if headers := recorder.Header().Get("Access-Control-Allow-Headers"); !strings.Contains(headers, "X-CloudPSI-Role") {
+		t.Fatalf("expected X-CloudPSI-Role in allow headers, got %q", headers)
+	}
 }
 
 func TestCORSRejectsUntrustedOrigin(t *testing.T) {

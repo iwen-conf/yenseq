@@ -83,10 +83,11 @@ func (s *Service) GetCurrentUser(ctx context.Context, userID string) (*entities.
 func (s *Service) GetCurrentUserScope(ctx context.Context, scope *authdomain.ActorScope) (*CurrentUserScope, error) {
 	if scope == nil {
 		return &CurrentUserScope{
-			Mode:       string(authdomain.ScopeModeOrg),
-			StoreIDs:   []string{},
-			OrgNodeIDs: []string{},
-			Stores:     []CurrentUserScopeStoreItem{},
+			Mode:           string(authdomain.ScopeModeOrg),
+			AvailableRoles: []string{},
+			StoreIDs:       []string{},
+			OrgNodeIDs:     []string{},
+			Stores:         []CurrentUserScopeStoreItem{},
 		}, nil
 	}
 	if s.stores == nil {
@@ -108,11 +109,12 @@ func (s *Service) GetCurrentUserScope(ctx context.Context, scope *authdomain.Act
 	}
 
 	return &CurrentUserScope{
-		Mode:       string(scope.Mode),
-		BaseRole:   strings.TrimSpace(scope.BaseRole),
-		StoreIDs:   append([]string(nil), scope.StoreIDs...),
-		OrgNodeIDs: append([]string(nil), scope.OrgNodeIDs...),
-		Stores:     buildCurrentUserScopeStores(stores),
+		Mode:           string(scope.Mode),
+		BaseRole:       strings.TrimSpace(scope.BaseRole),
+		AvailableRoles: append([]string(nil), scope.AvailableRoles...),
+		StoreIDs:       append([]string(nil), scope.StoreIDs...),
+		OrgNodeIDs:     append([]string(nil), scope.OrgNodeIDs...),
+		Stores:         buildCurrentUserScopeStores(stores),
 	}, nil
 }
 

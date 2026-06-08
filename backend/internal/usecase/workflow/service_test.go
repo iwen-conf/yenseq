@@ -305,7 +305,7 @@ func TestWorkflowGetMyTasksRespectsScopeIsolation(t *testing.T) {
 		repo.NewOrgNodeRepository(db),
 		repo.NewStoreRepository(db),
 		repo.NewUserStoreMembershipRepository(db),
-	).Resolve(context.Background(), "manager_a")
+	).Resolve(context.Background(), "manager_a", "")
 	if err != nil {
 		t.Fatalf("resolve scope A: %v", err)
 	}
@@ -314,7 +314,7 @@ func TestWorkflowGetMyTasksRespectsScopeIsolation(t *testing.T) {
 		repo.NewOrgNodeRepository(db),
 		repo.NewStoreRepository(db),
 		repo.NewUserStoreMembershipRepository(db),
-	).Resolve(context.Background(), "manager_b")
+	).Resolve(context.Background(), "manager_b", "")
 	if err != nil {
 		t.Fatalf("resolve scope B: %v", err)
 	}
@@ -389,7 +389,7 @@ func TestWorkflowGetInstanceByBizRespectsScopeIsolation(t *testing.T) {
 		repo.NewStoreRepository(db),
 		repo.NewUserStoreMembershipRepository(db),
 	)
-	scopeA, err := resolver.Resolve(context.Background(), "manager_a")
+	scopeA, err := resolver.Resolve(context.Background(), "manager_a", "")
 	if err != nil {
 		t.Fatalf("resolve scope A: %v", err)
 	}
@@ -467,11 +467,11 @@ func TestWorkflowListInstanceTasksIncludesSupersededAndScopesResults(t *testing.
 		repo.NewStoreRepository(db),
 		repo.NewUserStoreMembershipRepository(db),
 	)
-	scopeA, err := resolver.Resolve(context.Background(), "manager_a")
+	scopeA, err := resolver.Resolve(context.Background(), "manager_a", "")
 	if err != nil {
 		t.Fatalf("resolve scope A: %v", err)
 	}
-	scopeB, err := resolver.Resolve(context.Background(), "manager_b")
+	scopeB, err := resolver.Resolve(context.Background(), "manager_b", "")
 	if err != nil {
 		t.Fatalf("resolve scope B: %v", err)
 	}
@@ -541,11 +541,11 @@ func TestOrderRequestRepositoryRespectsStoreScope(t *testing.T) {
 		repo.NewStoreRepository(db),
 		repo.NewUserStoreMembershipRepository(db),
 	)
-	scopeA, err := resolver.Resolve(context.Background(), "manager_a")
+	scopeA, err := resolver.Resolve(context.Background(), "manager_a", "")
 	if err != nil {
 		t.Fatalf("resolve scope A: %v", err)
 	}
-	scopeB, err := resolver.Resolve(context.Background(), "manager_b")
+	scopeB, err := resolver.Resolve(context.Background(), "manager_b", "")
 	if err != nil {
 		t.Fatalf("resolve scope B: %v", err)
 	}

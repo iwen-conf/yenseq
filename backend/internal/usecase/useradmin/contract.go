@@ -23,9 +23,10 @@ type CurrentUserScopeStoreItem struct {
 }
 
 type CurrentUserScope struct {
-	Mode       string                      `json:"mode"`
-	BaseRole   string                      `json:"base_role"`
-	StoreIDs   []string                    `json:"store_ids"`
-	OrgNodeIDs []string                    `json:"org_node_ids"`
-	Stores     []CurrentUserScopeStoreItem `json:"stores"`
+	Mode           string                      `json:"mode"`
+	BaseRole       string                      `json:"base_role"`
+	AvailableRoles []string                    `json:"available_roles"`
+	StoreIDs       []string                    `json:"store_ids"`
+	OrgNodeIDs     []string                    `json:"org_node_ids"`
+	Stores         []CurrentUserScopeStoreItem `json:"stores"`
 }

@@ -116,7 +116,7 @@ func TestBackfillLegacyDataMigratesV04SQLiteData(t *testing.T) {
 		repo.NewStoreRepository(db),
 		repo.NewUserStoreMembershipRepository(db),
 	)
-	actor, err := scopeResolver.Resolve(ctx, "u_buyer")
+	actor, err := scopeResolver.Resolve(ctx, "u_buyer", "")
 	if err != nil {
 		t.Fatalf("resolve buyer scope: %v", err)
 	}

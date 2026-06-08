@@ -237,7 +237,7 @@ func TestCreateUserCreatesDefaultMembership(t *testing.T) {
 		repo.NewStoreRepository(db),
 		membershipRepo,
 	)
-	scope, err := resolver.Resolve(context.Background(), user.ID)
+	scope, err := resolver.Resolve(context.Background(), user.ID, "")
 	if err != nil {
 		t.Fatalf("resolve scope: %v", err)
 	}

@@ -2,9 +2,11 @@ package scopes
 
 import (
 	"context"
+	"errors"
 	"strings"
 
 	authdomain "cloudpsi-backend/internal/domain/auth"
+	"cloudpsi-backend/internal/domain/entities"
 	"cloudpsi-backend/internal/domain/repositories"
 )
 
@@ -29,7 +31,7 @@ func NewScopeResolver(
 	}
 }
 
-func (r *ScopeResolver) Resolve(ctx context.Context, userID string) (*authdomain.ActorScope, error) {
+func (r *ScopeResolver) Resolve(ctx context.Context, userID string, activeRole string) (*authdomain.ActorScope, error) {
 	userID = strings.TrimSpace(userID)
 	if userID == "" {
 		return &authdomain.ActorScope{Mode: authdomain.ScopeModeOrg}, nil
@@ -48,23 +50,39 @@ func (r *ScopeResolver) Resolve(ctx context.Context, userID string) (*authdomain
 	if user == nil {
 		return scope, nil
 	}
-	scope.BaseRole = strings.TrimSpace(user.Role)
+	baseRole := strings.TrimSpace(user.Role)
+	links, err := r.userMemberships(ctx, userID)
+	if err != nil {
+		return nil, err
+	}
+	available := availableRoles(baseRole, links)
+	requestedRole := strings.TrimSpace(activeRole)
+	if requestedRole == "" {
+		requestedRole = baseRole
+	}
+	if requestedRole == "" && len(available) > 0 {
+		requestedRole = available[0]
+	}
+	if requestedRole != "" && !containsRole(available, requestedRole) {
+		return nil, errors.New("ROLE_NOT_AVAILABLE")
+	}
+	scope.BaseRole = requestedRole
+	scope.AvailableRoles = available
 	switch scope.BaseRole {
 	case "owner", "admin", "product_lead", "operations_lead", "supply_chain_lead":
 		scope.Mode = authdomain.ScopeModeGlobal
 		return scope, nil
 	}
-	if r.memberships == nil {
+	if len(links) == 0 {
 		return scope, nil
-	}
-	links, err := r.memberships.ListByUserID(ctx, userID)
-	if err != nil {
-		return nil, err
 	}
 	orgNodeIDs := make(map[string]struct{})
 	storeIDs := make(map[string]struct{})
 	warehouseIDs := make(map[string]struct{})
 	for _, link := range links {
+		if strings.TrimSpace(link.Role) != scope.BaseRole {
+			continue
+		}
 		if strings.TrimSpace(link.OrgNodeID) == "" {
 			continue
 		}
@@ -105,6 +123,39 @@ func (r *ScopeResolver) Resolve(ctx context.Context, userID string) (*authdomain
 	scope.StoreIDs = sortedKeys(storeIDs)
 	scope.WarehouseIDs = sortedKeys(warehouseIDs)
 	return scope, nil
+}
+
+func (r *ScopeResolver) userMemberships(ctx context.Context, userID string) ([]entities.UserStoreMembership, error) {
+	if r.memberships == nil {
+		return nil, nil
+	}
+	return r.memberships.ListByUserID(ctx, userID)
+}
+
+func availableRoles(baseRole string, links []entities.UserStoreMembership) []string {
+	roles := make(map[string]struct{})
+	if role := strings.TrimSpace(baseRole); role != "" {
+		roles[role] = struct{}{}
+	}
+	for _, link := range links {
+		if role := strings.TrimSpace(link.Role); role != "" {
+			roles[role] = struct{}{}
+		}
+	}
+	return sortedKeys(roles)
+}
+
+func containsRole(roles []string, role string) bool {
+	role = strings.TrimSpace(role)
+	if role == "" {
+		return false
+	}
+	for _, item := range roles {
+		if strings.TrimSpace(item) == role {
+			return true
+		}
+	}
+	return false
 }
 
 func sortedKeys(items map[string]struct{}) []string {

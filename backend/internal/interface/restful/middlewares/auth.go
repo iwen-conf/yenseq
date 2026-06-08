@@ -11,6 +11,7 @@ import (
 const (
 	ContextUserIDKey       = "user_id"
 	ContextCurrentRoleKey  = "user_role"
+	ContextBaseRoleKey     = "user_base_role"
 	ContextUserEmailKey    = "user_email"
 	ContextUserNicknameKey = "user_nickname"
 )

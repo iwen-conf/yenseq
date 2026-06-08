@@ -34,7 +34,9 @@ func LoadCurrentUser(users repositories.User) gin.HandlerFunc {
 			return
 		}
 
-		c.Set(ContextCurrentRoleKey, strings.TrimSpace(user.Role))
+		baseRole := strings.TrimSpace(user.Role)
+		c.Set(ContextBaseRoleKey, baseRole)
+		c.Set(ContextCurrentRoleKey, baseRole)
 		c.Set(ContextUserEmailKey, strings.TrimSpace(user.Email))
 		c.Set(ContextUserNicknameKey, strings.TrimSpace(user.Nickname))
 		c.Next()

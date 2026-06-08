@@ -10,10 +10,11 @@ const (
 )
 
 type ActorScope struct {
-	UserID       string
-	BaseRole     string
-	Mode         ScopeMode
-	OrgNodeIDs   []string
-	StoreIDs     []string
-	WarehouseIDs []string
+	UserID         string
+	BaseRole       string
+	AvailableRoles []string
+	Mode           ScopeMode
+	OrgNodeIDs     []string
+	StoreIDs       []string
+	WarehouseIDs   []string
 }
