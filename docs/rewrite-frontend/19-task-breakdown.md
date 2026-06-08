@@ -6,7 +6,7 @@
 
 | 任务 | DoD |
 |------|-----|
-| T0.1 清理旧前端（`ui/src`、`ui/src-vue`、旧 style） | `git status` 只剩空 `ui/src/` + 配置 |
+| T0.1 确认当前前端入口与样式基线 | `ui/src/main.tsx`、Tailwind 和 shadcn/ui 基线可用 |
 | T0.2 重写 `package.json` 依赖清单（React 19 + 所有新库） | `npm install` 无严重错误；`npm ls` peer 合理 |
 | T0.3 重写 `vite.config.ts`、`tsconfig.*`（严格化） | `npm run typecheck` 空工程通过 |
 | T0.4 初始化 shadcn（`init` + `add` 首批组件） | `src/components/ui/` 含 button、dialog、form、table 等 |
@@ -94,7 +94,7 @@ M0 → M1.1~1.5 → M2 → M3 → M4 → M5
 - `feat(ui/master-data): products list + import`
 - `refactor(ui): extract DataTable from docs list`
 - `test(ui): add conversation state machine coverage`
-- `chore(ui): remove legacy Vue sources`
+- `chore(ui): verify frontend baseline`
 
 ## 阻塞点识别（提前暴露）
 

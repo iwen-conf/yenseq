@@ -118,8 +118,8 @@ Redux、Jotai、MobX、XState 都明确不用。
 
 | 项 | 决策 |
 |----|------|
-| 删除 | `ui/src/` 全部 Vue 代码、`ui/src-vue/`、`ui/src/index.css`（旧 style） |
-| 保留 | `ui/package.json`（骨架）、`ui/vite.config.ts`（需重写）、`ui/tsconfig*.json`（需调严）、`ui/playwright.config.ts`、`ui/e2e/`（选择器改写）、`ui/index.html` |
+| 入口 | `ui/src/main.tsx` 作为唯一前端入口 |
+| 保留 | `ui/package.json`、`ui/vite.config.ts`、`ui/tsconfig*.json`、`ui/playwright.config.ts`、`ui/e2e/`、`ui/index.html` |
 | 新增 | `ui/src/main.tsx`、`ui/src/app/`、`ui/src/components/`、`ui/src/features/`、`ui/src/lib/`、`ui/src/locales/` 等（详见 [04](./04-project-structure.md)） |
 
 ## N. Git & Commit

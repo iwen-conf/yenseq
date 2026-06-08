@@ -1,6 +1,6 @@
 # cloudpsi 前端重写计划 · 总览索引
 
-> 用 **React 19 + Vite + Tailwind CSS 4 + shadcn/ui + Zustand + TanStack Query + React Router + React Hook Form + Zod + Framer Motion** 完整替换现有 Vue 3 + Element Plus 前端，覆盖后端 `/v1/*` 所有接口，并把「交互式问答录单」与「老板经营看板」作为两个核心卖点。目标是面向非计算机用户足够友好。
+> 当前前端基线采用 **React 19 + Vite + Tailwind CSS 4 + shadcn/ui + Zustand + TanStack Query + React Router + React Hook Form + Zod + Framer Motion**，覆盖后端 `/v1/*` 所有接口，并把「交互式问答录单」与「老板经营看板」作为两个核心卖点。目标是面向非计算机用户足够友好。
 
 ## 文档索引（阅读顺序）
 
@@ -25,7 +25,7 @@
 | 15 | [15-animations.md](./15-animations.md) | Framer Motion 使用策略 |
 | 16 | [16-testing.md](./16-testing.md) | 单测 / 组件测试 / E2E / MSW |
 | 17 | [17-build-deploy.md](./17-build-deploy.md) | Vite 构建、环境变量、懒猫打包、CI |
-| 18 | [18-migration-old-removal.md](./18-migration-old-removal.md) | 旧前端删除清单、迁移步骤、回滚 |
+| 18 | [18-migration-old-removal.md](./18-migration-old-removal.md) | 当前前端基线检查与清理验收 |
 | 19 | [19-task-breakdown.md](./19-task-breakdown.md) | 任务拆分、里程碑、依赖、验收标准 |
 | 20 | [20-risks.md](./20-risks.md) | 风险清单、严重度、缓解 |
 

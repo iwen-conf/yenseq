@@ -5,7 +5,7 @@
 ## 中文更新说明
 
 ```text
-升级后台为 Vue + Element Plus 管理工作台，统一覆盖总览、单据、库存、结算、主数据、控制台、成员与审计页面。
+升级后台为 React + Tailwind/shadcn 管理工作台，统一覆盖总览、单据、库存、结算、主数据、控制台、成员与审计页面。
 
 补齐采购、退货、销售、盘点、调整、库存流水、应收应付、收付款登记、主数据导入、成员治理和审计日志等基础进销存闭环。
 ```
@@ -13,7 +13,7 @@
 ## 英文更新说明
 
 ```text
-Upgraded the backoffice to a unified Vue + Element Plus admin workspace across dashboard, documents, inventory, settlement, master data, console, team, and audit pages.
+Upgraded the backoffice to a unified React + Tailwind/shadcn admin workspace across dashboard, documents, inventory, settlement, master data, console, team, and audit pages.
 
 Completed the core inventory workflow with purchases, returns, sales, stock movements, receivable/payable ledgers, settlement registration, master-data import, team management, and audit logs.
 ```

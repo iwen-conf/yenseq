@@ -25,5 +25,5 @@
 目录结构对齐 `cloudmaze`：
 
 - `cloudpsi/backend/`：Go 后端
-- `cloudpsi/ui/`：Vue + Pinia + Element Plus 前端
+- `cloudpsi/ui/`：React + Zustand + shadcn/ui 前端
 - `cloudpsi/dist/`：打包产物（`dist/backend` + `dist/web/`）

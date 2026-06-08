@@ -2,7 +2,7 @@
 
 ## 1. 为什么要重写
 
-当前前端是 **Vue 3 + Element Plus + Pinia**，`ui/src/api.ts` 已经承载 80+ 个接口，`ui/src-vue/` 与 `ui/src/` 两套源码并存，`index.css` 积累 600+ 行自定义样式，继续演进会让 UI 一致性、表单体验、非技术用户友好度都受限。
+当前前端已收敛为 **React 19 + Tailwind CSS + shadcn/ui + Zustand**，`ui/src/` 是唯一前端源码入口。继续演进时要保持 UI 一致性、表单体验和非技术用户友好度。
 
 用户明确要求替换成 **React 19 + Vite + Tailwind CSS + shadcn/ui + Zustand + TanStack Query + React Router + React Hook Form + Zod + Framer Motion**。这组合在：
 
@@ -67,7 +67,7 @@
 
 ## 7. 交付物一览
 
-- `ui/` 下全新的 React 源码（替换旧 `src/`、`src-vue/`）
+- `ui/` 下当前 React 源码
 - `dist/` 构建产物（懒猫打包用）
 - `docs/rewrite-frontend/` 全部计划文档（本目录）
 - `ui/e2e/` 重写为基于新 UI 选择器的 Playwright 脚本

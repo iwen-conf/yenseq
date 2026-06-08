@@ -27,7 +27,7 @@
 ## 直接执行顺序
 
 1. 确认 `cloudpsi.lpk` 存在，且 SHA-256 为 `847a93c250e2567d0e64c993fc4a802a1cf7b5810dd525efa67df978cea517d5`
-2. 确认 `docs/release-prep/generated/` 下 12 张截图已经是当前 Vue + Element Plus 后台样式
+2. 确认 `docs/release-prep/generated/` 下 12 张截图已经是当前 React + Tailwind/shadcn 后台样式
 3. 打开 `docs/release-prep/devcenter-final-copy-v0.5.0.md`
 4. 登录开发者中心，进入 `cloud.lazycat.app.cloudpsi`
 5. 上传 `cloudpsi.lpk`
@@ -55,5 +55,5 @@
 
 ## 备注
 
-- 当前后台已经统一到 `Vue + Pinia + Element Plus + Vite 8`
+- 当前后台已经统一到 `React + Zustand + Tailwind/shadcn + Vite 8`
 - 当前实时联动仅使用进程内缓存与 SSE，同实例内跨会话页面会自动更新

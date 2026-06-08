@@ -49,7 +49,7 @@ export default defineConfig({
 })
 ```
 
-> 删除：Vue 的 `__VUE_*__` define、`vue` alias。新增：`react-swc`、`vite-tsconfig-paths`。
+> 当前 Vite 配置使用 React SWC 与路径别名插件，不需要额外框架 define 或 alias。
 
 ## 3. 环境变量
 
@@ -163,7 +163,7 @@ jobs:
 
 ## 11. 回滚策略
 
-- `cloudpsi-0.4.0.lpk` 已在项目根（Vue 版本），保留作为上线失败的紧急回滚包。
+- `cloudpsi-0.4.0.lpk` 已在项目根，保留作为上线失败的紧急回滚包。
 - 新版本每次 `make build` 产出 `cloudpsi.lpk`，**归档**到 `docs/release-prep/generated/`（或自建 `artifacts/`）。
 - 回滚：懒猫微服管理页手动卸载新 lpk → 安装上一版本 lpk。
 

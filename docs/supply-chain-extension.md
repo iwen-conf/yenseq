@@ -401,44 +401,15 @@ type SQLGuard interface {
 
 具体 LLM 调用、prompt 设计不在本文档范围（后续 `docs/ai-query.md` 单写）。
 
-## 8. 文件 inject 接入约束
+## 8. 文件接入约束
 
-### 8.1 lzc-manifest.yml 改造
+### 8.1 前端约束
 
-参考 `https://developer.lazycat.cloud/lazycat-file-picker-auto-intercept.html`：
+前端文件导入、图片上传和附件上传统一使用浏览器标准能力：`<input type="file">`、拖拽上传或受控下载链接。不要为单一运行平台写专属文件选择器适配。
 
-```yml
-application:
-  injects:
-    - id: open-save-chooser
-      on: browser
-      when:
-        - /*
-      do:
-        - src: file:///lzcapp/pkg/content/lazycat-injects/lzc-file-chooser-inject.js
-          params:
-            diskRoot: /_lzc/files/home/cloudpsi
-            hooks:
-              fileSystemAccess: true
-              fileInput: true
-            text:
-              zh-CN:
-                openTitle: 打开
-                saveTitle: 保存
-                openLocal: 从本地打开
-                openLazyCat: 从懒猫网盘打开
-                saveLocal: 保存至本地
-                saveLazyCat: 保存至懒猫网盘
-                cancel: 取消
-```
+### 8.2 后端约束
 
-### 8.2 前端约束
-
-前端**必须**按浏览器标准 API 实现文件相关：`<input type="file">`、`showOpenFilePicker()`、`showSaveFilePicker()`。**禁止**为懒猫云写专属适配代码；inject 会接管。
-
-### 8.3 后端约束
-
-附件下载链接走标准 HTTP `Content-Disposition: attachment`，让浏览器原生 picker 触发（即被 inject 接管）。不要在后端做"直接推送到网盘"的旁路。
+附件下载链接走标准 HTTP `Content-Disposition: attachment`。不要在后端做"直接推送到网盘"的旁路，也不要依赖前端注入脚本完成下载。
 
 ## 9. Postgres-ready Schema 硬约束
 

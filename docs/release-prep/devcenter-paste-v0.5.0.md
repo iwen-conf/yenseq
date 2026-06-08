@@ -5,7 +5,7 @@
 ## 中文更新说明
 
 ```text
-本次更新把 CloudPSI 后台统一升级为 Vue + Element Plus 管理工作台，覆盖登录、总览、单据、库存、结算、主数据、控制台、成员和审计页面。
+本次更新把 CloudPSI 后台统一升级为 React + Tailwind/shadcn 管理工作台，覆盖登录、总览、单据、库存、结算、主数据、控制台、成员和审计页面。
 
 当前版本已经补齐采购、退货、销售、盘点、调整、库存流水、应收应付、收付款登记、主数据导入、成员治理和审计日志等基础进销存闭环。
 ```
@@ -13,7 +13,7 @@
 ## 英文更新说明
 
 ```text
-This update upgrades the CloudPSI backoffice into a unified Vue + Element Plus admin workspace across login, dashboard, documents, inventory, settlement, master data, console, team, and audit pages.
+This update upgrades the CloudPSI backoffice into a unified React + Tailwind/shadcn admin workspace across login, dashboard, documents, inventory, settlement, master data, console, team, and audit pages.
 
 The current release completes the core inventory workflow with purchases, returns, sales, stock movements, receivable/payable ledgers, settlement registration, master-data import, team management, and audit logs.
 ```

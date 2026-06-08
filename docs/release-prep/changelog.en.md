@@ -25,6 +25,6 @@
 - Added a member and role panel with minimal RBAC controls
 - Added audit logs for create, submit, approve, cancel, and settlement actions
 - Added backend tests, frontend unit tests, browser E2E coverage, and a single verification entrypoint
-- Upgraded the backoffice workspace to a Vue + Element Plus admin interface across login, dashboard, documents, settlement, master data, console, team, and audit surfaces
+- Upgraded the backoffice workspace to a React + Tailwind/shadcn admin interface across login, dashboard, documents, settlement, master data, console, team, and audit surfaces
 - Unified success and error feedback through global notification prompts for key management actions
 - Refreshed the reviewer screenshot set for the current admin visual system, covering `00-login.png` through `11-audit.png`
