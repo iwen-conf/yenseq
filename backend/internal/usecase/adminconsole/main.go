@@ -28,7 +28,7 @@ func (s *Service) Update(ctx context.Context, settings shared.AdminConsoleSettin
 	if err := shared.SaveAdminConsoleSettings(ctx, s.q, settings); err != nil {
 		return nil, err
 	}
-	return &settings, nil
+	return shared.LoadAdminConsoleSettings(ctx, s.q)
 }
 
 func (s *Service) GetAISettings(ctx context.Context) (*shared.AISettings, error) {

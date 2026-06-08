@@ -48,7 +48,7 @@ func NewClient(cfg Config, httpClient *http.Client) (domainai.LLMClient, error) 
 	}
 	return &Client{
 		protocol:   normalizeProtocol(cfg.Provider),
-		baseURL:    strings.TrimRight(strings.TrimSpace(cfg.Endpoint), "/"),
+		baseURL:    domainai.NormalizeEndpointBaseURL(cfg.Provider, cfg.Endpoint),
 		model:      strings.TrimSpace(cfg.Model),
 		apiKey:     strings.TrimSpace(cfg.APIKey),
 		httpClient: httpClient,
@@ -212,14 +212,14 @@ func (c *Client) postJSON(ctx context.Context, suffix string, payload any, targe
 }
 
 func ListModels(ctx context.Context, cfg Config, httpClient *http.Client) ([]string, error) {
-	baseURL := strings.TrimRight(strings.TrimSpace(cfg.Endpoint), "/")
+	protocol := normalizeProtocol(cfg.Provider)
+	baseURL := domainai.NormalizeEndpointBaseURL(protocol, cfg.Endpoint)
 	if baseURL == "" {
 		return nil, errClientNotConfigured
 	}
 	if httpClient == nil {
 		httpClient = defaultHTTPClient()
 	}
-	protocol := normalizeProtocol(cfg.Provider)
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, endpointURL(baseURL, "/models"), nil)
 	if err != nil {
 		return nil, err

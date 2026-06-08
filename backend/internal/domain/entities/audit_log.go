@@ -9,6 +9,7 @@ type AuditLog struct {
 	DocID      string    `gorm:"size:64;index" json:"doc_id"`
 	DocNo      string    `gorm:"size:64;index" json:"doc_no"`
 	ActorID    string    `gorm:"size:64;index" json:"actor_id"`
+	ActorName  string    `gorm:"-" json:"actor_name,omitempty"`
 	DetailJSON string    `gorm:"type:text" json:"detail_json"`
 	CreatedAt  time.Time `gorm:"index" json:"created_at"`
 }

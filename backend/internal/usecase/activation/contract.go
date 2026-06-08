@@ -36,6 +36,7 @@ type Status struct {
 	ErrorCode        string    `json:"error_code"`
 	ErrorMessage     string    `json:"error_message"`
 	UpdatedBy        string    `json:"updated_by"`
+	UpdatedByName    string    `json:"updated_by_name,omitempty"`
 	UpdatedAt        time.Time `json:"updated_at"`
 }
 

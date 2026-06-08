@@ -60,7 +60,7 @@ func (s *Service) Status(ctx context.Context) (*Status, error) {
 	if err != nil {
 		return nil, err
 	}
-	return s.statusFrom(settings, updatedBy, updatedAt), nil
+	return s.statusFrom(ctx, settings, updatedBy, updatedAt), nil
 }
 
 func (s *Service) UpdateSettings(ctx context.Context, params ConfigSettings) (*Status, error) {
@@ -87,7 +87,7 @@ func (s *Service) UpdateSettings(ctx context.Context, params ConfigSettings) (*S
 	if err := s.save(ctx, settings, params.UpdatedBy, now); err != nil {
 		return nil, err
 	}
-	return s.statusFrom(settings, params.UpdatedBy, now), nil
+	return s.statusFrom(ctx, settings, params.UpdatedBy, now), nil
 }
 
 func (s *Service) Activate(ctx context.Context, params ActivateParams) (*Status, error) {
@@ -199,7 +199,7 @@ func (s *Service) Check(ctx context.Context, updatedBy string) (*Status, error) 
 	if err := s.save(ctx, settings, updatedBy, now); err != nil {
 		return nil, err
 	}
-	return s.statusFrom(settings, updatedBy, now), nil
+	return s.statusFrom(ctx, settings, updatedBy, now), nil
 }
 
 func (s *Service) load(ctx context.Context) (persistedSettings, string, time.Time, error) {
@@ -252,7 +252,7 @@ func (s *Service) save(ctx context.Context, settings persistedSettings, updatedB
 	`, SettingKey, string(value), strings.TrimSpace(updatedBy), updatedAt)
 }
 
-func (s *Service) statusFrom(settings persistedSettings, updatedBy string, updatedAt time.Time) *Status {
+func (s *Service) statusFrom(ctx context.Context, settings persistedSettings, updatedBy string, updatedAt time.Time) *Status {
 	cfg := s.effectiveConfig(settings)
 	licenseKey := s.effectiveLicenseKey(settings)
 	state := strings.TrimSpace(settings.LastStatus)
@@ -281,8 +281,25 @@ func (s *Service) statusFrom(settings persistedSettings, updatedBy string, updat
 		ErrorCode:        settings.LastErrorCode,
 		ErrorMessage:     settings.LastErrorMsg,
 		UpdatedBy:        strings.TrimSpace(updatedBy),
+		UpdatedByName:    resolveUserDisplayName(ctx, s.q, updatedBy),
 		UpdatedAt:        updatedAt,
 	}
+}
+
+func resolveUserDisplayName(ctx context.Context, q repositories.Querier, userID string) string {
+	userID = strings.TrimSpace(userID)
+	if userID == "" || q == nil {
+		return ""
+	}
+	var name string
+	if err := q.QueryRow(ctx, `
+		SELECT COALESCE(NULLIF(nickname, ''), email, '')
+		FROM users
+		WHERE id = $1
+	`, userID).Scan(&name); err != nil {
+		return ""
+	}
+	return strings.TrimSpace(name)
 }
 
 func (s *Service) effectiveConfig(settings persistedSettings) Config {

@@ -8,6 +8,7 @@ import (
 	"strings"
 	"time"
 
+	domainai "cloudpsi-backend/internal/domain/aiquery"
 	"cloudpsi-backend/internal/domain/entities"
 	"cloudpsi-backend/internal/domain/repositories"
 )
@@ -149,7 +150,7 @@ func ValidateAISettingsForModelList(settings AISettings) error {
 
 func normalizeAISettings(settings AISettings) AISettings {
 	settings.Protocol = NormalizeAIProtocol(settings.Protocol)
-	settings.BaseURL = strings.TrimRight(strings.TrimSpace(settings.BaseURL), "/")
+	settings.BaseURL = domainai.NormalizeEndpointBaseURL(settings.Protocol, settings.BaseURL)
 	settings.APIKey = strings.TrimSpace(settings.APIKey)
 	settings.Model = strings.TrimSpace(settings.Model)
 	settings.UpdatedBy = strings.TrimSpace(settings.UpdatedBy)

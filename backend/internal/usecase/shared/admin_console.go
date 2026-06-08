@@ -126,10 +126,11 @@ type AdminConsoleAlertPolicy struct {
 }
 
 type AdminConsoleSettings struct {
-	Permissions AdminConsolePermissionMatrix `json:"permissions"`
-	Alerts      AdminConsoleAlertPolicy      `json:"alerts"`
-	UpdatedBy   string                       `json:"updated_by"`
-	UpdatedAt   time.Time                    `json:"updated_at"`
+	Permissions   AdminConsolePermissionMatrix `json:"permissions"`
+	Alerts        AdminConsoleAlertPolicy      `json:"alerts"`
+	UpdatedBy     string                       `json:"updated_by"`
+	UpdatedByName string                       `json:"updated_by_name,omitempty"`
+	UpdatedAt     time.Time                    `json:"updated_at"`
 }
 
 func DefaultAdminConsoleSettings() AdminConsoleSettings {
@@ -360,6 +361,7 @@ func LoadAdminConsoleSettings(ctx context.Context, q repositories.Querier) (*Adm
 	var rawMap map[string]any
 	_ = json.Unmarshal(rawBytes, &rawMap)
 	settings = mergeAdminConsoleSettings(defaults, settings, rawMap)
+	settings.UpdatedByName = resolveUserDisplayName(ctx, q, settings.UpdatedBy)
 	return &settings, nil
 }
 
@@ -367,6 +369,7 @@ func SaveAdminConsoleSettings(ctx context.Context, q repositories.Querier, setti
 	if q == nil {
 		return errors.New("nil db")
 	}
+	settings.UpdatedByName = ""
 	value, err := json.Marshal(settings)
 	if err != nil {
 		return err
@@ -379,6 +382,22 @@ func SaveAdminConsoleSettings(ctx context.Context, q repositories.Querier, setti
 		    updated_by = EXCLUDED.updated_by,
 		    updated_at = EXCLUDED.updated_at
 	`, AdminConsoleSettingKey, string(value), settings.UpdatedBy, settings.UpdatedAt)
+}
+
+func resolveUserDisplayName(ctx context.Context, q repositories.Querier, userID string) string {
+	userID = strings.TrimSpace(userID)
+	if userID == "" || q == nil {
+		return ""
+	}
+	var name string
+	if err := q.QueryRow(ctx, `
+		SELECT COALESCE(NULLIF(nickname, ''), email, '')
+		FROM users
+		WHERE id = $1
+	`, userID).Scan(&name); err != nil {
+		return ""
+	}
+	return strings.TrimSpace(name)
 }
 
 func ValidateAdminConsoleSettings(settings AdminConsoleSettings) error {
