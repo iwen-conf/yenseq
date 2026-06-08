@@ -149,6 +149,15 @@ func TestLoadWithDurationAndEnvFields(t *testing.T) {
 		envCacheNamespace:          "env-cache",
 		envCacheDefaultTTLSeconds:  "600",
 		envCacheSessionTTLSeconds:  "7200",
+		envWechatMiniProgramAppID:  "wx-app",
+		envWechatMiniProgramSecret: "wx-secret",
+		envWechatCode2SessionURL:   "https://wechat.example.com/jscode2session",
+		envWechatCode2SessionTTL:   "3s",
+		envWechatAccessTokenURL:    "https://wechat.example.com/stable_token",
+		envWechatSubscribeURL:      "https://wechat.example.com/subscribe/send",
+		envWechatSubscribeTimeout:  "4s",
+		envMiniappWorkflowTplID:    "tpl-workflow",
+		envMiniappRejectedTplID:    "tpl-rejected",
 		"FRONTEND_BASE_URL":        "https://app.example.com/",
 		"OIDC_SCOPES":              "openid,profile,custom",
 	}, "")
@@ -170,6 +179,18 @@ func TestLoadWithDurationAndEnvFields(t *testing.T) {
 	}
 	if cfg.Cache.Namespace != "env-cache" || cfg.Cache.DefaultTTLSeconds != 600 || cfg.Cache.SessionTTLSeconds != 7200 {
 		t.Fatalf("expected cache env fields, got %#v", cfg.Cache)
+	}
+	if cfg.Wechat.MiniProgramAppID != "wx-app" || cfg.Wechat.MiniProgramAppSecret != "wx-secret" {
+		t.Fatalf("expected wechat app credentials, got %#v", cfg.Wechat)
+	}
+	if cfg.Wechat.Code2SessionEndpoint != "https://wechat.example.com/jscode2session" || cfg.Wechat.Code2SessionTimeout != 3*time.Second {
+		t.Fatalf("expected wechat code2session config, got %#v", cfg.Wechat)
+	}
+	if cfg.Wechat.AccessTokenEndpoint != "https://wechat.example.com/stable_token" || cfg.Wechat.SubscribeMessageEndpoint != "https://wechat.example.com/subscribe/send" || cfg.Wechat.SubscribeMessageTimeout != 4*time.Second {
+		t.Fatalf("expected wechat subscribe config, got %#v", cfg.Wechat)
+	}
+	if cfg.Miniapp.WorkflowSubscribeTemplateID != "tpl-workflow" || cfg.Miniapp.RejectedSubscribeTemplateID != "tpl-rejected" {
+		t.Fatalf("expected miniapp template config, got %#v", cfg.Miniapp)
 	}
 	if cfg.OIDC.FrontendBaseURL != "https://app.example.com" {
 		t.Fatalf("expected trimmed frontend base url, got %q", cfg.OIDC.FrontendBaseURL)

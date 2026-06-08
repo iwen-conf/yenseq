@@ -41,6 +41,15 @@ const (
 	envCachePassword           = "CACHE_PASSWORD"
 	envCacheDB                 = "CACHE_DB"
 	envCacheSessionTTLSeconds  = "CACHE_SESSION_TTL_SECONDS"
+	envWechatMiniProgramAppID  = "WECHAT_MINIPROGRAM_APP_ID"
+	envWechatMiniProgramSecret = "WECHAT_MINIPROGRAM_APP_SECRET"
+	envWechatCode2SessionURL   = "WECHAT_CODE2SESSION_ENDPOINT"
+	envWechatCode2SessionTTL   = "WECHAT_CODE2SESSION_TIMEOUT"
+	envWechatAccessTokenURL    = "WECHAT_ACCESS_TOKEN_ENDPOINT"
+	envWechatSubscribeURL      = "WECHAT_SUBSCRIBE_MESSAGE_ENDPOINT"
+	envWechatSubscribeTimeout  = "WECHAT_SUBSCRIBE_MESSAGE_TIMEOUT"
+	envMiniappWorkflowTplID    = "MINIAPP_WORKFLOW_SUBSCRIBE_TEMPLATE_ID"
+	envMiniappRejectedTplID    = "MINIAPP_REJECTED_SUBSCRIBE_TEMPLATE_ID"
 )
 
 type envLookup func(string) (string, bool)
@@ -71,6 +80,15 @@ func loadWith(fs *flag.FlagSet, args []string, lookup envLookup, configPath stri
 	oidcClientSecretFlag := fs.String("oidc-client-secret", "", "OIDC client secret")
 	oidcRedirectFlag := fs.String("oidc-redirect-url", "", "显式指定 OIDC 回调地址")
 	oidcScopesFlag := fs.String("oidc-scopes", "", "逗号分隔的 OIDC scopes")
+	wechatAppIDFlag := fs.String("wechat-miniprogram-app-id", "", "微信小程序 AppID")
+	wechatAppSecretFlag := fs.String("wechat-miniprogram-app-secret", "", "微信小程序 AppSecret")
+	wechatCode2SessionURLFlag := fs.String("wechat-code2session-endpoint", "", "微信 jscode2session 接口地址")
+	wechatCode2SessionTimeoutFlag := fs.Duration("wechat-code2session-timeout", 0, "微信 jscode2session 请求超时时间")
+	wechatAccessTokenURLFlag := fs.String("wechat-access-token-endpoint", "", "微信稳定 access_token 接口地址")
+	wechatSubscribeURLFlag := fs.String("wechat-subscribe-message-endpoint", "", "微信订阅消息发送接口地址")
+	wechatSubscribeTimeoutFlag := fs.Duration("wechat-subscribe-message-timeout", 0, "微信订阅消息请求超时时间")
+	miniappWorkflowTplFlag := fs.String("miniapp-workflow-subscribe-template-id", "", "小程序待办订阅消息模板 ID")
+	miniappRejectedTplFlag := fs.String("miniapp-rejected-subscribe-template-id", "", "小程序驳回订阅消息模板 ID")
 
 	if err := fs.Parse(args); err != nil {
 		return nil, err
@@ -156,6 +174,15 @@ func loadWith(fs *flag.FlagSet, args []string, lookup envLookup, configPath stri
 	)
 	cfg.OIDC.RedirectURL = chooseString(visited["oidc-redirect-url"], *oidcRedirectFlag, firstEnv(lookup, "OIDC_REDIRECT_URL"), "")
 	cfg.OIDC.Scopes = chooseScopes(visited["oidc-scopes"], *oidcScopesFlag, firstEnv(lookup, "OIDC_SCOPES"))
+	cfg.Wechat.MiniProgramAppID = chooseString(visited["wechat-miniprogram-app-id"], *wechatAppIDFlag, firstEnv(lookup, envWechatMiniProgramAppID), fileV.GetString("wechat.mini_program_app_id"))
+	cfg.Wechat.MiniProgramAppSecret = chooseString(visited["wechat-miniprogram-app-secret"], *wechatAppSecretFlag, firstEnv(lookup, envWechatMiniProgramSecret), fileV.GetString("wechat.mini_program_app_secret"))
+	cfg.Wechat.Code2SessionEndpoint = chooseString(visited["wechat-code2session-endpoint"], *wechatCode2SessionURLFlag, firstEnv(lookup, envWechatCode2SessionURL), fileV.GetString("wechat.code2session_endpoint"))
+	cfg.Wechat.Code2SessionTimeout = chooseDuration(visited["wechat-code2session-timeout"], *wechatCode2SessionTimeoutFlag, parseDurationWithDefault(firstEnv(lookup, envWechatCode2SessionTTL), 0), fileV.GetDuration("wechat.code2session_timeout"))
+	cfg.Wechat.AccessTokenEndpoint = chooseString(visited["wechat-access-token-endpoint"], *wechatAccessTokenURLFlag, firstEnv(lookup, envWechatAccessTokenURL), fileV.GetString("wechat.access_token_endpoint"))
+	cfg.Wechat.SubscribeMessageEndpoint = chooseString(visited["wechat-subscribe-message-endpoint"], *wechatSubscribeURLFlag, firstEnv(lookup, envWechatSubscribeURL), fileV.GetString("wechat.subscribe_message_endpoint"))
+	cfg.Wechat.SubscribeMessageTimeout = chooseDuration(visited["wechat-subscribe-message-timeout"], *wechatSubscribeTimeoutFlag, parseDurationWithDefault(firstEnv(lookup, envWechatSubscribeTimeout), 0), fileV.GetDuration("wechat.subscribe_message_timeout"))
+	cfg.Miniapp.WorkflowSubscribeTemplateID = chooseString(visited["miniapp-workflow-subscribe-template-id"], *miniappWorkflowTplFlag, firstEnv(lookup, envMiniappWorkflowTplID), fileV.GetString("miniapp.workflow_subscribe_template_id"))
+	cfg.Miniapp.RejectedSubscribeTemplateID = chooseString(visited["miniapp-rejected-subscribe-template-id"], *miniappRejectedTplFlag, firstEnv(lookup, envMiniappRejectedTplID), fileV.GetString("miniapp.rejected_subscribe_template_id"))
 
 	if err := cfg.Validate(); err != nil {
 		return nil, err

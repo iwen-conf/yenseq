@@ -34,6 +34,8 @@ type Config struct {
 	Freight  FreightConfig  `mapstructure:"freight"`
 	Cache    CacheConfig    `mapstructure:"cache"`
 	OIDC     OIDCConfig     `mapstructure:"oidc"`
+	Wechat   WechatConfig   `mapstructure:"wechat"`
+	Miniapp  MiniappConfig  `mapstructure:"miniapp"`
 	Nexus    NexusConfig    `mapstructure:"nexus"`
 }
 
@@ -92,6 +94,21 @@ type OIDCConfig struct {
 	ClientSecret    string   `mapstructure:"client_secret"`
 	RedirectURL     string   `mapstructure:"redirect_url"`
 	Scopes          []string `mapstructure:"scopes"`
+}
+
+type WechatConfig struct {
+	MiniProgramAppID         string        `mapstructure:"mini_program_app_id" toml:"mini_program_app_id"`
+	MiniProgramAppSecret     string        `mapstructure:"mini_program_app_secret" toml:"mini_program_app_secret"`
+	Code2SessionEndpoint     string        `mapstructure:"code2session_endpoint" toml:"code2session_endpoint"`
+	Code2SessionTimeout      time.Duration `mapstructure:"code2session_timeout" toml:"code2session_timeout"`
+	AccessTokenEndpoint      string        `mapstructure:"access_token_endpoint" toml:"access_token_endpoint"`
+	SubscribeMessageEndpoint string        `mapstructure:"subscribe_message_endpoint" toml:"subscribe_message_endpoint"`
+	SubscribeMessageTimeout  time.Duration `mapstructure:"subscribe_message_timeout" toml:"subscribe_message_timeout"`
+}
+
+type MiniappConfig struct {
+	WorkflowSubscribeTemplateID string `mapstructure:"workflow_subscribe_template_id" toml:"workflow_subscribe_template_id"`
+	RejectedSubscribeTemplateID string `mapstructure:"rejected_subscribe_template_id" toml:"rejected_subscribe_template_id"`
 }
 
 type NexusConfig struct {
@@ -189,6 +206,21 @@ func (c *Config) Validate() error {
 	c.OIDC.ClientSecret = strings.TrimSpace(c.OIDC.ClientSecret)
 	c.OIDC.RedirectURL = strings.TrimSpace(c.OIDC.RedirectURL)
 	c.OIDC.Scopes = normalizeScopes(c.OIDC.Scopes)
+
+	c.Wechat.MiniProgramAppID = strings.TrimSpace(c.Wechat.MiniProgramAppID)
+	c.Wechat.MiniProgramAppSecret = strings.TrimSpace(c.Wechat.MiniProgramAppSecret)
+	c.Wechat.Code2SessionEndpoint = strings.TrimSpace(c.Wechat.Code2SessionEndpoint)
+	if c.Wechat.Code2SessionTimeout <= 0 {
+		c.Wechat.Code2SessionTimeout = 5 * time.Second
+	}
+	c.Wechat.AccessTokenEndpoint = strings.TrimSpace(c.Wechat.AccessTokenEndpoint)
+	c.Wechat.SubscribeMessageEndpoint = strings.TrimSpace(c.Wechat.SubscribeMessageEndpoint)
+	if c.Wechat.SubscribeMessageTimeout <= 0 {
+		c.Wechat.SubscribeMessageTimeout = 5 * time.Second
+	}
+
+	c.Miniapp.WorkflowSubscribeTemplateID = strings.TrimSpace(c.Miniapp.WorkflowSubscribeTemplateID)
+	c.Miniapp.RejectedSubscribeTemplateID = strings.TrimSpace(c.Miniapp.RejectedSubscribeTemplateID)
 
 	c.Nexus = normalizeNexusConfig(c.Nexus)
 	return nil
