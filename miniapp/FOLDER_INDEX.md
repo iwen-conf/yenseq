@@ -8,6 +8,7 @@ miniapp/
     app.json                Pages, subpackages, global TDesign components
     app.js                  App bootstrap and session hydration
     app.wxss                CloudPSI mobile visual baseline
+    theme.json              Light/dark theme config
     config/                 API base URL and role labels
     services/               Backend API wrappers
     utils/                  Storage, formatting, roles, idempotency

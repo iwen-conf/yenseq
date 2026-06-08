@@ -30,6 +30,12 @@ function walk(dir, result = []) {
 }
 
 const appJson = readJson(appJsonPath)
+if (appJson.themeLocation) {
+  assertFile(path.join(miniRoot, appJson.themeLocation))
+}
+if (appJson.sitemapLocation) {
+  assertFile(path.join(root, appJson.sitemapLocation))
+}
 const pageRoots = [...(appJson.pages || [])]
 for (const pkg of appJson.subpackages || []) {
   for (const page of pkg.pages || []) {

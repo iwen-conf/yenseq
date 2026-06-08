@@ -39,7 +39,7 @@ Page({
     wx.showModal({
       title,
       content: '确认后将立即提交审批结果。',
-      confirmColor: '#0f766e',
+      confirmColor: '#0052d9',
       success: (res) => {
         if (!res.confirm) return
         this.setData({ submitting: true })

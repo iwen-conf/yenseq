@@ -6,6 +6,8 @@ CloudPSI 门店小程序端初始化工程，当前基线来自飞书项目空�
 
 - 原生微信小程序。
 - TDesign Miniprogram `1.15.1`。
+- 暗色模式开启，主题入口为 `miniprogram/theme.json`，页面样式跟随 TDesign token。
+- 全局使用 Skyline + glass-easel，保留低版本自动 WebView fallback。
 - 主包保留登录、首页、扫描和公共组件；待办、库存、订货进入分包。
 - 服务层统一从 `/api/v1` 后端接口读取数据，写操作自动补 `Idempotency-Key`。
 
@@ -17,7 +19,15 @@ npm install
 npm run verify
 ```
 
-然后用微信开发者工具打开 `miniapp/`，执行“工具 -> 构建 npm”。本地联调默认 API 为 `http://127.0.0.1:8115/api/v1`，可在登录页临时修改并保存。
+然后构建小程序 npm：
+
+```bash
+/Applications/wechatwebdevtools.app/Contents/MacOS/cli build-npm --project "$(pwd)" --compile-type miniprogram
+```
+
+也可以用微信开发者工具打开 `miniapp/`，执行“工具 -> 构建 npm”。本地联调默认 API 为 `http://127.0.0.1:8115/api/v1`，可在登录页临时修改并保存。
+
+Skyline 调试需要在微信开发者工具中开启 Skyline 渲染调试。当前未使用 Worklet 动画，不需要开启 Worklet 编译。
 
 ## 当前页面
 

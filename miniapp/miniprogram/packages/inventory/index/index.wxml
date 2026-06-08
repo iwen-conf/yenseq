@@ -1,3 +1,4 @@
+<app-navbar title="库存" />
 <view class="page with-tabbar">
   <view class="surface section">
     <view class="section-title">库存查询</view>

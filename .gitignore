@@ -15,6 +15,8 @@ dist/
 
 # Node
 node_modules/
+miniapp/miniprogram/miniprogram_npm/
+miniapp/project.private.config.json
 npm-debug.log*
 pnpm-debug.log*
 yarn-debug.log*

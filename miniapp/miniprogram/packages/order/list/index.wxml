@@ -1,3 +1,4 @@
+<app-navbar title="订货" />
 <view class="page with-tabbar">
   <view class="surface section">
     <view class="row between">

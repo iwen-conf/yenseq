@@ -29,7 +29,7 @@ Page({
     wx.showModal({
       title: '重新提交',
       content: '确认将该订货请求重新送审。',
-      confirmColor: '#0f766e',
+      confirmColor: '#0052d9',
       success: (res) => {
         if (!res.confirm) return
         this.setData({ submitting: true })

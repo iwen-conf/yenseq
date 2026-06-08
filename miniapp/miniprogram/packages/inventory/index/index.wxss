@@ -10,7 +10,7 @@
 }
 
 .qty {
-  color: #0f766e;
+  color: var(--td-brand-color, var(--td-primary-color-7, #0052d9));
   font-size: 30rpx;
   font-weight: 800;
 }

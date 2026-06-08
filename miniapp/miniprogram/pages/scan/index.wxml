@@ -1,3 +1,4 @@
+<app-navbar title="扫码" back />
 <view class="page with-tabbar">
   <view class="surface section scan-panel">
     <view class="scan-mark">SCAN</view>

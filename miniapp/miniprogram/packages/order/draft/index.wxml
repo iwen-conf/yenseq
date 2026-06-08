@@ -1,3 +1,4 @@
+<app-navbar title="新建订货" back />
 <view class="page">
   <view class="surface section">
     <view class="section-title">基础信息</view>

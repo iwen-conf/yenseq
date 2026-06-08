@@ -45,7 +45,7 @@ Page({
     wx.showModal({
       title: '提交订货请求',
       content: `商品 ${payload.items[0].product_id}，数量 ${payload.items[0].quantity}`,
-      confirmColor: '#0f766e',
+      confirmColor: '#0052d9',
       success: (res) => {
         if (!res.confirm) return
         this.setData({ submitting: true })
