@@ -217,6 +217,9 @@ export interface NexusActivationStatus {
   server_url: string
   project_slug: string
   component_slug: string
+  public_key_pem: string
+  allow_system_trust: boolean
+  pinned_spki_hashes: string[]
   license_key_suffix: string
   state: string
   expires_at: string
@@ -231,6 +234,16 @@ export interface NexusActivationPayload {
   code: string
   organization: string
   email?: string
+}
+
+export interface NexusActivationSettings {
+  enabled: boolean
+  server_url: string
+  public_key_pem: string
+  project_slug: string
+  component_slug: string
+  allow_system_trust: boolean
+  pinned_spki_hashes: string[]
 }
 
 export interface AuditLog {

@@ -11,6 +11,7 @@ import type {
   AISettings,
   AdminConsoleSettings,
   NexusActivationPayload,
+  NexusActivationSettings,
   OnePassKeySettings,
   UserCreatePayload,
   UserPasswordPayload,
@@ -144,6 +145,16 @@ export function useActivateNexus() {
   const qc = useQueryClient()
   return useMutation({
     mutationFn: (payload: NexusActivationPayload) => adminConsoleApi.activateNexus(payload),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['admin', 'nexus-activation'] })
+    },
+  })
+}
+
+export function useUpdateNexusActivationSettings() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (payload: NexusActivationSettings) => adminConsoleApi.updateActivationSettings(payload),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['admin', 'nexus-activation'] })
     },

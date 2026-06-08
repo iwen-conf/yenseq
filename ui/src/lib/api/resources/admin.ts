@@ -9,6 +9,7 @@ import type {
   AuditLog,
   ListEnvelope,
   NexusActivationPayload,
+  NexusActivationSettings,
   NexusActivationStatus,
   OnePassKeySettings,
   User,
@@ -103,6 +104,10 @@ export const adminConsoleApi = {
   },
   activateNexus: async (payload: NexusActivationPayload) => {
     const res = await api.post<Envelope<NexusActivationStatus>>('/admin-console/activation', payload)
+    return unwrap(res.data)
+  },
+  updateActivationSettings: async (payload: NexusActivationSettings) => {
+    const res = await api.patch<Envelope<NexusActivationStatus>>('/admin-console/activation/settings', payload)
     return unwrap(res.data)
   },
   checkActivation: async () => {

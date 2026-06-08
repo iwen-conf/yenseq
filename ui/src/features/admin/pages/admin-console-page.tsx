@@ -26,6 +26,7 @@ import {
   SelectValue,
 } from '@/components/ui/select'
 import { Skeleton } from '@/components/ui/skeleton'
+import { Textarea } from '@/components/ui/textarea'
 import { getErrorMessage } from '@/lib/api/envelope'
 import {
   useAISettingsQuery,
@@ -37,6 +38,7 @@ import {
   useOnePassKeySettingsQuery,
   useUpdateAISettings,
   useUpdateAdminConsole,
+  useUpdateNexusActivationSettings,
   useUpdateOnePassKeySettings,
 } from '@/lib/queries/admin'
 import { useSearchParams } from '@/lib/router'
@@ -45,6 +47,7 @@ import type {
   AISettings,
   AdminConsoleSettings,
   NexusActivationPayload,
+  NexusActivationSettings,
   NexusActivationStatus,
   OnePassKeyHeaderSettings,
   OnePassKeyRoleMapping,
@@ -494,12 +497,41 @@ function RolesPermissionsSection() {
 function LicenseSection() {
   const activationQuery = useNexusActivationQuery()
   const activateNexus = useActivateNexus()
+  const updateActivationSettings = useUpdateNexusActivationSettings()
   const checkNexusActivation = useCheckNexusActivation()
+  const [settingsDraft, setSettingsDraft] = useState<NexusActivationSettings>(() => createDefaultNexusActivationSettings())
   const [activationDraft, setActivationDraft] = useState<NexusActivationPayload>({
     code: '',
     organization: '',
     email: '',
   })
+
+  useEffect(() => {
+    if (activationQuery.data) {
+      setSettingsDraft(cloneNexusActivationSettings(activationQuery.data))
+    }
+  }, [activationQuery.data])
+
+  const handleSettingsChange = <K extends keyof NexusActivationSettings>(
+    key: K,
+    value: NexusActivationSettings[K],
+  ) => {
+    setSettingsDraft((current) => ({ ...current, [key]: value }))
+  }
+
+  const handleSaveNexusSettings = async () => {
+    try {
+      const status = await updateActivationSettings.mutateAsync(settingsDraft)
+      setSettingsDraft(cloneNexusActivationSettings(status))
+      if (status.error_code) {
+        toast.warning(status.error_message || 'Nexus 配置已保存，等待复检')
+      } else {
+        toast.success('Nexus 配置已保存')
+      }
+    } catch (err) {
+      toast.error(getErrorMessage(err, 'Nexus 配置保存失败'))
+    }
+  }
 
   const handleActivationChange = <K extends keyof NexusActivationPayload>(
     key: K,
@@ -548,7 +580,17 @@ function LicenseSection() {
     <div className="flex flex-col gap-6">
       <PageHeader
         title="许可证"
-        description="兑换项目激活码，复检并查看当前 Nexus 许可证状态。"
+        description="配置 Nexus 服务、兑换项目激活码，并查看当前许可证状态。"
+      />
+
+      <NexusSettingsPanel
+        draft={settingsDraft}
+        isLoading={activationQuery.isLoading}
+        error={activationQuery.error}
+        isSaving={updateActivationSettings.isPending}
+        onChange={handleSettingsChange}
+        onSave={handleSaveNexusSettings}
+        onRefresh={() => activationQuery.refetch()}
       />
 
       <NexusActivationPanel
@@ -659,6 +701,140 @@ function SummaryCard({ label, value, helper }: { label: string; value: string; h
       <p className="mt-1 text-xl font-semibold">{value}</p>
       <p className="mt-1 text-xs text-muted-foreground">{helper}</p>
     </div>
+  )
+}
+
+function NexusSettingsPanel({
+  draft,
+  isLoading,
+  error,
+  isSaving,
+  onChange,
+  onSave,
+  onRefresh,
+}: {
+  draft: NexusActivationSettings
+  isLoading: boolean
+  error: unknown
+  isSaving: boolean
+  onChange: <K extends keyof NexusActivationSettings>(key: K, value: NexusActivationSettings[K]) => void
+  onSave: () => void
+  onRefresh: () => void
+}) {
+  const pinnedValue = draft.pinned_spki_hashes.join('\n')
+  const canSave =
+    !isSaving &&
+    (!draft.enabled ||
+      (draft.server_url.trim().length > 0 &&
+        draft.project_slug.trim().length > 0 &&
+        draft.component_slug.trim().length > 0))
+
+  return (
+    <section className="rounded-xl border bg-card p-4">
+      <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div className="space-y-1">
+          <h2 className="flex items-center gap-2 text-sm font-semibold">
+            <Settings2Icon className="size-4 text-muted-foreground" aria-hidden="true" />
+            Nexus 服务配置
+          </h2>
+          <p className="text-xs text-muted-foreground">配置许可证服务地址、项目标识和校验公钥。</p>
+        </div>
+        <Button variant="outline" size="sm" onClick={onRefresh} disabled={isLoading}>
+          <RefreshCwIcon className="size-4" aria-hidden="true" />
+          刷新
+        </Button>
+      </div>
+
+      {isLoading ? (
+        <div className="space-y-4">
+          <div className="grid gap-4 md:grid-cols-3">
+            <Skeleton className="h-16 rounded-lg" />
+            <Skeleton className="h-16 rounded-lg" />
+            <Skeleton className="h-16 rounded-lg" />
+          </div>
+          <Skeleton className="h-28 rounded-lg" />
+        </div>
+      ) : error ? (
+        <ErrorState error={error} onRetry={onRefresh} className="py-8" />
+      ) : (
+        <div className="space-y-5">
+          <CheckboxField
+            label="启用 Nexus 激活"
+            ariaLabel="nexus_enabled"
+            checked={draft.enabled}
+            onChange={(checked) => onChange('enabled', checked)}
+          />
+
+          <div className="grid gap-4 md:grid-cols-3">
+            <div className="space-y-1.5">
+              <Label htmlFor="nexus-server-url">服务地址</Label>
+              <Input
+                id="nexus-server-url"
+                value={draft.server_url}
+                onChange={(event) => onChange('server_url', event.target.value)}
+                placeholder="https://guard.example.com"
+              />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="nexus-project-slug">项目标识</Label>
+              <Input
+                id="nexus-project-slug"
+                value={draft.project_slug}
+                onChange={(event) => onChange('project_slug', event.target.value)}
+                placeholder="cloudpsi"
+              />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="nexus-component-slug">组件标识</Label>
+              <Input
+                id="nexus-component-slug"
+                value={draft.component_slug}
+                onChange={(event) => onChange('component_slug', event.target.value)}
+                placeholder="backend"
+              />
+            </div>
+          </div>
+
+          <div className="grid gap-4 lg:grid-cols-2">
+            <div className="space-y-1.5">
+              <Label htmlFor="nexus-public-key">公钥 PEM</Label>
+              <Textarea
+                id="nexus-public-key"
+                value={draft.public_key_pem}
+                onChange={(event) => onChange('public_key_pem', event.target.value)}
+                placeholder="-----BEGIN PUBLIC KEY-----"
+                className="min-h-28 font-mono text-xs"
+              />
+            </div>
+            <div className="space-y-4">
+              <CheckboxField
+                label="允许系统 CA 信任"
+                ariaLabel="nexus_allow_system_trust"
+                checked={draft.allow_system_trust}
+                onChange={(checked) => onChange('allow_system_trust', checked)}
+              />
+              <div className="space-y-1.5">
+                <Label htmlFor="nexus-spki-pins">SPKI Pins</Label>
+                <Textarea
+                  id="nexus-spki-pins"
+                  value={pinnedValue}
+                  onChange={(event) => onChange('pinned_spki_hashes', splitLines(event.target.value))}
+                  placeholder="sha256/..."
+                  className="min-h-20 font-mono text-xs"
+                />
+              </div>
+            </div>
+          </div>
+
+          <div className="flex justify-end">
+            <Button onClick={onSave} disabled={!canSave}>
+              <SaveIcon className="size-4" aria-hidden="true" />
+              保存配置
+            </Button>
+          </div>
+        </div>
+      )}
+    </section>
   )
 }
 
@@ -1170,12 +1346,46 @@ function createDefaultAISettings(): AISettings {
   }
 }
 
+function createDefaultNexusActivationSettings(): NexusActivationSettings {
+  return {
+    enabled: false,
+    server_url: '',
+    public_key_pem: '',
+    project_slug: '',
+    component_slug: '',
+    allow_system_trust: true,
+    pinned_spki_hashes: [],
+  }
+}
+
+function cloneNexusActivationSettings(
+  status: Partial<NexusActivationStatus> | null | undefined,
+): NexusActivationSettings {
+  const cloned = JSON.parse(JSON.stringify(status ?? {})) as Partial<NexusActivationStatus>
+  return {
+    ...createDefaultNexusActivationSettings(),
+    enabled: cloned.enabled ?? false,
+    server_url: cloned.server_url ?? '',
+    public_key_pem: cloned.public_key_pem ?? '',
+    project_slug: cloned.project_slug ?? '',
+    component_slug: cloned.component_slug ?? '',
+    allow_system_trust: cloned.allow_system_trust ?? true,
+    pinned_spki_hashes: Array.isArray(cloned.pinned_spki_hashes)
+      ? uniqueStrings(cloned.pinned_spki_hashes)
+      : [],
+  }
+}
+
 function cloneOnePassKeySettings(settings: OnePassKeySettings): OnePassKeySettings {
   return JSON.parse(JSON.stringify(settings)) as OnePassKeySettings
 }
 
 function uniqueStrings(values: string[]): string[] {
   return Array.from(new Set(values.map((value) => value.trim()).filter(Boolean)))
+}
+
+function splitLines(value: string): string[] {
+  return uniqueStrings(value.split(/\r?\n|,/))
 }
 
 function activationStateLabel(status: NexusActivationStatus): string {
