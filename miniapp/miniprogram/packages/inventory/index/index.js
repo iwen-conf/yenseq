@@ -50,7 +50,7 @@ function normalizeItem(item) {
     id: item.id || `${item.warehouse_id || ''}-${item.product_id || item.sku_id || ''}`,
     title: item.product_name || item.sku_name || item.name || item.product_id || item.sku_id || '商品',
     note: item.warehouse_name || item.warehouse_id || '',
-    qty: quantity(item.on_hand || item.quantity || item.qty || 0),
+    qty: quantity(item.on_hand_qty || item.on_hand || item.quantity || item.qty || 0),
     unit: item.unit || '',
   }
 }

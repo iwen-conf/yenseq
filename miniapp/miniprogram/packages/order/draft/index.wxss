@@ -1,6 +1,20 @@
+.order-draft-page {
+  padding-bottom: 168rpx;
+}
+
+.product-results {
+  overflow: hidden;
+  border: 1rpx solid var(--td-component-border, var(--td-gray-color-4, #dcdcdc));
+  border-radius: var(--td-radius-default, 12rpx);
+  background: var(--td-bg-color-container, var(--td-font-white-1, #fff));
+}
+
 .submit-bar {
   position: fixed;
   right: 24rpx;
   bottom: 32rpx;
   left: 24rpx;
+  z-index: 20;
+  padding-bottom: env(safe-area-inset-bottom);
+  background: var(--td-bg-color-page, var(--td-gray-color-1, #f3f3f3));
 }

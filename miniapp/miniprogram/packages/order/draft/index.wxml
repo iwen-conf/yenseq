@@ -1,9 +1,14 @@
 <app-navbar title="新建订货" back />
-<view class="page">
+<view class="page order-draft-page">
   <view class="surface section">
     <view class="section-title">基础信息</view>
     <view class="stack">
-      <t-input value="{{storeId}}" label="门店 ID" placeholder="store id" clearable bind:change="onStoreChange" />
+      <t-cell
+        title="门店"
+        note="{{selectedStoreName || storeId || '请选择账号范围内门店'}}"
+        arrow
+        bind:click="onOpenStorePicker"
+      />
       <t-textarea value="{{remark}}" placeholder="整单备注" autosize bind:change="onRemarkChange" />
     </view>
   </view>
@@ -11,11 +16,42 @@
   <view class="surface section">
     <view class="section-title">商品明细</view>
     <view class="stack">
-      <t-input value="{{productId}}" label="商品 ID" placeholder="product id" clearable bind:change="onProductChange" />
+      <t-search
+        value="{{productKeyword}}"
+        action="搜索"
+        placeholder="输入商品名称、SKU 或条码"
+        bind:change="onProductKeywordChange"
+        bind:submit="onProductSearchSubmit"
+        bind:action-click="onProductSearchAction"
+        bind:clear="onProductSearchClear"
+      />
+      <view class="product-results">
+        <t-loading wx:if="{{productLoading}}" theme="circular" />
+        <t-empty wx:elif="{{products.length === 0}}" description="暂无商品" />
+        <t-cell-group wx:else>
+          <t-cell
+            wx:for="{{products}}"
+            wx:key="id"
+            title="{{item.label}}"
+            note="{{item.subtitle}}"
+            data-index="{{index}}"
+            bind:click="onSelectProduct"
+          >
+            <t-tag
+              wx:if="{{selectedProductId === item.id}}"
+              slot="right-icon"
+              theme="primary"
+              variant="light"
+            >
+              已选
+            </t-tag>
+          </t-cell>
+        </t-cell-group>
+      </view>
       <t-cell title="数量">
         <t-stepper slot="right-icon" value="{{quantity}}" min="1" bind:change="onQuantityChange" />
       </t-cell>
-      <t-input value="{{unitPriceYuan}}" label="单价" type="digit" placeholder="0.00" bind:change="onPriceChange" />
+      <t-input value="{{unitPriceYuan}}" label="单价" type="digit" placeholder="留空使用默认采购价" bind:change="onPriceChange" />
       <t-textarea value="{{lineRemark}}" placeholder="明细备注" autosize bind:change="onLineRemarkChange" />
     </view>
   </view>
@@ -25,4 +61,17 @@
       提交订货请求
     </t-button>
   </view>
+
+  <t-picker
+    title="选择门店"
+    visible="{{storePickerVisible}}"
+    value="{{storePickerValue}}"
+    keys="{{pickerKeys}}"
+    using-custom-navbar
+    bind:confirm="onStoreConfirm"
+    bind:cancel="onStorePickerClose"
+    bind:close="onStorePickerClose"
+  >
+    <t-picker-item options="{{storeOptions}}" />
+  </t-picker>
 </view>

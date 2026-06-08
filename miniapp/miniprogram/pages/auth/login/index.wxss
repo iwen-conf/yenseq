@@ -26,6 +26,12 @@
   font-weight: 800;
 }
 
+.brand-logo {
+  display: block;
+  width: 88rpx;
+  height: 88rpx;
+}
+
 .brand-title {
   font-size: 44rpx;
   font-weight: 800;

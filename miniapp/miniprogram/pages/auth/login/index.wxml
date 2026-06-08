@@ -1,7 +1,14 @@
 <app-navbar title="登录" />
 <view class="login-page">
   <view class="brand">
-    <view class="brand-mark">C</view>
+    <image
+      wx:if="{{logoURL && !logoFailed}}"
+      class="brand-logo"
+      src="{{logoURL}}"
+      mode="aspectFit"
+      bind:error="onLogoError"
+    />
+    <view wx:else class="brand-mark">C</view>
     <view>
       <view class="brand-title">CloudPSI</view>
       <view class="brand-subtitle">门店移动端</view>

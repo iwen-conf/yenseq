@@ -7,11 +7,18 @@ Page({
     email: '',
     password: '',
     apiBaseURL: '',
+    logoURL: '',
+    logoFailed: false,
     submitting: false,
   },
 
   onLoad() {
-    this.setData({ apiBaseURL: storage.getApiBaseURL() })
+    const apiBaseURL = storage.getApiBaseURL()
+    this.setData({
+      apiBaseURL,
+      logoURL: buildLogoURL(apiBaseURL),
+      logoFailed: false,
+    })
   },
 
   onEmailChange(event) {
@@ -23,12 +30,25 @@ Page({
   },
 
   onApiBaseChange(event) {
-    this.setData({ apiBaseURL: event.detail.value })
+    const apiBaseURL = event.detail.value
+    this.setData({
+      apiBaseURL,
+      logoURL: buildLogoURL(apiBaseURL),
+      logoFailed: false,
+    })
   },
 
   onSaveEndpoint() {
     storage.setApiBaseURL(this.data.apiBaseURL)
+    this.setData({
+      logoURL: buildLogoURL(storage.getApiBaseURL()),
+      logoFailed: false,
+    })
     wx.showToast({ title: '已保存', icon: 'success' })
+  },
+
+  onLogoError() {
+    this.setData({ logoFailed: true })
   },
 
   onPasswordLogin() {
@@ -65,3 +85,9 @@ Page({
       .finally(() => this.setData({ submitting: false }))
   },
 })
+
+function buildLogoURL(apiBaseURL) {
+  const base = String(apiBaseURL || '').replace(/\/$/, '')
+  if (!base) return ''
+  return `${base}/branding/logo.png`
+}
