@@ -7,4 +7,5 @@ import (
 
 func registerPublicRoutes(r *gin.RouterGroup, c *controllers.Controllers) {
 	RegisterAuthRoutes(r.Group("/auth"), c)
+	r.GET("/branding/logo.png", c.GetBrandingLogo)
 }
