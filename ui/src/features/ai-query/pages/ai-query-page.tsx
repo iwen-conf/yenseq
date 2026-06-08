@@ -72,7 +72,7 @@ export function AIQueryPage() {
   const isNotConfiguredError = mutation.error && getErrorCode(mutation.error) === 'LLM_NOT_CONFIGURED'
   const errorMessage = mutation.error ? getErrorMessage(mutation.error) : null
   const displayError = isNotConfiguredError
-    ? 'AI 查询尚未配置，请管理员在管理控制台的 AI 配置中填写 BaseURL 和模型后再使用。'
+    ? 'AI 查询尚未配置，请管理员在管理控制台的 AI 配置中填写 BaseURL、API Key 和模型后再使用。'
     : isCrossTableError
       ? '暂不支持跨表查询，请换一个针对单个数据表的问题'
       : errorMessage

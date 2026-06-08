@@ -1,4 +1,5 @@
 import type { PermissionKey, UserRole, UserStatus } from '@/types/api'
+import { formatStatusLabel } from '@/lib/format/business-labels'
 
 export const ROLE_LABELS: Record<string, string> = {
   owner: '老板',
@@ -144,10 +145,10 @@ export const AUDIT_ACTION_LABELS: Record<string, string> = {
 
 export function roleLabel(role: string | undefined): string {
   if (!role) return '-'
-  return ROLE_LABELS[role] ?? role
+  return ROLE_LABELS[role] ?? '未知角色'
 }
 
 export function statusLabel(status: string | undefined): string {
   if (!status) return '-'
-  return USER_STATUS_LABELS[status] ?? status
+  return USER_STATUS_LABELS[status] ?? formatStatusLabel(status)
 }

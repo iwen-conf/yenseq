@@ -108,7 +108,7 @@ function AISettingsSection() {
   }, [aiSettingsQuery.data, aiSettingsQuery.isSuccess])
 
   const handleAISettingsChange = <K extends keyof AISettings>(key: K, value: AISettings[K]) => {
-    const shouldResetModel = key === 'protocol' || key === 'base_url'
+    const shouldResetModel = key === 'protocol' || key === 'base_url' || key === 'api_key'
     if (shouldResetModel) {
       setModelOptions([])
     }
@@ -126,6 +126,7 @@ function AISettingsSection() {
       const result = await listAIModels.mutateAsync({
         protocol: aiDraft.protocol,
         base_url: aiDraft.base_url,
+        api_key: aiDraft.api_key,
         model: aiDraft.model,
       })
       const nextModels = uniqueStrings([
@@ -154,7 +155,7 @@ function AISettingsSection() {
     <div className="flex flex-col gap-6">
       <PageHeader
         title="AI 配置"
-        description="配置数据问答使用的协议、BaseURL 和模型，变更后会影响 AI 查询入口。"
+        description="配置数据问答使用的协议、BaseURL、API Key 和模型，变更后会影响 AI 查询入口。"
       />
 
       <AISettingsPanel
@@ -728,7 +729,7 @@ function NexusActivationPanel({
             <SummaryCard
               label="激活状态"
               value={activationStateLabel(status)}
-              helper={status.activated ? `License *${status.license_key_suffix || '-'}` : '等待激活码'}
+              helper={status.activated ? `许可证 *${status.license_key_suffix || '-'}` : '等待激活码'}
             />
             <SummaryCard
               label="校验状态"
@@ -758,7 +759,7 @@ function NexusActivationPanel({
                 {status.enabled ? 'Nexus 已启用' : 'Nexus 未启用'}
               </Badge>
               <Badge variant={status.activated ? 'default' : 'outline'}>
-                {status.activated ? status.state : '未激活'}
+                {activationStateLabel(status)}
               </Badge>
             </div>
           )}
@@ -841,7 +842,7 @@ function AISettingsPanel({
             <BotIcon className="size-4 text-muted-foreground" aria-hidden="true" />
             AI 配置
           </h2>
-          <p className="text-xs text-muted-foreground">配置数据问答使用的协议、BaseURL 和模型。</p>
+          <p className="text-xs text-muted-foreground">配置数据问答使用的协议、BaseURL、API Key 和模型。</p>
         </div>
         <Button variant="outline" size="sm" onClick={onRefresh} disabled={isLoading}>
           <RefreshCwIcon className="size-4" aria-hidden="true" />
@@ -850,7 +851,8 @@ function AISettingsPanel({
       </div>
 
       {isLoading ? (
-        <div className="grid gap-4 md:grid-cols-[180px_1fr_1fr_auto]">
+        <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-[160px_minmax(220px,1fr)_minmax(220px,1fr)_minmax(220px,1fr)_auto]">
+          <Skeleton className="h-16 rounded-lg" />
           <Skeleton className="h-16 rounded-lg" />
           <Skeleton className="h-16 rounded-lg" />
           <Skeleton className="h-16 rounded-lg" />
@@ -859,7 +861,7 @@ function AISettingsPanel({
       ) : error ? (
         <ErrorState error={error} onRetry={onRefresh} className="py-8" />
       ) : (
-        <div className="grid gap-4 md:grid-cols-[180px_minmax(220px,1fr)_minmax(220px,1fr)_auto] md:items-end">
+        <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-[160px_minmax(220px,1fr)_minmax(220px,1fr)_minmax(220px,1fr)_auto] xl:items-end">
           <div className="space-y-1.5">
             <Label>提供商协议</Label>
             <Select value={draft.protocol} onValueChange={(value) => onChange('protocol', value as AIProtocol)}>
@@ -887,6 +889,18 @@ function AISettingsPanel({
           </div>
 
           <div className="space-y-1.5">
+            <Label htmlFor="ai-api-key">API Key</Label>
+            <Input
+              id="ai-api-key"
+              type="password"
+              value={draft.api_key}
+              onChange={(event) => onChange('api_key', event.target.value)}
+              placeholder="sk-..."
+              autoComplete="off"
+            />
+          </div>
+
+          <div className="space-y-1.5">
             <Label>模型</Label>
             <Select
               value={draft.model}
@@ -910,12 +924,15 @@ function AISettingsPanel({
             <Button
               variant="outline"
               onClick={onFetchModels}
-              disabled={isFetchingModels || !draft.base_url.trim()}
+              disabled={isFetchingModels || !draft.base_url.trim() || !draft.api_key.trim()}
             >
               <WandSparklesIcon className="size-4" aria-hidden="true" />
               获取模型
             </Button>
-            <Button onClick={onSave} disabled={isSaving || !draft.base_url.trim() || !draft.model.trim()}>
+            <Button
+              onClick={onSave}
+              disabled={isSaving || !draft.base_url.trim() || !draft.api_key.trim() || !draft.model.trim()}
+            >
               <SaveIcon className="size-4" aria-hidden="true" />
               保存
             </Button>
@@ -1135,6 +1152,7 @@ function cloneAISettings(settings: Partial<AISettings> | null | undefined): AISe
     ...cloned,
     protocol: cloned.protocol ?? 'chat',
     base_url: cloned.base_url ?? '',
+    api_key: cloned.api_key ?? '',
     model: cloned.model ?? '',
     updated_by: cloned.updated_by ?? '',
     updated_at: cloned.updated_at ?? '',
@@ -1145,6 +1163,7 @@ function createDefaultAISettings(): AISettings {
   return {
     protocol: 'chat',
     base_url: '',
+    api_key: '',
     model: '',
     updated_by: '',
     updated_at: '',

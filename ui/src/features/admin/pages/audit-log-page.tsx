@@ -79,7 +79,7 @@ export function AuditLogPage() {
             id="audit-actor-id"
             value={actorInput}
             onChange={(event) => setActorInput(event.target.value)}
-            placeholder="actor id"
+            placeholder="操作者 ID"
           />
         </div>
         <div className="flex items-end">

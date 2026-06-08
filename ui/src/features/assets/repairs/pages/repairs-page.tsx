@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link } from '@/lib/router'
+import { StatusPill } from '@/components/display/status-pill'
 import { PageHeader } from '@/components/layout/page-header'
 import {
   Table,
@@ -53,7 +54,7 @@ export function AssetRepairsPage() {
                       {repair.no}
                     </Link>
                   </TableCell>
-                  <TableCell>{repair.status}</TableCell>
+                  <TableCell><StatusPill status={repair.status} /></TableCell>
                   <TableCell>{repair.asset?.code || '-'}</TableCell>
                   <TableCell>{repair.vendor || '-'}</TableCell>
                   <TableCell>{repair.estimated_cost_cents ? `¥${(repair.estimated_cost_cents/100).toFixed(2)}` : '-'}</TableCell>

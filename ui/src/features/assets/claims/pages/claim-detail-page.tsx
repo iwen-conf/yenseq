@@ -3,6 +3,7 @@ import { useParams, useNavigate } from '@/lib/router'
 import { toast } from 'sonner'
 import { PageHeader } from '@/components/layout/page-header'
 import { assetsApi, type AssetClaim } from '@/lib/api/resources/assets'
+import { formatStatusLabel } from '@/lib/format'
 
 export function AssetClaimDetailPage() {
   const { id } = useParams<{ id: string }>()
@@ -31,7 +32,7 @@ export function AssetClaimDetailPage() {
     <div className="flex flex-col gap-6 p-6">
       <PageHeader 
         title={`领用申请单: ${claim.no}`} 
-        description={`状态: ${claim.status}`}
+        description={`状态: ${formatStatusLabel(claim.status)}`}
       />
 
       <div className="grid grid-cols-1 gap-6">

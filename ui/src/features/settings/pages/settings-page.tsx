@@ -10,7 +10,7 @@ import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group'
 import { Switch } from '@/components/ui/switch'
 import { useAuthStore } from '@/lib/stores/auth-store'
 import { useShellStore, type ThemeMode } from '@/lib/stores/shell-store'
-import { roleLabel } from '@/features/admin/admin-metadata'
+import { roleLabel, statusLabel } from '@/features/admin/admin-metadata'
 
 const THEME_OPTIONS: Array<{ value: ThemeMode; label: string; icon: typeof SunIcon }> = [
   { value: 'light', label: '浅色', icon: SunIcon },
@@ -63,11 +63,11 @@ export function SettingsPage() {
               value={
                 <span className="inline-flex items-center gap-2">
                   {roleLabel(me?.role)}
-                  {me?.role ? <Badge variant="outline">{me.role}</Badge> : null}
+                  {me?.role ? <Badge variant="outline">{roleLabel(me.role)}</Badge> : null}
                 </span>
               }
             />
-            <InfoRow label="账号状态" value={me?.status || '-'} />
+            <InfoRow label="账号状态" value={statusLabel(me?.status)} />
           </div>
         </div>
 

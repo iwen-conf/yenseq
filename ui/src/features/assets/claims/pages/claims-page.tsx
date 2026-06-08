@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link } from '@/lib/router'
+import { StatusPill } from '@/components/display/status-pill'
 import { PageHeader } from '@/components/layout/page-header'
 import {
   Table,
@@ -52,7 +53,7 @@ export function AssetClaimsPage() {
                       {claim.no}
                     </Link>
                   </TableCell>
-                  <TableCell>{claim.status}</TableCell>
+                  <TableCell><StatusPill status={claim.status} /></TableCell>
                   <TableCell>{claim.asset?.code || '-'}</TableCell>
                   <TableCell>{claim.purpose || '-'}</TableCell>
                   <TableCell>{claim.expected_return_date || '-'}</TableCell>

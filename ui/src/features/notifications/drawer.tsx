@@ -36,6 +36,9 @@ const resolvers: Record<string, (id: string) => string> = {
   StoreTransfer: (id: string) => `/supply-chain/store-transfers/${id}`,
   StockDamage: (id: string) => `/supply-chain/stock-damages/${id}`,
   Asset: (id: string) => `/assets/registry/${id}`,
+  AssetClaim: (id: string) => `/assets/claims/${id}`,
+  AssetRepair: (id: string) => `/assets/repairs/${id}`,
+  AssetScrap: (id: string) => `/assets/scraps/${id}`,
 }
 
 export interface NotificationDrawerProps {

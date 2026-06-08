@@ -3,6 +3,7 @@ import { useParams, useNavigate } from '@/lib/router'
 import { toast } from 'sonner'
 import { PageHeader } from '@/components/layout/page-header'
 import { assetsApi, type AssetScrap } from '@/lib/api/resources/assets'
+import { formatStatusLabel } from '@/lib/format'
 
 export function AssetScrapDetailPage() {
   const { id } = useParams<{ id: string }>()
@@ -31,7 +32,7 @@ export function AssetScrapDetailPage() {
     <div className="flex flex-col gap-6 p-6">
       <PageHeader 
         title={`报废单: ${scrap.no}`} 
-        description={`状态: ${scrap.status}`}
+        description={`状态: ${formatStatusLabel(scrap.status)}`}
       />
 
       <div className="grid grid-cols-1 gap-6">

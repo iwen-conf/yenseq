@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link } from '@/lib/router'
+import { StatusPill } from '@/components/display/status-pill'
 import { PageHeader } from '@/components/layout/page-header'
 import {
   Table,
@@ -52,7 +53,7 @@ export function AssetScrapsPage() {
                       {scrap.no}
                     </Link>
                   </TableCell>
-                  <TableCell>{scrap.status}</TableCell>
+                  <TableCell><StatusPill status={scrap.status} /></TableCell>
                   <TableCell>{scrap.asset?.code || '-'}</TableCell>
                   <TableCell>{scrap.reason || '-'}</TableCell>
                   <TableCell>{scrap.residual_value_cents ? `¥${(scrap.residual_value_cents/100).toFixed(2)}` : '-'}</TableCell>

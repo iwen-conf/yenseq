@@ -6,6 +6,7 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { PageHeader } from '@/components/layout/page-header'
 import { assetsApi, type AssetRepair } from '@/lib/api/resources/assets'
+import { formatStatusLabel } from '@/lib/format'
 import {
   Dialog,
   DialogContent,
@@ -74,7 +75,7 @@ export function AssetRepairDetailPage() {
     <div className="flex flex-col gap-6 p-6">
       <PageHeader 
         title={`维修单: ${repair.no}`} 
-        description={`状态: ${repair.status}`}
+        description={`状态: ${formatStatusLabel(repair.status)}`}
       >
         <div className="flex gap-2">
           {canComplete && (
