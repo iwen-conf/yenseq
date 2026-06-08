@@ -3,7 +3,6 @@ import { useRef, useState, type ChangeEvent } from 'react'
 import { toast } from 'sonner'
 
 import { StatusPill } from '@/components/display/status-pill'
-import { LazycatFilePickerButton } from '@/components/shared/LazycatFilePicker'
 import { Button } from '@/components/ui/button'
 import {
   Dialog,
@@ -27,7 +26,6 @@ const IMPORT_STATUS_MAP = {
 }
 
 const IMPORT_ACCEPT = '.csv,.xlsx,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
-const IMPORT_EXTENSIONS = '.csv,.xlsx'
 
 interface ProductImportDialogProps {
   open: boolean
@@ -71,10 +69,6 @@ export function ProductImportDialog({ open, onOpenChange }: ProductImportDialogP
 
   const handleFile = async (event: ChangeEvent<HTMLInputElement>) => {
     await uploadFile(event.target.files?.[0])
-  }
-
-  const handleLazycatFiles = (files: File[]) => {
-    void uploadFile(files[0])
   }
 
   const downloadTemplate = async () => {
@@ -123,15 +117,6 @@ export function ProductImportDialog({ open, onOpenChange }: ProductImportDialogP
                 )}
                 下载模板
               </Button>
-              <LazycatFilePickerButton
-                title="从懒猫网盘选择商品导入文件"
-                accept={IMPORT_ACCEPT}
-                extname={IMPORT_EXTENSIONS}
-                confirmButtonTitle="上传导入"
-                onFilesSelected={handleLazycatFiles}
-                disabled={importMutation.isPending}
-                buttonLabel="懒猫网盘"
-              />
               <Button type="button" onClick={handlePick} disabled={importMutation.isPending}>
                 {importMutation.isPending ? (
                   <span className="inline-flex items-center gap-1">

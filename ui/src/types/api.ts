@@ -165,6 +165,7 @@ export interface AdminConsoleSettings {
   permissions: AdminConsolePermissionMatrix
   alerts: AdminConsoleAlerts
   updated_by: string
+  updated_by_name?: string
   updated_at: string
 }
 
@@ -227,6 +228,7 @@ export interface NexusActivationStatus {
   error_code: string
   error_message: string
   updated_by: string
+  updated_by_name?: string
   updated_at: string
 }
 
@@ -253,6 +255,7 @@ export interface AuditLog {
   doc_id: string
   doc_no: string
   actor_id: string
+  actor_name?: string
   detail?: unknown
   created_at: string
 }

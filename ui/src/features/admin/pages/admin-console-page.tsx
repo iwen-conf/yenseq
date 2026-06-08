@@ -26,6 +26,7 @@ import {
   SelectValue,
 } from '@/components/ui/select'
 import { Skeleton } from '@/components/ui/skeleton'
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Textarea } from '@/components/ui/textarea'
 import { getErrorMessage } from '@/lib/api/envelope'
 import {
@@ -62,6 +63,14 @@ const AI_PROTOCOL_OPTIONS: Array<{ value: AIProtocol; label: string }> = [
   { value: 'response', label: 'Response' },
   { value: 'chat', label: 'Chat' },
   { value: 'anthropic', label: 'Anthropic' },
+]
+
+const AI_PROVIDER_EXAMPLES: Array<{ name: string; protocol: string; baseURL: string }> = [
+  { name: 'OpenAI', protocol: 'Response / Chat', baseURL: 'https://api.openai.com/v1' },
+  { name: 'Anthropic', protocol: 'Anthropic', baseURL: 'https://api.anthropic.com/v1' },
+  { name: '阿里百炼', protocol: 'Chat', baseURL: 'https://dashscope.aliyuncs.com/compatible-mode/v1' },
+  { name: '火山方舟', protocol: 'Chat', baseURL: 'https://ark.cn-beijing.volces.com/api/v3' },
+  { name: 'DeepSeek', protocol: 'Chat', baseURL: 'https://api.deepseek.com/v1' },
 ]
 
 type AdminConsoleSection = 'ai' | 'security' | 'roles' | 'license'
@@ -126,15 +135,19 @@ function AISettingsSection() {
 
   const handleFetchAIModels = async () => {
     try {
+      const normalizedDraft = normalizeAISettingsDraft(aiDraft)
+      if (normalizedDraft.base_url !== aiDraft.base_url) {
+        setAIDraft(normalizedDraft)
+      }
       const result = await listAIModels.mutateAsync({
-        protocol: aiDraft.protocol,
-        base_url: aiDraft.base_url,
-        api_key: aiDraft.api_key,
-        model: aiDraft.model,
+        protocol: normalizedDraft.protocol,
+        base_url: normalizedDraft.base_url,
+        api_key: normalizedDraft.api_key,
+        model: normalizedDraft.model,
       })
       const nextModels = uniqueStrings([
         ...result.models.map((model) => model.id),
-        aiDraft.model,
+        normalizedDraft.model,
       ])
       setModelOptions(nextModels)
       toast.success(nextModels.length > 0 ? '模型列表已更新' : '没有返回可选模型')
@@ -145,7 +158,8 @@ function AISettingsSection() {
 
   const handleSaveAISettings = async () => {
     try {
-      const saved = await updateAISettings.mutateAsync(aiDraft)
+      const normalizedDraft = normalizeAISettingsDraft(aiDraft)
+      const saved = await updateAISettings.mutateAsync(normalizedDraft)
       setAIDraft(cloneAISettings(saved))
       setModelOptions(uniqueStrings([saved.model, ...modelOptions]))
       toast.success('AI 配置已保存')
@@ -419,12 +433,12 @@ function RolesPermissionsSection() {
             <SummaryCard
               label="权限点"
               value={`${permissionTotal} 项`}
-              helper="按单据、审批和后台能力分组"
+              helper="按业务链路与治理能力分组"
             />
             <SummaryCard
               label="最近更新"
               value={formatDate(draft.updated_at)}
-              helper={draft.updated_by ? `操作者 ${draft.updated_by}` : '尚无操作者记录'}
+              helper={operatorHelper(draft)}
             />
           </div>
 
@@ -440,53 +454,74 @@ function RolesPermissionsSection() {
               ))}
             </div>
 
-            {PERMISSION_GROUPS.map((group) => (
-              <div key={group.title} className="rounded-xl border bg-card">
-                <div className="border-b px-4 py-3">
-                  <h2 className="text-sm font-semibold">{group.title}</h2>
-                  <p className="mt-1 text-xs text-muted-foreground">{group.description}</p>
-                </div>
-                <div className="overflow-x-auto">
-                  <table className="w-full min-w-[980px] text-sm">
-                    <thead className="bg-muted/40">
-                      <tr>
-                        <th className="w-[220px] px-4 py-3 text-left font-medium">权限</th>
-                        {MATRIX_ROLE_OPTIONS.map((role) => (
-                          <th key={role.value} className="px-3 py-3 text-center font-medium">
-                            {role.label}
-                          </th>
-                        ))}
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {group.permissions.map((permission) => (
-                        <tr key={permission.key} className="border-t">
-                          <td className="px-4 py-2.5 text-muted-foreground">{permission.label}</td>
-                          {MATRIX_ROLE_OPTIONS.map((role) => {
-                            const checked = !!draft.permissions[role.value]?.[permission.key]
-                            const locked = role.value === 'owner'
-                            return (
-                              <td key={`${role.value}-${permission.key}`} className="px-3 py-2.5 text-center">
-                                <input
-                                  type="checkbox"
-                                  aria-label={`${role.value}-${permission.key}`}
-                                  checked={checked}
-                                  disabled={locked}
-                                  onChange={(event) =>
-                                    handlePermissionChange(role.value, permission.key, event.target.checked)
-                                  }
-                                  className="size-4 rounded border-border accent-[var(--primary)] disabled:opacity-60"
-                                />
-                              </td>
-                            )
-                          })}
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
+            <Tabs defaultValue={PERMISSION_GROUPS[0]?.value ?? 'document-governance'} className="gap-4">
+              <div className="overflow-x-auto rounded-xl border bg-card px-3 py-2">
+                <TabsList variant="line" className="h-auto w-max justify-start gap-2">
+                  {PERMISSION_GROUPS.map((group) => (
+                    <TabsTrigger
+                      key={group.value}
+                      value={group.value}
+                      className="h-10 flex-none rounded-lg px-3"
+                    >
+                      {group.title}
+                      <span className="rounded-full bg-muted px-2 py-0.5 text-[11px] text-muted-foreground">
+                        {group.permissions.length}
+                      </span>
+                    </TabsTrigger>
+                  ))}
+                </TabsList>
               </div>
-            ))}
+
+              {PERMISSION_GROUPS.map((group) => (
+                <TabsContent key={group.value} value={group.value}>
+                  <div className="rounded-xl border bg-card">
+                    <div className="border-b px-4 py-3">
+                      <h2 className="text-sm font-semibold">{group.title}</h2>
+                      <p className="mt-1 text-xs text-muted-foreground">{group.description}</p>
+                    </div>
+                    <div className="overflow-x-auto">
+                      <table className="w-full min-w-[980px] text-sm">
+                        <thead className="bg-muted/40">
+                          <tr>
+                            <th className="w-[220px] px-4 py-3 text-left font-medium">权限</th>
+                            {MATRIX_ROLE_OPTIONS.map((role) => (
+                              <th key={role.value} className="px-3 py-3 text-center font-medium">
+                                {role.label}
+                              </th>
+                            ))}
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {group.permissions.map((permission) => (
+                            <tr key={permission.key} className="border-t">
+                              <td className="px-4 py-2.5 text-muted-foreground">{permission.label}</td>
+                              {MATRIX_ROLE_OPTIONS.map((role) => {
+                                const checked = !!draft.permissions[role.value]?.[permission.key]
+                                const locked = role.value === 'owner'
+                                return (
+                                  <td key={`${role.value}-${permission.key}`} className="px-3 py-2.5 text-center">
+                                    <input
+                                      type="checkbox"
+                                      aria-label={`${role.value}-${permission.key}`}
+                                      checked={checked}
+                                      disabled={locked}
+                                      onChange={(event) =>
+                                        handlePermissionChange(role.value, permission.key, event.target.checked)
+                                      }
+                                      className="size-4 rounded border-border accent-[var(--primary)] disabled:opacity-60"
+                                    />
+                                  </td>
+                                )
+                              })}
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  </div>
+                </TabsContent>
+              ))}
+            </Tabs>
           </section>
         </>
       )}
@@ -920,7 +955,7 @@ function NexusActivationPanel({
             <SummaryCard
               label="最近复检"
               value={formatDate(status.last_checked_at)}
-              helper={status.updated_by ? `操作者 ${status.updated_by}` : '尚无记录'}
+              helper={operatorHelper(status, '尚无记录')}
             />
           </div>
 
@@ -1010,6 +1045,9 @@ function AISettingsPanel({
   onSave: () => void
   onRefresh: () => void
 }) {
+  const normalizedBaseURL = normalizeAIBaseURL(draft.protocol, draft.base_url)
+  const modelListURL = normalizedBaseURL ? `${normalizedBaseURL}/models` : ''
+
   return (
     <section className="rounded-xl border bg-card p-4">
       <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
@@ -1027,76 +1065,110 @@ function AISettingsPanel({
       </div>
 
       {isLoading ? (
-        <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-[160px_minmax(220px,1fr)_minmax(220px,1fr)_minmax(220px,1fr)_auto]">
-          <Skeleton className="h-16 rounded-lg" />
-          <Skeleton className="h-16 rounded-lg" />
-          <Skeleton className="h-16 rounded-lg" />
-          <Skeleton className="h-16 rounded-lg" />
-          <Skeleton className="h-16 rounded-lg" />
+        <div className="flex flex-col gap-4">
+          <div className="flex flex-col gap-4 lg:flex-row">
+            <Skeleton className="h-16 rounded-lg lg:w-56" />
+            <Skeleton className="h-16 flex-1 rounded-lg" />
+          </div>
+          <div className="flex flex-col gap-4 lg:flex-row">
+            <Skeleton className="h-16 flex-1 rounded-lg" />
+            <Skeleton className="h-16 flex-1 rounded-lg" />
+          </div>
+          <Skeleton className="h-28 rounded-lg" />
         </div>
       ) : error ? (
         <ErrorState error={error} onRetry={onRefresh} className="py-8" />
       ) : (
-        <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-[160px_minmax(220px,1fr)_minmax(220px,1fr)_minmax(220px,1fr)_auto] xl:items-end">
-          <div className="space-y-1.5">
-            <Label>提供商协议</Label>
-            <Select value={draft.protocol} onValueChange={(value) => onChange('protocol', value as AIProtocol)}>
-              <SelectTrigger className="w-full">
-                <SelectValue placeholder="选择协议" />
-              </SelectTrigger>
-              <SelectContent>
-                {AI_PROTOCOL_OPTIONS.map((option) => (
-                  <SelectItem key={option.value} value={option.value}>
-                    {option.label}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+        <div className="flex flex-col gap-5">
+          <div className="flex flex-col gap-4 lg:flex-row">
+            <div className="space-y-1.5 lg:w-56">
+              <Label>提供商协议</Label>
+              <Select value={draft.protocol} onValueChange={(value) => onChange('protocol', value as AIProtocol)}>
+                <SelectTrigger className="w-full">
+                  <SelectValue placeholder="选择协议" />
+                </SelectTrigger>
+                <SelectContent>
+                  {AI_PROTOCOL_OPTIONS.map((option) => (
+                    <SelectItem key={option.value} value={option.value}>
+                      {option.label}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+
+            <div className="min-w-0 flex-1 space-y-1.5">
+              <Label htmlFor="ai-base-url">BaseURL</Label>
+              <Input
+                id="ai-base-url"
+                value={draft.base_url}
+                onChange={(event) => onChange('base_url', event.target.value)}
+                placeholder="https://api.openai.com"
+              />
+              <p className="text-xs text-muted-foreground">
+                {modelListURL
+                  ? `保存或获取模型前会规范为：${normalizedBaseURL}`
+                  : '填写根地址即可；没有 /v1、/v3 等版本段时会自动补 /v1。'}
+              </p>
+            </div>
           </div>
 
-          <div className="space-y-1.5">
-            <Label htmlFor="ai-base-url">BaseURL</Label>
-            <Input
-              id="ai-base-url"
-              value={draft.base_url}
-              onChange={(event) => onChange('base_url', event.target.value)}
-              placeholder="https://api.openai.com/v1"
-            />
+          <div className="flex flex-col gap-4 lg:flex-row">
+            <div className="min-w-0 flex-1 space-y-1.5">
+              <Label htmlFor="ai-api-key">API Key</Label>
+              <Input
+                id="ai-api-key"
+                type="password"
+                value={draft.api_key}
+                onChange={(event) => onChange('api_key', event.target.value)}
+                placeholder="sk-..."
+                autoComplete="off"
+              />
+            </div>
+
+            <div className="min-w-0 flex-1 space-y-1.5">
+              <Label>模型</Label>
+              <Select
+                value={draft.model}
+                onValueChange={(value) => onChange('model', value)}
+                disabled={modelOptions.length === 0}
+              >
+                <SelectTrigger className="w-full">
+                  <SelectValue placeholder="先获取模型" />
+                </SelectTrigger>
+                <SelectContent>
+                  {modelOptions.map((model) => (
+                    <SelectItem key={model} value={model}>
+                      {model}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
           </div>
 
-          <div className="space-y-1.5">
-            <Label htmlFor="ai-api-key">API Key</Label>
-            <Input
-              id="ai-api-key"
-              type="password"
-              value={draft.api_key}
-              onChange={(event) => onChange('api_key', event.target.value)}
-              placeholder="sk-..."
-              autoComplete="off"
-            />
+          <div className="rounded-lg border bg-background px-3 py-3">
+            <p className="text-xs font-medium text-muted-foreground">常见厂商填写方式</p>
+            <div className="mt-2 flex flex-wrap gap-2">
+              {AI_PROVIDER_EXAMPLES.map((item) => (
+                <span
+                  key={item.name}
+                  className="rounded-full border bg-card px-3 py-1 text-xs text-muted-foreground"
+                >
+                  <span className="font-medium text-foreground">{item.name}</span>
+                  <span className="mx-1">·</span>
+                  {item.protocol}
+                  <span className="mx-1">·</span>
+                  <span className="font-mono">{item.baseURL}</span>
+                </span>
+              ))}
+            </div>
+            <p className="mt-2 break-all text-xs text-muted-foreground">
+              模型列表接口：{modelListURL || '等待填写 BaseURL'}
+            </p>
           </div>
 
-          <div className="space-y-1.5">
-            <Label>模型</Label>
-            <Select
-              value={draft.model}
-              onValueChange={(value) => onChange('model', value)}
-              disabled={modelOptions.length === 0}
-            >
-              <SelectTrigger className="w-full">
-                <SelectValue placeholder="先获取模型" />
-              </SelectTrigger>
-              <SelectContent>
-                {modelOptions.map((model) => (
-                  <SelectItem key={model} value={model}>
-                    {model}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-
-          <div className="flex flex-wrap gap-2 md:justify-end">
+          <div className="flex flex-col gap-2 sm:flex-row sm:justify-end">
             <Button
               variant="outline"
               onClick={onFetchModels}
@@ -1317,6 +1389,14 @@ function countEnabled(profile: PermissionProfile): number {
   ).length
 }
 
+function operatorHelper(
+  item: { updated_by?: string; updated_by_name?: string } | null | undefined,
+  emptyText = '尚无操作者记录',
+): string {
+  const operator = item?.updated_by_name || item?.updated_by || ''
+  return operator ? `操作者 ${operator}` : emptyText
+}
+
 function cloneSettings(settings: AdminConsoleSettings): AdminConsoleSettings {
   return JSON.parse(JSON.stringify(settings)) as AdminConsoleSettings
 }
@@ -1344,6 +1424,49 @@ function createDefaultAISettings(): AISettings {
     updated_by: '',
     updated_at: '',
   }
+}
+
+function normalizeAISettingsDraft(settings: AISettings): AISettings {
+  return {
+    ...settings,
+    base_url: normalizeAIBaseURL(settings.protocol, settings.base_url),
+    api_key: settings.api_key.trim(),
+    model: settings.model.trim(),
+  }
+}
+
+function normalizeAIBaseURL(protocol: AIProtocol, value: string): string {
+  const trimmed = value.trim().replace(/\/+$/, '')
+  if (!trimmed || !shouldAppendAIVersion(protocol)) return trimmed
+
+  try {
+    const parsed = new URL(trimmed)
+    if (hasAPIVersionSegment(parsed.pathname)) {
+      return trimmed
+    }
+    parsed.pathname = `${parsed.pathname.replace(/\/+$/, '')}/v1`
+    return parsed.toString().replace(/\/+$/, '')
+  } catch {
+    return trimmed
+  }
+}
+
+function shouldAppendAIVersion(protocol: AIProtocol): boolean {
+  switch (protocol) {
+    case 'response':
+    case 'chat':
+    case 'anthropic':
+      return true
+    default:
+      return true
+  }
+}
+
+function hasAPIVersionSegment(pathname: string): boolean {
+  return pathname
+    .split('/')
+    .filter(Boolean)
+    .some((segment) => /^v\d+[a-z0-9.-]*$/i.test(segment))
 }
 
 function createDefaultNexusActivationSettings(): NexusActivationSettings {

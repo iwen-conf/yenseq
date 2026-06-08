@@ -118,6 +118,7 @@ export function AuditLogPage() {
 function AuditLogCard({ log }: { log: AuditLog }) {
   const actionLabel = AUDIT_ACTION_LABELS[log.action] ?? log.action
   const subject = subjectLabel(log)
+  const actor = actorLabel(log)
   return (
     <article className="rounded-xl border bg-card p-4 shadow-xs">
       <div className="flex flex-col gap-3 md:flex-row md:items-start md:justify-between">
@@ -128,7 +129,7 @@ function AuditLogCard({ log }: { log: AuditLog }) {
           </div>
           <p className="truncate text-sm text-muted-foreground">{subject}</p>
           <p className="text-xs text-muted-foreground">
-            操作者 {log.actor_id || '-'} · {formatDate(log.created_at)}
+            操作者 {actor} · {formatDate(log.created_at)}
           </p>
         </div>
         {log.detail ? (
@@ -139,6 +140,10 @@ function AuditLogCard({ log }: { log: AuditLog }) {
       </div>
     </article>
   )
+}
+
+function actorLabel(log: AuditLog): string {
+  return log.actor_name || log.actor_id || '-'
 }
 
 function SummaryCard({ label, value, helper }: { label: string; value: string; helper: string }) {

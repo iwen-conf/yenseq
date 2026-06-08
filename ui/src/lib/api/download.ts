@@ -1,6 +1,8 @@
 import { api } from './client'
 import { getErrorMessage } from './envelope'
 
+const OBJECT_URL_REVOKE_DELAY_MS = 60_000
+
 /**
  * 从 `Content-Disposition` 解析文件名。
  * 后端可能返回 `filename=cloudpsi.xlsx` 或 `filename*=UTF-8''...`。
@@ -27,7 +29,7 @@ function triggerFileDownload(blob: Blob, filename: string): void {
   document.body.appendChild(link)
   link.click()
   link.remove()
-  setTimeout(() => URL.revokeObjectURL(url), 1000)
+  setTimeout(() => URL.revokeObjectURL(url), OBJECT_URL_REVOKE_DELAY_MS)
 }
 
 export async function downloadWorkbook(
