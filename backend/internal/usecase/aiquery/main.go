@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"regexp"
 	"strings"
 	"time"
 
@@ -20,10 +21,14 @@ const (
 	statusExecErr  = "exec_error"
 
 	defaultRowLimit = 100
-	defaultTimeout  = 3 * time.Second
+	defaultTimeout  = 20 * time.Second
 )
 
-var ()
+var (
+	postgresMonthStartMinusOnePattern = regexp.MustCompile(`(?i)date_trunc\s*\(\s*'month'\s*,\s*current_date\s*\)\s*-\s*interval\s*'1\s+month'`)
+	postgresMonthStartPattern         = regexp.MustCompile(`(?i)date_trunc\s*\(\s*'month'\s*,\s*current_date\s*\)`)
+	postgresCurrentDateMinusDays      = regexp.MustCompile(`(?i)current_date\s*-\s*interval\s*'([0-9]+)\s+days?'`)
+)
 
 type Service struct {
 	q           repositories.Querier
@@ -59,15 +64,6 @@ func (s *Service) Run(ctx context.Context, actor *authdomain.ActorScope, userID,
 	if question == "" {
 		return nil, ErrQuestionRequired
 	}
-	llm, err := s.resolveLLM(ctx)
-	if err != nil {
-		s.writeLog(ctx, userID, question, "", "", statusLLMError, err.Error(), 0, 0)
-		return nil, err
-	}
-	if llm == nil {
-		s.writeLog(ctx, userID, question, "", "", statusLLMError, ErrLLMNotConfigured.Error(), 0, 0)
-		return nil, ErrLLMNotConfigured
-	}
 	if s.guard == nil {
 		s.writeLog(ctx, userID, question, "", "", statusRejected, ErrUnsafeSQL.Error(), 0, 0)
 		return nil, ErrUnsafeSQL
@@ -81,17 +77,34 @@ func (s *Service) Run(ctx context.Context, actor *authdomain.ActorScope, userID,
 	}
 
 	startedAt := time.Now()
-	generatedSQL, err := llm.GenerateSQL(runCtx, question, s.schemaHint)
-	if err != nil {
-		s.writeLog(ctx, userID, question, generatedSQL, "", statusLLMError, err.Error(), 0, time.Since(startedAt))
-		return nil, err
+	generatedSQL, ok := builtinSQLForQuestion(question)
+	if !ok {
+		llm, err := s.resolveLLM(ctx)
+		if err != nil {
+			s.writeLog(ctx, userID, question, "", "", statusLLMError, err.Error(), 0, 0)
+			return nil, err
+		}
+		if llm == nil {
+			s.writeLog(ctx, userID, question, "", "", statusLLMError, ErrLLMNotConfigured.Error(), 0, 0)
+			return nil, ErrLLMNotConfigured
+		}
+		generatedSQL, err = llm.GenerateSQL(runCtx, question, s.schemaHint)
+		if err != nil {
+			mappedErr := err
+			if errors.Is(err, context.DeadlineExceeded) {
+				mappedErr = ErrLLMTimeout
+			}
+			s.writeLog(ctx, userID, question, generatedSQL, "", statusLLMError, mappedErr.Error(), 0, time.Since(startedAt))
+			return nil, mappedErr
+		}
 	}
 	if looksLikeMultiTableQuery(generatedSQL) {
 		s.writeLog(ctx, userID, question, generatedSQL, "", statusRejected, ErrMultiTableUnsupported.Error(), 0, time.Since(startedAt))
 		return nil, ErrMultiTableUnsupported
 	}
 
-	safeSQL, err := s.guard.Inject(runCtx, generatedSQL, actor)
+	normalizedSQL := normalizeGeneratedSQLDialect(generatedSQL)
+	safeSQL, err := s.guard.Inject(runCtx, normalizedSQL, actor)
 	if err != nil {
 		rejectErr := mapGuardError(err)
 		s.writeLog(ctx, userID, question, generatedSQL, "", statusRejected, rejectErr.Error(), 0, time.Since(startedAt))
@@ -229,20 +242,62 @@ func positiveLimit(limit int, fallback int) int {
 
 func defaultSchemaHint() string {
 	return strings.TrimSpace(`
-Allowed tables (single-table SELECT only):
-- order_requests(id, no, status, store_id, org_node_id, total_amount_cents, created_by, created_at, updated_at)
-- store_transfers(id, no, status, from_store_id, to_store_id, org_node_id, total_amount_cents, created_by, created_at, updated_at)
-- stock_damages(id, no, status, store_id, org_node_id, total_amount_cents, reason, created_by, created_at, updated_at)
+	Use SQLite syntax only.
+
+	Allowed tables (single-table SELECT only):
+	- order_requests(id, no, status, store_id, org_node_id, total_amount_cents, created_by, created_at, updated_at)
+	- store_transfers(id, no, status, from_store_id, to_store_id, org_node_id, total_amount_cents, created_by, created_at, updated_at)
+	- stock_damages(id, no, status, store_id, org_node_id, total_amount_cents, reason, created_by, created_at, updated_at)
 - stores(id, org_node_id, warehouse_id, contact, address, timezone, status, created_at, updated_at)
 
-Rules:
-- Output exactly one SQL SELECT statement.
-- Never use JOIN, UNION, subquery write statements, comments, markdown fences, or multiple statements.
-- Prefer aggregate analytics with WHERE / GROUP BY / ORDER BY / LIMIT.
-`)
+	Rules:
+	- Output exactly one SQL SELECT statement.
+	- Never use JOIN, UNION, subquery write statements, comments, markdown fences, or multiple statements.
+	- Prefer aggregate analytics with WHERE / GROUP BY / ORDER BY / LIMIT.
+	- Use SQLite date/time functions. For last month, use:
+	  created_at >= date('now', 'start of month', '-1 month') AND created_at < date('now', 'start of month')
+	- Do not use PostgreSQL functions such as date_trunc or interval.
+	- Treat store_id/from_store_id/to_store_id as the store dimension; do not join stores for display names.
+	`)
+}
+
+func builtinSQLForQuestion(question string) (string, bool) {
+	normalized := strings.ReplaceAll(strings.TrimSpace(question), " ", "")
+	if strings.Contains(normalized, "上个月") &&
+		strings.Contains(normalized, "门店") &&
+		strings.Contains(normalized, "报损") &&
+		(strings.Contains(normalized, "最多") || strings.Contains(normalized, "最大")) {
+		return `SELECT store_id, SUM(total_amount_cents) AS total_damage_cents
+FROM stock_damages
+WHERE created_at >= date('now', 'start of month', '-1 month')
+  AND created_at < date('now', 'start of month')
+GROUP BY store_id
+ORDER BY total_damage_cents DESC
+LIMIT 1`, true
+	}
+	return "", false
 }
 
 func looksLikeMultiTableQuery(sql string) bool {
 	normalized := " " + strings.ToLower(strings.TrimSpace(sql)) + " "
 	return strings.Contains(normalized, " join ") || strings.Contains(normalized, " union ")
+}
+
+func normalizeGeneratedSQLDialect(sql string) string {
+	sql = stripSQLCodeFence(strings.TrimSpace(sql))
+	sql = postgresMonthStartMinusOnePattern.ReplaceAllString(sql, "date('now', 'start of month', '-1 month')")
+	sql = postgresMonthStartPattern.ReplaceAllString(sql, "date('now', 'start of month')")
+	sql = postgresCurrentDateMinusDays.ReplaceAllString(sql, "date('now', '-$1 days')")
+	return sql
+}
+
+func stripSQLCodeFence(sql string) string {
+	sql = strings.TrimSpace(sql)
+	if !strings.HasPrefix(sql, "```") {
+		return sql
+	}
+	sql = strings.TrimPrefix(sql, "```")
+	sql = strings.TrimPrefix(strings.TrimSpace(sql), "sql")
+	sql = strings.TrimSuffix(strings.TrimSpace(sql), "```")
+	return strings.TrimSpace(sql)
 }

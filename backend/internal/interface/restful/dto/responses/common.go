@@ -58,6 +58,10 @@ func InternalServerError(c *gin.Context, code, message string) {
 	c.JSON(http.StatusInternalServerError, withTraceID(c, Response[any]{Success: false, Code: code, Error: &ErrorInfo{Type: "INTERNAL_SERVER_ERROR", Code: code, Message: message}}))
 }
 
+func GatewayTimeout(c *gin.Context, code, message string) {
+	c.JSON(http.StatusGatewayTimeout, withTraceID(c, Response[any]{Success: false, Code: code, Error: &ErrorInfo{Type: "UPSTREAM_ERROR", Code: code, Message: message}}))
+}
+
 func NotImplemented(c *gin.Context, code, message string) {
 	c.JSON(http.StatusNotImplemented, withTraceID(c, Response[any]{Success: false, Code: code, Error: &ErrorInfo{Type: "NOT_IMPLEMENTED", Code: code, Message: message}}))
 }

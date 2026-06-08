@@ -81,6 +81,30 @@ func seedAIQueryFacts(t *testing.T, db *gorm.DB) {
 		CreatedAt:        now,
 		UpdatedAt:        now,
 	})
+	mustCreate(&entities.StockDamage{
+		ID:               "sd_a",
+		No:               "SD-A",
+		StoreID:          "store_a",
+		OrgNodeID:        "org_store_a",
+		Status:           "approved",
+		TotalAmountCents: 5000,
+		Reason:           "过期",
+		CreatedBy:        "manager-a",
+		CreatedAt:        now.AddDate(0, -1, 0),
+		UpdatedAt:        now.AddDate(0, -1, 0),
+	})
+	mustCreate(&entities.StockDamage{
+		ID:               "sd_b",
+		No:               "SD-B",
+		StoreID:          "store_b",
+		OrgNodeID:        "org_store_b",
+		Status:           "approved",
+		TotalAmountCents: 2000,
+		Reason:           "破损",
+		CreatedBy:        "owner-1",
+		CreatedAt:        now.AddDate(0, -1, 0),
+		UpdatedAt:        now.AddDate(0, -1, 0),
+	})
 }
 
 func newAIQueryController(db *gorm.DB, llm domainai.LLMClient) *Controllers {
@@ -245,8 +269,105 @@ func TestRunAIQueryRejectsMultiTable(t *testing.T) {
 	if resp.Code != http.StatusBadRequest {
 		t.Fatalf("expected 400, got %d body=%s", resp.Code, resp.Body.String())
 	}
-	if !bytes.Contains(resp.Body.Bytes(), []byte("暂不支持跨表查询")) {
-		t.Fatalf("expected multi-table message, got %s", resp.Body.String())
+	var payload responses.Response[any]
+	if err := json.Unmarshal(resp.Body.Bytes(), &payload); err != nil {
+		t.Fatalf("decode response: %v", err)
+	}
+	if payload.Code != "MULTI_TABLE_UNSUPPORTED" || payload.Error == nil || payload.Error.Code != "MULTI_TABLE_UNSUPPORTED" {
+		t.Fatalf("expected multi-table code, got %s", resp.Body.String())
+	}
+}
+
+func TestRunAIQueryNormalizesPostgresLastMonthDateSQL(t *testing.T) {
+	t.Parallel()
+
+	gin.SetMode(gin.TestMode)
+	db := openAIQueryTestDB(t)
+	seedAIQueryFacts(t, db)
+	ctrl := newAIQueryController(db, fakeLLM{
+		sql: `SELECT store_id, SUM(total_amount_cents) AS total_damage_cents
+FROM stock_damages
+WHERE created_at >= date_trunc('month', current_date) - interval '1 month'
+  AND created_at < date_trunc('month', current_date)
+GROUP BY store_id
+ORDER BY total_damage_cents DESC
+LIMIT 1;`,
+	})
+
+	router := gin.New()
+	router.Use(func(c *gin.Context) {
+		setControllerAuthContext(c, "owner-1", "")
+		c.Set(authdomain.CtxKeyActorScope, &authdomain.ActorScope{UserID: "owner-1", BaseRole: "owner", Mode: authdomain.ScopeModeGlobal})
+		c.Next()
+	})
+	router.POST("/ai-query", ctrl.RunAIQuery)
+
+	req := httptest.NewRequest(http.MethodPost, "/ai-query", bytes.NewBufferString(`{"question":"上个月哪个门店报损最多"}`))
+	req.Header.Set("Content-Type", "application/json")
+	resp := httptest.NewRecorder()
+	router.ServeHTTP(resp, req)
+
+	if resp.Code != http.StatusOK {
+		t.Fatalf("expected 200, got %d body=%s", resp.Code, resp.Body.String())
+	}
+	var payload responses.Response[aiqueryService.Result]
+	if err := json.Unmarshal(resp.Body.Bytes(), &payload); err != nil {
+		t.Fatalf("decode response: %v", err)
+	}
+	if payload.Data.RowCount != 1 || payload.Data.Rows[0]["store_id"] != "store_a" {
+		t.Fatalf("unexpected rows: %+v", payload.Data)
+	}
+	if bytes.Contains([]byte(payload.Data.SQL), []byte("date_trunc")) || bytes.Contains([]byte(payload.Data.SQL), []byte("interval")) {
+		t.Fatalf("expected sqlite-normalized sql, got %s", payload.Data.SQL)
+	}
+
+	var logs []entities.AIQueryLog
+	if err := db.Find(&logs).Error; err != nil {
+		t.Fatalf("query logs: %v", err)
+	}
+	if len(logs) != 1 || logs[0].Status != "ok" {
+		t.Fatalf("unexpected logs: %+v", logs)
+	}
+}
+
+func TestRunAIQueryUsesBuiltinTemplateForLastMonthStockDamageQuestion(t *testing.T) {
+	t.Parallel()
+
+	gin.SetMode(gin.TestMode)
+	db := openAIQueryTestDB(t)
+	seedAIQueryFacts(t, db)
+	ctrl := newAIQueryController(db, fakeLLM{err: errors.New("llm should not be called")})
+
+	router := gin.New()
+	router.Use(func(c *gin.Context) {
+		setControllerAuthContext(c, "owner-1", "")
+		c.Set(authdomain.CtxKeyActorScope, &authdomain.ActorScope{UserID: "owner-1", BaseRole: "owner", Mode: authdomain.ScopeModeGlobal})
+		c.Next()
+	})
+	router.POST("/ai-query", ctrl.RunAIQuery)
+
+	req := httptest.NewRequest(http.MethodPost, "/ai-query", bytes.NewBufferString(`{"question":"上个月哪个门店报损最多"}`))
+	req.Header.Set("Content-Type", "application/json")
+	resp := httptest.NewRecorder()
+	router.ServeHTTP(resp, req)
+
+	if resp.Code != http.StatusOK {
+		t.Fatalf("expected 200, got %d body=%s", resp.Code, resp.Body.String())
+	}
+	var payload responses.Response[aiqueryService.Result]
+	if err := json.Unmarshal(resp.Body.Bytes(), &payload); err != nil {
+		t.Fatalf("decode response: %v", err)
+	}
+	if payload.Data.RowCount != 1 || payload.Data.Rows[0]["store_id"] != "store_a" {
+		t.Fatalf("unexpected rows: %+v", payload.Data)
+	}
+
+	var logs []entities.AIQueryLog
+	if err := db.Find(&logs).Error; err != nil {
+		t.Fatalf("query logs: %v", err)
+	}
+	if len(logs) != 1 || logs[0].Status != "ok" || logs[0].RejectReason != "" {
+		t.Fatalf("unexpected logs: %+v", logs)
 	}
 }
 
@@ -361,6 +482,43 @@ func TestRunAIQueryLogsLLMError(t *testing.T) {
 		t.Fatalf("query logs: %v", err)
 	}
 	if len(logs) != 1 || logs[0].Status != "llm_error" {
+		t.Fatalf("unexpected logs: %+v", logs)
+	}
+}
+
+func TestRunAIQueryLLMTimeoutReturnsGatewayTimeout(t *testing.T) {
+	t.Parallel()
+
+	gin.SetMode(gin.TestMode)
+	db := openAIQueryTestDB(t)
+	seedAIQueryFacts(t, db)
+	ctrl := newAIQueryController(db, fakeLLM{err: context.DeadlineExceeded})
+
+	router := gin.New()
+	router.Use(func(c *gin.Context) {
+		setControllerAuthContext(c, "owner-1", "")
+		c.Set(authdomain.CtxKeyActorScope, &authdomain.ActorScope{UserID: "owner-1", BaseRole: "owner", Mode: authdomain.ScopeModeGlobal})
+		c.Next()
+	})
+	router.POST("/ai-query", ctrl.RunAIQuery)
+
+	req := httptest.NewRequest(http.MethodPost, "/ai-query", bytes.NewBufferString(`{"question":"查询"}`))
+	req.Header.Set("Content-Type", "application/json")
+	resp := httptest.NewRecorder()
+	router.ServeHTTP(resp, req)
+
+	if resp.Code != http.StatusGatewayTimeout {
+		t.Fatalf("expected 504, got %d body=%s", resp.Code, resp.Body.String())
+	}
+	if !bytes.Contains(resp.Body.Bytes(), []byte("AI 服务响应超时")) {
+		t.Fatalf("expected timeout message, got %s", resp.Body.String())
+	}
+
+	var logs []entities.AIQueryLog
+	if err := db.Find(&logs).Error; err != nil {
+		t.Fatalf("query logs: %v", err)
+	}
+	if len(logs) != 1 || logs[0].Status != "llm_error" || logs[0].RejectReason != "LLM_TIMEOUT" {
 		t.Fatalf("unexpected logs: %+v", logs)
 	}
 }

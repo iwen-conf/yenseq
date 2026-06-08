@@ -30,10 +30,12 @@ func (c *Controllers) RunAIQuery(ctx *gin.Context) {
 			responses.BadRequest(ctx, "QUESTION_REQUIRED", "请输入问题")
 		case errors.Is(err, aiqueryService.ErrLLMNotConfigured):
 			responses.BadRequest(ctx, "LLM_NOT_CONFIGURED", "AI 查询尚未配置")
+		case errors.Is(err, aiqueryService.ErrLLMTimeout):
+			responses.GatewayTimeout(ctx, "LLM_TIMEOUT", "AI 服务响应超时，请稍后重试")
 		case errors.Is(err, aiqueryService.ErrUnsafeSQL):
 			responses.BadRequest(ctx, "UNSAFE_SQL", "生成的查询不安全，已拒绝执行")
 		case errors.Is(err, aiqueryService.ErrMultiTableUnsupported):
-			responses.BadRequest(ctx, "UNSUPPORTED_QUERY", "暂不支持跨表查询")
+			responses.BadRequest(ctx, "MULTI_TABLE_UNSUPPORTED", "暂不支持跨表查询")
 		case errors.Is(err, aiqueryService.ErrUnsupportedQuery):
 			responses.BadRequest(ctx, "UNSUPPORTED_QUERY", "暂不支持该查询")
 		default:
