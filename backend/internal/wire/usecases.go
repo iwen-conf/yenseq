@@ -78,24 +78,10 @@ func newUsecaseSet(cfg *configs.Config, db *gorm.DB, repos repositorySet, jwtSer
 		srv.WithJWTService(jwtService)
 	}
 	guard := domainai.NewVitessSQLGuard(nil)
-	aiLLM, err := llmclient.NewClient(cfg.AIQuery.LLMConfig(), nil)
-	if err != nil {
-		aiLLM = nil
-	}
-	aiQuery := aiqueryService.New(repos.querier, aiLLM, guard)
+	aiQuery := aiqueryService.New(repos.querier, nil, guard)
 	if srv, ok := aiQuery.(*aiqueryService.Service); ok {
-		baseLLMConfig := cfg.AIQuery.LLMConfig()
 		srv.WithLLMResolver(func(ctx context.Context) (domainai.LLMClient, error) {
-			settings, err := shared.LoadAISettingsWithDefault(
-				ctx,
-				repos.querier,
-				shared.AISettingsFromValues(
-					baseLLMConfig.Provider,
-					baseLLMConfig.Endpoint,
-					baseLLMConfig.Model,
-					baseLLMConfig.APIKey,
-				),
-			)
+			settings, err := shared.LoadAISettings(ctx, repos.querier)
 			if err != nil {
 				return nil, err
 			}
@@ -113,9 +99,6 @@ func newUsecaseSet(cfg *configs.Config, db *gorm.DB, repos repositorySet, jwtSer
 		})
 	}
 	adminConsole := adminconsoleService.New(repos.querier)
-	if srv, ok := adminConsole.(*adminconsoleService.Service); ok {
-		srv.WithAIBaseConfig(cfg.AIQuery.LLMConfig())
-	}
 	dashboard := dashboardService.New(repos.querier, adminConsole)
 	bi := biService.New(repos.querier)
 	inventory := inventoryService.New(repos.querier, repos.warehouses, repos.stockMovements)
@@ -163,14 +146,6 @@ func newUsecaseSet(cfg *configs.Config, db *gorm.DB, repos repositorySet, jwtSer
 	}
 	conversation := convService.New(repos.querier, repos.txManager, purchaseInbound, purchaseReturn, salesOutbound, salesReturn, stockCount, stockAdjust)
 	activation := activationService.New(repos.querier, activationService.Config{
-		Enabled:           cfg.Nexus.Enabled,
-		ServerURL:         cfg.Nexus.ServerURL,
-		LicenseKey:        cfg.Nexus.LicenseKey,
-		PublicKeyPEM:      cfg.Nexus.PublicKeyPEM,
-		ProjectSlug:       cfg.Nexus.ProjectSlug,
-		ComponentSlug:     cfg.Nexus.ComponentSlug,
-		AllowSystemTrust:  cfg.Nexus.AllowSystemTrust,
-		PinnedSPKIHashes:  cfg.Nexus.PinnedSPKIHashes,
 		ActivationTimeout: cfg.Nexus.ActivationTimeout,
 		HeartbeatInterval: cfg.Nexus.HeartbeatInterval,
 	})

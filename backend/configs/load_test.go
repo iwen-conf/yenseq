@@ -4,7 +4,6 @@ import (
 	"flag"
 	"os"
 	"path/filepath"
-	"strings"
 	"testing"
 	"time"
 )
@@ -34,11 +33,6 @@ password = "file-cache-secret"
 db = 2
 session_ttl_seconds = 1800
 
-[ai_query]
-llm_provider = "file-provider"
-llm_endpoint = "https://file.example.com"
-llm_model = "file-model"
-llm_api_key = "file-key"
 `)
 
 	t.Run("flag_over_env_over_file", func(t *testing.T) {
@@ -47,14 +41,12 @@ llm_api_key = "file-key"
 			"-db=flag-db.sqlite3",
 			"-jwt-secret=flag-secret",
 			"-backup-dir=flag-backups",
-			"-ai-query-llm-endpoint=https://flag.example.com",
 		}, map[string]string{
-			envAddr:            ":8001",
-			envSQLiteDSN:       "env-db.sqlite3",
-			envJWTSecret:       "env-secret",
-			envBackupDir:       "env-backups",
-			envCacheNamespace:  "env-cache",
-			envAIQueryEndpoint: "https://env.example.com",
+			envAddr:           ":8001",
+			envSQLiteDSN:      "env-db.sqlite3",
+			envJWTSecret:      "env-secret",
+			envBackupDir:      "env-backups",
+			envCacheNamespace: "env-cache",
 		}, configPath)
 
 		if cfg.Server.Addr != ":9001" {
@@ -71,9 +63,6 @@ llm_api_key = "file-key"
 		}
 		if cfg.Cache.Namespace != "env-cache" {
 			t.Fatalf("expected env cache namespace, got %q", cfg.Cache.Namespace)
-		}
-		if cfg.AIQuery.Endpoint != "https://flag.example.com" {
-			t.Fatalf("expected flag ai endpoint, got %q", cfg.AIQuery.Endpoint)
 		}
 	})
 
@@ -190,48 +179,31 @@ func TestLoadWithDurationAndEnvFields(t *testing.T) {
 	}
 }
 
-func TestLoadWithNexusEnvFields(t *testing.T) {
+func TestLoadIgnoresBusinessIntegrationEnvFields(t *testing.T) {
 	t.Parallel()
 
 	cfg := mustLoadForTest(t, nil, map[string]string{
-		envNexusEnabled:           "true",
-		envNexusServerURL:         "https://guard.example.com/",
-		envNexusLicenseKey:        "LIC-001",
-		envNexusPublicKeyPEM:      "-----BEGIN PUBLIC KEY-----\\nabc\\n-----END PUBLIC KEY-----",
-		envNexusProjectSlug:       "cloudpsi-test",
-		envNexusComponentSlug:     "api",
-		envNexusAllowSystemTrust:  "true",
-		envNexusPinnedSPKIHashes:  "pin-a, pin-b",
-		envNexusActivationTimeout: "15s",
-		envNexusHeartbeatInterval: "30m",
+		"AI_QUERY_LLM_PROVIDER":    "chat",
+		"AI_QUERY_LLM_ENDPOINT":    "https://llm.example.com",
+		"AI_QUERY_LLM_MODEL":       "gpt-test",
+		"AI_QUERY_LLM_API_KEY":     "sk-test",
+		"NEXUS_ENABLED":            "true",
+		"NEXUS_SERVER_URL":         "https://guard.example.com/",
+		"NEXUS_LICENSE_KEY":        "LIC-001",
+		"NEXUS_PUBLIC_KEY_PEM":     "-----BEGIN PUBLIC KEY-----\\nabc\\n-----END PUBLIC KEY-----",
+		"NEXUS_PROJECT_SLUG":       "cloudpsi-test",
+		"NEXUS_COMPONENT_SLUG":     "api",
+		"NEXUS_ALLOW_SYSTEM_TRUST": "true",
+		"NEXUS_PINNED_SPKI_HASHES": "pin-a, pin-b",
+		"NEXUS_ACTIVATION_TIMEOUT": "15s",
+		"NEXUS_HEARTBEAT_INTERVAL": "30m",
 	}, "")
 
-	if !cfg.Nexus.Enabled {
-		t.Fatalf("expected nexus enabled")
+	if cfg.Nexus.ActivationTimeout != defaultNexusActivationTimeout {
+		t.Fatalf("expected default activation timeout, got %s", cfg.Nexus.ActivationTimeout)
 	}
-	if cfg.Nexus.ServerURL != "https://guard.example.com" {
-		t.Fatalf("expected trimmed nexus server url, got %q", cfg.Nexus.ServerURL)
-	}
-	if cfg.Nexus.LicenseKey != "LIC-001" {
-		t.Fatalf("expected license key, got %q", cfg.Nexus.LicenseKey)
-	}
-	if !strings.Contains(cfg.Nexus.PublicKeyPEM, "\nabc\n") {
-		t.Fatalf("expected escaped newlines to be normalized, got %q", cfg.Nexus.PublicKeyPEM)
-	}
-	if cfg.Nexus.ProjectSlug != "cloudpsi-test" || cfg.Nexus.ComponentSlug != "api" {
-		t.Fatalf("unexpected nexus slugs: %#v", cfg.Nexus)
-	}
-	if !cfg.Nexus.AllowSystemTrust {
-		t.Fatalf("expected allow system trust")
-	}
-	if len(cfg.Nexus.PinnedSPKIHashes) != 2 || cfg.Nexus.PinnedSPKIHashes[1] != "pin-b" {
-		t.Fatalf("unexpected pins: %#v", cfg.Nexus.PinnedSPKIHashes)
-	}
-	if cfg.Nexus.ActivationTimeout != 15*time.Second {
-		t.Fatalf("expected activation timeout, got %s", cfg.Nexus.ActivationTimeout)
-	}
-	if cfg.Nexus.HeartbeatInterval != 30*time.Minute {
-		t.Fatalf("expected heartbeat interval, got %s", cfg.Nexus.HeartbeatInterval)
+	if cfg.Nexus.HeartbeatInterval != defaultNexusHeartbeatInterval {
+		t.Fatalf("expected default heartbeat interval, got %s", cfg.Nexus.HeartbeatInterval)
 	}
 }
 

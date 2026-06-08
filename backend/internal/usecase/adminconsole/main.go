@@ -10,19 +10,11 @@ import (
 )
 
 type Service struct {
-	q            repositories.Querier
-	aiBaseConfig llmclient.Config
+	q repositories.Querier
 }
 
 func New(q repositories.Querier) Contract {
 	return &Service{q: q}
-}
-
-func (s *Service) WithAIBaseConfig(cfg llmclient.Config) {
-	if s == nil {
-		return
-	}
-	s.aiBaseConfig = cfg
 }
 
 func (s *Service) Get(ctx context.Context) (*shared.AdminConsoleSettings, error) {
@@ -90,15 +82,7 @@ func (s *Service) UpdateOnePassKeySettings(ctx context.Context, settings shared.
 }
 
 func (s *Service) defaultAISettings() shared.AISettings {
-	if s == nil {
-		return shared.DefaultAISettings()
-	}
-	return shared.AISettingsFromValues(
-		s.aiBaseConfig.Provider,
-		s.aiBaseConfig.Endpoint,
-		s.aiBaseConfig.Model,
-		s.aiBaseConfig.APIKey,
-	)
+	return shared.DefaultAISettings()
 }
 
 func mergeWithDefaultAISettings(defaults, current shared.AISettings) shared.AISettings {

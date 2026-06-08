@@ -22,14 +22,20 @@ const (
 )
 
 type persistedSettings struct {
-	LicenseKey    string    `json:"license_key,omitempty"`
-	ProjectSlug   string    `json:"project_slug,omitempty"`
-	ExpiresAt     string    `json:"expires_at,omitempty"`
-	ActivatedAt   time.Time `json:"activated_at,omitempty"`
-	LastStatus    string    `json:"last_status,omitempty"`
-	LastCheckedAt time.Time `json:"last_checked_at,omitempty"`
-	LastErrorCode string    `json:"last_error_code,omitempty"`
-	LastErrorMsg  string    `json:"last_error_message,omitempty"`
+	Enabled          *bool     `json:"enabled,omitempty"`
+	ServerURL        string    `json:"server_url,omitempty"`
+	PublicKeyPEM     string    `json:"public_key_pem,omitempty"`
+	ProjectSlug      string    `json:"project_slug,omitempty"`
+	ComponentSlug    string    `json:"component_slug,omitempty"`
+	AllowSystemTrust *bool     `json:"allow_system_trust,omitempty"`
+	PinnedSPKIHashes []string  `json:"pinned_spki_hashes,omitempty"`
+	LicenseKey       string    `json:"license_key,omitempty"`
+	ExpiresAt        string    `json:"expires_at,omitempty"`
+	ActivatedAt      time.Time `json:"activated_at,omitempty"`
+	LastStatus       string    `json:"last_status,omitempty"`
+	LastCheckedAt    time.Time `json:"last_checked_at,omitempty"`
+	LastErrorCode    string    `json:"last_error_code,omitempty"`
+	LastErrorMsg     string    `json:"last_error_message,omitempty"`
 }
 
 type Service struct {
@@ -57,11 +63,43 @@ func (s *Service) Status(ctx context.Context) (*Status, error) {
 	return s.statusFrom(settings, updatedBy, updatedAt), nil
 }
 
+func (s *Service) UpdateSettings(ctx context.Context, params ConfigSettings) (*Status, error) {
+	if s == nil {
+		return nil, errors.New("missing activation service")
+	}
+	settings, _, _, err := s.load(ctx)
+	if err != nil {
+		return nil, err
+	}
+	enabled := params.Enabled
+	allowSystemTrust := params.AllowSystemTrust
+	settings.Enabled = &enabled
+	settings.ServerURL = strings.TrimRight(strings.TrimSpace(params.ServerURL), "/")
+	settings.PublicKeyPEM = strings.TrimSpace(strings.ReplaceAll(params.PublicKeyPEM, `\n`, "\n"))
+	settings.ProjectSlug = strings.TrimSpace(params.ProjectSlug)
+	settings.ComponentSlug = strings.TrimSpace(params.ComponentSlug)
+	settings.AllowSystemTrust = &allowSystemTrust
+	settings.PinnedSPKIHashes = trimList(params.PinnedSPKIHashes)
+	if err := validateConfig(s.effectiveConfig(settings)); err != nil {
+		return nil, err
+	}
+	now := time.Now().UTC()
+	if err := s.save(ctx, settings, params.UpdatedBy, now); err != nil {
+		return nil, err
+	}
+	return s.statusFrom(settings, params.UpdatedBy, now), nil
+}
+
 func (s *Service) Activate(ctx context.Context, params ActivateParams) (*Status, error) {
 	if s == nil {
 		return nil, errors.New("missing activation service")
 	}
-	if !s.cfg.Enabled {
+	settings, _, _, err := s.load(ctx)
+	if err != nil {
+		return nil, err
+	}
+	cfg := s.effectiveConfig(settings)
+	if !cfg.Enabled {
 		return nil, errors.New("NEXUS_DISABLED")
 	}
 	params.Code = strings.TrimSpace(params.Code)
@@ -76,28 +114,24 @@ func (s *Service) Activate(ctx context.Context, params ActivateParams) (*Status,
 	}
 
 	result, err := s.client.Activate(ctx, ActivateRequest{
-		ServerURL:        s.cfg.ServerURL,
+		ServerURL:        cfg.ServerURL,
 		Code:             params.Code,
 		Organization:     params.Organization,
 		Email:            params.Email,
-		Timeout:          s.cfg.ActivationTimeout,
-		AllowSystemTrust: s.cfg.AllowSystemTrust,
-		PinnedSPKIHashes: append([]string(nil), s.cfg.PinnedSPKIHashes...),
+		Timeout:          cfg.ActivationTimeout,
+		AllowSystemTrust: cfg.AllowSystemTrust,
+		PinnedSPKIHashes: append([]string(nil), cfg.PinnedSPKIHashes...),
 	})
 	if err != nil {
 		return nil, err
 	}
 
 	now := time.Now().UTC()
-	settings, _, _, err := s.load(ctx)
-	if err != nil {
-		return nil, err
-	}
 	settings.LicenseKey = strings.TrimSpace(result.LicenseKey)
 	settings.ExpiresAt = strings.TrimSpace(result.ExpiresAt)
 	settings.ProjectSlug = strings.TrimSpace(result.ProjectSlug)
 	if settings.ProjectSlug == "" {
-		settings.ProjectSlug = s.cfg.ProjectSlug
+		settings.ProjectSlug = cfg.ProjectSlug
 	}
 	settings.ActivatedAt = now
 	settings.LastStatus = stateActivated
@@ -121,12 +155,13 @@ func (s *Service) Check(ctx context.Context, updatedBy string) (*Status, error) 
 	now := time.Now().UTC()
 	updatedBy = strings.TrimSpace(updatedBy)
 	licenseKey := s.effectiveLicenseKey(settings)
+	cfg := s.effectiveConfig(settings)
 	settings.LastCheckedAt = now
 	settings.LastErrorCode = ""
 	settings.LastErrorMsg = ""
 
 	switch {
-	case !s.cfg.Enabled:
+	case !cfg.Enabled:
 		settings.LastStatus = stateInactive
 		settings.LastErrorCode = "NEXUS_DISABLED"
 		settings.LastErrorMsg = "Nexus activation is disabled"
@@ -134,20 +169,20 @@ func (s *Service) Check(ctx context.Context, updatedBy string) (*Status, error) 
 		settings.LastStatus = stateInactive
 		settings.LastErrorCode = "NEXUS_NOT_ACTIVATED"
 		settings.LastErrorMsg = "Nexus license key is not configured"
-	case strings.TrimSpace(s.cfg.PublicKeyPEM) == "":
+	case strings.TrimSpace(cfg.PublicKeyPEM) == "":
 		settings.LastStatus = stateActivated
 		settings.LastErrorCode = "NEXUS_PUBLIC_KEY_MISSING"
 		settings.LastErrorMsg = "Nexus public key PEM is required before license verification"
 	default:
 		state, verifyErr := s.client.Verify(ctx, VerifyRequest{
-			ServerURL:         s.cfg.ServerURL,
+			ServerURL:         cfg.ServerURL,
 			LicenseKey:        licenseKey,
-			PublicKeyPEM:      s.cfg.PublicKeyPEM,
-			ProjectSlug:       s.cfg.ProjectSlug,
-			ComponentSlug:     s.cfg.ComponentSlug,
-			HeartbeatInterval: s.cfg.HeartbeatInterval,
-			AllowSystemTrust:  s.cfg.AllowSystemTrust,
-			PinnedSPKIHashes:  append([]string(nil), s.cfg.PinnedSPKIHashes...),
+			PublicKeyPEM:      cfg.PublicKeyPEM,
+			ProjectSlug:       cfg.ProjectSlug,
+			ComponentSlug:     cfg.ComponentSlug,
+			HeartbeatInterval: cfg.HeartbeatInterval,
+			AllowSystemTrust:  cfg.AllowSystemTrust,
+			PinnedSPKIHashes:  append([]string(nil), cfg.PinnedSPKIHashes...),
 		})
 		if verifyErr != nil {
 			settings.LastStatus = stateError
@@ -193,8 +228,12 @@ func (s *Service) save(ctx context.Context, settings persistedSettings, updatedB
 	if s == nil || s.q == nil {
 		return errors.New("nil db")
 	}
-	settings.LicenseKey = strings.TrimSpace(settings.LicenseKey)
+	settings.ServerURL = strings.TrimRight(strings.TrimSpace(settings.ServerURL), "/")
+	settings.PublicKeyPEM = strings.TrimSpace(strings.ReplaceAll(settings.PublicKeyPEM, `\n`, "\n"))
 	settings.ProjectSlug = strings.TrimSpace(settings.ProjectSlug)
+	settings.ComponentSlug = strings.TrimSpace(settings.ComponentSlug)
+	settings.PinnedSPKIHashes = trimList(settings.PinnedSPKIHashes)
+	settings.LicenseKey = strings.TrimSpace(settings.LicenseKey)
 	settings.ExpiresAt = strings.TrimSpace(settings.ExpiresAt)
 	settings.LastStatus = strings.TrimSpace(settings.LastStatus)
 	settings.LastErrorCode = strings.TrimSpace(settings.LastErrorCode)
@@ -214,10 +253,7 @@ func (s *Service) save(ctx context.Context, settings persistedSettings, updatedB
 }
 
 func (s *Service) statusFrom(settings persistedSettings, updatedBy string, updatedAt time.Time) *Status {
-	cfg := Config{}
-	if s != nil {
-		cfg = s.cfg
-	}
+	cfg := s.effectiveConfig(settings)
 	licenseKey := s.effectiveLicenseKey(settings)
 	state := strings.TrimSpace(settings.LastStatus)
 	if state == "" {
@@ -235,6 +271,9 @@ func (s *Service) statusFrom(settings persistedSettings, updatedBy string, updat
 		ServerURL:        cfg.ServerURL,
 		ProjectSlug:      cfg.ProjectSlug,
 		ComponentSlug:    cfg.ComponentSlug,
+		PublicKeyPEM:     cfg.PublicKeyPEM,
+		AllowSystemTrust: cfg.AllowSystemTrust,
+		PinnedSPKIHashes: append([]string(nil), cfg.PinnedSPKIHashes...),
 		LicenseKeySuffix: licenseSuffix(licenseKey),
 		State:            state,
 		ExpiresAt:        settings.ExpiresAt,
@@ -244,6 +283,35 @@ func (s *Service) statusFrom(settings persistedSettings, updatedBy string, updat
 		UpdatedBy:        strings.TrimSpace(updatedBy),
 		UpdatedAt:        updatedAt,
 	}
+}
+
+func (s *Service) effectiveConfig(settings persistedSettings) Config {
+	if s == nil {
+		return Config{}
+	}
+	cfg := s.cfg
+	if settings.Enabled != nil {
+		cfg.Enabled = *settings.Enabled
+	}
+	if settings.ServerURL != "" {
+		cfg.ServerURL = settings.ServerURL
+	}
+	if settings.PublicKeyPEM != "" {
+		cfg.PublicKeyPEM = settings.PublicKeyPEM
+	}
+	if settings.ProjectSlug != "" {
+		cfg.ProjectSlug = settings.ProjectSlug
+	}
+	if settings.ComponentSlug != "" {
+		cfg.ComponentSlug = settings.ComponentSlug
+	}
+	if settings.AllowSystemTrust != nil {
+		cfg.AllowSystemTrust = *settings.AllowSystemTrust
+	}
+	if settings.PinnedSPKIHashes != nil {
+		cfg.PinnedSPKIHashes = settings.PinnedSPKIHashes
+	}
+	return normalizeConfig(cfg)
 }
 
 func (s *Service) effectiveLicenseKey(settings persistedSettings) string {
@@ -261,6 +329,22 @@ func normalizeConfig(cfg Config) Config {
 	cfg.ComponentSlug = strings.TrimSpace(cfg.ComponentSlug)
 	cfg.PinnedSPKIHashes = trimList(cfg.PinnedSPKIHashes)
 	return cfg
+}
+
+func validateConfig(cfg Config) error {
+	if !cfg.Enabled {
+		return nil
+	}
+	if strings.TrimSpace(cfg.ServerURL) == "" {
+		return errors.New("NEXUS_SERVER_URL_REQUIRED")
+	}
+	if strings.TrimSpace(cfg.ProjectSlug) == "" {
+		return errors.New("NEXUS_PROJECT_SLUG_REQUIRED")
+	}
+	if strings.TrimSpace(cfg.ComponentSlug) == "" {
+		return errors.New("NEXUS_COMPONENT_SLUG_REQUIRED")
+	}
+	return nil
 }
 
 func trimList(values []string) []string {

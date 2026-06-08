@@ -2,12 +2,9 @@ package configs
 
 import (
 	"fmt"
-	"net/url"
 	"path/filepath"
 	"strings"
 	"time"
-
-	llmclient "cloudpsi-backend/internal/infrastructure/gateways/llm"
 )
 
 const (
@@ -22,9 +19,6 @@ const (
 	defaultCacheNamespace          = "cloudpsi"
 	defaultCacheTTLSeconds         = 300
 	defaultCacheSessionTTLSeconds  = 3600
-	defaultNexusServerURL          = "https://guard.iluwen.cn"
-	defaultNexusProjectSlug        = "cloudpsi"
-	defaultNexusComponentSlug      = "backend"
 	defaultNexusActivationTimeout  = 30 * time.Second
 	defaultNexusHeartbeatInterval  = time.Hour
 )
@@ -40,7 +34,6 @@ type Config struct {
 	Freight  FreightConfig  `mapstructure:"freight"`
 	Cache    CacheConfig    `mapstructure:"cache"`
 	OIDC     OIDCConfig     `mapstructure:"oidc"`
-	AIQuery  AIQueryConfig  `mapstructure:"ai_query"`
 	Nexus    NexusConfig    `mapstructure:"nexus"`
 }
 
@@ -101,33 +94,9 @@ type OIDCConfig struct {
 	Scopes          []string `mapstructure:"scopes"`
 }
 
-type AIQueryConfig struct {
-	Provider string `mapstructure:"llm_provider" toml:"llm_provider"`
-	Endpoint string `mapstructure:"llm_endpoint" toml:"llm_endpoint"`
-	Model    string `mapstructure:"llm_model" toml:"llm_model"`
-	APIKey   string `mapstructure:"llm_api_key" toml:"llm_api_key"`
-}
-
 type NexusConfig struct {
-	Enabled           bool          `mapstructure:"enabled" toml:"enabled"`
-	ServerURL         string        `mapstructure:"server_url" toml:"server_url"`
-	LicenseKey        string        `mapstructure:"license_key" toml:"license_key"`
-	PublicKeyPEM      string        `mapstructure:"public_key_pem" toml:"public_key_pem"`
-	ProjectSlug       string        `mapstructure:"project_slug" toml:"project_slug"`
-	ComponentSlug     string        `mapstructure:"component_slug" toml:"component_slug"`
-	AllowSystemTrust  bool          `mapstructure:"allow_system_trust" toml:"allow_system_trust"`
-	PinnedSPKIHashes  []string      `mapstructure:"pinned_spki_hashes" toml:"pinned_spki_hashes"`
 	ActivationTimeout time.Duration `mapstructure:"activation_timeout" toml:"activation_timeout"`
 	HeartbeatInterval time.Duration `mapstructure:"heartbeat_interval" toml:"heartbeat_interval"`
-}
-
-func (c AIQueryConfig) LLMConfig() llmclient.Config {
-	return llmclient.Config{
-		Provider: strings.TrimSpace(c.Provider),
-		Endpoint: strings.TrimSpace(c.Endpoint),
-		Model:    strings.TrimSpace(c.Model),
-		APIKey:   strings.TrimSpace(c.APIKey),
-	}
 }
 
 func (c *Config) Validate() error {
@@ -221,30 +190,11 @@ func (c *Config) Validate() error {
 	c.OIDC.RedirectURL = strings.TrimSpace(c.OIDC.RedirectURL)
 	c.OIDC.Scopes = normalizeScopes(c.OIDC.Scopes)
 
-	c.AIQuery = AIQueryConfig(c.AIQuery.LLMConfig())
 	c.Nexus = normalizeNexusConfig(c.Nexus)
-	if err := c.Nexus.ValidateURL(); err != nil {
-		return err
-	}
 	return nil
 }
 
 func normalizeNexusConfig(cfg NexusConfig) NexusConfig {
-	cfg.ServerURL = strings.TrimRight(strings.TrimSpace(cfg.ServerURL), "/")
-	if cfg.ServerURL == "" {
-		cfg.ServerURL = defaultNexusServerURL
-	}
-	cfg.LicenseKey = strings.TrimSpace(cfg.LicenseKey)
-	cfg.PublicKeyPEM = strings.TrimSpace(strings.ReplaceAll(cfg.PublicKeyPEM, `\n`, "\n"))
-	cfg.ProjectSlug = strings.TrimSpace(cfg.ProjectSlug)
-	if cfg.ProjectSlug == "" {
-		cfg.ProjectSlug = defaultNexusProjectSlug
-	}
-	cfg.ComponentSlug = strings.TrimSpace(cfg.ComponentSlug)
-	if cfg.ComponentSlug == "" {
-		cfg.ComponentSlug = defaultNexusComponentSlug
-	}
-	cfg.PinnedSPKIHashes = normalizeStringList(cfg.PinnedSPKIHashes)
 	if cfg.ActivationTimeout <= 0 {
 		cfg.ActivationTimeout = defaultNexusActivationTimeout
 	}
@@ -263,17 +213,6 @@ func normalizeStringList(values []string) []string {
 		}
 	}
 	return out
-}
-
-func (c NexusConfig) ValidateURL() error {
-	parsed, err := url.Parse(strings.TrimSpace(c.ServerURL))
-	if err != nil || parsed.Scheme == "" || parsed.Host == "" {
-		return fmt.Errorf("nexus server url must be absolute")
-	}
-	if parsed.Scheme != "http" && parsed.Scheme != "https" {
-		return fmt.Errorf("nexus server url must use http or https")
-	}
-	return nil
 }
 
 func (c DatabaseConfig) PostgresEnabled() bool {

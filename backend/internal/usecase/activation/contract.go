@@ -26,6 +26,9 @@ type Status struct {
 	ServerURL        string    `json:"server_url"`
 	ProjectSlug      string    `json:"project_slug"`
 	ComponentSlug    string    `json:"component_slug"`
+	PublicKeyPEM     string    `json:"public_key_pem"`
+	AllowSystemTrust bool      `json:"allow_system_trust"`
+	PinnedSPKIHashes []string  `json:"pinned_spki_hashes"`
 	LicenseKeySuffix string    `json:"license_key_suffix"`
 	State            string    `json:"state"`
 	ExpiresAt        string    `json:"expires_at"`
@@ -34,6 +37,17 @@ type Status struct {
 	ErrorMessage     string    `json:"error_message"`
 	UpdatedBy        string    `json:"updated_by"`
 	UpdatedAt        time.Time `json:"updated_at"`
+}
+
+type ConfigSettings struct {
+	Enabled          bool     `json:"enabled"`
+	ServerURL        string   `json:"server_url"`
+	PublicKeyPEM     string   `json:"public_key_pem"`
+	ProjectSlug      string   `json:"project_slug"`
+	ComponentSlug    string   `json:"component_slug"`
+	AllowSystemTrust bool     `json:"allow_system_trust"`
+	PinnedSPKIHashes []string `json:"pinned_spki_hashes"`
+	UpdatedBy        string   `json:"updated_by"`
 }
 
 type ActivateParams struct {
@@ -45,6 +59,7 @@ type ActivateParams struct {
 
 type Contract interface {
 	Status(ctx context.Context) (*Status, error)
+	UpdateSettings(ctx context.Context, settings ConfigSettings) (*Status, error)
 	Activate(ctx context.Context, params ActivateParams) (*Status, error)
 	Check(ctx context.Context, updatedBy string) (*Status, error)
 }

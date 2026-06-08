@@ -19,6 +19,7 @@ func RegisterAdminConsoleRoutes(r *gin.RouterGroup, c *controllers.Controllers) 
 	writer.PATCH("/ai-settings", c.UpdateAISettings)
 	writer.POST("/ai-settings/models", c.ListAIModels)
 	writer.PATCH("/onepasskey-settings", c.UpdateOnePassKeySettings)
+	writer.PATCH("/activation/settings", c.UpdateNexusActivationSettings)
 	writer.POST("/activation", c.ActivateNexus)
 	writer.POST("/activation/check", c.CheckNexusActivation)
 }
