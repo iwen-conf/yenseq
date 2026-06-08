@@ -3,11 +3,13 @@ import { useCallback, useEffect, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { fetchNotificationUnreadCount } from '@/lib/api/resources/notifications'
 import { useLiveSyncInvalidation } from '@/lib/hooks/use-live-sync'
+import { useShellStore } from '@/lib/stores/shell-store'
 import { NotificationDrawer } from '@/features/notifications/drawer'
 
 export function NotificationBell() {
   const [unreadCount, setUnreadCount] = useState(0)
-  const [drawerOpen, setDrawerOpen] = useState(false)
+  const drawerOpen = useShellStore((s) => s.notificationDrawerOpen)
+  const setDrawerOpen = useShellStore((s) => s.setNotificationDrawerOpen)
 
   const refreshCount = useCallback(async () => {
     try {

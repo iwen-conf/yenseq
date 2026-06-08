@@ -68,7 +68,7 @@ export function AIQueryPage() {
     }
   }
 
-  const isCrossTableError = mutation.error && getErrorCode(mutation.error) === 'UNSUPPORTED_QUERY'
+  const isCrossTableError = mutation.error && getErrorCode(mutation.error) === 'MULTI_TABLE_UNSUPPORTED'
   const isNotConfiguredError = mutation.error && getErrorCode(mutation.error) === 'LLM_NOT_CONFIGURED'
   const errorMessage = mutation.error ? getErrorMessage(mutation.error) : null
   const displayError = isNotConfiguredError

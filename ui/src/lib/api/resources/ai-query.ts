@@ -12,7 +12,7 @@ export interface AIQueryResult {
 
 export const aiQueryApi = {
   ask: async (question: string, signal?: AbortSignal) => {
-    const cfg: AxiosRequestConfig = signal ? { signal } : {}
+    const cfg: AxiosRequestConfig = { timeout: 30_000, ...(signal ? { signal } : {}) }
     const res = await api.post<Envelope<AIQueryResult>>('/ai-query', { question }, cfg)
     return unwrap(res.data)
   },

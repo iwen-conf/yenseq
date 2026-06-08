@@ -7,10 +7,12 @@ export interface ShellState {
   sidebarCollapsed: boolean
   theme: ThemeMode
   commandOpen: boolean
+  notificationDrawerOpen: boolean
   toggleSidebar: () => void
   setSidebarCollapsed: (collapsed: boolean) => void
   setTheme: (theme: ThemeMode) => void
   setCommandOpen: (open: boolean) => void
+  setNotificationDrawerOpen: (open: boolean) => void
 }
 
 export const useShellStore = create<ShellState>()(
@@ -19,10 +21,24 @@ export const useShellStore = create<ShellState>()(
       sidebarCollapsed: false,
       theme: 'system',
       commandOpen: false,
-      toggleSidebar: () => set((s) => ({ sidebarCollapsed: !s.sidebarCollapsed })),
-      setSidebarCollapsed: (sidebarCollapsed) => set({ sidebarCollapsed }),
+      notificationDrawerOpen: false,
+      toggleSidebar: () => set((s) => {
+        const sidebarCollapsed = !s.sidebarCollapsed
+        return {
+          sidebarCollapsed,
+          notificationDrawerOpen: sidebarCollapsed ? s.notificationDrawerOpen : false,
+        }
+      }),
+      setSidebarCollapsed: (sidebarCollapsed) => set((s) => ({
+        sidebarCollapsed,
+        notificationDrawerOpen: sidebarCollapsed ? s.notificationDrawerOpen : false,
+      })),
       setTheme: (theme) => set({ theme }),
       setCommandOpen: (commandOpen) => set({ commandOpen }),
+      setNotificationDrawerOpen: (notificationDrawerOpen) => set((s) => ({
+        notificationDrawerOpen,
+        sidebarCollapsed: notificationDrawerOpen ? true : s.sidebarCollapsed,
+      })),
     }),
     {
       name: 'cloudpsi:shell',
