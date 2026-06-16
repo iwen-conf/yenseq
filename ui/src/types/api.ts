@@ -26,6 +26,7 @@ export interface User {
   role: UserRole | string
   auth_provider?: string
   oidc_subject?: string
+  wechat_bound?: boolean
   created_at: string
 }
 
@@ -52,6 +53,7 @@ export interface AuthOptions {
   oidc_enabled: boolean
   onepasskey_enabled?: boolean
   onepasskey_available?: boolean
+  wechat_login_enabled?: boolean
 }
 
 export interface AuthTokens {

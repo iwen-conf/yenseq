@@ -265,6 +265,9 @@ export const workflow = {
   listMyTasks(params?: { scope?: 'hq' }) {
     return api.get<Envelope<ListEnvelope<WorkflowTask>>>('/workflow/tasks', { params }).then(res => unwrap(res.data))
   },
+  getMyTask(id: string) {
+    return api.get<Envelope<WorkflowTask>>(`/workflow/tasks/${id}`).then(res => unwrap(res.data))
+  },
   approve(id: string, comment: string = '') {
     return api.post<Envelope<{ ok: boolean }>>(`/workflow/tasks/${id}/approve`, { comment }).then(res => unwrap(res.data))
   },

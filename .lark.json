@@ -1,0 +1,170 @@
+{
+  "schema_version": "1.1.0",
+  "project": {
+    "name": "cloudpsi",
+    "root": ".",
+    "description": "CloudPSI 进销存管理系统，面向连锁门店的进销存与供应链管理系统。",
+    "owners": [],
+    "repository": "git@gitea.ezer.heiyu.space:iwen-conf/cloudpsi.git"
+  },
+  "lark": {
+    "tenant": "my.feishu.cn",
+    "identity": "user",
+    "created_at": "2026-06-12T11:18:51Z",
+    "updated_at": "2026-06-14T17:14:38Z"
+  },
+  "resources": {
+    "wiki_space": {
+      "type": "wiki_space",
+      "title": "CloudPSI 进销存管理系统",
+      "id": "7647901058420722619",
+      "owner": "arc:docs",
+      "source": "lark-cli wiki +space-list --as user",
+      "updated_at": "2026-06-12T11:47:51Z",
+      "status": "active"
+    },
+    "wiki_node": {
+      "type": "wiki_node",
+      "title": "本地项目文档导入 2026-06-12",
+      "url": "https://my.feishu.cn/wiki/KJoZwfsshi4HO6kmEv7cfmsDnbI",
+      "token": "CqINd4RjvoQFXvxvPlCcvSaFnHb",
+      "id": "7647901058420722619",
+      "node_token": "KJoZwfsshi4HO6kmEv7cfmsDnbI",
+      "owner": "arc:docs",
+      "source": "lark-cli wiki +node-create --as user",
+      "updated_at": "2026-06-12T11:18:51Z",
+      "status": "active"
+    },
+    "drive_folder": null,
+    "drive_folders": {},
+    "project_home": null,
+    "prd": null,
+    "requirements": null,
+    "architecture": null,
+    "requirements_base": null,
+    "sprint_base": null,
+    "progress_base": null,
+    "task_base": null,
+    "bug_base": null,
+    "release_base": null,
+    "risk_base": null,
+    "traceability_base": null,
+    "dashboards": [],
+    "tasklist": null,
+    "lark_project": null,
+    "calendar": null,
+    "live_meetings": [],
+    "meetings": [],
+    "minutes": [],
+    "im_chat": null,
+    "mail_threads": [],
+    "whiteboards": [],
+    "sheets": [],
+    "approvals": [],
+    "okrs": [],
+    "apps": [],
+    "markdown_files": [
+      {
+        "type": "markdown_file",
+        "title": "CloudPSI local document import manifest 2026-06-12",
+        "url": "https://my.feishu.cn/wiki/KJoZwfsshi4HO6kmEv7cfmsDnbI",
+        "node_token": "KJoZwfsshi4HO6kmEv7cfmsDnbI",
+        "local_path": "docs/lark-import-manifest-20260612.json",
+        "owner": "arc:docs",
+        "source": "bulk import manifest",
+        "updated_at": "2026-06-12T11:18:51Z",
+        "status": "active"
+      },
+      {
+        "type": "markdown_file",
+        "title": "CloudPSI local document import index 2026-06-12",
+        "url": "https://my.feishu.cn/wiki/KJoZwfsshi4HO6kmEv7cfmsDnbI",
+        "node_token": "KJoZwfsshi4HO6kmEv7cfmsDnbI",
+        "local_path": "docs/lark-import-manifest-20260612.md",
+        "owner": "arc:docs",
+        "source": "bulk import index",
+        "updated_at": "2026-06-12T11:18:51Z",
+        "status": "active"
+      }
+    ],
+    "slides": [],
+    "workflow_reports": [],
+    "workflow_automations": [],
+    "event_subscriptions": [],
+    "attendance_records": [],
+    "native_openapi": [],
+    "custom_lark_skills": [],
+    "delivery": [],
+    "incidents": [],
+    "audits": [],
+    "thesis_support": []
+  },
+  "local_index": {
+    "tooling": ".ai-code-index",
+    "reindex_command": ".ai-code-index/reindex.sh",
+    "search_command": ".ai-code-index/search.sh \"query\"",
+    "struct_search_command": ".ai-code-index/struct-search.sh <language> '<pattern>'",
+    "symbols_command": ".ai-code-index/symbols.sh",
+    "last_refreshed_at": "2026-06-14T17:14:38Z",
+    "status": "active"
+  },
+  "lifecycle": [
+    {
+      "date": "2026-06-12T11:18:51Z",
+      "skill": "arc:docs",
+      "event": "wiki_document_import",
+      "summary": "Imported 429 local text documents into the CloudPSI Wiki knowledge space, preserving the repository directory structure with 218 directory nodes and 0 failed documents.",
+      "local_paths": [
+        "docs/lark-import-manifest-20260612.json",
+        "docs/lark-import-manifest-20260612.md"
+      ],
+      "remote_urls": [
+        "https://my.feishu.cn/wiki/KJoZwfsshi4HO6kmEv7cfmsDnbI"
+      ],
+      "resource_keys": [
+        "wiki_space",
+        "wiki_node",
+        "markdown_files"
+      ],
+      "owner": "arc:docs",
+      "status": "completed"
+    },
+    {
+      "date": "2026-06-12T11:47:51Z",
+      "skill": "arc:docs",
+      "event": "wiki_title_normalization",
+      "summary": "Patched 429 imported Docx titles so Wiki tree nodes display source document titles instead of Untitled.",
+      "remote_urls": [
+        "https://my.feishu.cn/wiki/KJoZwfsshi4HO6kmEv7cfmsDnbI"
+      ],
+      "resource_keys": [
+        "wiki_node",
+        "markdown_files"
+      ],
+      "owner": "arc:docs",
+      "status": "completed"
+    },
+    {
+      "date": "2026-06-14T17:01:10Z",
+      "skill": "arc:frontend",
+      "event": "frontend_delivery",
+      "summary": "Advanced the CloudPSI Taro miniapp by improving the shipment receiving workflow UI, adding logistics carrier/tracking/remark handling, converting received package count to a numeric payload, polishing freight list/form/detail business wording, and tightening miniapp business verification.",
+      "local_paths": [
+        "miniapp/src/features/shipment.tsx",
+        "miniapp/src/features/freight.tsx",
+        "miniapp/src/app.scss",
+        "miniapp/src/utils/format.ts",
+        "miniapp/src/components/StatusBadge.tsx",
+        "miniapp/scripts/verify-business.cjs",
+        "miniapp/README.md",
+        "tasks/todo.md"
+      ],
+      "resource_keys": [
+        "wiki_node",
+        "markdown_files"
+      ],
+      "owner": "arc:frontend",
+      "status": "completed"
+    }
+  ]
+}
