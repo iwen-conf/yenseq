@@ -9,7 +9,6 @@ import (
 	"path/filepath"
 	"strings"
 
-	storagegateway "cloudpsi-backend/internal/infrastructure/gateways/storage"
 	"cloudpsi-backend/internal/interface/restful/dto/responses"
 	setattachmentService "cloudpsi-backend/internal/usecase/settlementattachment"
 	"github.com/gin-gonic/gin"
@@ -61,7 +60,7 @@ func (c *Controllers) UploadSettlementAttachment(ctx *gin.Context) {
 		OriginalName: originalName,
 		Extension:    ext,
 	})
-	if errors.Is(err, storagegateway.ErrCapacityExceeded) {
+	if errors.Is(err, setattachmentService.ErrStorageCapacityExceeded) {
 		responses.Conflict(ctx, "ATTACHMENT_STORAGE_LIMIT_EXCEEDED", "凭证目录空间不足，请稍后清理后再试")
 		return
 	}
@@ -92,7 +91,7 @@ func (c *Controllers) DownloadSettlementAttachment(ctx *gin.Context) {
 		return
 	}
 	file, err := service.Get(ctx.Request.Context(), fileName)
-	if errors.Is(err, storagegateway.ErrNotFound) {
+	if errors.Is(err, setattachmentService.ErrAttachmentNotFound) {
 		responses.NotFound(ctx, "NOT_FOUND", "凭证文件不存在")
 		return
 	}

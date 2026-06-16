@@ -6,8 +6,6 @@ import (
 	"path/filepath"
 	"strings"
 	"time"
-
-	storagegateway "cloudpsi-backend/internal/infrastructure/gateways/storage"
 )
 
 type ReferenceProvider interface {
@@ -15,11 +13,11 @@ type ReferenceProvider interface {
 }
 
 type Service struct {
-	storage    storagegateway.Contract
+	storage    StorageGateway
 	references ReferenceProvider
 }
 
-func New(storage storagegateway.Contract, references ReferenceProvider) Contract {
+func New(storage StorageGateway, references ReferenceProvider) Contract {
 	return &Service{storage: storage, references: references}
 }
 
@@ -35,7 +33,7 @@ func (s *Service) Store(ctx context.Context, params StoreParams) (*StoredAttachm
 		return nil, err
 	}
 
-	stored, err := s.storage.StoreSettlementVoucher(ctx, storagegateway.StoreSettlementVoucherRequest{
+	stored, err := s.storage.StoreSettlementVoucher(ctx, StoreSettlementVoucherRequest{
 		Header:       params.Header,
 		OriginalName: strings.TrimSpace(params.OriginalName),
 		Extension:    strings.TrimSpace(params.Extension),
@@ -57,7 +55,7 @@ func (s *Service) Get(ctx context.Context, storedName string) (*AttachmentFile, 
 	}
 	storedName = filepath.Base(strings.TrimSpace(storedName))
 	if storedName == "" || storedName == "." {
-		return nil, storagegateway.ErrNotFound
+		return nil, ErrAttachmentNotFound
 	}
 	file, err := s.storage.GetSettlementVoucher(ctx, storedName)
 	if err != nil {

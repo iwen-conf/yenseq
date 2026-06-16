@@ -251,8 +251,12 @@ func DefaultAdminConsoleSettings() AdminConsoleSettings {
 			WarehouseClerk: AdminConsolePermissionProfile{
 				CreateDocuments:          true,
 				SubmitDocuments:          true,
+				CreatePurchaseDocuments:  true,
+				SubmitPurchaseDocuments:  true,
 				CreateInventoryDocuments: true,
 				SubmitInventoryDocuments: true,
+				CreatePurchaseInbound:    true,
+				SubmitPurchaseInbound:    true,
 				CreateStockCount:         true,
 				SubmitStockCount:         true,
 				CreateStockAdjust:        true,

@@ -48,10 +48,11 @@ var storeDefaultRoles = map[string]struct{}{
 }
 
 type Service struct {
-	users     repositories.User
-	stores    repositories.Store
-	q         repositories.Querier
-	txManager repositories.TxManager
+	users      repositories.User
+	identities repositories.UserIdentityBinding
+	stores     repositories.Store
+	q          repositories.Querier
+	txManager  repositories.TxManager
 }
 
 func New(users repositories.User) Contract {
@@ -68,6 +69,11 @@ func (s *Service) WithTxManager(txManager repositories.TxManager) *Service {
 	return s
 }
 
+func (s *Service) WithUserIdentityBindings(identities repositories.UserIdentityBinding) *Service {
+	s.identities = identities
+	return s
+}
+
 func (s *Service) WithStores(stores repositories.Store) *Service {
 	s.stores = stores
 	return s
@@ -77,7 +83,29 @@ func (s *Service) GetCurrentUser(ctx context.Context, userID string) (*entities.
 	if s.users == nil {
 		return nil, errors.New("nil users repo")
 	}
-	return s.users.GetByID(ctx, strings.TrimSpace(userID))
+	user, err := s.users.GetByID(ctx, strings.TrimSpace(userID))
+	if err != nil || user == nil {
+		return user, err
+	}
+	user.WechatBound = s.isWechatBound(ctx, user)
+	return user, nil
+}
+
+func (s *Service) isWechatBound(ctx context.Context, user *entities.User) bool {
+	if user == nil {
+		return false
+	}
+	if strings.TrimSpace(user.AuthProvider) == "wechat" {
+		return true
+	}
+	if user.OIDCSubject != nil && strings.HasPrefix(strings.TrimSpace(*user.OIDCSubject), "wechat:") {
+		return true
+	}
+	if s.identities == nil {
+		return false
+	}
+	binding, err := s.identities.GetByUserProvider(ctx, user.ID, "wechat")
+	return err == nil && binding != nil
 }
 
 func (s *Service) GetCurrentUserScope(ctx context.Context, scope *authdomain.ActorScope) (*CurrentUserScope, error) {

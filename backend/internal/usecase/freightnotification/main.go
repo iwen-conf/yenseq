@@ -16,7 +16,6 @@ import (
 	workflowdomain "cloudpsi-backend/internal/domain/workflow"
 	"cloudpsi-backend/internal/usecase/shared"
 	"github.com/google/uuid"
-	"github.com/jackc/pgx/v5"
 )
 
 const (
@@ -315,6 +314,24 @@ func (s *Service) GetNotificationUnreadCount(ctx context.Context, actor *authdom
 	damageUserState := args.add(userID)
 	damageCreatedBy := args.add(userID)
 	rejectScopeDamage := args.orgScope(actor, "sd.org_node_id")
+	purchaseUserState := args.add(userID)
+	purchaseCreatedBy := args.add(userID)
+	rejectScopePurchase := args.orgScope(actor, "pi.org_node_id")
+	countUserState := args.add(userID)
+	countCreatedBy := args.add(userID)
+	rejectScopeCount := args.warehouseScope(actor, "sc.warehouse_id")
+	adjustUserState := args.add(userID)
+	adjustCreatedBy := args.add(userID)
+	rejectScopeAdjust := args.warehouseScope(actor, "sa.warehouse_id")
+	assetClaimUserState := args.add(userID)
+	assetClaimRequester := args.add(userID)
+	rejectScopeAssetClaim := args.orgScope(actor, "ac.org_node_id")
+	assetRepairUserState := args.add(userID)
+	assetRepairRequester := args.add(userID)
+	rejectScopeAssetRepair := args.orgScope(actor, "ar.org_node_id")
+	assetScrapUserState := args.add(userID)
+	assetScrapRequester := args.add(userID)
+	rejectScopeAssetScrap := args.orgScope(actor, "asr.org_node_id")
 	threshold := s.overdueThreshold()
 	freightUserState := args.add(userID)
 	freightCreatedBy := args.add(userID)
@@ -355,6 +372,54 @@ SELECT COALESCE(SUM(cnt), 0) FROM (
 	  AND ns.read_at IS NULL
 	UNION ALL
 	SELECT COUNT(*) AS cnt
+	FROM audit_logs a
+	JOIN purchase_inbounds pi ON pi.id = a.doc_id
+	LEFT JOIN notification_states ns ON ns.user_id = %s AND ns.source_type = '%s' AND ns.source_id = a.id
+	WHERE a.action = 'purchase_inbound.rejected' AND pi.created_by = %s %s
+	  AND ns.dismissed_at IS NULL
+	  AND ns.read_at IS NULL
+	UNION ALL
+	SELECT COUNT(*) AS cnt
+	FROM audit_logs a
+	JOIN stock_counts sc ON sc.id = a.doc_id
+	LEFT JOIN notification_states ns ON ns.user_id = %s AND ns.source_type = '%s' AND ns.source_id = a.id
+	WHERE a.action = 'stock_count.rejected' AND sc.created_by = %s %s
+	  AND ns.dismissed_at IS NULL
+	  AND ns.read_at IS NULL
+	UNION ALL
+	SELECT COUNT(*) AS cnt
+	FROM audit_logs a
+	JOIN stock_adjusts sa ON sa.id = a.doc_id
+	LEFT JOIN notification_states ns ON ns.user_id = %s AND ns.source_type = '%s' AND ns.source_id = a.id
+	WHERE a.action = 'stock_adjust.rejected' AND sa.created_by = %s %s
+	  AND ns.dismissed_at IS NULL
+	  AND ns.read_at IS NULL
+	UNION ALL
+	SELECT COUNT(*) AS cnt
+	FROM audit_logs a
+	JOIN asset_claims ac ON ac.id = a.doc_id
+	LEFT JOIN notification_states ns ON ns.user_id = %s AND ns.source_type = '%s' AND ns.source_id = a.id
+	WHERE a.action = 'asset_claim.rejected' AND ac.requester_id = %s %s
+	  AND ns.dismissed_at IS NULL
+	  AND ns.read_at IS NULL
+	UNION ALL
+	SELECT COUNT(*) AS cnt
+	FROM audit_logs a
+	JOIN asset_repairs ar ON ar.id = a.doc_id
+	LEFT JOIN notification_states ns ON ns.user_id = %s AND ns.source_type = '%s' AND ns.source_id = a.id
+	WHERE a.action = 'asset_repair.rejected' AND ar.requester_id = %s %s
+	  AND ns.dismissed_at IS NULL
+	  AND ns.read_at IS NULL
+	UNION ALL
+	SELECT COUNT(*) AS cnt
+	FROM audit_logs a
+	JOIN asset_scraps asr ON asr.id = a.doc_id
+	LEFT JOIN notification_states ns ON ns.user_id = %s AND ns.source_type = '%s' AND ns.source_id = a.id
+	WHERE a.action = 'asset_scrap.rejected' AND asr.requester_id = %s %s
+	  AND ns.dismissed_at IS NULL
+	  AND ns.read_at IS NULL
+	UNION ALL
+	SELECT COUNT(*) AS cnt
 	FROM freight_records f
 	LEFT JOIN notification_states ns ON ns.user_id = %s AND ns.source_type = '%s' AND ns.source_id = f.id
 	WHERE f.created_by = %s AND f.payment_status = 'unpaid' AND f.deleted_at IS NULL AND f.created_at <= %s %s
@@ -365,6 +430,12 @@ SELECT COALESCE(SUM(cnt), 0) FROM (
 		orderUserState, notificationSourceRejected, orderCreatedBy, rejectScopeOrder,
 		transferUserState, notificationSourceRejected, transferCreatedBy, rejectScopeTransfer,
 		damageUserState, notificationSourceRejected, damageCreatedBy, rejectScopeDamage,
+		purchaseUserState, notificationSourceRejected, purchaseCreatedBy, rejectScopePurchase,
+		countUserState, notificationSourceRejected, countCreatedBy, rejectScopeCount,
+		adjustUserState, notificationSourceRejected, adjustCreatedBy, rejectScopeAdjust,
+		assetClaimUserState, notificationSourceRejected, assetClaimRequester, rejectScopeAssetClaim,
+		assetRepairUserState, notificationSourceRejected, assetRepairRequester, rejectScopeAssetRepair,
+		assetScrapUserState, notificationSourceRejected, assetScrapRequester, rejectScopeAssetScrap,
 		freightUserState, notificationSourceFreightDue, freightCreatedBy, freightCreatedBefore, freightScope)
 	var count int64
 	return count, s.q.QueryRow(ctx, query, args.values...).Scan(&count)
@@ -500,21 +571,31 @@ func (s *Service) buildRejectedNotifications(ctx context.Context, actor *authdom
 		CreatedAt time.Time
 	}
 	queries := []struct {
-		Action  string
-		Table   string
-		OrgCol  string
-		UserCol string
+		Action    string
+		Table     string
+		ScopeKind string
+		ScopeCol  string
+		UserCol   string
 	}{
-		{Action: "order_request.rejected", Table: "order_requests", OrgCol: "org_node_id", UserCol: "created_by"},
-		{Action: "store_transfer.rejected", Table: "store_transfers", OrgCol: "org_node_id", UserCol: "created_by"},
-		{Action: "stock_damage.rejected", Table: "stock_damages", OrgCol: "org_node_id", UserCol: "created_by"},
+		{Action: "order_request.rejected", Table: "order_requests", ScopeKind: "org", ScopeCol: "org_node_id", UserCol: "created_by"},
+		{Action: "store_transfer.rejected", Table: "store_transfers", ScopeKind: "org", ScopeCol: "org_node_id", UserCol: "created_by"},
+		{Action: "stock_damage.rejected", Table: "stock_damages", ScopeKind: "org", ScopeCol: "org_node_id", UserCol: "created_by"},
+		{Action: "purchase_inbound.rejected", Table: "purchase_inbounds", ScopeKind: "org", ScopeCol: "org_node_id", UserCol: "created_by"},
+		{Action: "stock_count.rejected", Table: "stock_counts", ScopeKind: "warehouse", ScopeCol: "warehouse_id", UserCol: "created_by"},
+		{Action: "stock_adjust.rejected", Table: "stock_adjusts", ScopeKind: "warehouse", ScopeCol: "warehouse_id", UserCol: "created_by"},
+		{Action: "asset_claim.rejected", Table: "asset_claims", ScopeKind: "org", ScopeCol: "org_node_id", UserCol: "requester_id"},
+		{Action: "asset_repair.rejected", Table: "asset_repairs", ScopeKind: "org", ScopeCol: "org_node_id", UserCol: "requester_id"},
+		{Action: "asset_scrap.rejected", Table: "asset_scraps", ScopeKind: "org", ScopeCol: "org_node_id", UserCol: "requester_id"},
 	}
 	items := make([]NotificationFeedItem, 0)
 	for _, spec := range queries {
 		args := sqlArgs{}
 		action := args.add(spec.Action)
 		createdBy := args.add(userID)
-		scope := args.orgScope(actor, "d."+spec.OrgCol)
+		scope := args.orgScope(actor, "d."+spec.ScopeCol)
+		if spec.ScopeKind == "warehouse" {
+			scope = args.warehouseScope(actor, "d."+spec.ScopeCol)
+		}
 		rows, err := s.q.Query(ctx, fmt.Sprintf(`
 			SELECT a.id AS source_id,
 			       a.action,
@@ -625,6 +706,10 @@ func (s *Service) loadBizMeta(ctx context.Context, actor *authdomain.ActorScope,
 		return s.loadPurchaseInboundMeta(ctx, actor, bizID)
 	case "SalesOutbound":
 		return s.loadSalesOutboundMeta(ctx, actor, bizID)
+	case "StockCount":
+		return s.loadStockCountMeta(ctx, actor, bizID)
+	case "StockAdjust":
+		return s.loadStockAdjustMeta(ctx, actor, bizID)
 	case "StoreTransfer", "store_transfer":
 		doc, err := s.storeTransfers.GetByID(ctx, actor, bizID)
 		if err != nil || doc == nil {
@@ -674,6 +759,14 @@ func (s *Service) loadSalesOutboundMeta(ctx context.Context, actor *authdomain.A
 	return s.loadDocumentMeta(ctx, actor, "sales_outbounds", "SalesOutbound", "销售出库单", bizID)
 }
 
+func (s *Service) loadStockCountMeta(ctx context.Context, actor *authdomain.ActorScope, bizID string) (*bizMeta, error) {
+	return s.loadWarehouseDocumentMeta(ctx, actor, "stock_counts", "StockCount", "盘点单", bizID)
+}
+
+func (s *Service) loadStockAdjustMeta(ctx context.Context, actor *authdomain.ActorScope, bizID string) (*bizMeta, error) {
+	return s.loadWarehouseDocumentMeta(ctx, actor, "stock_adjusts", "StockAdjust", "调整单", bizID)
+}
+
 func (s *Service) loadDocumentMeta(ctx context.Context, actor *authdomain.ActorScope, table, refType, title, bizID string) (*bizMeta, error) {
 	if s.q == nil {
 		return nil, errors.New("service unavailable")
@@ -701,6 +794,37 @@ func (s *Service) loadDocumentMeta(ctx context.Context, actor *authdomain.ActorS
 		RefID:     id,
 		No:        no,
 		OrgNodeID: nullStringValue(orgNodeID),
+		CreatedBy: createdBy,
+		Title:     title,
+	}, nil
+}
+
+func (s *Service) loadWarehouseDocumentMeta(ctx context.Context, actor *authdomain.ActorScope, table, refType, title, bizID string) (*bizMeta, error) {
+	if s.q == nil {
+		return nil, errors.New("service unavailable")
+	}
+	args := sqlArgs{}
+	idArg := args.add(strings.TrimSpace(bizID))
+	scope := args.warehouseScope(actor, "warehouse_id")
+	var id, no, warehouseID, createdBy string
+	err := s.q.QueryRow(ctx, fmt.Sprintf(`
+		SELECT id, no, warehouse_id, created_by
+		FROM %s
+		WHERE id = %s
+		  %s
+		LIMIT 1
+	`, table, idArg, scope), args.values...).Scan(&id, &no, &warehouseID, &createdBy)
+	if err != nil {
+		if isNoRows(err) {
+			return nil, nil
+		}
+		return nil, err
+	}
+	return &bizMeta{
+		RefType:   refType,
+		RefID:     id,
+		No:        no,
+		OrgNodeID: warehouseID,
 		CreatedBy: createdBy,
 		Title:     title,
 	}, nil
@@ -769,6 +893,10 @@ func normalizeFreightBizType(raw string) string {
 		return "SalesOutbound"
 	case "StoreTransfer", "store_transfer", "store-transfer", "store_transfers":
 		return "StoreTransfer"
+	case "StockCount", "stock_count", "stock-count", "stock_counts":
+		return "StockCount"
+	case "StockAdjust", "stock_adjust", "stock-adjust", "stock_adjusts":
+		return "StockAdjust"
 	default:
 		return strings.TrimSpace(raw)
 	}
@@ -799,6 +927,18 @@ func auditActionToBizType(action string) string {
 		return "store_transfer"
 	case "stock_damage.rejected":
 		return "stock_damage"
+	case "purchase_inbound.rejected":
+		return "purchase_inbound"
+	case "stock_count.rejected":
+		return "stock_count"
+	case "stock_adjust.rejected":
+		return "stock_adjust"
+	case "asset_claim.rejected":
+		return "asset_claim"
+	case "asset_repair.rejected":
+		return "asset_repair"
+	case "asset_scrap.rejected":
+		return "asset_scrap"
 	default:
 		return ""
 	}
@@ -812,6 +952,12 @@ func workflowBizType(value string) string {
 		return "store_transfer"
 	case "StockDamage", "stock_damage":
 		return "stock_damage"
+	case "PurchaseInbound", "purchase_inbound":
+		return "purchase_inbound"
+	case "StockCount", "stock_count":
+		return "stock_count"
+	case "StockAdjust", "stock_adjust":
+		return "stock_adjust"
 	case "AssetClaim", "asset_claim":
 		return "asset_claim"
 	case "AssetRepair", "asset_repair":
@@ -852,8 +998,28 @@ func (a *sqlArgs) orgScope(actor *authdomain.ActorScope, column string) string {
 	return fmt.Sprintf(" AND %s IN (%s)", strings.TrimSpace(column), strings.Join(placeholders, ", "))
 }
 
+func (a *sqlArgs) warehouseScope(actor *authdomain.ActorScope, column string) string {
+	if actor == nil || actor.Mode == authdomain.ScopeModeGlobal {
+		return ""
+	}
+	ids := make([]string, 0, len(actor.WarehouseIDs))
+	for _, id := range actor.WarehouseIDs {
+		if id = strings.TrimSpace(id); id != "" {
+			ids = append(ids, id)
+		}
+	}
+	if len(ids) == 0 {
+		return " AND 1 = 0"
+	}
+	placeholders := make([]string, 0, len(ids))
+	for _, id := range ids {
+		placeholders = append(placeholders, a.add(id))
+	}
+	return fmt.Sprintf(" AND %s IN (%s)", strings.TrimSpace(column), strings.Join(placeholders, ", "))
+}
+
 func isNoRows(err error) bool {
-	return errors.Is(err, sql.ErrNoRows) || errors.Is(err, pgx.ErrNoRows)
+	return errors.Is(err, sql.ErrNoRows)
 }
 
 func firstNonEmpty(values ...string) string {

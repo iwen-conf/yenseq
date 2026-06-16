@@ -188,6 +188,18 @@ func newOIDC(ctx context.Context, cfg *configs.Config) (*authService.Manager, er
 	})
 }
 
+func newWechatMiniProgram(cfg *configs.Config) authService.WechatCodeExchanger {
+	if cfg == nil {
+		return authService.NewWechatMiniProgramManager(authService.WechatMiniProgramConfig{})
+	}
+	return authService.NewWechatMiniProgramManager(authService.WechatMiniProgramConfig{
+		AppID:     cfg.Wechat.MiniProgramAppID,
+		AppSecret: cfg.Wechat.MiniProgramAppSecret,
+		Endpoint:  cfg.Wechat.Code2SessionEndpoint,
+		Timeout:   cfg.Wechat.Code2SessionTimeout,
+	})
+}
+
 func ensureJWTSecret(secret string) string {
 	secret = strings.TrimSpace(secret)
 	if secret == "" {

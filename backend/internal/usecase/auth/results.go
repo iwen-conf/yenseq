@@ -16,5 +16,6 @@ type CurrentUser struct {
 	Role         string `json:"role"`
 	AuthProvider string `json:"auth_provider,omitempty"`
 	OIDCSubject  string `json:"oidc_subject,omitempty"`
+	WechatBound  bool   `json:"wechat_bound,omitempty"`
 	CreatedAt    string `json:"created_at"`
 }

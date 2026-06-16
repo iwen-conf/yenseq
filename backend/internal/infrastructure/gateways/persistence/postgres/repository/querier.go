@@ -2,6 +2,9 @@ package repository
 
 import (
 	"context"
+	"database/sql"
+	"errors"
+	"fmt"
 
 	"cloudpsi-backend/internal/domain/repositories"
 	"github.com/jackc/pgx/v5"
@@ -42,7 +45,7 @@ func (q *querier) Exec(ctx context.Context, query string, args ...any) error {
 		return nil
 	}
 	_, err := q.exec.Exec(ctx, query, args...)
-	return err
+	return normalizePgError(err)
 }
 
 func (q *querier) Query(ctx context.Context, query string, args ...any) (repositories.Rows, error) {
@@ -51,7 +54,7 @@ func (q *querier) Query(ctx context.Context, query string, args ...any) (reposit
 	}
 	rows, err := q.exec.Query(ctx, query, args...)
 	if err != nil {
-		return nil, err
+		return nil, normalizePgError(err)
 	}
 	return &pgxRows{rows: rows}, nil
 }
@@ -60,7 +63,18 @@ func (q *querier) QueryRow(ctx context.Context, query string, args ...any) repos
 	if q == nil || q.exec == nil {
 		return nil
 	}
-	return q.exec.QueryRow(ctx, query, args...)
+	return pgxRow{row: q.exec.QueryRow(ctx, query, args...)}
+}
+
+type pgxRow struct {
+	row pgx.Row
+}
+
+func (r pgxRow) Scan(dest ...any) error {
+	if r.row == nil {
+		return sql.ErrNoRows
+	}
+	return normalizePgError(r.row.Scan(dest...))
 }
 
 type pgxRows struct {
@@ -84,14 +98,14 @@ func (r *pgxRows) Next() bool {
 }
 
 func (r *pgxRows) Scan(dest ...any) error {
-	return r.rows.Scan(dest...)
+	return normalizePgError(r.rows.Scan(dest...))
 }
 
 func (r *pgxRows) Err() error {
 	if r == nil || r.rows == nil {
 		return nil
 	}
-	return r.rows.Err()
+	return normalizePgError(r.rows.Err())
 }
 
 func (r *pgxRows) Close() {
@@ -99,4 +113,18 @@ func (r *pgxRows) Close() {
 		return
 	}
 	r.rows.Close()
+}
+
+func normalizePgError(err error) error {
+	if err == nil {
+		return nil
+	}
+	if errors.Is(err, pgx.ErrNoRows) {
+		return sql.ErrNoRows
+	}
+	var pgErr *pgconn.PgError
+	if errors.As(err, &pgErr) && pgErr.Code == "23505" {
+		return fmt.Errorf("%w: %v", repositories.ErrUniqueConstraint, err)
+	}
+	return err
 }

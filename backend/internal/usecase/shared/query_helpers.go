@@ -8,23 +8,14 @@ import (
 
 	"cloudpsi-backend/internal/domain/entities"
 	"cloudpsi-backend/internal/domain/repositories"
-	"github.com/jackc/pgx/v5"
-	"github.com/jackc/pgx/v5/pgconn"
 )
 
 func isNoRows(err error) bool {
-	return errors.Is(err, sql.ErrNoRows) || errors.Is(err, pgx.ErrNoRows)
+	return errors.Is(err, sql.ErrNoRows)
 }
 
 func isUniqueConstraintError(err error) bool {
-	if err == nil {
-		return false
-	}
-	var pgErr *pgconn.PgError
-	if errors.As(err, &pgErr) && pgErr.Code == "23505" {
-		return true
-	}
-	return false
+	return errors.Is(err, repositories.ErrUniqueConstraint)
 }
 
 func decodeStringList(raw any) (entities.StringList, error) {

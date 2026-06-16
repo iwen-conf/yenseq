@@ -243,14 +243,14 @@ func TestRunAIQueryRejectsBlacklistAndWritesLog(t *testing.T) {
 	}
 }
 
-func TestRunAIQueryRejectsMultiTable(t *testing.T) {
+func TestRunAIQueryAllowsScopedWhitelistedJoin(t *testing.T) {
 	t.Parallel()
 
 	gin.SetMode(gin.TestMode)
 	db := openAIQueryTestDB(t)
 	seedAIQueryFacts(t, db)
 	ctrl := newAIQueryController(db, fakeLLM{
-		sql: "select o.id, s.contact from order_requests o join stores s on s.id = o.store_id",
+		sql: "select o.id, s.contact from order_requests o join stores s on s.id = o.store_id order by o.id",
 	})
 
 	router := gin.New()
@@ -266,6 +266,42 @@ func TestRunAIQueryRejectsMultiTable(t *testing.T) {
 	resp := httptest.NewRecorder()
 	router.ServeHTTP(resp, req)
 
+	if resp.Code != http.StatusOK {
+		t.Fatalf("expected 200, got %d body=%s", resp.Code, resp.Body.String())
+	}
+	var payload responses.Response[aiqueryService.Result]
+	if err := json.Unmarshal(resp.Body.Bytes(), &payload); err != nil {
+		t.Fatalf("decode response: %v", err)
+	}
+	if payload.Data.RowCount != 1 || payload.Data.Rows[0]["id"] != "or_a" || payload.Data.Rows[0]["contact"] != "门店A" {
+		t.Fatalf("unexpected joined rows: %+v", payload.Data)
+	}
+	if !bytes.Contains([]byte(payload.Data.SQL), []byte("o.store_id in")) || !bytes.Contains([]byte(payload.Data.SQL), []byte("s.id in")) {
+		t.Fatalf("expected scoped predicates for joined tables, got %s", payload.Data.SQL)
+	}
+}
+
+func TestRunAIQueryRejectsUnscopedDimensionOnlyQuery(t *testing.T) {
+	t.Parallel()
+
+	gin.SetMode(gin.TestMode)
+	db := openAIQueryTestDB(t)
+	seedAIQueryFacts(t, db)
+	ctrl := newAIQueryController(db, fakeLLM{sql: "select id, name from products"})
+
+	router := gin.New()
+	router.Use(func(c *gin.Context) {
+		setControllerAuthContext(c, "manager-a", "")
+		c.Set(authdomain.CtxKeyActorScope, &authdomain.ActorScope{UserID: "manager-a", BaseRole: "store_manager", Mode: authdomain.ScopeModeOrg, StoreIDs: []string{"store_a"}})
+		c.Next()
+	})
+	router.POST("/ai-query", ctrl.RunAIQuery)
+
+	req := httptest.NewRequest(http.MethodPost, "/ai-query", bytes.NewBufferString(`{"question":"查商品"}`))
+	req.Header.Set("Content-Type", "application/json")
+	resp := httptest.NewRecorder()
+	router.ServeHTTP(resp, req)
+
 	if resp.Code != http.StatusBadRequest {
 		t.Fatalf("expected 400, got %d body=%s", resp.Code, resp.Body.String())
 	}
@@ -273,8 +309,8 @@ func TestRunAIQueryRejectsMultiTable(t *testing.T) {
 	if err := json.Unmarshal(resp.Body.Bytes(), &payload); err != nil {
 		t.Fatalf("decode response: %v", err)
 	}
-	if payload.Code != "MULTI_TABLE_UNSUPPORTED" || payload.Error == nil || payload.Error.Code != "MULTI_TABLE_UNSUPPORTED" {
-		t.Fatalf("expected multi-table code, got %s", resp.Body.String())
+	if payload.Code != "UNSAFE_SQL" || payload.Error == nil || payload.Error.Code != "UNSAFE_SQL" {
+		t.Fatalf("expected unsafe sql code, got %s", resp.Body.String())
 	}
 }
 

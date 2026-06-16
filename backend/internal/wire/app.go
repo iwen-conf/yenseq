@@ -80,6 +80,7 @@ func newApplicationWithDeps(ctx context.Context, cfg *configs.Config, deps appli
 	if err != nil {
 		return nil, fmt.Errorf("init oidc manager failed: %w", err)
 	}
+	wechatMiniProgram := deps.newWechatMiniProgram(cfg)
 	repos := deps.newRepositorySet(db, pgPool)
 	authz, err := deps.newAuthz(repos.querier)
 	if err != nil {
@@ -88,7 +89,7 @@ func newApplicationWithDeps(ctx context.Context, cfg *configs.Config, deps appli
 	if err := deps.seedPolicies(ctx, authz); err != nil {
 		return nil, fmt.Errorf("seed authorization policies failed: %w", err)
 	}
-	_, closeCache, err := deps.newCache(cfg.Cache)
+	cacheService, closeCache, err := deps.newCache(cfg.Cache)
 	if err != nil {
 		return nil, fmt.Errorf("init cache service failed: %w", err)
 	}
@@ -99,7 +100,7 @@ func newApplicationWithDeps(ctx context.Context, cfg *configs.Config, deps appli
 		return nil, fmt.Errorf("init settlement attachment storage failed: %w", err)
 	}
 
-	services, err := deps.newUsecaseSet(cfg, db, repos, jwtService, settlementAttachmentStorage)
+	services, err := deps.newUsecaseSet(cfg, db, repos, jwtService, wechatMiniProgram, cacheService, settlementAttachmentStorage)
 	if err != nil {
 		return nil, fmt.Errorf("init usecases failed: %w", err)
 	}
@@ -116,7 +117,7 @@ func newApplicationWithDeps(ctx context.Context, cfg *configs.Config, deps appli
 		ReadHeaderTimeout: 10 * time.Second,
 	}
 	scopeResolver := newScopeResolver(repos)
-	ctrl := newControllers(cfg, services, jwtService, oidcManager, liveSyncBus, scopeResolver)
+	ctrl := newControllers(cfg, services, jwtService, oidcManager, wechatMiniProgram, liveSyncBus, scopeResolver)
 	if err := ctrl.SweepSettlementAttachmentStorage(); err != nil {
 		return nil, fmt.Errorf("sweep settlement attachment storage failed: %w", err)
 	}

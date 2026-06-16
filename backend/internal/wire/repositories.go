@@ -13,6 +13,7 @@ type repositorySet struct {
 	querier           repositories.Querier
 	txManager         repositories.TxManager
 	users             repositories.User
+	userIdentities    repositories.UserIdentityBinding
 	orgNodes          repositories.OrgNode
 	stores            repositories.Store
 	userMemberships   repositories.UserStoreMembership
@@ -53,6 +54,7 @@ func newSQLiteRepositorySet(db *gorm.DB) repositorySet {
 		querier:           sqlitepersist.NewGormQuerier(db),
 		txManager:         sqlitepersist.NewGormTxManager(db),
 		users:             repo.NewUserRepository(db),
+		userIdentities:    repo.NewUserIdentityBindingRepository(db),
 		orgNodes:          repo.NewOrgNodeRepository(db),
 		stores:            repo.NewStoreRepository(db),
 		userMemberships:   repo.NewUserStoreMembershipRepository(db),
@@ -101,6 +103,7 @@ func newPostgresRepositorySet(pool *pgxpool.Pool) repositorySet {
 		querier:           pgrepo.NewPoolQuerier(pool),
 		txManager:         pgrepo.NewTxManager(pool),
 		users:             pgrepo.NewUserRepository(pool),
+		userIdentities:    pgrepo.NewUserIdentityBindingRepository(pool),
 		orgNodes:          pgrepo.NewOrgNodeRepository(pool),
 		stores:            pgrepo.NewStoreRepository(pool),
 		userMemberships:   pgrepo.NewUserStoreMembershipRepository(pool),

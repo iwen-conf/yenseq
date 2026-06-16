@@ -6,7 +6,6 @@ import (
 	"time"
 
 	"cloudpsi-backend/internal/domain/entities"
-	"cloudpsi-backend/internal/infrastructure/support/security"
 )
 
 type fakeUserRepo struct {
@@ -15,11 +14,37 @@ type fakeUserRepo struct {
 	byOIDCSubject map[string]*entities.User
 }
 
+type fakeIdentityRepo struct {
+	byProviderSubject map[string]*entities.UserIdentityBinding
+	byUserProvider    map[string]*entities.UserIdentityBinding
+}
+
 type fakeWechatExchanger struct {
 	enabled bool
 	session WechatSession
 	err     error
 	code    string
+}
+
+type fakeTokenIssuer struct {
+	accessTTL  time.Duration
+	refreshTTL time.Duration
+}
+
+func (i fakeTokenIssuer) SignAccessToken(userID string) (string, error) {
+	return "access:" + userID, nil
+}
+
+func (i fakeTokenIssuer) SignRefreshToken(userID string) (string, error) {
+	return "refresh:" + userID, nil
+}
+
+func (i fakeTokenIssuer) AccessTokenTTL() time.Duration {
+	return i.accessTTL
+}
+
+func (i fakeTokenIssuer) RefreshTokenTTL() time.Duration {
+	return i.refreshTTL
 }
 
 func (e *fakeWechatExchanger) Enabled() bool {
@@ -37,6 +62,27 @@ func newFakeUserRepo() *fakeUserRepo {
 		byEmail:       map[string]*entities.User{},
 		byOIDCSubject: map[string]*entities.User{},
 	}
+}
+
+func newFakeIdentityRepo() *fakeIdentityRepo {
+	return &fakeIdentityRepo{
+		byProviderSubject: map[string]*entities.UserIdentityBinding{},
+		byUserProvider:    map[string]*entities.UserIdentityBinding{},
+	}
+}
+
+func (r *fakeIdentityRepo) Create(_ context.Context, binding *entities.UserIdentityBinding) error {
+	r.byProviderSubject[binding.Provider+":"+binding.Subject] = binding
+	r.byUserProvider[binding.UserID+":"+binding.Provider] = binding
+	return nil
+}
+
+func (r *fakeIdentityRepo) GetByProviderSubject(_ context.Context, provider, subject string) (*entities.UserIdentityBinding, error) {
+	return r.byProviderSubject[provider+":"+subject], nil
+}
+
+func (r *fakeIdentityRepo) GetByUserProvider(_ context.Context, userID, provider string) (*entities.UserIdentityBinding, error) {
+	return r.byUserProvider[userID+":"+provider], nil
 }
 
 func (r *fakeUserRepo) Create(_ context.Context, u *entities.User) error {
@@ -143,13 +189,8 @@ func TestRegisterAndLoginIssueRefreshToken(t *testing.T) {
 	t.Parallel()
 
 	repo := newFakeUserRepo()
-	jwtService, err := security.NewJWTService("Cloudpsi-Test-Secret-2026!Refresh", time.Hour, 30*24*time.Hour)
-	if err != nil {
-		t.Fatalf("new jwt service: %v", err)
-	}
-	t.Cleanup(jwtService.Shutdown)
 	service := New(repo).(*Service)
-	service.WithJWTService(jwtService)
+	service.WithTokenIssuer(fakeTokenIssuer{accessTTL: time.Hour, refreshTTL: 30 * 24 * time.Hour})
 
 	registered, err := service.Register(context.Background(), RegisterParams{
 		Email:    "owner@example.com",
@@ -354,6 +395,109 @@ func TestLoginWithWechatCodeReusesExistingOpenID(t *testing.T) {
 	}
 	if second.User.ID != first.User.ID {
 		t.Fatalf("expected existing wechat user to be reused, got %q want %q", second.User.ID, first.User.ID)
+	}
+}
+
+func TestLoginWithWechatCodeRequiresBindingWhenUsersExist(t *testing.T) {
+	t.Parallel()
+
+	repo := newFakeUserRepo()
+	if err := repo.Create(context.Background(), &entities.User{
+		ID:           "official-1",
+		Status:       "active",
+		Email:        "owner@example.com",
+		Nickname:     "owner",
+		Role:         roleOwner,
+		AuthProvider: "local",
+	}); err != nil {
+		t.Fatalf("seed official user: %v", err)
+	}
+	service := New(repo).(*Service)
+	service.WithUserIdentityBindings(newFakeIdentityRepo())
+	service.WithWechatCodeExchanger(&fakeWechatExchanger{
+		enabled: true,
+		session: WechatSession{OpenID: "openid-unbound"},
+	})
+
+	_, err := service.LoginWithWechatCode(context.Background(), WechatLoginParams{Code: "wx-code"})
+	if err == nil || err.Error() != "WECHAT_ACCOUNT_UNBOUND" {
+		t.Fatalf("expected WECHAT_ACCOUNT_UNBOUND, got %v", err)
+	}
+}
+
+func TestBindWechatCodeBindsOfficialAccountAndLoginReusesIt(t *testing.T) {
+	t.Parallel()
+
+	repo := newFakeUserRepo()
+	identities := newFakeIdentityRepo()
+	official := &entities.User{
+		ID:           "official-1",
+		Status:       "active",
+		Email:        "owner@example.com",
+		Nickname:     "owner",
+		Role:         roleOwner,
+		AuthProvider: "local",
+	}
+	if err := repo.Create(context.Background(), official); err != nil {
+		t.Fatalf("seed official user: %v", err)
+	}
+	exchanger := &fakeWechatExchanger{
+		enabled: true,
+		session: WechatSession{OpenID: "openid-bind"},
+	}
+	service := New(repo).(*Service)
+	service.WithUserIdentityBindings(identities)
+	service.WithWechatCodeExchanger(exchanger)
+
+	bound, err := service.BindWechatCode(context.Background(), official.ID, WechatLoginParams{Code: "bind-code"})
+	if err != nil {
+		t.Fatalf("bind wechat: %v", err)
+	}
+	if !bound.User.WechatBound {
+		t.Fatalf("expected bound result to mark wechat_bound")
+	}
+	if got := identities.byUserProvider[official.ID+":wechat"]; got == nil || got.Subject != "openid-bind" {
+		t.Fatalf("expected identity binding for official user, got %#v", got)
+	}
+
+	loggedIn, err := service.LoginWithWechatCode(context.Background(), WechatLoginParams{Code: "login-code"})
+	if err != nil {
+		t.Fatalf("login with bound wechat: %v", err)
+	}
+	if loggedIn.User.ID != official.ID {
+		t.Fatalf("expected wechat login to reuse official user %q, got %q", official.ID, loggedIn.User.ID)
+	}
+	if !loggedIn.User.WechatBound {
+		t.Fatalf("expected wechat_bound after login")
+	}
+}
+
+func TestBindWechatCodeRejectsWechatBoundToAnotherAccount(t *testing.T) {
+	t.Parallel()
+
+	repo := newFakeUserRepo()
+	identities := newFakeIdentityRepo()
+	if err := repo.Create(context.Background(), &entities.User{ID: "user-a", Status: "active", Email: "a@example.com", Role: roleOwner}); err != nil {
+		t.Fatalf("seed user a: %v", err)
+	}
+	if err := repo.Create(context.Background(), &entities.User{ID: "user-b", Status: "active", Email: "b@example.com", Role: roleWarehouseClerk}); err != nil {
+		t.Fatalf("seed user b: %v", err)
+	}
+	if err := identities.Create(context.Background(), &entities.UserIdentityBinding{
+		ID:       "binding-a",
+		UserID:   "user-a",
+		Provider: "wechat",
+		Subject:  "openid-a",
+	}); err != nil {
+		t.Fatalf("seed binding: %v", err)
+	}
+	service := New(repo).(*Service)
+	service.WithUserIdentityBindings(identities)
+	service.WithWechatCodeExchanger(&fakeWechatExchanger{enabled: true, session: WechatSession{OpenID: "openid-a"}})
+
+	_, err := service.BindWechatCode(context.Background(), "user-b", WechatLoginParams{Code: "bind-code"})
+	if err == nil || err.Error() != "WECHAT_ALREADY_BOUND" {
+		t.Fatalf("expected WECHAT_ALREADY_BOUND, got %v", err)
 	}
 }
 

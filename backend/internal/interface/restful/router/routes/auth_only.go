@@ -6,6 +6,7 @@ import (
 )
 
 func registerAuthOnlyRoutes(r *gin.RouterGroup, c *controllers.Controllers) {
+	r.POST("/auth/wechat/bind", c.BindWechat)
 	RegisterBackupRoutes(r, c)
 	RegisterAdminConsoleRoutes(r, c)
 }

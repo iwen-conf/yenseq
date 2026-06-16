@@ -425,12 +425,16 @@ func (c *Controllers) ShipShipment(ctx *gin.Context) {
 
 func (c *Controllers) ReceiveShipment(ctx *gin.Context) {
 	type body struct {
-		ReceiptAttachments []string `json:"receipt_attachments"`
+		ReceiptAttachments   []string `json:"receipt_attachments"`
+		ReceivedPackageCount int64    `json:"received_package_count"`
+		ReceiptVariance      string   `json:"receipt_variance"`
 	}
 	var b body
 	_ = ctx.ShouldBindJSON(&b)
 	item, err := c.shipmentService.Receive(ctx, actorScopeFromGin(ctx), ctx.Param("id"), currentUserID(ctx), shipService.ReceiveParams{
-		ReceiptAttachments: b.ReceiptAttachments,
+		ReceiptAttachments:   b.ReceiptAttachments,
+		ReceivedPackageCount: b.ReceivedPackageCount,
+		ReceiptVariance:      b.ReceiptVariance,
 	})
 	if err != nil {
 		handleDocumentActionError(ctx, err)

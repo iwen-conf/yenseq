@@ -6,7 +6,6 @@ import (
 	"net/http"
 	"os"
 
-	storagegateway "cloudpsi-backend/internal/infrastructure/gateways/storage"
 	"cloudpsi-backend/internal/interface/restful/dto/responses"
 	backupService "cloudpsi-backend/internal/usecase/backup"
 	"github.com/gin-gonic/gin"
@@ -72,7 +71,7 @@ func (c *Controllers) SaveBackupArchive(ctx *gin.Context) {
 		responses.NotImplemented(ctx, "BACKUP_NOT_CONFIGURED", "当前数据库暂不支持备份")
 		return
 	}
-	if errors.Is(err, storagegateway.ErrBackupDirNotConfigured) {
+	if errors.Is(err, backupService.ErrBackupDirNotConfigured) {
 		responses.InternalServerError(ctx, "BACKUP_DIR_NOT_CONFIGURED", "备份目录未配置")
 		return
 	}

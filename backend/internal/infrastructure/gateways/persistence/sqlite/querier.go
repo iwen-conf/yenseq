@@ -3,7 +3,9 @@ package sqlite
 import (
 	"context"
 	"database/sql"
+	"fmt"
 	"regexp"
+	"strings"
 
 	"cloudpsi-backend/internal/domain/repositories"
 )
@@ -43,7 +45,7 @@ func (q *querier) Exec(ctx context.Context, query string, args ...any) error {
 		return nil
 	}
 	_, err := q.exec.ExecContext(ctx, rebind(query), args...)
-	return err
+	return normalizeSQLiteError(err)
 }
 
 func (q *querier) Query(ctx context.Context, query string, args ...any) (repositories.Rows, error) {
@@ -99,4 +101,15 @@ func (r *sqlRows) Close() {
 
 func rebind(query string) string {
 	return placeholderPattern.ReplaceAllString(query, `?$1`)
+}
+
+func normalizeSQLiteError(err error) error {
+	if err == nil {
+		return nil
+	}
+	message := strings.ToLower(err.Error())
+	if strings.Contains(message, "unique constraint failed") {
+		return fmt.Errorf("%w: %v", repositories.ErrUniqueConstraint, err)
+	}
+	return err
 }

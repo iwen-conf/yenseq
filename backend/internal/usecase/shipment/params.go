@@ -7,5 +7,7 @@ type UpdateParams struct {
 }
 
 type ReceiveParams struct {
-	ReceiptAttachments []string
+	ReceiptAttachments   []string
+	ReceivedPackageCount int64
+	ReceiptVariance      string
 }

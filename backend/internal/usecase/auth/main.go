@@ -6,7 +6,6 @@ import (
 	"strings"
 	"time"
 
-	"cloudpsi-backend/internal/infrastructure/support/security"
 	"github.com/google/uuid"
 	"golang.org/x/crypto/bcrypt"
 
@@ -16,7 +15,8 @@ import (
 
 type Service struct {
 	users          repositories.User
-	jwt            *security.JWTService
+	identities     repositories.UserIdentityBinding
+	tokens         TokenIssuer
 	wechatExchange WechatCodeExchanger
 }
 
@@ -29,8 +29,13 @@ func New(users repositories.User) Contract {
 	return &Service{users: users}
 }
 
-func (s *Service) WithJWTService(jwtService *security.JWTService) *Service {
-	s.jwt = jwtService
+func (s *Service) WithTokenIssuer(tokens TokenIssuer) *Service {
+	s.tokens = tokens
+	return s
+}
+
+func (s *Service) WithUserIdentityBindings(identities repositories.UserIdentityBinding) *Service {
+	s.identities = identities
 	return s
 }
 
@@ -71,7 +76,7 @@ func (s *Service) Register(ctx context.Context, p RegisterParams) (*AuthResult, 
 			if err := s.users.Update(ctx, u); err != nil {
 				return nil, err
 			}
-			return s.issueAuthResult(u)
+			return s.issueAuthResult(ctx, u)
 		}
 		return nil, errors.New("EMAIL_EXISTS")
 	}
@@ -103,7 +108,7 @@ func (s *Service) Register(ctx context.Context, p RegisterParams) (*AuthResult, 
 		return nil, err
 	}
 
-	return s.issueAuthResult(u)
+	return s.issueAuthResult(ctx, u)
 }
 
 func (s *Service) Login(ctx context.Context, p LoginParams) (*AuthResult, error) {
@@ -128,47 +133,142 @@ func (s *Service) Login(ctx context.Context, p LoginParams) (*AuthResult, error)
 		return nil, errors.New("INVALID_CREDENTIALS")
 	}
 
-	return s.issueAuthResult(u)
+	return s.issueAuthResult(ctx, u)
 }
 
 func (s *Service) LoginWithWechatCode(ctx context.Context, p WechatLoginParams) (*AuthResult, error) {
-	code := strings.TrimSpace(p.Code)
-	if code == "" {
+	session, err := s.exchangeWechatCode(ctx, p)
+	if err != nil {
+		return nil, err
+	}
+	return s.loginWithWechatSession(ctx, session)
+}
+
+func (s *Service) BindWechatCode(ctx context.Context, userID string, p WechatLoginParams) (*AuthResult, error) {
+	userID = strings.TrimSpace(userID)
+	if userID == "" {
 		return nil, errors.New("INVALID_REQUEST_BODY")
 	}
+	session, err := s.exchangeWechatCode(ctx, p)
+	if err != nil {
+		return nil, err
+	}
+	return s.bindWechatSession(ctx, userID, session)
+}
+
+func (s *Service) exchangeWechatCode(ctx context.Context, p WechatLoginParams) (WechatSession, error) {
+	code := strings.TrimSpace(p.Code)
+	if code == "" {
+		return WechatSession{}, errors.New("INVALID_REQUEST_BODY")
+	}
 	if s.wechatExchange == nil || !s.wechatExchange.Enabled() {
-		return nil, errors.New("WECHAT_LOGIN_DISABLED")
+		return WechatSession{}, errors.New("WECHAT_LOGIN_DISABLED")
 	}
 	session, err := s.wechatExchange.ExchangeCode(ctx, code)
 	if err != nil {
 		if errors.Is(err, ErrWechatLoginDisabled) {
-			return nil, errors.New("WECHAT_LOGIN_DISABLED")
+			return WechatSession{}, errors.New("WECHAT_LOGIN_DISABLED")
 		}
 		if err.Error() == "INVALID_WECHAT_CODE" {
-			return nil, errors.New("INVALID_REQUEST_BODY")
+			return WechatSession{}, errors.New("INVALID_REQUEST_BODY")
 		}
-		return nil, err
+		return WechatSession{}, err
 	}
+	openID := strings.TrimSpace(session.OpenID)
+	if openID == "" {
+		return WechatSession{}, errors.New("INVALID_WECHAT_SESSION")
+	}
+	session.OpenID = openID
+	session.UnionID = strings.TrimSpace(session.UnionID)
+	return session, nil
+}
+
+func (s *Service) loginWithWechatSession(ctx context.Context, session WechatSession) (*AuthResult, error) {
 	openID := strings.TrimSpace(session.OpenID)
 	if openID == "" {
 		return nil, errors.New("INVALID_WECHAT_SESSION")
 	}
-	subject := "wechat:" + openID
-	email := generatedWechatEmail(openID)
-	nickname := "微信用户"
-	if strings.TrimSpace(session.UnionID) != "" {
-		nickname = "微信用户-" + shortExternalID(session.UnionID)
-	} else {
-		nickname = "微信用户-" + shortExternalID(openID)
+	u, err := s.getUserByWechatOpenID(ctx, openID)
+	if err != nil {
+		return nil, err
 	}
-	return s.syncExternalUser(ctx, externalUserProfile{
-		Subject:      subject,
-		Email:        email,
-		Nickname:     nickname,
-		AuthProvider: "wechat",
-		RoleHint:     roleWarehouseClerk,
-		FirstRole:    roleOwner,
-	})
+	if u == nil {
+		totalUsers, err := s.users.Count(ctx)
+		if err != nil {
+			return nil, err
+		}
+		if totalUsers > 0 {
+			return nil, errors.New("WECHAT_ACCOUNT_UNBOUND")
+		}
+		u, err = s.createFirstWechatUser(ctx, session)
+		if err != nil {
+			return nil, err
+		}
+	}
+	if strings.TrimSpace(u.Status) != "" && strings.TrimSpace(u.Status) != "active" {
+		return nil, errors.New("ACCOUNT_INACTIVE")
+	}
+	u.WechatBound = true
+	return s.issueAuthResult(ctx, u)
+}
+
+func (s *Service) bindWechatSession(ctx context.Context, userID string, session WechatSession) (*AuthResult, error) {
+	openID := strings.TrimSpace(session.OpenID)
+	if openID == "" {
+		return nil, errors.New("INVALID_WECHAT_SESSION")
+	}
+	current, err := s.users.GetByID(ctx, userID)
+	if err != nil {
+		return nil, err
+	}
+	if current == nil {
+		return nil, errors.New("INVALID_USER")
+	}
+	if strings.TrimSpace(current.Status) != "" && strings.TrimSpace(current.Status) != "active" {
+		return nil, errors.New("ACCOUNT_INACTIVE")
+	}
+
+	boundUser, err := s.getUserByWechatOpenID(ctx, openID)
+	if err != nil {
+		return nil, err
+	}
+	if boundUser != nil {
+		if boundUser.ID != current.ID {
+			return nil, errors.New("WECHAT_ALREADY_BOUND")
+		}
+		current.WechatBound = true
+		return s.issueAuthResult(ctx, current)
+	}
+
+	if s.identities != nil {
+		existing, err := s.identities.GetByUserProvider(ctx, current.ID, "wechat")
+		if err != nil {
+			return nil, err
+		}
+		if existing != nil && strings.TrimSpace(existing.Subject) != openID {
+			return nil, errors.New("WECHAT_ACCOUNT_HAS_BINDING")
+		}
+		if existing == nil {
+			if err := s.identities.Create(ctx, &entities.UserIdentityBinding{
+				ID:        uuid.NewString(),
+				UserID:    current.ID,
+				Provider:  "wechat",
+				Subject:   openID,
+				CreatedAt: time.Now().UTC(),
+			}); err != nil {
+				return nil, err
+			}
+		}
+	} else {
+		current.OIDCSubject = stringPtr("wechat:" + openID)
+		current.AuthProvider = "wechat"
+		if err := s.users.Update(ctx, current); err != nil {
+			return nil, err
+		}
+	}
+
+	current.WechatBound = true
+	return s.issueAuthResult(ctx, current)
 }
 
 func (s *Service) SyncOIDCUser(ctx context.Context, profile OIDCProfile) (*AuthResult, error) {
@@ -263,7 +363,7 @@ func (s *Service) syncExternalUser(ctx context.Context, p externalUserProfile) (
 		if err := s.users.Create(ctx, u); err != nil {
 			return nil, err
 		}
-		return s.issueAuthResult(u)
+		return s.issueAuthResult(ctx, u)
 	}
 
 	if strings.TrimSpace(u.Status) != "" && strings.TrimSpace(u.Status) != "active" {
@@ -280,7 +380,77 @@ func (s *Service) syncExternalUser(ctx context.Context, p externalUserProfile) (
 	if err := s.users.Update(ctx, u); err != nil {
 		return nil, err
 	}
-	return s.issueAuthResult(u)
+	return s.issueAuthResult(ctx, u)
+}
+
+func (s *Service) getUserByWechatOpenID(ctx context.Context, openID string) (*entities.User, error) {
+	openID = strings.TrimSpace(openID)
+	if openID == "" {
+		return nil, nil
+	}
+	if s.identities != nil {
+		binding, err := s.identities.GetByProviderSubject(ctx, "wechat", openID)
+		if err != nil {
+			return nil, err
+		}
+		if binding != nil {
+			user, err := s.users.GetByID(ctx, binding.UserID)
+			if err != nil {
+				return nil, err
+			}
+			if user != nil {
+				user.WechatBound = true
+			}
+			return user, nil
+		}
+	}
+	user, err := s.users.GetByOIDCSubject(ctx, "wechat:"+openID)
+	if err != nil || user == nil {
+		return user, err
+	}
+	user.WechatBound = true
+	if s.identities != nil {
+		_ = s.identities.Create(ctx, &entities.UserIdentityBinding{
+			ID:        uuid.NewString(),
+			UserID:    user.ID,
+			Provider:  "wechat",
+			Subject:   openID,
+			CreatedAt: time.Now().UTC(),
+		})
+	}
+	return user, nil
+}
+
+func (s *Service) createFirstWechatUser(ctx context.Context, session WechatSession) (*entities.User, error) {
+	openID := strings.TrimSpace(session.OpenID)
+	subject := "wechat:" + openID
+	now := time.Now().UTC()
+	u := &entities.User{
+		ID:           uuid.NewString(),
+		Status:       "active",
+		Email:        generatedWechatEmail(openID),
+		Nickname:     wechatNickname(session),
+		Role:         roleOwner,
+		AuthProvider: "wechat",
+		OIDCSubject:  stringPtr(subject),
+		CreatedAt:    now,
+		WechatBound:  true,
+	}
+	if err := s.users.Create(ctx, u); err != nil {
+		return nil, err
+	}
+	if s.identities != nil {
+		if err := s.identities.Create(ctx, &entities.UserIdentityBinding{
+			ID:        uuid.NewString(),
+			UserID:    u.ID,
+			Provider:  "wechat",
+			Subject:   openID,
+			CreatedAt: now,
+		}); err != nil {
+			return nil, err
+		}
+	}
+	return u, nil
 }
 
 func (s *Service) nextDefaultRole(ctx context.Context) (string, error) {
@@ -312,18 +482,35 @@ func (s *Service) nextExternalRole(ctx context.Context, roleHint, firstRole stri
 	return roleWarehouseClerk, nil
 }
 
-func (s *Service) issueAuthResult(u *entities.User) (*AuthResult, error) {
+func (s *Service) issueAuthResult(ctx context.Context, u *entities.User) (*AuthResult, error) {
+	if u != nil && !u.WechatBound {
+		u.WechatBound = s.isWechatBound(ctx, u)
+	}
 	res := &AuthResult{User: buildCurrentUser(u)}
-	if s.jwt == nil {
+	if s.tokens == nil {
 		return res, nil
 	}
-	access, accessExp, refresh, refreshExp, err := issueTokens(s.jwt, u.ID)
+	access, accessExp, refresh, refreshExp, err := issueTokens(s.tokens, u.ID)
 	if err != nil {
 		return nil, err
 	}
 	res.AccessToken, res.AccessTokenExpires = access, int64(accessExp.Seconds())
 	res.RefreshToken, res.RefreshTokenExpires = refresh, int64(refreshExp.Seconds())
 	return res, nil
+}
+
+func (s *Service) isWechatBound(ctx context.Context, u *entities.User) bool {
+	if u == nil {
+		return false
+	}
+	if u.WechatBound || strings.TrimSpace(u.AuthProvider) == "wechat" || hasWechatSubject(u.OIDCSubject) {
+		return true
+	}
+	if s.identities == nil || strings.TrimSpace(u.ID) == "" {
+		return false
+	}
+	binding, err := s.identities.GetByUserProvider(ctx, u.ID, "wechat")
+	return err == nil && binding != nil
 }
 
 func buildCurrentUser(u *entities.User) CurrentUser {
@@ -338,8 +525,20 @@ func buildCurrentUser(u *entities.User) CurrentUser {
 		Role:         u.Role,
 		AuthProvider: u.AuthProvider,
 		OIDCSubject:  stringValue(u.OIDCSubject),
+		WechatBound:  u.WechatBound || strings.TrimSpace(u.AuthProvider) == "wechat" || hasWechatSubject(u.OIDCSubject),
 		CreatedAt:    u.CreatedAt.Format(time.RFC3339),
 	}
+}
+
+func hasWechatSubject(subject *string) bool {
+	return strings.HasPrefix(strings.TrimSpace(stringValue(subject)), "wechat:")
+}
+
+func wechatNickname(session WechatSession) string {
+	if strings.TrimSpace(session.UnionID) != "" {
+		return "微信用户-" + shortExternalID(session.UnionID)
+	}
+	return "微信用户-" + shortExternalID(session.OpenID)
 }
 
 func normalizeEmail(raw string) string {
@@ -477,13 +676,13 @@ func hashPassword(p string) (string, error) {
 	return string(b), nil
 }
 
-func issueTokens(jwtService *security.JWTService, userID string) (access string, accessTTL time.Duration, refresh string, refreshTTL time.Duration, err error) {
-	accessTTL = jwtService.AccessTokenTTL()
-	refreshTTL = jwtService.RefreshTokenTTL()
-	access, err = jwtService.SignAccessToken(userID)
+func issueTokens(tokens TokenIssuer, userID string) (access string, accessTTL time.Duration, refresh string, refreshTTL time.Duration, err error) {
+	accessTTL = tokens.AccessTokenTTL()
+	refreshTTL = tokens.RefreshTokenTTL()
+	access, err = tokens.SignAccessToken(userID)
 	if err != nil {
 		return
 	}
-	refresh, err = jwtService.SignRefreshToken(userID)
+	refresh, err = tokens.SignRefreshToken(userID)
 	return
 }

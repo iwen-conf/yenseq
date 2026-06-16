@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"log"
 	"strings"
 	"time"
 
@@ -11,6 +12,7 @@ import (
 	"cloudpsi-backend/internal/domain/entities"
 	"cloudpsi-backend/internal/domain/repositories"
 	workflowdomain "cloudpsi-backend/internal/domain/workflow"
+	wechatnotify "cloudpsi-backend/internal/usecase/wechatnotify"
 	"github.com/google/uuid"
 )
 
@@ -23,6 +25,7 @@ type Service struct {
 	memberships repositories.UserStoreMembership
 	onApproved  func(ctx context.Context, inst *entities.WorkflowInstance, actorID string) error
 	onRejected  func(ctx context.Context, inst *entities.WorkflowInstance, actorID string) error
+	notifier    wechatnotify.Contract
 }
 
 func New(
@@ -49,6 +52,11 @@ func (s *Service) WithCallbacks(
 ) *Service {
 	s.onApproved = onApproved
 	s.onRejected = onRejected
+	return s
+}
+
+func (s *Service) WithNotifier(notifier wechatnotify.Contract) *Service {
+	s.notifier = notifier
 	return s
 }
 
@@ -225,17 +233,28 @@ func (s *Service) GetMyTasks(ctx context.Context, userID string, actor *authdoma
 		if inst == nil || !canAccessInstance(actor, inst.BizOrgNodeID) {
 			continue
 		}
-		result = append(result, workflowdomain.TaskView{
-			ID:              item.ID,
-			InstanceID:      item.InstanceID,
-			Node:            item.Node,
-			Status:          item.Status,
-			AssigneeType:    item.AssigneeType,
-			AssigneeRef:     item.AssigneeRef,
-			CandidateUserID: stringValue(item.CandidateUserID),
-		})
+		result = append(result, buildTaskView(item))
 	}
 	return result, nil
+}
+
+func (s *Service) GetMyTask(ctx context.Context, taskID, userID string, actor *authdomain.ActorScope) (*workflowdomain.TaskView, error) {
+	task, err := s.tasks.GetByID(ctx, strings.TrimSpace(taskID))
+	if err != nil {
+		return nil, err
+	}
+	if task == nil || task.Status != "pending" || strings.TrimSpace(userID) == "" || task.CandidateUserID == nil || strings.TrimSpace(*task.CandidateUserID) != strings.TrimSpace(userID) {
+		return nil, nil
+	}
+	inst, err := s.instances.GetByID(ctx, task.InstanceID)
+	if err != nil {
+		return nil, err
+	}
+	if inst == nil || !canAccessInstance(actor, inst.BizOrgNodeID) {
+		return nil, nil
+	}
+	view := buildTaskView(*task)
+	return &view, nil
 }
 
 func (s *Service) GetInstanceByBiz(ctx context.Context, bizType, bizID string, actor *authdomain.ActorScope) (*workflowdomain.InstanceView, error) {
@@ -335,7 +354,15 @@ func (s *Service) spawnNodeTasks(ctx context.Context, inst *workflowdomain.Insta
 			CreatedAt:       now,
 		})
 	}
-	return s.tasks.CreateBatch(ctx, tasks)
+	if err := s.tasks.CreateBatch(ctx, tasks); err != nil {
+		return err
+	}
+	if s.notifier != nil {
+		if err := s.notifier.NotifyWorkflowTasks(ctx, inst, tasks); err != nil {
+			log.Printf("wechat workflow task notification failed: instance=%s node=%s err=%v", inst.ID, nodeID, err)
+		}
+	}
+	return nil
 }
 
 func (s *Service) resolveCandidates(ctx context.Context, node workflowdomain.NodeDef, inst *workflowdomain.Instance) ([]string, string, error) {
@@ -606,4 +633,16 @@ func stringValue(input *string) string {
 		return ""
 	}
 	return strings.TrimSpace(*input)
+}
+
+func buildTaskView(item entities.WorkflowTask) workflowdomain.TaskView {
+	return workflowdomain.TaskView{
+		ID:              item.ID,
+		InstanceID:      item.InstanceID,
+		Node:            item.Node,
+		Status:          item.Status,
+		AssigneeType:    item.AssigneeType,
+		AssigneeRef:     item.AssigneeRef,
+		CandidateUserID: stringValue(item.CandidateUserID),
+	}
 }

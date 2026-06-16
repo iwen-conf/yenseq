@@ -354,6 +354,74 @@ func TestWorkflowGetMyTasksRespectsScopeIsolation(t *testing.T) {
 	}
 }
 
+func TestWorkflowGetMyTaskRespectsCandidateAndScope(t *testing.T) {
+	t.Parallel()
+
+	db := openWorkflowTestDB(t)
+	seedWorkflowFixtures(t, db)
+	service := New(
+		repo.NewWorkflowDefinitionRepository(db),
+		repo.NewWorkflowInstanceRepository(db),
+		repo.NewWorkflowTaskRepository(db),
+		repo.NewOrgNodeRepository(db),
+		repo.NewStoreRepository(db),
+		repo.NewUserStoreMembershipRepository(db),
+	).(*Service)
+
+	inst, err := service.Start(context.Background(), "order_request", workflowdomain.BizRef{
+		Type:      "order_request",
+		ID:        "doc_task_detail",
+		OrgNodeID: "org_store_a",
+	}, map[string]any{"total_amount_cents": 1000}, "clerk_a")
+	if err != nil {
+		t.Fatalf("start workflow: %v", err)
+	}
+	tasks, err := repo.NewWorkflowTaskRepository(db).ListByInstance(context.Background(), inst.ID)
+	if err != nil {
+		t.Fatalf("list tasks: %v", err)
+	}
+	if len(tasks) != 1 {
+		t.Fatalf("expected one task, got %+v", tasks)
+	}
+
+	resolver := sqliteinfra.NewScopeResolver(
+		repo.NewUserRepository(db),
+		repo.NewOrgNodeRepository(db),
+		repo.NewStoreRepository(db),
+		repo.NewUserStoreMembershipRepository(db),
+	)
+	scopeA, err := resolver.Resolve(context.Background(), "manager_a", "")
+	if err != nil {
+		t.Fatalf("resolve scope A: %v", err)
+	}
+	scopeB, err := resolver.Resolve(context.Background(), "manager_b", "")
+	if err != nil {
+		t.Fatalf("resolve scope B: %v", err)
+	}
+
+	visible, err := service.GetMyTask(context.Background(), tasks[0].ID, "manager_a", scopeA)
+	if err != nil {
+		t.Fatalf("get visible task: %v", err)
+	}
+	if visible == nil || visible.ID != tasks[0].ID || visible.CandidateUserID != "manager_a" {
+		t.Fatalf("unexpected visible task: %+v", visible)
+	}
+	otherCandidate, err := service.GetMyTask(context.Background(), tasks[0].ID, "manager_b", scopeA)
+	if err != nil {
+		t.Fatalf("get other candidate task: %v", err)
+	}
+	if otherCandidate != nil {
+		t.Fatalf("expected other candidate to be hidden, got %+v", otherCandidate)
+	}
+	hiddenScope, err := service.GetMyTask(context.Background(), tasks[0].ID, "manager_a", scopeB)
+	if err != nil {
+		t.Fatalf("get hidden scope task: %v", err)
+	}
+	if hiddenScope != nil {
+		t.Fatalf("expected hidden scope task to be nil, got %+v", hiddenScope)
+	}
+}
+
 func TestWorkflowGetInstanceByBizRespectsScopeIsolation(t *testing.T) {
 	t.Parallel()
 

@@ -70,11 +70,12 @@ func newBackupControllerWithBackupDir(t *testing.T, db *gorm.DB, uploadDir strin
 	if err != nil {
 		t.Fatalf("new storage service: %v", err)
 	}
-	backupSvc := backupService.New(sqlite.NewGormQuerier(db), backupGatewaySvc, fileStorage)
+	fileStoragePort := testStorageGatewayAdapter{gateway: fileStorage}
+	backupSvc := backupService.New(sqlite.NewGormQuerier(db), testBackupGatewayAdapter{gateway: backupGatewaySvc}, fileStoragePort)
 	return &Controllers{
 		settlementService:           newDocumentExportSettlementService(db),
 		backupService:               backupSvc,
-		settlementAttachmentService: setattachmentService.New(fileStorage, backupSvc),
+		settlementAttachmentService: setattachmentService.New(fileStoragePort, backupSvc),
 	}
 }
 

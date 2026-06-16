@@ -5,8 +5,6 @@ import (
 	"fmt"
 
 	"cloudpsi-backend/internal/domain/repositories"
-	"github.com/jackc/pgx/v5"
-	"github.com/jackc/pgx/v5/pgconn"
 	"gorm.io/gorm"
 )
 
@@ -62,18 +60,26 @@ type gormTx struct {
 	q  repositories.Querier
 }
 
-func (tx *gormTx) Exec(ctx context.Context, sql string, args ...any) (pgconn.CommandTag, error) {
+type commandResult struct {
+	rowsAffected int64
+}
+
+func (r commandResult) RowsAffected() int64 {
+	return r.rowsAffected
+}
+
+func (tx *gormTx) Exec(ctx context.Context, sql string, args ...any) (repositories.CommandResult, error) {
 	if tx == nil || tx.db == nil {
-		return pgconn.CommandTag{}, nil
+		return commandResult{}, nil
 	}
 	result := tx.db.WithContext(ctx).Exec(rebind(sql), args...)
 	if result.Error != nil {
-		return pgconn.CommandTag{}, result.Error
+		return commandResult{}, normalizeSQLiteError(result.Error)
 	}
-	return pgconn.NewCommandTag(fmt.Sprintf("UPDATE %d", result.RowsAffected)), nil
+	return commandResult{rowsAffected: result.RowsAffected}, nil
 }
 
-func (tx *gormTx) QueryRow(ctx context.Context, sql string, args ...any) pgx.Row {
+func (tx *gormTx) QueryRow(ctx context.Context, sql string, args ...any) repositories.Row {
 	if tx == nil || tx.q == nil {
 		return nil
 	}

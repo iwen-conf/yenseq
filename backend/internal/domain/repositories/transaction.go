@@ -4,14 +4,15 @@ import (
 	"context"
 
 	"database/sql"
-
-	"github.com/jackc/pgx/v5"
-	"github.com/jackc/pgx/v5/pgconn"
 )
 
+type CommandResult interface {
+	RowsAffected() int64
+}
+
 type Tx interface {
-	Exec(ctx context.Context, sql string, args ...any) (pgconn.CommandTag, error)
-	QueryRow(ctx context.Context, sql string, args ...any) pgx.Row
+	Exec(ctx context.Context, sql string, args ...any) (CommandResult, error)
+	QueryRow(ctx context.Context, sql string, args ...any) Row
 }
 
 type SQLDB interface {

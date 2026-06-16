@@ -10,7 +10,6 @@ import (
 
 	"cloudpsi-backend/internal/domain/entities"
 	"cloudpsi-backend/internal/domain/repositories"
-	"github.com/jackc/pgx/v5"
 )
 
 const (
@@ -388,5 +387,5 @@ func licenseSuffix(value string) string {
 }
 
 func isNoRows(err error) bool {
-	return errors.Is(err, sql.ErrNoRows) || errors.Is(err, pgx.ErrNoRows)
+	return errors.Is(err, sql.ErrNoRows)
 }

@@ -12,6 +12,7 @@ import (
 	"testing"
 
 	"cloudpsi-backend/internal/domain/entities"
+	llmclient "cloudpsi-backend/internal/infrastructure/gateways/llm"
 	sqlite "cloudpsi-backend/internal/infrastructure/gateways/persistence/sqlite"
 	repo "cloudpsi-backend/internal/infrastructure/gateways/persistence/sqlite/repository"
 	adminconsoleService "cloudpsi-backend/internal/usecase/adminconsole"
@@ -21,6 +22,7 @@ import (
 	masterdataService "cloudpsi-backend/internal/usecase/masterdata"
 	piService "cloudpsi-backend/internal/usecase/purchaseinbound"
 	soService "cloudpsi-backend/internal/usecase/salesoutbound"
+	"cloudpsi-backend/internal/usecase/shared"
 	"github.com/gin-gonic/gin"
 	"gorm.io/gorm"
 )
@@ -40,6 +42,16 @@ func openControllerTestDB(t *testing.T) *gorm.DB {
 
 func newDataController(db *gorm.DB) *Controllers {
 	adminConsoleService := adminconsoleService.New(sqlite.NewGormQuerier(db))
+	if srv, ok := adminConsoleService.(*adminconsoleService.Service); ok {
+		srv.WithAIModelLister(adminconsoleService.AIModelListerFunc(func(ctx context.Context, settings shared.AISettings) ([]string, error) {
+			return llmclient.ListModels(ctx, llmclient.Config{
+				Provider: settings.Protocol,
+				Endpoint: settings.BaseURL,
+				Model:    settings.Model,
+				APIKey:   settings.APIKey,
+			}, nil)
+		}))
+	}
 	warehouses := repo.NewWarehouseRepository(db)
 	stockMovements := repo.NewStockMovementRepository(db)
 	productCategories := repo.NewProductCategoryRepository(db)

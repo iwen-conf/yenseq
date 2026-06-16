@@ -14,6 +14,7 @@ func newControllers(
 	services usecaseSet,
 	jwtService *security.JWTService,
 	oidcManager *authService.Manager,
+	wechatMiniProgram authService.WechatCodeExchanger,
 	liveSyncBus livesync.Bus,
 	scopeResolver authdomain.ScopeResolver,
 ) *controllers.Controllers {
@@ -41,6 +42,7 @@ func newControllers(
 		services.userAdmin,
 		jwtService,
 		oidcManager,
+		wechatMiniProgram,
 		cfg.Freight.OverdueThreshold,
 		liveSyncBus,
 		services.adminConsole,
@@ -51,5 +53,6 @@ func newControllers(
 		services.backup,
 		services.settlementAttachment,
 		scopeResolver,
+		cfg.Miniapp,
 	)
 }

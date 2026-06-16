@@ -5,16 +5,21 @@ import (
 	"strings"
 
 	"cloudpsi-backend/internal/domain/repositories"
-	llmclient "cloudpsi-backend/internal/infrastructure/gateways/llm"
 	"cloudpsi-backend/internal/usecase/shared"
 )
 
 type Service struct {
-	q repositories.Querier
+	q           repositories.Querier
+	modelLister AIModelLister
 }
 
 func New(q repositories.Querier) Contract {
 	return &Service{q: q}
+}
+
+func (s *Service) WithAIModelLister(lister AIModelLister) *Service {
+	s.modelLister = lister
+	return s
 }
 
 func (s *Service) Get(ctx context.Context) (*shared.AdminConsoleSettings, error) {
@@ -51,12 +56,10 @@ func (s *Service) ListAIModels(ctx context.Context, settings shared.AISettings) 
 	if err := shared.ValidateAISettingsForModelList(settings); err != nil {
 		return nil, err
 	}
-	modelIDs, err := llmclient.ListModels(ctx, llmclient.Config{
-		Provider: settings.Protocol,
-		Endpoint: settings.BaseURL,
-		Model:    settings.Model,
-		APIKey:   settings.APIKey,
-	}, nil)
+	if s.modelLister == nil {
+		return nil, ErrAIModelListerNotConfigured
+	}
+	modelIDs, err := s.modelLister.ListModels(ctx, settings)
 	if err != nil {
 		return nil, err
 	}

@@ -117,10 +117,13 @@ func testApplicationDeps(cfg *configs.Config) applicationDeps {
 		newOIDC: func(context.Context, *configs.Config) (*authService.Manager, error) {
 			return nil, nil
 		},
+		newWechatMiniProgram: func(*configs.Config) authService.WechatCodeExchanger {
+			return nil
+		},
 		newRepositorySet: func(*gorm.DB, *pgxpool.Pool) repositorySet {
 			return repositorySet{}
 		},
-		newUsecaseSet: func(*configs.Config, *gorm.DB, repositorySet, *security.JWTService, storagegateway.Contract) (usecaseSet, error) {
+		newUsecaseSet: func(*configs.Config, *gorm.DB, repositorySet, *security.JWTService, authService.WechatCodeExchanger, cacheinfra.Contract, storagegateway.Contract) (usecaseSet, error) {
 			return usecaseSet{settlementAttachment: testSettlementAttachmentService{}}, nil
 		},
 		newAuthz: func(repositories.Querier) (authdomain.Contract, error) {
@@ -303,7 +306,7 @@ func TestNewApplicationWithDepsFailureBranches(t *testing.T) {
 			name: "usecases",
 			want: "init usecases failed: usecases failed",
 			patch: func(deps *applicationDeps, err error) {
-				deps.newUsecaseSet = func(*configs.Config, *gorm.DB, repositorySet, *security.JWTService, storagegateway.Contract) (usecaseSet, error) {
+				deps.newUsecaseSet = func(*configs.Config, *gorm.DB, repositorySet, *security.JWTService, authService.WechatCodeExchanger, cacheinfra.Contract, storagegateway.Contract) (usecaseSet, error) {
 					return usecaseSet{}, err
 				}
 			},
@@ -330,7 +333,7 @@ func TestNewApplicationWithDepsFailureBranches(t *testing.T) {
 			name: "attachment-sweep",
 			want: "sweep settlement attachment storage failed: attachment-sweep failed",
 			patch: func(deps *applicationDeps, err error) {
-				deps.newUsecaseSet = func(*configs.Config, *gorm.DB, repositorySet, *security.JWTService, storagegateway.Contract) (usecaseSet, error) {
+				deps.newUsecaseSet = func(*configs.Config, *gorm.DB, repositorySet, *security.JWTService, authService.WechatCodeExchanger, cacheinfra.Contract, storagegateway.Contract) (usecaseSet, error) {
 					return usecaseSet{settlementAttachment: testSettlementAttachmentService{sweepErr: err}}, nil
 				}
 			},
@@ -381,7 +384,7 @@ func TestNewApplicationWithDepsCleansInitializedResourcesOnFailure(t *testing.T)
 			return nil
 		}, nil
 	}
-	deps.newUsecaseSet = func(*configs.Config, *gorm.DB, repositorySet, *security.JWTService, storagegateway.Contract) (usecaseSet, error) {
+	deps.newUsecaseSet = func(*configs.Config, *gorm.DB, repositorySet, *security.JWTService, authService.WechatCodeExchanger, cacheinfra.Contract, storagegateway.Contract) (usecaseSet, error) {
 		return usecaseSet{}, expected
 	}
 

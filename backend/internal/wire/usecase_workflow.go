@@ -2,6 +2,7 @@ package wire
 
 import (
 	"context"
+	"log"
 
 	"cloudpsi-backend/internal/domain/entities"
 	workflowdomain "cloudpsi-backend/internal/domain/workflow"
@@ -11,6 +12,7 @@ import (
 	shipService "cloudpsi-backend/internal/usecase/shipment"
 	sdService "cloudpsi-backend/internal/usecase/stockdamage"
 	stService "cloudpsi-backend/internal/usecase/storetransfer"
+	wechatnotifyService "cloudpsi-backend/internal/usecase/wechatnotify"
 	wfService "cloudpsi-backend/internal/usecase/workflow"
 )
 
@@ -22,9 +24,13 @@ func bindWorkflowUsecases(
 	stockDamage sdService.Contract,
 	adHocPurchase ahpService.Contract,
 	asset assetService.Contract,
+	wechatNotify wechatnotifyService.Contract,
 ) {
-	bindWorkflowCallbacks(workflow, orderRequest, storeTransfer, stockDamage, adHocPurchase, asset)
+	bindWorkflowCallbacks(workflow, orderRequest, storeTransfer, stockDamage, adHocPurchase, asset, wechatNotify)
 	bindWorkflowConsumers(workflow, shipment, orderRequest, storeTransfer, stockDamage, adHocPurchase, asset)
+	if srv, ok := workflow.(*wfService.Service); ok {
+		srv.WithNotifier(wechatNotify)
+	}
 }
 
 func bindWorkflowCallbacks(
@@ -34,6 +40,7 @@ func bindWorkflowCallbacks(
 	stockDamage sdService.Contract,
 	adHocPurchase ahpService.Contract,
 	asset assetService.Contract,
+	wechatNotify wechatnotifyService.Contract,
 ) {
 	srv, ok := workflow.(*wfService.Service)
 	if !ok {
@@ -57,20 +64,30 @@ func bindWorkflowCallbacks(
 			}
 		},
 		func(ctx context.Context, inst *entities.WorkflowInstance, actorID string) error {
+			var err error
 			switch inst.BizType {
 			case "order_request":
-				return orderRequest.HandleWorkflowRejected(ctx, inst.BizID, actorID)
+				err = orderRequest.HandleWorkflowRejected(ctx, inst.BizID, actorID)
 			case "store_transfer":
-				return storeTransfer.HandleWorkflowRejected(ctx, inst.BizID, actorID)
+				err = storeTransfer.HandleWorkflowRejected(ctx, inst.BizID, actorID)
 			case "stock_damage":
-				return stockDamage.HandleWorkflowRejected(ctx, inst.BizID, actorID)
+				err = stockDamage.HandleWorkflowRejected(ctx, inst.BizID, actorID)
 			case "ad_hoc_purchase":
-				return adHocPurchase.HandleWorkflowRejected(ctx, inst.BizID, actorID)
+				err = adHocPurchase.HandleWorkflowRejected(ctx, inst.BizID, actorID)
 			case "asset_claim", "asset_repair", "asset_scrap":
-				return asset.HandleWorkflowRejected(ctx, inst.BizType, inst.BizID, actorID)
+				err = asset.HandleWorkflowRejected(ctx, inst.BizType, inst.BizID, actorID)
 			default:
-				return nil
+				err = nil
 			}
+			if err != nil {
+				return err
+			}
+			if wechatNotify != nil {
+				if notifyErr := wechatNotify.NotifyDocumentRejected(ctx, inst, actorID); notifyErr != nil {
+					log.Printf("wechat document rejected notification failed: instance=%s biz_type=%s biz_id=%s err=%v", inst.ID, inst.BizType, inst.BizID, notifyErr)
+				}
+			}
+			return nil
 		},
 	)
 }

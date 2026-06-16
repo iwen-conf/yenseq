@@ -20,7 +20,6 @@ import (
 	saService "cloudpsi-backend/internal/usecase/stockadjust"
 	scService "cloudpsi-backend/internal/usecase/stockcount"
 	"github.com/google/uuid"
-	"github.com/jackc/pgx/v5"
 )
 
 type session struct {
@@ -77,7 +76,7 @@ func (s *Service) querier(ctx context.Context) (repositories.Querier, error) {
 }
 
 func conversationNoRows(err error) bool {
-	return errors.Is(err, sql.ErrNoRows) || errors.Is(err, pgx.ErrNoRows)
+	return errors.Is(err, sql.ErrNoRows)
 }
 
 func (s *Service) CreateConversation(ctx context.Context, userID string) (*Conversation, error) {

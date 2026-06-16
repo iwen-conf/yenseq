@@ -13,6 +13,10 @@ type TxManager struct {
 	pool *pgxpool.Pool
 }
 
+type txAdapter struct {
+	tx pgx.Tx
+}
+
 func NewTxManager(pool *pgxpool.Pool) repositories.TxManager {
 	return &TxManager{pool: pool}
 }
@@ -29,7 +33,7 @@ func (t *TxManager) Exec(ctx context.Context, fns ...repositories.TxFunc) error 
 		if fn == nil {
 			continue
 		}
-		if err = fn(ctx, tx); err != nil {
+		if err = fn(ctx, txAdapter{tx: tx}); err != nil {
 			if rbErr := tx.Rollback(ctx); rbErr != nil {
 				return fmt.Errorf("business error: %w, rollback failed: %v", err, rbErr)
 			}
@@ -61,4 +65,22 @@ func (t *TxManager) ExecWithReturn(ctx context.Context, fns ...repositories.TxFu
 		return nil, err
 	}
 	return result, nil
+}
+
+func (a txAdapter) Exec(ctx context.Context, sql string, args ...any) (repositories.CommandResult, error) {
+	if a.tx == nil {
+		return nil, nil
+	}
+	result, err := a.tx.Exec(ctx, sql, args...)
+	if err != nil {
+		return nil, normalizePgError(err)
+	}
+	return result, nil
+}
+
+func (a txAdapter) QueryRow(ctx context.Context, sql string, args ...any) repositories.Row {
+	if a.tx == nil {
+		return nil
+	}
+	return pgxRow{row: a.tx.QueryRow(ctx, sql, args...)}
 }

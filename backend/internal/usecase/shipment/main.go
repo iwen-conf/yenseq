@@ -319,6 +319,13 @@ func (s *Service) Receive(ctx context.Context, actor *authdomain.ActorScope, shi
 	if item.Status != statusShipped {
 		return nil, errors.New("INVALID_STATUS")
 	}
+	var receiptParams ReceiveParams
+	if len(params) > 0 {
+		receiptParams = params[0]
+		if receiptParams.ReceivedPackageCount < 0 {
+			return nil, errors.New("INVALID_RECEIPT_COUNT")
+		}
+	}
 	now := time.Now().UTC()
 	switch item.BizType {
 	case orderRequestBizType:
@@ -336,7 +343,9 @@ func (s *Service) Receive(ctx context.Context, actor *authdomain.ActorScope, shi
 	item.ReceivedBy = strings.TrimSpace(actorID)
 	item.ReceivedAt = &now
 	if len(params) > 0 {
-		item.ReceiptAttachments = shared.NormalizeAttachmentRefs(params[0].ReceiptAttachments)
+		item.ReceiptAttachments = shared.NormalizeAttachmentRefs(receiptParams.ReceiptAttachments)
+		item.ReceivedPackageCount = receiptParams.ReceivedPackageCount
+		item.ReceiptVariance = strings.TrimSpace(receiptParams.ReceiptVariance)
 	}
 	item.UpdatedAt = now
 	if err := s.shipments.Update(ctx, item); err != nil {
@@ -346,9 +355,11 @@ func (s *Service) Receive(ctx context.Context, actor *authdomain.ActorScope, shi
 		return nil, err
 	}
 	s.writeAudit(ctx, "shipment.received", item.ID, item.No, actorID, map[string]any{
-		"biz_type": item.BizType,
-		"biz_id":   item.BizID,
-		"status":   item.Status,
+		"biz_type":               item.BizType,
+		"biz_id":                 item.BizID,
+		"status":                 item.Status,
+		"received_package_count": item.ReceivedPackageCount,
+		"receipt_variance":       item.ReceiptVariance,
 	})
 	return item, nil
 }

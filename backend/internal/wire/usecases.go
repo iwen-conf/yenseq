@@ -8,6 +8,7 @@ import (
 	workflowdomain "cloudpsi-backend/internal/domain/workflow"
 	llmclient "cloudpsi-backend/internal/infrastructure/gateways/llm"
 	storagegateway "cloudpsi-backend/internal/infrastructure/gateways/storage"
+	cacheinfra "cloudpsi-backend/internal/infrastructure/support/cache"
 	"cloudpsi-backend/internal/infrastructure/support/security"
 	activationService "cloudpsi-backend/internal/usecase/activation"
 	ahpService "cloudpsi-backend/internal/usecase/adhocpurchase"
@@ -37,6 +38,7 @@ import (
 	sdService "cloudpsi-backend/internal/usecase/stockdamage"
 	stService "cloudpsi-backend/internal/usecase/storetransfer"
 	useradminService "cloudpsi-backend/internal/usecase/useradmin"
+	wechatnotifyService "cloudpsi-backend/internal/usecase/wechatnotify"
 	wfService "cloudpsi-backend/internal/usecase/workflow"
 	"gorm.io/gorm"
 )
@@ -70,12 +72,15 @@ type usecaseSet struct {
 	backup               backupService.Contract
 	settlementAttachment setattachmentService.Contract
 	userAdmin            useradminService.Contract
+	wechatNotify         wechatnotifyService.Contract
 }
 
-func newUsecaseSet(cfg *configs.Config, db *gorm.DB, repos repositorySet, jwtService *security.JWTService, settlementAttachmentStorage storagegateway.Contract) (usecaseSet, error) {
+func newUsecaseSet(cfg *configs.Config, db *gorm.DB, repos repositorySet, jwtService *security.JWTService, wechatMiniProgram authService.WechatCodeExchanger, cache cacheinfra.Contract, settlementAttachmentStorage storagegateway.Contract) (usecaseSet, error) {
 	auth := authService.New(repos.users)
 	if srv, ok := auth.(*authService.Service); ok {
-		srv.WithJWTService(jwtService)
+		srv.WithTokenIssuer(jwtService)
+		srv.WithUserIdentityBindings(repos.userIdentities)
+		srv.WithWechatCodeExchanger(wechatMiniProgram)
 	}
 	guard := domainai.NewVitessSQLGuard(nil)
 	aiQuery := aiqueryService.New(repos.querier, nil, guard)
@@ -99,6 +104,9 @@ func newUsecaseSet(cfg *configs.Config, db *gorm.DB, repos repositorySet, jwtSer
 		})
 	}
 	adminConsole := adminconsoleService.New(repos.querier)
+	if srv, ok := adminConsole.(*adminconsoleService.Service); ok {
+		srv.WithAIModelLister(aiModelLister{})
+	}
 	dashboard := dashboardService.New(repos.querier, adminConsole)
 	bi := biService.New(repos.querier)
 	inventory := inventoryService.New(repos.querier, repos.warehouses, repos.stockMovements)
@@ -116,6 +124,21 @@ func newUsecaseSet(cfg *configs.Config, db *gorm.DB, repos repositorySet, jwtSer
 	adHocPurchase := ahpService.New(repos.querier, repos.adHocPurchases, repos.stores, repos.products, repos.stockMovements, purchaseInbound)
 	shipment := shipService.New(repos.querier, repos.shipments, repos.orderRequests, repos.storeTransfers, repos.stores, repos.products, repos.stockMovements, purchaseInbound)
 	workflow := wfService.New(repos.workflowDefs, repos.workflowInsts, repos.workflowTasks, repos.orgNodes, repos.stores, repos.userMemberships)
+	wechatNotify := wechatnotifyService.New(
+		cfg.Wechat,
+		cfg.Miniapp,
+		tokenCacheAdapter{cache: cache},
+		repos.users,
+		repos.userIdentities,
+		repos.orderRequests,
+		repos.storeTransfers,
+		repos.stockDamages,
+		repos.adHocPurchases,
+		repos.assetClaims,
+		repos.assetRepairs,
+		repos.assetScraps,
+		repos.workflowTasks,
+	)
 	freight := fnService.New(
 		repos.querier,
 		repos.freightRecords,
@@ -131,7 +154,7 @@ func newUsecaseSet(cfg *configs.Config, db *gorm.DB, repos repositorySet, jwtSer
 		workflow,
 		cfg.Freight.OverdueThreshold,
 	)
-	bindWorkflowUsecases(workflow, shipment, orderRequest, storeTransfer, stockDamage, adHocPurchase, asset)
+	bindWorkflowUsecases(workflow, shipment, orderRequest, storeTransfer, stockDamage, adHocPurchase, asset, wechatNotify)
 	audit := auditService.New(repos.querier)
 	settlement := setService.New(repos.querier, repos.txManager, repos.settlements)
 	backup, settlementAttachment, err := newBackupUsecases(cfg, db, repos, settlementAttachmentStorage)
@@ -142,6 +165,7 @@ func newUsecaseSet(cfg *configs.Config, db *gorm.DB, repos repositorySet, jwtSer
 	if srv, ok := userAdmin.(*useradminService.Service); ok {
 		srv.WithQuerier(repos.querier)
 		srv.WithTxManager(repos.txManager)
+		srv.WithUserIdentityBindings(repos.userIdentities)
 		srv.WithStores(repos.stores)
 	}
 	conversation := convService.New(repos.querier, repos.txManager, purchaseInbound, purchaseReturn, salesOutbound, salesReturn, stockCount, stockAdjust)
@@ -179,5 +203,6 @@ func newUsecaseSet(cfg *configs.Config, db *gorm.DB, repos repositorySet, jwtSer
 		backup:               backup,
 		settlementAttachment: settlementAttachment,
 		userAdmin:            userAdmin,
+		wechatNotify:         wechatNotify,
 	}, nil
 }

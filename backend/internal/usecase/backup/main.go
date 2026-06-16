@@ -17,14 +17,12 @@ import (
 
 	"cloudpsi-backend/internal/domain/entities"
 	"cloudpsi-backend/internal/domain/repositories"
-	backupgateway "cloudpsi-backend/internal/infrastructure/gateways/backup"
-	storagegateway "cloudpsi-backend/internal/infrastructure/gateways/storage"
 )
 
 type Service struct {
 	q       repositories.Querier
-	backup  backupgateway.Contract
-	storage storagegateway.Contract
+	backup  BackupGateway
+	storage StorageGateway
 }
 
 var ErrBackupUnavailable = errors.New("backup gateway not configured")
@@ -102,7 +100,7 @@ var attachmentReferenceSources = []attachmentReferenceSource{
 	},
 }
 
-func New(q repositories.Querier, backup backupgateway.Contract, storage storagegateway.Contract) Contract {
+func New(q repositories.Querier, backup BackupGateway, storage StorageGateway) Contract {
 	return &Service{q: q, backup: backup, storage: storage}
 }
 
@@ -185,7 +183,7 @@ func (s *Service) PrepareArchive(ctx context.Context) (*PreparedArchive, func(),
 
 func (s *Service) SaveArchive(ctx context.Context) (*SavedArchive, error) {
 	if s.storage == nil || strings.TrimSpace(s.storage.BackupDir()) == "" {
-		return nil, storagegateway.ErrBackupDirNotConfigured
+		return nil, ErrBackupDirNotConfigured
 	}
 
 	archive, cleanup, err := s.PrepareArchive(ctx)
@@ -194,7 +192,7 @@ func (s *Service) SaveArchive(ctx context.Context) (*SavedArchive, error) {
 	}
 	defer cleanup()
 
-	saved, err := s.storage.SaveBackupArchive(ctx, storagegateway.SaveBackupArchiveRequest{
+	saved, err := s.storage.SaveBackupArchive(ctx, SaveBackupArchiveRequest{
 		SourcePath: archive.Path,
 		Filename:   archive.Filename,
 	})
@@ -234,7 +232,7 @@ func buildArchiveFilename(now time.Time) string {
 
 func writeArchive(
 	targetPath string,
-	dbInfo *backupgateway.DatabaseInfo,
+	dbInfo *DatabaseInfo,
 	snapshotPath string,
 	attachments *attachmentCollection,
 	now time.Time,

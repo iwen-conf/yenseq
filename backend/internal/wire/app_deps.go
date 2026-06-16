@@ -31,8 +31,9 @@ type applicationDeps struct {
 	newSettlementAttachmentStorage func(*configs.Config) (storagegateway.Contract, error)
 	newJWT                         func(*configs.Config) (*security.JWTService, error)
 	newOIDC                        func(context.Context, *configs.Config) (*authService.Manager, error)
+	newWechatMiniProgram           func(*configs.Config) authService.WechatCodeExchanger
 	newRepositorySet               func(*gorm.DB, *pgxpool.Pool) repositorySet
-	newUsecaseSet                  func(*configs.Config, *gorm.DB, repositorySet, *security.JWTService, storagegateway.Contract) (usecaseSet, error)
+	newUsecaseSet                  func(*configs.Config, *gorm.DB, repositorySet, *security.JWTService, authService.WechatCodeExchanger, cacheinfra.Contract, storagegateway.Contract) (usecaseSet, error)
 	newAuthz                       func(repositories.Querier) (authdomain.Contract, error)
 	seedPolicies                   func(context.Context, authdomain.Contract) error
 	newCache                       func(configs.CacheConfig) (cacheinfra.Contract, func() error, error)
@@ -53,6 +54,7 @@ func defaultApplicationDeps() applicationDeps {
 		newSettlementAttachmentStorage: newSettlementAttachmentStorage,
 		newJWT:                         newJWT,
 		newOIDC:                        newOIDC,
+		newWechatMiniProgram:           newWechatMiniProgram,
 		newRepositorySet:               newRepositorySet,
 		newUsecaseSet:                  newUsecaseSet,
 		newAuthz:                       authorization.NewService,

@@ -98,11 +98,6 @@ func (s *Service) Run(ctx context.Context, actor *authdomain.ActorScope, userID,
 			return nil, mappedErr
 		}
 	}
-	if looksLikeMultiTableQuery(generatedSQL) {
-		s.writeLog(ctx, userID, question, generatedSQL, "", statusRejected, ErrMultiTableUnsupported.Error(), 0, time.Since(startedAt))
-		return nil, ErrMultiTableUnsupported
-	}
-
 	normalizedSQL := normalizeGeneratedSQLDialect(generatedSQL)
 	safeSQL, err := s.guard.Inject(runCtx, normalizedSQL, actor)
 	if err != nil {
@@ -222,8 +217,6 @@ func mapGuardError(err error) error {
 	}
 	message := err.Error()
 	switch {
-	case strings.Contains(message, "multi-table queries not supported"):
-		return ErrMultiTableUnsupported
 	case strings.Contains(strings.ToUpper(message), "UNSAFE_SQL"):
 		return ErrUnsafeSQL
 	case errors.Is(err, domainai.ErrUnsafeSQL):
@@ -244,25 +237,62 @@ func defaultSchemaHint() string {
 	return strings.TrimSpace(`
 	Use SQLite syntax only.
 
-	Allowed tables (single-table SELECT only):
+	Allowed tables:
 	- order_requests(id, no, status, store_id, org_node_id, total_amount_cents, created_by, created_at, updated_at)
+	- order_request_items(id, request_id, product_id, quantity, unit_price_cents, remark)
 	- store_transfers(id, no, status, from_store_id, to_store_id, org_node_id, total_amount_cents, created_by, created_at, updated_at)
+	- store_transfer_items(id, transfer_id, product_id, quantity, unit_price_cents, remark)
 	- stock_damages(id, no, status, store_id, org_node_id, total_amount_cents, reason, created_by, created_at, updated_at)
-- stores(id, org_node_id, warehouse_id, contact, address, timezone, status, created_at, updated_at)
+	- stock_damage_items(id, damage_id, product_id, quantity, unit_price_cents, remark)
+	- purchase_inbounds(id, no, status, store_id, org_node_id, supplier_id, supplier_name, amount_total_cents, occurred_at, created_at, updated_at)
+	- purchase_inbound_lines(id, purchase_inbound_id, product_id, product_name, qty, unit_price_cents, line_total_cents)
+	- sales_outbounds(id, no, status, store_id, org_node_id, customer_id, customer_name, amount_total_cents, occurred_at, created_at, updated_at)
+	- sales_outbound_lines(id, sales_outbound_id, product_id, product_name, qty, unit_price_cents, line_total_cents, line_gross_profit_cents)
+	- stock_movements(id, movement_type, store_id, org_node_id, warehouse_id, product_id, qty_delta, unit_cost_cents, doc_type, doc_id, doc_no, occurred_at)
+	- shipments(id, no, biz_type, biz_id, from_store_id, to_store_id, status, carrier, tracking_no, created_at, updated_at)
+	- products(id, name, sku_code, category_id, category_name, default_purchase_price_cents, default_sale_price_cents, low_stock_threshold, status)
+	- product_categories(id, parent_id, code, name, path, depth, status)
+	- stores(id, org_node_id, warehouse_id, contact, address, timezone, status, created_at, updated_at)
 
 	Rules:
 	- Output exactly one SQL SELECT statement.
-	- Never use JOIN, UNION, subquery write statements, comments, markdown fences, or multiple statements.
+	- JOINs are allowed only across the listed tables. Never use UNION, write statements, comments, markdown fences, or multiple statements.
+	- For store-scoped facts, include the table with store_id/from_store_id/to_store_id so the guard can inject data scope.
 	- Prefer aggregate analytics with WHERE / GROUP BY / ORDER BY / LIMIT.
 	- Use SQLite date/time functions. For last month, use:
 	  created_at >= date('now', 'start of month', '-1 month') AND created_at < date('now', 'start of month')
 	- Do not use PostgreSQL functions such as date_trunc or interval.
-	- Treat store_id/from_store_id/to_store_id as the store dimension; do not join stores for display names.
+	- Treat store_id/from_store_id/to_store_id as the store dimension. You may join stores for display names.
 	`)
 }
 
 func builtinSQLForQuestion(question string) (string, bool) {
 	normalized := strings.ReplaceAll(strings.TrimSpace(question), " ", "")
+	if strings.Contains(normalized, "热销") || strings.Contains(normalized, "动销") || strings.Contains(normalized, "销售最高") {
+		return `SELECT
+  COALESCE(p.name, sol.product_name, sol.product_id) AS product_name,
+  SUM(sol.qty) AS sold_qty,
+  SUM(sol.line_total_cents) AS sales_amount_cents
+FROM sales_outbounds so
+JOIN sales_outbound_lines sol ON sol.sales_outbound_id = so.id
+LEFT JOIN products p ON p.id = sol.product_id
+WHERE so.status = 'COMPLETED'
+GROUP BY COALESCE(p.name, sol.product_name, sol.product_id)
+ORDER BY sales_amount_cents DESC
+LIMIT 10`, true
+	}
+	if strings.Contains(normalized, "库存") && (strings.Contains(normalized, "分类") || strings.Contains(normalized, "品类")) {
+		return `SELECT
+  COALESCE(pc.name, p.category_name, '未分类') AS category_name,
+  SUM(sm.qty_delta) AS on_hand_qty,
+  SUM(sm.qty_delta * sm.unit_cost_cents) AS inventory_value_cents
+FROM stock_movements sm
+LEFT JOIN products p ON p.id = sm.product_id
+LEFT JOIN product_categories pc ON pc.id = p.category_id
+GROUP BY COALESCE(pc.name, p.category_name, '未分类')
+ORDER BY on_hand_qty DESC
+LIMIT 20`, true
+	}
 	if strings.Contains(normalized, "上个月") &&
 		strings.Contains(normalized, "门店") &&
 		strings.Contains(normalized, "报损") &&
@@ -276,11 +306,6 @@ ORDER BY total_damage_cents DESC
 LIMIT 1`, true
 	}
 	return "", false
-}
-
-func looksLikeMultiTableQuery(sql string) bool {
-	normalized := " " + strings.ToLower(strings.TrimSpace(sql)) + " "
-	return strings.Contains(normalized, " join ") || strings.Contains(normalized, " union ")
 }
 
 func normalizeGeneratedSQLDialect(sql string) string {

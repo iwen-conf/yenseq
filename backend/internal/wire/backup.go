@@ -17,9 +17,10 @@ func newBackupUsecases(cfg *configs.Config, db *gorm.DB, repos repositorySet, fi
 	if fileStorage == nil {
 		return nil, nil, errors.New("settlement attachment storage not configured")
 	}
+	storagePort := storageGatewayAdapter{gateway: fileStorage}
 	if cfg.Database.PostgresEnabled() {
-		backupSvc := backupService.New(repos.querier, nil, fileStorage)
-		return backupSvc, setattachmentService.New(fileStorage, backupSvc), nil
+		backupSvc := backupService.New(repos.querier, nil, storagePort)
+		return backupSvc, setattachmentService.New(storagePort, backupSvc), nil
 	}
 	if db == nil {
 		return nil, nil, errors.New("backup database connection not configured")
@@ -36,6 +37,6 @@ func newBackupUsecases(cfg *configs.Config, db *gorm.DB, repos repositorySet, fi
 	if err != nil {
 		return nil, nil, fmt.Errorf("init backup service failed: %w", err)
 	}
-	backupSvc := backupService.New(repos.querier, backupGateway, fileStorage)
-	return backupSvc, setattachmentService.New(fileStorage, backupSvc), nil
+	backupSvc := backupService.New(repos.querier, backupGatewayAdapter{gateway: backupGateway}, storagePort)
+	return backupSvc, setattachmentService.New(storagePort, backupSvc), nil
 }

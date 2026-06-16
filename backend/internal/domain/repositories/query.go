@@ -1,6 +1,11 @@
 package repositories
 
-import "context"
+import (
+	"context"
+	"errors"
+)
+
+var ErrUniqueConstraint = errors.New("unique constraint violated")
 
 type Dialect string
 

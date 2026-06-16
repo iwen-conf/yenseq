@@ -35,8 +35,9 @@ func newSettlementAttachmentControllerWithConfig(db *gorm.DB, uploadDir string, 
 	if err != nil {
 		panic(err)
 	}
-	references := backupService.New(sqlite.NewGormQuerier(db), nil, storageSvc)
-	ctrl.settlementAttachmentService = setattachmentService.New(storageSvc, references)
+	storagePort := testStorageGatewayAdapter{gateway: storageSvc}
+	references := backupService.New(sqlite.NewGormQuerier(db), nil, storagePort)
+	ctrl.settlementAttachmentService = setattachmentService.New(storagePort, references)
 	return ctrl
 }
 

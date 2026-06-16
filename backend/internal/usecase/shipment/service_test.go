@@ -246,15 +246,23 @@ func TestShipAndReceiveGuardsScopeAndSplitsMovements(t *testing.T) {
 	if _, err := shipmentSvc.Receive(ctx, foreignStore, shipments[0].ID, supplychaintest.UserManagerA); err == nil || err.Error() != "FORBIDDEN" {
 		t.Fatalf("receive by wrong store actor: want FORBIDDEN, got %v", err)
 	}
+	if _, err := shipmentSvc.Receive(ctx, targetStore, shipments[0].ID, supplychaintest.UserManagerB, shipService.ReceiveParams{ReceivedPackageCount: -1}); err == nil || err.Error() != "INVALID_RECEIPT_COUNT" {
+		t.Fatalf("negative receipt count: want INVALID_RECEIPT_COUNT, got %v", err)
+	}
 	receiptURL := "/api/v1/settlements/attachments/voucher-receipt.pdf?name=receipt.pdf"
 	received, err := shipmentSvc.Receive(ctx, targetStore, shipments[0].ID, supplychaintest.UserManagerB, shipService.ReceiveParams{
-		ReceiptAttachments: []string{" " + receiptURL + " ", receiptURL},
+		ReceiptAttachments:   []string{" " + receiptURL + " ", receiptURL},
+		ReceivedPackageCount: 12,
+		ReceiptVariance:      "少 1 件外箱，已拍照留证",
 	})
 	if err != nil {
 		t.Fatalf("receive: %v", err)
 	}
 	if len(received.ReceiptAttachments) != 1 || received.ReceiptAttachments[0] != receiptURL {
 		t.Fatalf("unexpected receipt attachments: %+v", received.ReceiptAttachments)
+	}
+	if received.ReceivedPackageCount != 12 || received.ReceiptVariance != "少 1 件外箱，已拍照留证" {
+		t.Fatalf("unexpected receipt fields: count=%d variance=%q", received.ReceivedPackageCount, received.ReceiptVariance)
 	}
 	if _, err := shipmentSvc.Receive(ctx, targetStore, shipments[0].ID, supplychaintest.UserManagerB); err == nil || err.Error() != "INVALID_STATUS" {
 		t.Fatalf("repeat receive: want INVALID_STATUS, got %v", err)
