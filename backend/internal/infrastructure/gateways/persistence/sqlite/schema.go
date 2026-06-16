@@ -16,6 +16,9 @@ func InitSchema(db *gorm.DB) error {
 	if err := db.AutoMigrate(&entities.User{}); err != nil {
 		return err
 	}
+	if err := db.AutoMigrate(&entities.UserIdentityBinding{}); err != nil {
+		return err
+	}
 	if err := ensureUserAuthColumns(db); err != nil {
 		return err
 	}

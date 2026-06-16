@@ -257,6 +257,8 @@ CREATE TABLE IF NOT EXISTS shipments (
     received_by TEXT NOT NULL DEFAULT '',
     received_at TIMESTAMPTZ,
     receipt_attachments TEXT NOT NULL DEFAULT '[]',
+    received_package_count BIGINT NOT NULL DEFAULT 0,
+    receipt_variance TEXT NOT NULL DEFAULT '',
     created_by TEXT NOT NULL,
     created_at TIMESTAMPTZ NOT NULL,
     updated_at TIMESTAMPTZ NOT NULL

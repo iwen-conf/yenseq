@@ -32,15 +32,15 @@ func (r *ShipmentRepository) Create(ctx context.Context, item *entities.Shipment
 			id, no, biz_type, biz_id, org_node_id, from_store_id, to_store_id,
 			status, carrier, tracking_no, remark, allocated_by, allocated_at,
 			shipped_by, shipped_at, received_by, received_at, receipt_attachments,
-			created_by, created_at, updated_at
+			received_package_count, receipt_variance, created_by, created_at, updated_at
 		)
 		VALUES (
 			$1, $2, $3, $4, $5, $6, $7,
 			$8, $9, $10, $11, $12, $13,
 			$14, $15, $16, $17, $18,
-			$19, $20, $21
+			$19, $20, $21, $22, $23
 		)
-	`, item.ID, item.No, item.BizType, item.BizID, item.OrgNodeID, item.FromStoreID, item.ToStoreID, item.Status, item.Carrier, item.TrackingNo, item.Remark, item.AllocatedBy, item.AllocatedAt, item.ShippedBy, item.ShippedAt, item.ReceivedBy, item.ReceivedAt, attachments, item.CreatedBy, item.CreatedAt, item.UpdatedAt)
+	`, item.ID, item.No, item.BizType, item.BizID, item.OrgNodeID, item.FromStoreID, item.ToStoreID, item.Status, item.Carrier, item.TrackingNo, item.Remark, item.AllocatedBy, item.AllocatedAt, item.ShippedBy, item.ShippedAt, item.ReceivedBy, item.ReceivedAt, attachments, item.ReceivedPackageCount, item.ReceiptVariance, item.CreatedBy, item.CreatedAt, item.UpdatedAt)
 	return err
 }
 
@@ -74,11 +74,13 @@ func (r *ShipmentRepository) Update(ctx context.Context, item *entities.Shipment
 		    received_by = $16,
 		    received_at = $17,
 		    receipt_attachments = $18,
-		    created_by = $19,
-		    created_at = $20,
-		    updated_at = $21
+		    received_package_count = $19,
+		    receipt_variance = $20,
+		    created_by = $21,
+		    created_at = $22,
+		    updated_at = $23
 		WHERE id = $1
-	`, item.ID, item.No, item.BizType, item.BizID, item.OrgNodeID, item.FromStoreID, item.ToStoreID, item.Status, item.Carrier, item.TrackingNo, item.Remark, item.AllocatedBy, item.AllocatedAt, item.ShippedBy, item.ShippedAt, item.ReceivedBy, item.ReceivedAt, attachments, item.CreatedBy, item.CreatedAt, item.UpdatedAt)
+	`, item.ID, item.No, item.BizType, item.BizID, item.OrgNodeID, item.FromStoreID, item.ToStoreID, item.Status, item.Carrier, item.TrackingNo, item.Remark, item.AllocatedBy, item.AllocatedAt, item.ShippedBy, item.ShippedAt, item.ReceivedBy, item.ReceivedAt, attachments, item.ReceivedPackageCount, item.ReceiptVariance, item.CreatedBy, item.CreatedAt, item.UpdatedAt)
 	if err != nil {
 		return err
 	}
@@ -172,7 +174,7 @@ func shipmentSelectSQL() string {
 		SELECT id, no, biz_type, biz_id, org_node_id, from_store_id, to_store_id,
 		       status, carrier, tracking_no, remark, allocated_by, allocated_at,
 		       shipped_by, shipped_at, received_by, received_at, receipt_attachments,
-		       created_by, created_at, updated_at
+		       received_package_count, receipt_variance, created_by, created_at, updated_at
 		FROM shipments
 	`
 }
@@ -200,6 +202,8 @@ func scanShipment(row repositories.Row, item *entities.Shipment) error {
 		&item.ReceivedBy,
 		&item.ReceivedAt,
 		&item.ReceiptAttachments,
+		&item.ReceivedPackageCount,
+		&item.ReceiptVariance,
 		&item.CreatedBy,
 		&item.CreatedAt,
 		&item.UpdatedAt,

@@ -3,6 +3,7 @@ DROP TABLE IF EXISTS asset_repairs;
 DROP TABLE IF EXISTS asset_claims;
 DROP TABLE IF EXISTS asset_events;
 DROP TABLE IF EXISTS assets;
+DROP TABLE IF EXISTS user_identity_bindings;
 DROP TABLE IF EXISTS user_store_memberships;
 DROP TABLE IF EXISTS stores;
 DROP TABLE IF EXISTS org_nodes;

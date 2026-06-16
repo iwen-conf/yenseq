@@ -12,4 +12,5 @@ type User struct {
 	OIDCSubject  *string   `gorm:"column:oidc_subject;size:255" json:"oidc_subject,omitempty"`
 	PasswordHash string    `gorm:"size:255" json:"-"`
 	CreatedAt    time.Time `json:"created_at"`
+	WechatBound  bool      `gorm:"-" json:"wechat_bound,omitempty"`
 }

@@ -1,0 +1,5 @@
+ALTER TABLE shipments
+    ADD COLUMN IF NOT EXISTS received_package_count BIGINT NOT NULL DEFAULT 0;
+
+ALTER TABLE shipments
+    ADD COLUMN IF NOT EXISTS receipt_variance TEXT NOT NULL DEFAULT '';
