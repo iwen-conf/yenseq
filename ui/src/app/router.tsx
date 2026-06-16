@@ -17,6 +17,7 @@ import { AppShell, AuthShell } from '@/shell/layouts'
 const LoginPage = lazy(() => import('@/features/auth/pages/login-page'))
 const RegisterPage = lazy(() => import('@/features/auth/pages/register-page'))
 const OIDCCallbackPage = lazy(() => import('@/features/auth/pages/oidc-callback-page'))
+const LazycatFileOpenPage = lazy(() => import('@/app/pages/lazycat-file-open-page'))
 
 const DashboardPage = lazy(() => import('@/features/dashboard/pages/dashboard-page'))
 const NotFoundPage = lazy(() => import('@/app/pages/not-found'))
@@ -129,6 +130,7 @@ const oidcCallbackRoute = createRoute({ getParentRoute: () => authShellRoute, pa
 const authCallbackRoute = createRoute({ getParentRoute: () => authShellRoute, path: '/auth/callback', component: OIDCCallbackPage })
 
 const homeRoute = createRoute({ getParentRoute: () => protectedRoute, path: '/', component: RoleLandingRedirect })
+const lazycatFileOpenRoute = createRoute({ getParentRoute: () => protectedRoute, path: 'open', component: LazycatFileOpenPage })
 const dashboardRoute = createRoute({ getParentRoute: () => protectedRoute, path: 'dashboard', component: DashboardPage })
 const chatRoute = createRoute({ getParentRoute: () => protectedRoute, path: 'chat', component: ChatPage })
 const aiQueryRoute = createRoute({ getParentRoute: () => protectedRoute, path: 'ai-query', component: AIQueryPage })
@@ -268,6 +270,7 @@ const routeTree = rootRoute.addChildren([
   ]),
   protectedRoute.addChildren([
     homeRoute,
+    lazycatFileOpenRoute,
     dashboardRoute,
     chatRoute,
     aiQueryRoute,

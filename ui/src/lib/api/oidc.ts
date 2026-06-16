@@ -1,4 +1,5 @@
-import { buildApiURL } from './client'
+import { api, buildApiURL } from './client'
+import { unwrap, type Envelope } from './envelope'
 import type { OIDCCallbackFragment } from '@/types/api'
 
 /**
@@ -8,6 +9,14 @@ import type { OIDCCallbackFragment } from '@/types/api'
 export function startOIDCLogin(redirectPath: string = window.location.pathname + window.location.search): void {
   const url = buildApiURL('/auth/oidc/start', { redirect: redirectPath })
   window.location.href = url
+}
+
+export async function startOIDCBinding(redirectPath = '/settings?oidc_bind=success'): Promise<void> {
+  const res = await api.post<Envelope<{ auth_url: string }>>('/auth/oidc/bind/start', null, {
+    params: { redirect: redirectPath },
+  })
+  const data = unwrap(res.data)
+  window.location.href = data.auth_url
 }
 
 /**
@@ -23,10 +32,12 @@ export function consumeOIDCCallback(hash: string): OIDCCallbackFragment {
   const expires = params.get('expiresIn')
   const next = params.get('next')
   const errorMessage = params.get('errorMessage')
+  const message = params.get('message')
   if (access) result.accessToken = access
   if (refresh) result.refreshToken = refresh
   if (expires) result.expiresIn = expires
   if (next) result.next = next
   if (errorMessage) result.errorMessage = errorMessage
+  if (message) result.message = message
   return result
 }

@@ -28,7 +28,7 @@ export function OIDCCallbackPage() {
     const next = fragment.next && fragment.next.startsWith('/') ? fragment.next : '/dashboard'
     // 把 hash 清掉以防后退按钮重放
     window.history.replaceState(null, '', window.location.pathname + window.location.search)
-    const timer = window.setTimeout(() => navigate(next, { replace: true }), 200)
+    const timer = window.setTimeout(() => navigate(next, { replace: true }), fragment.message ? 800 : 200)
     return () => window.clearTimeout(timer)
   }, [navigate])
 
@@ -52,7 +52,7 @@ export function OIDCCallbackPage() {
   return (
     <div className="flex flex-col items-center gap-3 py-10 text-center text-muted-foreground">
       <Loader2Icon className="size-6 animate-spin" aria-hidden="true" />
-      <p className="text-sm">{done ? '已登录，正在跳转…' : '正在连接懒猫账号…'}</p>
+      <p className="text-sm">{done ? '懒猫统一登录已连接，正在跳转…' : '正在连接懒猫账号…'}</p>
     </div>
   )
 }

@@ -90,6 +90,7 @@ export interface OIDCCallbackFragment {
   expiresIn?: string
   next?: string
   errorMessage?: string
+  message?: string
 }
 
 /**

@@ -11,7 +11,7 @@
     "tenant": "my.feishu.cn",
     "identity": "user",
     "created_at": "2026-06-12T11:18:51Z",
-    "updated_at": "2026-06-16T09:24:41Z"
+    "updated_at": "2026-06-17T02:13:00Z"
   },
   "resources": {
     "wiki_space": {
@@ -162,7 +162,7 @@
     "search_command": ".ai-code-index/search.sh \"query\"",
     "struct_search_command": ".ai-code-index/struct-search.sh <language> '<pattern>'",
     "symbols_command": ".ai-code-index/symbols.sh",
-    "last_refreshed_at": "2026-06-16T09:25:36Z",
+    "last_refreshed_at": "2026-06-17T02:13:00Z",
     "status": "active"
   },
   "lifecycle": [
@@ -340,6 +340,39 @@
         "resources.task_base is null; no structured Lark task row was updated.",
         "Browser-level logged-in Lazycat UI verification requires a Lazycat user session or credentials; deployed backend business verification was completed through the app namespace API."
       ]
+    },
+    {
+      "date": "2026-06-17T02:13:00Z",
+      "skill": "arc:build",
+      "event": "lazycat_official_capabilities_integration",
+      "summary": "Integrated Lazycat official file chooser injection, file handler association, media access declaration, backup restore preview, and read-only Skill/MCP resource exports for CloudPSI while keeping single-instance deployment.",
+      "local_paths": [
+        "lzc-manifest.yml",
+        "lzc-build.yml",
+        "build.sh",
+        "lazycat-injects/lzc-file-chooser-inject.js",
+        "resources/skills/cloudpsi-assistant/SKILL.md",
+        "resources/mcp-providers/cloudpsi/mcp.yml",
+        "backend/internal/interface/restful/controllers/backup.go",
+        "backend/internal/interface/restful/controllers/backup_test.go",
+        "backend/internal/interface/restful/controllers/mcp.go",
+        "backend/internal/interface/restful/controllers/mcp_test.go",
+        "backend/internal/interface/restful/router/routes/backup.go",
+        "backend/internal/interface/restful/router/routes/mcp.go",
+        "backend/internal/interface/restful/router/routes/authorized.go",
+        "backend/internal/interface/restful/router/routes/routes_test.go",
+        "ui/src/app/router.tsx",
+        "ui/src/app/pages/lazycat-file-open-page.tsx"
+      ],
+      "resource_keys": [
+        "wiki_node",
+        "project_home",
+        "requirements",
+        "architecture",
+        "delivery"
+      ],
+      "owner": "arc:build",
+      "status": "completed"
     }
   ]
 }

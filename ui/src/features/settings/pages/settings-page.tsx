@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
-import { CommandIcon, MonitorIcon, MoonIcon, SunIcon } from 'lucide-react'
+import { useEffect, useState } from 'react'
+import { CommandIcon, Loader2Icon, MonitorIcon, MoonIcon, SunIcon } from 'lucide-react'
 import { toast } from 'sonner'
 
 import { PageHeader } from '@/components/layout/page-header'
@@ -8,9 +9,11 @@ import { Button } from '@/components/ui/button'
 import { Label } from '@/components/ui/label'
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group'
 import { Switch } from '@/components/ui/switch'
+import { startOIDCBinding } from '@/lib/api/oidc'
 import { useAuthStore } from '@/lib/stores/auth-store'
 import { useShellStore, type ThemeMode } from '@/lib/stores/shell-store'
 import { roleLabel, statusLabel } from '@/features/admin/admin-metadata'
+import { useAuthOptions } from '@/features/auth/hooks/use-auth-options'
 
 const THEME_OPTIONS: Array<{ value: ThemeMode; label: string; icon: typeof SunIcon }> = [
   { value: 'light', label: '浅色', icon: SunIcon },
@@ -25,6 +28,17 @@ export function SettingsPage() {
   const sidebarCollapsed = useShellStore((s) => s.sidebarCollapsed)
   const setSidebarCollapsed = useShellStore((s) => s.setSidebarCollapsed)
   const setCommandOpen = useShellStore((s) => s.setCommandOpen)
+  const optionsQuery = useAuthOptions()
+  const [bindingOIDC, setBindingOIDC] = useState(false)
+  const oidcBound = me?.auth_provider === 'oidc' && !!me?.oidc_subject
+
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search)
+    if (params.get('oidc_bind') === 'success') {
+      toast.success('懒猫统一登录已绑定')
+      window.history.replaceState(null, '', window.location.pathname)
+    }
+  }, [])
 
   const handleThemeChange = (value: string) => {
     setTheme(value as ThemeMode)
@@ -34,6 +48,16 @@ export function SettingsPage() {
   const handleSidebarChange = (checked: boolean) => {
     setSidebarCollapsed(checked)
     toast.success('侧栏偏好已保存')
+  }
+
+  const handleBindOIDC = async () => {
+    try {
+      setBindingOIDC(true)
+      await startOIDCBinding()
+    } catch {
+      setBindingOIDC(false)
+      toast.error('暂时无法发起懒猫统一登录绑定')
+    }
   }
 
   return (
@@ -58,6 +82,22 @@ export function SettingsPage() {
           <div className="mt-4 space-y-3">
             <InfoRow label="昵称" value={me?.nickname || '-'} />
             <InfoRow label="邮箱" value={me?.email || '-'} />
+            <InfoRow
+              label="懒猫登录"
+              value={
+                <span className="inline-flex flex-wrap items-center gap-2">
+                  <Badge variant={oidcBound ? 'default' : 'outline'}>
+                    {oidcBound ? '已绑定' : '未绑定'}
+                  </Badge>
+                  {optionsQuery.data?.oidc_enabled && !oidcBound ? (
+                    <Button size="sm" variant="outline" onClick={handleBindOIDC} disabled={bindingOIDC}>
+                      {bindingOIDC ? <Loader2Icon className="size-4 animate-spin" aria-hidden="true" /> : null}
+                      绑定懒猫统一登录
+                    </Button>
+                  ) : null}
+                </span>
+              }
+            />
             <InfoRow
               label="角色"
               value={
