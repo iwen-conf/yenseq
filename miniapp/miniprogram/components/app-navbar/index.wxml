@@ -1,9 +1,0 @@
-<t-navbar
-  title="{{title}}"
-  left-arrow="{{back}}"
-  fixed
-  placeholder
-  safe-area-inset-top
-  z-index="30"
-  bind:go-back="onBack"
-/>

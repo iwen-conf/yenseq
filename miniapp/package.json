@@ -2,11 +2,48 @@
   "name": "cloudpsi-miniapp",
   "version": "0.1.0",
   "private": true,
-  "description": "CloudPSI WeChat mini program client",
+  "type": "module",
   "scripts": {
-    "verify": "node scripts/verify-structure.js"
+    "dev:h5": "taro build --type h5 --watch --host 0.0.0.0",
+    "build:h5": "taro build --type h5",
+    "dev:weapp": "taro build --type weapp --watch",
+    "build:weapp": "taro build --type weapp && npm run verify:dist",
+    "dev:mp-weixin": "npm run dev:weapp",
+    "build:mp-weixin": "npm run build:weapp",
+    "configure:release": "node scripts/apply-release-config.cjs",
+    "build:release:weapp": "npm run configure:release && npm run verify:release && npm run build:weapp",
+    "build:release:mp-weixin": "npm run build:release:weapp",
+    "typecheck": "tsc --noEmit",
+    "verify": "npm run typecheck && node scripts/verify-structure.cjs && node scripts/verify-business.cjs",
+    "verify:dist": "node scripts/verify-build-output.cjs",
+    "verify:release": "node scripts/verify-release-config.cjs"
   },
   "dependencies": {
-    "tdesign-miniprogram": "1.15.1"
+    "@babel/runtime": "^7.27.6",
+    "@tarojs/components": "4.2.0",
+    "@tarojs/helper": "4.2.0",
+    "@tarojs/plugin-framework-react": "4.2.0",
+    "@tarojs/react": "4.2.0",
+    "@tarojs/runtime": "4.2.0",
+    "@tarojs/shared": "4.2.0",
+    "@tarojs/taro": "4.2.0",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
+    "zustand": "^5.0.14"
+  },
+  "devDependencies": {
+    "@babel/preset-react": "^7.29.7",
+    "@pmmmwh/react-refresh-webpack-plugin": "^0.5.17",
+    "@tarojs/cli": "4.2.0",
+    "@tarojs/plugin-platform-h5": "4.2.0",
+    "@tarojs/plugin-platform-weapp": "^4.2.0",
+    "@tarojs/webpack5-runner": "4.2.0",
+    "@types/node": "^24.0.0",
+    "@types/react": "^18.3.23",
+    "@types/react-dom": "^18.3.7",
+    "babel-preset-taro": "4.2.0",
+    "react-refresh": "^0.14.2",
+    "sass": "^1.100.0",
+    "typescript": "^5.8.3"
   }
 }

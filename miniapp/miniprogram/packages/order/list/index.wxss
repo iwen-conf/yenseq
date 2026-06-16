@@ -1,3 +1,0 @@
-page {
-  background: var(--td-bg-color-page, var(--td-gray-color-1, #f3f3f3));
-}

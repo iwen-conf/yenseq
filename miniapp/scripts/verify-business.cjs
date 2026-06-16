@@ -1,0 +1,28 @@
+const fs = require('fs')
+const path = require('path')
+const root = path.resolve(__dirname, '..')
+function read(file) { return fs.readFileSync(path.join(root, file), 'utf8') }
+function assert(condition, message) { if (!condition) throw new Error(message) }
+function assertIncludes(file, snippets) { const content = read(file); for (const snippet of snippets) assert(content.includes(snippet), file + ' must include ' + snippet); return content }
+function assertNotIncludes(file, snippets) { const content = read(file); for (const snippet of snippets) assert(!content.includes(snippet), file + ' must not include ' + snippet); return content }
+assertIncludes('src/services/request.ts', ['Authorization', 'X-CloudPSI-Role', 'Idempotency-Key', '/auth/refresh', 'ROLE_NOT_AVAILABLE'])
+assertIncludes('src/services/auth.ts', ['/auth/login', '/auth/wechat/login', '/auth/wechat/bind', '/me/scope'])
+assertIncludes('src/services/inventory-documents.ts', ['/purchase-inbounds', '/stock-counts', '/stock-adjusts', '/submit', '/cancel', '/workflow/instances/'])
+assertIncludes('src/services/notifications.ts', ['/notifications/subscribe-options', 'requestSubscribeMessage', '/notifications/mark-all-read'])
+assertIncludes('src/features/home.tsx', ['getSubscribeOptions', 'requestSubscribeMessages', 'subscribeEnabled', '开启提醒', 'PurchaseInbound', 'StockCount', 'StockAdjust', 'AssetClaim', 'AssetRepair', 'AssetScrap', 'FreightRecord', 'notificationRoutes'])
+assertIncludes('src/features/notifications.tsx', ['PurchaseInbound', 'StockCount', 'StockAdjust', 'document-detail/index?type=receive', 'document-detail/index?type=count', 'document-detail/index?type=adjust', 'request-detail/index?type=claim', 'request-detail/index?type=repair', 'request-detail/index?type=scrap', 'freight/detail/index'])
+assertIncludes('src/services/upload.ts', ['uploadFile', '/settlements/attachments', 'X-CloudPSI-Role'])
+assertIncludes('src/features/scan.tsx', ['goInventory', 'addToReceive', 'addToCount', 'addToAdjust', 'addToOrder', 'addToDamage', 'addToPurchase', 'goAsset'])
+assertIncludes('src/features/inventory.tsx', ['采购入库', '库存盘点', '库存调整', '/packages/inventory/document-list/index', 'movement-detail/index', 'stockMovementTypeText', 'createInventoryDocument', 'submitInventoryDocument', 'AttachmentUploader', 'listProducts', 'scanLine', '保存草稿', '提交审核', 'listInventoryDocuments', 'document-draft/index', 'document-detail/index', 'getInventoryDocument', 'cancelInventoryDocument', 'workflowTasksForInventoryDocument', 'previewImage', 'qty_delta', 'doc_no', 'unit_cost_cents', '来源单据'])
+assertIncludes('src/features/orders.tsx', ['firstScopedStoreID', 'AttachmentUploader', 'scanLine', 'storage.keys.orderDraft'])
+assertIncludes('src/features/dashboard.tsx', ['getOverview', 'getAlerts', 'listInventory', 'listMovements', 'listOrderRequests', "listOperation('damage'", "listInventoryDocuments('count'", 'todayOrders', 'recentDamages', 'recentCounts', '本店库存概览', '今日订货状态', '近期报损', '近期盘点', '经营预警'])
+assertIncludes('src/features/supplyChain.tsx', ['firstScopedStoreID', 'AttachmentUploader', 'createOperation', 'scanLine', 'previewImage', 'displayName', 'receipt_attachments'])
+assertIncludes('src/features/shipment.tsx', ['allocateShipment', 'shipShipment', 'receiveShipment', 'AttachmentUploader', 'carrier', 'tracking_no', '物流公司', '物流单号', '实收件数', 'received_package_count', 'Number(form.received_package_count || 0)', 'receipt_variance', 'previewImage'])
+assertIncludes('src/features/workflow.tsx', ['approveTask', 'rejectTask', '驳回需要填写意见'])
+assertIncludes('src/features/assets.tsx', ['getAsset', 'createAssetClaim', 'createAssetRepair', 'createAssetScrap', '资产清单', '流程记录', '资产事件', 'actionText', '填写领用用途', 'listAssets', 'in_stock', 'under_repair', 'retired', 'packages/asset/index/index?id=', 'assetFlowTypes', 'listAssetFlows', 'cfg.listTitle', 'submitted', 'returned', '选择资产发起流程', 'request-detail/index?type=', 'getAssetFlow', 'resubmitAssetFlow', 'returnAssetClaim', 'completeAssetRepair', 'workflowTasksForAssetFlow', 'evidence_attachments', 'previewImage', '重新提交', '确认归还', '维修完成', 'actual_cost_cents'])
+assertNotIncludes('src/features/assets.tsx', ['小程序扫码领用', '小程序扫码维修', '小程序扫码报废'])
+assertIncludes('src/services/assets.ts', ['assetFlowConfig', 'assetFlowTypes', 'assetFlowTypeFromBizType', 'listAssetFlows', 'getAsset', 'returnAssetClaim', 'completeAssetRepair', 'normalizeAssetListItem', '领用记录', '维修记录', '报废记录', '/asset-claims', '/asset-repairs', '/asset-scraps', '/assets/', '/workflow/instances/', '/resubmit', '/return', '/complete'])
+assertIncludes('src/features/freight.tsx', ['listFreightRecords', 'payment_status', '运费台账', '未付款', '已付款', 'freight/form/index', 'freight/detail/index', 'createFreightRecord', 'updateFreightRecord', 'AttachmentUploader', 'biz_type', 'biz_id', 'amount_cents', '保存运费', 'getFreightRecord', 'markFreightRecordPaid', 'deleteFreightRecord', 'attachment_url', '标记已付款', '删除运费'])
+assertIncludes('src/services/freight.ts', ['listFreightRecords', 'createFreightRecord', 'updateFreightRecord', 'deleteFreightRecord', '/freight-records${toQuery(params)}', '/freight-records/', '/mark-paid'])
+assertIncludes('src/features/ai.tsx', ['createConversation', 'sendMessage', 'commitConversation', 'cancelConversation', '当前草稿', '确认提交'])
+console.log('verified Taro business contract snippets')

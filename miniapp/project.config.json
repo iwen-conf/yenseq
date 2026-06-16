@@ -1,43 +1,18 @@
 {
-  "description": "CloudPSI WeChat mini program",
+  "miniprogramRoot": "dist/build/mp-weixin/",
   "projectname": "cloudpsi-miniapp",
+  "description": "CloudPSI 进销存移动作业小程序",
   "appid": "touristappid",
   "compileType": "miniprogram",
-  "miniprogramRoot": "miniprogram/",
   "setting": {
     "urlCheck": false,
     "es6": true,
     "enhance": true,
     "postcss": true,
     "minified": true,
-    "coverView": true,
-    "packNpmManually": true,
-    "packNpmRelationList": [
-      {
-        "packageJsonPath": "./package.json",
-        "miniprogramNpmDistDir": "./miniprogram/"
-      }
-    ],
-    "babelSetting": {
-      "ignore": [],
-      "disablePlugins": [],
-      "outputPath": ""
-    }
+    "minifyWXSS": true,
+    "minifyWXML": true
   },
-  "condition": {
-    "miniprogram": {
-      "list": [
-        {
-          "name": "M0 login",
-          "pathName": "pages/auth/login/index",
-          "query": ""
-        },
-        {
-          "name": "M1 home",
-          "pathName": "pages/home/index",
-          "query": ""
-        }
-      ]
-    }
-  }
+  "libVersion": "latest",
+  "srcMiniprogramRoot": "src/"
 }
