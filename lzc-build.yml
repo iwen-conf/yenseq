@@ -15,6 +15,12 @@ pkgout: ./
 # icon 仅仅允许 png 后缀的文件
 icon: ./lzc-icon.png
 
+resource_exports:
+  - kind: skills
+    source: ./resources/skills
+  - kind: mcp-providers
+    source: ./resources/mcp-providers
+
 devshell:
   routes:
     - /=http://127.0.0.1:3000
@@ -25,4 +31,3 @@ devshell:
   setupscript: |
     export npm_config_registry=https://registry.npmmirror.com
     export GOPROXY=https://goproxy.cn,direct
-
