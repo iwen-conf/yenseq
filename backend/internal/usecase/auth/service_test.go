@@ -290,6 +290,101 @@ func TestSyncOIDCUserBindsExistingLocalAccount(t *testing.T) {
 	}
 }
 
+func TestBindOIDCProfileBindsExistingAccount(t *testing.T) {
+	t.Parallel()
+
+	repo := newFakeUserRepo()
+	identities := newFakeIdentityRepo()
+	local := &entities.User{
+		ID:           "local-1",
+		Status:       "active",
+		Email:        "local@example.com",
+		Nickname:     "本地账号",
+		Role:         roleOwner,
+		AuthProvider: "local",
+	}
+	if err := repo.Create(context.Background(), local); err != nil {
+		t.Fatalf("seed local user: %v", err)
+	}
+	service := New(repo).(*Service)
+	service.WithUserIdentityBindings(identities)
+
+	result, err := service.BindOIDCProfile(context.Background(), local.ID, OIDCProfile{
+		Subject: "lazycat-local",
+		Email:   "lazycat@example.com",
+		Name:    "懒猫用户",
+	})
+	if err != nil {
+		t.Fatalf("bind oidc profile: %v", err)
+	}
+	if result.User.ID != local.ID {
+		t.Fatalf("expected local user %q, got %q", local.ID, result.User.ID)
+	}
+	if result.User.OIDCSubject != "lazycat-local" {
+		t.Fatalf("expected oidc subject lazycat-local, got %q", result.User.OIDCSubject)
+	}
+	if got := identities.byUserProvider[local.ID+":oidc"]; got == nil || got.Subject != "lazycat-local" {
+		t.Fatalf("expected oidc identity binding, got %#v", got)
+	}
+}
+
+func TestBindOIDCProfileRejectsOIDCBoundToAnotherAccount(t *testing.T) {
+	t.Parallel()
+
+	repo := newFakeUserRepo()
+	if err := repo.Create(context.Background(), &entities.User{
+		ID:           "user-a",
+		Status:       "active",
+		Email:        "a@example.com",
+		Role:         roleOwner,
+		AuthProvider: "oidc",
+		OIDCSubject:  stringPtr("lazycat-a"),
+	}); err != nil {
+		t.Fatalf("seed user a: %v", err)
+	}
+	if err := repo.Create(context.Background(), &entities.User{ID: "user-b", Status: "active", Email: "b@example.com", Role: roleWarehouseClerk}); err != nil {
+		t.Fatalf("seed user b: %v", err)
+	}
+	service := New(repo)
+
+	_, err := service.BindOIDCProfile(context.Background(), "user-b", OIDCProfile{Subject: "lazycat-a"})
+	if err == nil || err.Error() != "OIDC_ALREADY_BOUND" {
+		t.Fatalf("expected OIDC_ALREADY_BOUND, got %v", err)
+	}
+}
+
+func TestBindOIDCProfileRejectsAccountBoundToAnotherOIDC(t *testing.T) {
+	t.Parallel()
+
+	repo := newFakeUserRepo()
+	identities := newFakeIdentityRepo()
+	if err := repo.Create(context.Background(), &entities.User{
+		ID:           "user-a",
+		Status:       "active",
+		Email:        "a@example.com",
+		Role:         roleOwner,
+		AuthProvider: "oidc",
+		OIDCSubject:  stringPtr("lazycat-old"),
+	}); err != nil {
+		t.Fatalf("seed user: %v", err)
+	}
+	if err := identities.Create(context.Background(), &entities.UserIdentityBinding{
+		ID:       "binding-a",
+		UserID:   "user-a",
+		Provider: "oidc",
+		Subject:  "lazycat-old",
+	}); err != nil {
+		t.Fatalf("seed binding: %v", err)
+	}
+	service := New(repo).(*Service)
+	service.WithUserIdentityBindings(identities)
+
+	_, err := service.BindOIDCProfile(context.Background(), "user-a", OIDCProfile{Subject: "lazycat-new"})
+	if err == nil || err.Error() != "OIDC_ACCOUNT_HAS_BINDING" {
+		t.Fatalf("expected OIDC_ACCOUNT_HAS_BINDING, got %v", err)
+	}
+}
+
 func TestSyncOnePassKeyUserCreatesOwnerForFirstUser(t *testing.T) {
 	t.Parallel()
 

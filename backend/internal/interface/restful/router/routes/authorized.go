@@ -8,6 +8,7 @@ import (
 
 func registerAuthorizedRoutes(r *gin.RouterGroup, c *controllers.Controllers, querier repositories.Querier, uploadMiddlewares []gin.HandlerFunc) {
 	RegisterAIQueryRoutes(r, c)
+	RegisterMCPRoutes(r, c)
 	RegisterLiveSyncRoutes(r.Group("/sync"), c)
 	RegisterConversationRoutes(r.Group("/conversations"), c)
 	RegisterDashboardRoutes(r, c, querier)

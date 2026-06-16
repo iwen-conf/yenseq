@@ -79,13 +79,31 @@ func (c *Controllers) OIDCStart(ctx *gin.Context) {
 	ctx.Redirect(http.StatusFound, authURL)
 }
 
+func (c *Controllers) OIDCBindStart(ctx *gin.Context) {
+	if c.oidcManager == nil {
+		responses.NotFound(ctx, "OIDC_DISABLED", "当前环境未启用懒猫统一登录")
+		return
+	}
+
+	redirectPath := strings.TrimSpace(ctx.Query("redirect"))
+	if redirectPath == "" {
+		redirectPath = "/settings"
+	}
+	authURL, err := c.oidcManager.BindAuthURL(requestBaseURL(ctx), redirectPath, currentUserID(ctx))
+	if err != nil {
+		c.respondOIDCError(ctx, err)
+		return
+	}
+	responses.Success(ctx, gin.H{"auth_url": authURL})
+}
+
 func (c *Controllers) OIDCCallback(ctx *gin.Context) {
 	if c.oidcManager == nil {
 		c.redirectOIDCCallbackError(ctx, errors.New("OIDC_DISABLED"))
 		return
 	}
 
-	profile, redirectPath, err := c.oidcManager.Exchange(
+	exchanged, err := c.oidcManager.ExchangeWithState(
 		ctx.Request.Context(),
 		requestBaseURL(ctx),
 		ctx.Query("state"),
@@ -96,7 +114,12 @@ func (c *Controllers) OIDCCallback(ctx *gin.Context) {
 		return
 	}
 
-	result, err := c.authService.SyncOIDCUser(ctx.Request.Context(), profile)
+	var result *authService.AuthResult
+	if strings.TrimSpace(exchanged.BindUserID) != "" {
+		result, err = c.authService.BindOIDCProfile(ctx.Request.Context(), exchanged.BindUserID, exchanged.Profile)
+	} else {
+		result, err = c.authService.SyncOIDCUser(ctx.Request.Context(), exchanged.Profile)
+	}
 	if err != nil {
 		c.redirectOIDCCallbackError(ctx, err)
 		return
@@ -106,8 +129,11 @@ func (c *Controllers) OIDCCallback(ctx *gin.Context) {
 	params.Set("accessToken", result.AccessToken)
 	params.Set("refreshToken", result.RefreshToken)
 	params.Set("expiresIn", strconv.FormatInt(result.AccessTokenExpires, 10))
-	if redirectPath != "" {
-		params.Set("next", redirectPath)
+	if exchanged.RedirectPath != "" {
+		params.Set("next", exchanged.RedirectPath)
+	}
+	if strings.TrimSpace(exchanged.BindUserID) != "" {
+		params.Set("message", "懒猫统一登录已绑定")
 	}
 
 	target := strings.TrimRight(c.oidcManager.FrontendBaseURL(requestBaseURL(ctx)), "/") + "/auth/oidc/callback#" + params.Encode()
@@ -133,6 +159,10 @@ func (c *Controllers) respondOIDCError(ctx *gin.Context, err error) {
 		responses.BadRequest(ctx, "OIDC_INVALID_STATE", "这次统一登录已失效，请回到登录页再试一次")
 	case err.Error() == "INVALID_OIDC_PROFILE":
 		responses.BadRequest(ctx, "INVALID_OIDC_PROFILE", "当前统一登录返回的信息不完整，请稍后再试")
+	case err.Error() == "OIDC_ALREADY_BOUND":
+		responses.Conflict(ctx, "OIDC_ALREADY_BOUND", "当前懒猫账号已绑定其他账号")
+	case err.Error() == "OIDC_ACCOUNT_HAS_BINDING":
+		responses.Conflict(ctx, "OIDC_ACCOUNT_HAS_BINDING", "当前账号已绑定其他懒猫账号")
 	default:
 		responses.InternalServerError(ctx, "INTERNAL_SERVER_ERROR", "暂时无法完成统一登录，请稍后重试")
 	}
@@ -146,6 +176,14 @@ func oidcErrorMessage(err error) string {
 		return "这次统一登录已失效，请回到登录页再试一次"
 	case err.Error() == "INVALID_OIDC_PROFILE":
 		return "当前统一登录返回的信息不完整，请稍后再试"
+	case err.Error() == "OIDC_ALREADY_BOUND":
+		return "当前懒猫账号已绑定其他账号"
+	case err.Error() == "OIDC_ACCOUNT_HAS_BINDING":
+		return "当前账号已绑定其他懒猫账号"
+	case err.Error() == "INVALID_USER", err.Error() == "INVALID_REQUEST_BODY":
+		return "当前登录状态已失效，请重新登录后再绑定"
+	case err.Error() == "ACCOUNT_INACTIVE":
+		return "当前账号已停用"
 	default:
 		return "暂时无法完成统一登录，请稍后重试"
 	}

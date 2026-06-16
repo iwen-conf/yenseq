@@ -42,6 +42,10 @@ func (s *stubAuthService) SyncOIDCUser(context.Context, authService.OIDCProfile)
 	return nil, nil
 }
 
+func (s *stubAuthService) BindOIDCProfile(context.Context, string, authService.OIDCProfile) (*authService.AuthResult, error) {
+	return nil, nil
+}
+
 func (s *stubAuthService) SyncOnePassKeyUser(_ context.Context, identity authService.OnePassKeyIdentity) (*authService.AuthResult, error) {
 	s.onePassKeyIdentity = identity
 	return s.onePassKeyResult, s.onePassKeyErr

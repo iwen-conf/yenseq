@@ -40,7 +40,14 @@ type Manager struct {
 
 type oidcState struct {
 	redirectPath string
+	bindUserID   string
 	expiresAt    time.Time
+}
+
+type OIDCExchangeResult struct {
+	Profile      OIDCProfile
+	RedirectPath string
+	BindUserID   string
 }
 
 type oidcClaims struct {
@@ -76,6 +83,18 @@ func (m *Manager) Enabled() bool {
 }
 
 func (m *Manager) AuthURL(origin, redirectPath string) (string, error) {
+	return m.authURL(origin, redirectPath, "")
+}
+
+func (m *Manager) BindAuthURL(origin, redirectPath, userID string) (string, error) {
+	userID = strings.TrimSpace(userID)
+	if userID == "" {
+		return "", fmt.Errorf("missing oidc bind user")
+	}
+	return m.authURL(origin, redirectPath, userID)
+}
+
+func (m *Manager) authURL(origin, redirectPath, bindUserID string) (string, error) {
 	// 1. 调用“m.Enabled”校验“auth.AuthURL”的业务前置条件或分支条件
 	if !m.Enabled() {
 		return "", ErrOIDCDisabled
@@ -106,6 +125,7 @@ func (m *Manager) AuthURL(origin, redirectPath string) (string, error) {
 	// 9. 调用“Add”获取或更新“auth.AuthURL”的业务数据
 	m.states[state] = oidcState{
 		redirectPath: redirectPath,
+		bindUserID:   strings.TrimSpace(bindUserID),
 		expiresAt:    time.Now().UTC().Add(m.cfg.StateTTL),
 	}
 	// 10. 调用“m.mu.Unlock”获取或更新“auth.AuthURL”的业务数据
@@ -116,56 +136,68 @@ func (m *Manager) AuthURL(origin, redirectPath string) (string, error) {
 }
 
 func (m *Manager) Exchange(ctx context.Context, origin, state, code string) (OIDCProfile, string, error) {
+	result, err := m.ExchangeWithState(ctx, origin, state, code)
+	if err != nil {
+		return OIDCProfile{}, "", err
+	}
+	return result.Profile, result.RedirectPath, nil
+}
+
+func (m *Manager) ExchangeWithState(ctx context.Context, origin, state, code string) (OIDCExchangeResult, error) {
 	// 1. 调用“m.Enabled”校验“auth.Exchange”的业务前置条件或分支条件
 	if !m.Enabled() {
-		return OIDCProfile{}, "", ErrOIDCDisabled
+		return OIDCExchangeResult{}, ErrOIDCDisabled
 	}
 	// 2. 调用“m.ensureProvider”校验“auth.Exchange”的业务前置条件或分支条件
 	if err := m.ensureProvider(ctx); err != nil {
-		return OIDCProfile{}, "", err
+		return OIDCExchangeResult{}, err
 	}
 
 	// 3. 调用“m.consumeState”获取或更新“auth.Exchange”的业务数据
-	redirectPath, ok := m.consumeState(strings.TrimSpace(state))
+	storedState, ok := m.consumeState(strings.TrimSpace(state))
 	// 4. 在“auth.Exchange”中校验业务分支条件
 	if !ok {
-		return OIDCProfile{}, "", ErrOIDCInvalidState
+		return OIDCExchangeResult{}, ErrOIDCInvalidState
 	}
 
 	// 5. 调用“Exchange”获取或更新“auth.Exchange”的业务数据
 	token, err := m.oauthConfig(origin).Exchange(ctx, strings.TrimSpace(code))
 	// 6. 调用“fmt.Errorf”校验“auth.Exchange”的业务前置条件或分支条件
 	if err != nil {
-		return OIDCProfile{}, "", fmt.Errorf("exchange oidc code: %w", err)
+		return OIDCExchangeResult{}, fmt.Errorf("exchange oidc code: %w", err)
 	}
 
 	// 7. 调用“token.Extra”获取或更新“auth.Exchange”的业务数据
 	rawIDToken, ok := token.Extra("id_token").(string)
 	// 8. 调用“strings.TrimSpace”校验“auth.Exchange”的业务前置条件或分支条件
 	if !ok || strings.TrimSpace(rawIDToken) == "" {
-		return OIDCProfile{}, "", fmt.Errorf("oidc id_token missing from token response")
+		return OIDCExchangeResult{}, fmt.Errorf("oidc id_token missing from token response")
 	}
 
 	// 9. 调用“m.verifier.Verify”获取或更新“auth.Exchange”的业务数据
 	idToken, err := m.verifier.Verify(ctx, rawIDToken)
 	// 10. 调用“fmt.Errorf”校验“auth.Exchange”的业务前置条件或分支条件
 	if err != nil {
-		return OIDCProfile{}, "", fmt.Errorf("verify oidc token: %w", err)
+		return OIDCExchangeResult{}, fmt.Errorf("verify oidc token: %w", err)
 	}
 
 	// 11. 在“auth.Exchange”中声明业务处理所需数据
 	var claims oidcClaims
 	// 12. 调用“idToken.Claims”校验“auth.Exchange”的业务前置条件或分支条件
 	if err := idToken.Claims(&claims); err != nil {
-		return OIDCProfile{}, "", fmt.Errorf("decode oidc claims: %w", err)
+		return OIDCExchangeResult{}, fmt.Errorf("decode oidc claims: %w", err)
 	}
 
 	// 13. 返回“auth.Exchange”的业务处理结果
-	return OIDCProfile{
-		Subject: claims.Subject,
-		Email:   claims.Email,
-		Name:    claims.Name,
-	}, redirectPath, nil
+	return OIDCExchangeResult{
+		Profile: OIDCProfile{
+			Subject: claims.Subject,
+			Email:   claims.Email,
+			Name:    claims.Name,
+		},
+		RedirectPath: storedState.redirectPath,
+		BindUserID:   storedState.bindUserID,
+	}, nil
 }
 
 func (m *Manager) FrontendBaseURL(origin string) string {
@@ -240,7 +272,7 @@ func (m *Manager) callbackURL(origin string) string {
 	return strings.TrimRight(strings.TrimSpace(origin), "/") + "/api/v1/auth/oidc/callback"
 }
 
-func (m *Manager) consumeState(state string) (string, bool) {
+func (m *Manager) consumeState(state string) (oidcState, bool) {
 	// 1. 调用“m.mu.Lock”获取或更新“auth.consumeState”的业务数据
 	m.mu.Lock()
 	// 2. 调用“m.mu.Unlock”获取或更新“auth.consumeState”的业务数据
@@ -255,16 +287,16 @@ func (m *Manager) consumeState(state string) (string, bool) {
 	record, ok := m.states[state]
 	// 6. 在“auth.consumeState”中校验业务分支条件
 	if !ok {
-		return "", false
+		return oidcState{}, false
 	}
 	// 7. 调用“delete”获取或更新“auth.consumeState”的业务数据
 	delete(m.states, state)
 	// 8. 调用“now.After”校验“auth.consumeState”的业务前置条件或分支条件
 	if now.After(record.expiresAt) {
-		return "", false
+		return oidcState{}, false
 	}
 	// 9. 返回“auth.consumeState”的业务处理结果
-	return record.redirectPath, true
+	return record, true
 }
 
 func (m *Manager) gcExpiredLocked(now time.Time) {

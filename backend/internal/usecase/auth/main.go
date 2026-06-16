@@ -372,6 +372,71 @@ func (s *Service) SyncOIDCUser(ctx context.Context, profile OIDCProfile) (*AuthR
 	})
 }
 
+func (s *Service) BindOIDCProfile(ctx context.Context, userID string, profile OIDCProfile) (*AuthResult, error) {
+	userID = strings.TrimSpace(userID)
+	subject := strings.TrimSpace(profile.Subject)
+	if userID == "" || subject == "" {
+		return nil, errors.New("INVALID_REQUEST_BODY")
+	}
+
+	current, err := s.users.GetByID(ctx, userID)
+	if err != nil {
+		return nil, err
+	}
+	if current == nil {
+		return nil, errors.New("INVALID_USER")
+	}
+	if strings.TrimSpace(current.Status) != "" && strings.TrimSpace(current.Status) != "active" {
+		return nil, errors.New("ACCOUNT_INACTIVE")
+	}
+
+	boundUser, err := s.users.GetByOIDCSubject(ctx, subject)
+	if err != nil {
+		return nil, err
+	}
+	if boundUser != nil && boundUser.ID != current.ID {
+		return nil, errors.New("OIDC_ALREADY_BOUND")
+	}
+
+	if s.identities != nil {
+		binding, err := s.identities.GetByProviderSubject(ctx, "oidc", subject)
+		if err != nil {
+			return nil, err
+		}
+		if binding != nil && strings.TrimSpace(binding.UserID) != current.ID {
+			return nil, errors.New("OIDC_ALREADY_BOUND")
+		}
+
+		existing, err := s.identities.GetByUserProvider(ctx, current.ID, "oidc")
+		if err != nil {
+			return nil, err
+		}
+		if existing != nil && strings.TrimSpace(existing.Subject) != subject {
+			return nil, errors.New("OIDC_ACCOUNT_HAS_BINDING")
+		}
+		if existing == nil {
+			if err := s.identities.Create(ctx, &entities.UserIdentityBinding{
+				ID:        uuid.NewString(),
+				UserID:    current.ID,
+				Provider:  "oidc",
+				Subject:   subject,
+				CreatedAt: time.Now().UTC(),
+			}); err != nil {
+				return nil, err
+			}
+		}
+	} else if strings.TrimSpace(stringValue(current.OIDCSubject)) != "" && strings.TrimSpace(stringValue(current.OIDCSubject)) != subject {
+		return nil, errors.New("OIDC_ACCOUNT_HAS_BINDING")
+	}
+
+	current.AuthProvider = "oidc"
+	current.OIDCSubject = stringPtr(subject)
+	if err := s.users.Update(ctx, current); err != nil {
+		return nil, err
+	}
+	return s.issueAuthResult(ctx, current)
+}
+
 func (s *Service) SyncOnePassKeyUser(ctx context.Context, identity OnePassKeyIdentity) (*AuthResult, error) {
 	// 1. 调用“strings.TrimSpace”获取或更新“auth.SyncOnePassKeyUser”的业务数据
 	userID := strings.TrimSpace(identity.UserID)
@@ -421,14 +486,31 @@ func (s *Service) syncExternalUser(ctx context.Context, p externalUserProfile) (
 		nick = localNickname(email)
 	}
 
-	// 5. 调用“s.users.GetByOIDCSubject”获取或更新“auth.syncExternalUser”的业务数据
-	u, err := s.users.GetByOIDCSubject(ctx, subject)
-	// 6. 在“auth.syncExternalUser”中校验业务分支条件
-	if err != nil {
-		return nil, err
+	var u *entities.User
+	if s.identities != nil && strings.TrimSpace(p.AuthProvider) == "oidc" {
+		binding, err := s.identities.GetByProviderSubject(ctx, "oidc", subject)
+		if err != nil {
+			return nil, err
+		}
+		if binding != nil {
+			u, err = s.users.GetByID(ctx, binding.UserID)
+			if err != nil {
+				return nil, err
+			}
+		}
+	}
+	if u == nil {
+		var err error
+		// 5. 调用“s.users.GetByOIDCSubject”获取或更新“auth.syncExternalUser”的业务数据
+		u, err = s.users.GetByOIDCSubject(ctx, subject)
+		// 6. 在“auth.syncExternalUser”中校验业务分支条件
+		if err != nil {
+			return nil, err
+		}
 	}
 	// 7. 调用“s.users.GetByEmail”校验“auth.syncExternalUser”的业务前置条件或分支条件
 	if u == nil {
+		var err error
 		u, err = s.users.GetByEmail(ctx, email)
 		if err != nil {
 			return nil, err
@@ -455,6 +537,9 @@ func (s *Service) syncExternalUser(ctx context.Context, p externalUserProfile) (
 		if err := s.users.Create(ctx, u); err != nil {
 			return nil, err
 		}
+		if err := s.ensureExternalIdentityBinding(ctx, u.ID, p.AuthProvider, subject); err != nil {
+			return nil, err
+		}
 		return s.issueAuthResult(ctx, u)
 	}
 
@@ -479,8 +564,47 @@ func (s *Service) syncExternalUser(ctx context.Context, p externalUserProfile) (
 	if err := s.users.Update(ctx, u); err != nil {
 		return nil, err
 	}
+	if err := s.ensureExternalIdentityBinding(ctx, u.ID, p.AuthProvider, subject); err != nil {
+		return nil, err
+	}
 	// 16. 调用“s.issueAuthResult”生成并返回“auth.syncExternalUser”的业务处理结果
 	return s.issueAuthResult(ctx, u)
+}
+
+func (s *Service) ensureExternalIdentityBinding(ctx context.Context, userID, provider, subject string) error {
+	userID = strings.TrimSpace(userID)
+	provider = strings.TrimSpace(provider)
+	subject = strings.TrimSpace(subject)
+	if s.identities == nil || userID == "" || provider != "oidc" || subject == "" {
+		return nil
+	}
+	binding, err := s.identities.GetByProviderSubject(ctx, provider, subject)
+	if err != nil {
+		return err
+	}
+	if binding != nil {
+		if strings.TrimSpace(binding.UserID) != userID {
+			return errors.New("OIDC_ALREADY_BOUND")
+		}
+		return nil
+	}
+	existing, err := s.identities.GetByUserProvider(ctx, userID, provider)
+	if err != nil {
+		return err
+	}
+	if existing != nil {
+		if strings.TrimSpace(existing.Subject) != subject {
+			return errors.New("OIDC_ACCOUNT_HAS_BINDING")
+		}
+		return nil
+	}
+	return s.identities.Create(ctx, &entities.UserIdentityBinding{
+		ID:        uuid.NewString(),
+		UserID:    userID,
+		Provider:  provider,
+		Subject:   subject,
+		CreatedAt: time.Now().UTC(),
+	})
 }
 
 func (s *Service) getUserByWechatOpenID(ctx context.Context, openID string) (*entities.User, error) {
