@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"mime/multipart"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -40,6 +41,107 @@ func openFileControllerTestDB(t *testing.T) (*gorm.DB, string) {
 		t.Fatalf("open db: %v", err)
 	}
 	return db, dbPath
+}
+
+func TestPreviewBackupRestoreReturnsManifest(t *testing.T) {
+	t.Parallel()
+
+	gin.SetMode(gin.TestMode)
+	body, contentType := multipartBackupArchive(t, "cloudpsi-backup.zip", true)
+	ctrl := &Controllers{}
+	router := gin.New()
+	router.POST("/admin/backups/restore-preview", ctrl.PreviewBackupRestore)
+
+	req := httptest.NewRequest(http.MethodPost, "/admin/backups/restore-preview", body)
+	req.Header.Set("Content-Type", contentType)
+	resp := httptest.NewRecorder()
+	router.ServeHTTP(resp, req)
+
+	if resp.Code != http.StatusOK {
+		t.Fatalf("expected 200, got %d, body=%s", resp.Code, resp.Body.String())
+	}
+	var payload struct {
+		Data backupRestorePreview `json:"data"`
+	}
+	if err := json.Unmarshal(resp.Body.Bytes(), &payload); err != nil {
+		t.Fatalf("decode response: %v", err)
+	}
+	if !payload.Data.Ready || payload.Data.AttachmentCount != 1 || payload.Data.Database.EntryName != backupService.DatabaseEntryName {
+		t.Fatalf("unexpected restore preview: %+v", payload.Data)
+	}
+}
+
+func TestPreviewBackupRestoreRejectsArchiveWithoutDatabase(t *testing.T) {
+	t.Parallel()
+
+	gin.SetMode(gin.TestMode)
+	body, contentType := multipartBackupArchive(t, "cloudpsi-backup.zip", false)
+	ctrl := &Controllers{}
+	router := gin.New()
+	router.POST("/admin/backups/restore-preview", ctrl.PreviewBackupRestore)
+
+	req := httptest.NewRequest(http.MethodPost, "/admin/backups/restore-preview", body)
+	req.Header.Set("Content-Type", contentType)
+	resp := httptest.NewRecorder()
+	router.ServeHTTP(resp, req)
+
+	if resp.Code != http.StatusBadRequest {
+		t.Fatalf("expected 400, got %d, body=%s", resp.Code, resp.Body.String())
+	}
+	if !strings.Contains(resp.Body.String(), "database.sqlite3") {
+		t.Fatalf("expected missing database message, got %s", resp.Body.String())
+	}
+}
+
+func multipartBackupArchive(t *testing.T, filename string, includeDatabase bool) (*bytes.Buffer, string) {
+	t.Helper()
+
+	var archive bytes.Buffer
+	zipWriter := zip.NewWriter(&archive)
+	manifestWriter, err := zipWriter.Create(backupService.ManifestEntryName)
+	if err != nil {
+		t.Fatalf("create manifest: %v", err)
+	}
+	manifest := backupService.ArchiveManifest{
+		GeneratedAt: time.Now().UTC(),
+		Database: backupService.ArchiveDatabase{
+			EntryName:  backupService.DatabaseEntryName,
+			SizeBytes:  4,
+			DriverName: "sqlite",
+		},
+		Attachments: []backupService.ArchiveManifestItem{
+			{StoredName: "voucher.pdf", ArchivePath: "attachments/voucher.pdf", SizeBytes: 9},
+		},
+	}
+	if err := json.NewEncoder(manifestWriter).Encode(manifest); err != nil {
+		t.Fatalf("write manifest: %v", err)
+	}
+	if includeDatabase {
+		dbWriter, err := zipWriter.Create(backupService.DatabaseEntryName)
+		if err != nil {
+			t.Fatalf("create database entry: %v", err)
+		}
+		if _, err := dbWriter.Write([]byte("data")); err != nil {
+			t.Fatalf("write database entry: %v", err)
+		}
+	}
+	if err := zipWriter.Close(); err != nil {
+		t.Fatalf("close zip: %v", err)
+	}
+
+	var body bytes.Buffer
+	writer := multipart.NewWriter(&body)
+	part, err := writer.CreateFormFile("file", filename)
+	if err != nil {
+		t.Fatalf("create multipart file: %v", err)
+	}
+	if _, err := part.Write(archive.Bytes()); err != nil {
+		t.Fatalf("write multipart file: %v", err)
+	}
+	if err := writer.Close(); err != nil {
+		t.Fatalf("close multipart: %v", err)
+	}
+	return &body, writer.FormDataContentType()
 }
 
 func openSQLiteFileDB(path string) (*gorm.DB, error) {

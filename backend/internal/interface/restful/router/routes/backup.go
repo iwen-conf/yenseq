@@ -11,5 +11,6 @@ func RegisterBackupRoutes(r *gin.RouterGroup, c *controllers.Controllers) {
 	writer.Use(middlewares.RequireRoles("owner", "admin"))
 	writer.POST("", c.ExportBackupArchive)
 	writer.POST("/save", c.SaveBackupArchive)
+	writer.POST("/restore-preview", c.PreviewBackupRestore)
 	writer.GET("/manifest", c.GetBackupManifest)
 }
