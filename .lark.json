@@ -11,7 +11,7 @@
     "tenant": "my.feishu.cn",
     "identity": "user",
     "created_at": "2026-06-12T11:18:51Z",
-    "updated_at": "2026-06-16T04:39:39Z"
+    "updated_at": "2026-06-16T08:43:45Z"
   },
   "resources": {
     "wiki_space": {
@@ -162,7 +162,7 @@
     "search_command": ".ai-code-index/search.sh \"query\"",
     "struct_search_command": ".ai-code-index/struct-search.sh <language> '<pattern>'",
     "symbols_command": ".ai-code-index/symbols.sh",
-    "last_refreshed_at": "2026-06-16T04:40:30Z",
+    "last_refreshed_at": "2026-06-16T08:43:45Z",
     "status": "active"
   },
   "lifecycle": [
@@ -286,6 +286,28 @@
       "unresolved_remote_resources": [
         "drive_folder remains null because no accessible project Drive folder was returned by Drive search.",
         "task_base and other Base resources remain null because no accessible CloudPSI/需求追踪 bitable was returned by Drive search."
+      ]
+    },
+    {
+      "date": "2026-06-16T08:43:45Z",
+      "skill": "arc:build",
+      "event": "backend_usecase_step_comment_delivery",
+      "summary": "为 backend/internal/usecase 下非测试 Go 业务层函数补齐中文编号序列化步骤注释，注释格式覆盖调用、校验、遍历、返回等业务处理步骤；已通过后端全量 Go 测试和本地索引刷新。",
+      "local_paths": [
+        "backend/internal/usecase"
+      ],
+      "resource_keys": [
+        "local_index"
+      ],
+      "owner": "arc:build",
+      "status": "completed",
+      "verification": [
+        "go test ./... (backend)",
+        "git diff --check -- backend/internal/usecase",
+        ".ai-code-index/reindex.sh"
+      ],
+      "open_gaps": [
+        "resources.task_base is null; no structured Lark task row was updated."
       ]
     }
   ]

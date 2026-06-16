@@ -192,3 +192,229 @@
 - [x] 运行前端构建验证本轮改动
 - 验证：`cd ui && npm run build` 于 2026-04-20 通过
 - 验证：`cd ui && npm run capture:screenshots` 于 2026-04-20 通过，`docs/release-prep/generated/00-login.png` 已刷新为当前文案
+
+## 2026-06-08 小程序订货草稿续做
+
+- [x] 将小程序订货草稿从单行商品扩展为多商品明细，支持添加、删除、数量/金额汇总和提交前确认
+- [x] 补齐订货草稿本地续填，保留门店、整单备注和已添加明细，提交成功后自动清理
+- [x] 接通订货草稿商品扫码入口，统一扫码页可直接带条码进入订货草稿
+- [x] 扩展小程序结构校验，检查页面文件、组件路径和本地模块引用
+- 验证：`cd miniapp && npm run verify` 于 2026-06-08 通过
+- 验证：`cd miniapp && find miniprogram scripts -name '*.js' -print0 | xargs -0 -n1 node --check` 于 2026-06-08 通过
+- 剩余缺口：移动附件上传、订阅消息、收货/报损/盘点完整小程序页面仍未实现
+
+## 2026-06-08 小程序角色切换收口
+
+- [x] 后端支持请求级 active role：读取 `X-CloudPSI-Role`，校验基础角色 / membership 可用角色后覆盖当前请求角色
+- [x] `/me/scope` 返回 `available_roles`，并按 active role 过滤门店、组织与仓库作用域
+- [x] 小程序登录后多身份账号进入角色选择页，首页可切换身份，tabBar 和快捷入口按 active role 渲染
+- [x] 小程序请求层统一附带 `X-CloudPSI-Role`，切换后重新拉取 `/me/scope` 保证本地作用域同步
+- 验证：`cd backend && go test ./internal/...` 于 2026-06-08 通过
+- 验证：`cd miniapp && npm run verify` 于 2026-06-08 通过
+- 验证：`cd miniapp && find miniprogram scripts -name '*.js' -print0 | xargs -0 -n1 node --check` 于 2026-06-08 通过
+- 剩余缺口：移动附件上传、订阅消息、收货/报损/盘点完整小程序页面仍未实现
+
+## 2026-06-09 小程序移动库存单据收口
+
+- [x] 新增库存单据服务，接通 `purchase-inbounds`、`stock-counts`、`stock-adjusts` 的创建草稿与提交审核接口
+- [x] 补齐移动收货页，支持扫码 / 搜索商品、多商品明细、供应商录入、本地草稿续填、保存草稿和提交审核
+- [x] 补齐移动盘点页，支持扫码 / 搜索商品、实盘数量录入、本地草稿续填、保存草稿和提交审核
+- [x] 补齐报损 / 库存调整页，支持报损、增加、减少三类移动调整，按后端标准库存调整单送审
+- [x] 库存首页新增移动库存操作入口与最近收货 / 盘点 / 调整单据摘要，扫码页可带码进入订货、收货、盘点和报损
+- 验证：`cd miniapp && npm run verify` 于 2026-06-09 通过
+- 验证：`cd miniapp && find miniprogram scripts -name '*.js' -print0 | xargs -0 -n1 node --check` 于 2026-06-09 通过
+- 剩余缺口：微信订阅消息、资产与 AI 快录分包仍未实现
+
+## 2026-06-09 小程序移动附件上传
+
+- [x] 复用 `/api/v1/settlements/attachments`，小程序附件上传自动携带登录 token 与 `X-CloudPSI-Role`
+- [x] 后端上传路由放宽到结算管理、采购入库创建、盘点创建、库存调整创建任一权限可用，仍保留下载受控访问
+- [x] 移动收货、移动盘点、库存调整表单新增附件留证区，支持选择文件 / 图片上传、草稿续填、删除本单附件引用
+- [x] 三类移动库存单据提交时写入 `evidence_attachments` URL 数组，后台可沿用现有单据附件字段
+- 验证：`cd miniapp && npm run verify` 于 2026-06-09 通过
+- 验证：`cd miniapp && find miniprogram scripts -name '*.js' -print0 | xargs -0 -n1 node --check` 于 2026-06-09 通过
+- 验证：`cd backend && go test ./internal/interface/restful/middlewares ./internal/interface/restful/router/routes` 于 2026-06-09 通过
+- 验证：`git diff --check` 于 2026-06-09 通过
+- 剩余缺口：微信订阅消息、资产与 AI 快录分包仍未实现
+
+## 2026-06-09 小程序微信登录桥接
+
+- [x] 后端新增 `POST /api/v1/auth/wechat/login`，接收小程序 `wx.login` code
+- [x] 后端新增微信小程序 `jscode2session` 交换器，支持 `WECHAT_MINIPROGRAM_APP_ID`、`WECHAT_MINIPROGRAM_APP_SECRET`、`WECHAT_CODE2SESSION_ENDPOINT`、`WECHAT_CODE2SESSION_TIMEOUT`
+- [x] 微信 `openid` 同步为现有外部身份用户，使用 `auth_provider=wechat` 与 `oidc_subject=wechat:<openid>`，不向小程序返回 `session_key`
+- [x] 小程序现有微信登录按钮可调用真实后端接口，登录成功后继续沿用 `/me`、`/me/scope` 和多身份选择流程
+- 验证：`cd backend && go test ./internal/usecase/auth ./internal/interface/restful/controllers ./internal/wire ./configs ./internal/interface/restful/router/routes` 于 2026-06-09 通过
+- 验证：`cd miniapp && npm run verify` 于 2026-06-09 通过
+- 验证：`cd miniapp && find miniprogram scripts -name '*.js' -print0 | xargs -0 -n1 node --check` 于 2026-06-09 通过
+- 验证：`git diff --check` 于 2026-06-09 通过
+- 剩余缺口：微信订阅消息、资产与 AI 快录分包、`miniprogram_npm` 发布产物仍未实现
+
+## 2026-06-09 小程序订阅消息授权入口
+
+- [x] 后端新增 `/notifications/subscribe-options`，按配置返回待办审批和单据驳回订阅消息模板 ID
+- [x] 配置支持 `MINIAPP_WORKFLOW_SUBSCRIBE_TEMPLATE_ID` 与 `MINIAPP_REJECTED_SUBSCRIBE_TEMPLATE_ID`
+- [x] 小程序工作台读取订阅模板配置，仅在有模板 ID 时展示“开启提醒”
+- [x] 用户点击后调用 `wx.requestSubscribeMessage`，授权结果用 toast 反馈，不在页面加载时主动弹授权
+- 验证：`cd backend && go test ./configs ./internal/usecase/auth ./internal/interface/restful/controllers ./internal/wire ./internal/interface/restful/router/routes` 于 2026-06-09 通过
+- 验证：`cd miniapp && npm run verify` 于 2026-06-09 通过
+- 验证：`cd miniapp && find miniprogram scripts -name '*.js' -print0 | xargs -0 -n1 node --check` 于 2026-06-09 通过
+- 验证：`git diff --check` 于 2026-06-09 通过
+- 剩余缺口：订阅消息服务端发送触发、微信 access_token 管理、失败重试和模板字段映射仍未实现；资产与 AI 快录分包、`miniprogram_npm` 发布产物仍未实现
+
+## 2026-06-09 小程序订阅消息服务端发送
+
+- [x] 新增微信订阅消息发送服务，支持稳定 access_token 拉取、Cache 缓存、token 失效自动刷新一次
+- [x] workflow 生成待办后向待办候选人发送审批提醒，未配置模板或用户未绑定微信 openid 时自动跳过
+- [x] workflow 驳回回调在业务回滚 / 审计成功后向单据发起人发送驳回提醒，发送失败不阻断审批主流程
+- [x] 小程序审批详情支持从订阅消息直达后按任务 ID 拉取当前用户 pending 待办
+- [x] 后端新增 `GET /api/v1/workflow/tasks/:id`，只返回当前登录用户自己的 pending 待办
+- 验证：`cd backend && go test ./configs ./internal/usecase/wechatnotify ./internal/usecase/workflow ./internal/interface/restful/controllers ./internal/interface/restful/router/routes ./internal/wire` 于 2026-06-09 通过
+- 剩余缺口：订阅消息失败重试、正式模板关键词校准、资产与 AI 快录分包、`miniprogram_npm` 发布产物仍未实现
+
+## 2026-06-09 小程序发布链路收口
+
+- [x] `miniapp/package.json` 新增发布构建脚本
+- [x] `npm run verify` 新增发布产物检查，校验页面、组件和配置产物齐全
+- [x] `miniapp/README.md` 更新发布前构建 / 校验说明
+- 验证：`cd miniapp && npm run verify` 于 2026-06-09 通过
+- 剩余缺口：订阅消息失败重试、正式模板关键词校准、资产与 AI 快录分包仍未实现
+
+## 2026-06-09 小程序订阅消息失败重试收口
+
+- [x] 微信订阅消息发送服务新增临时错误重试，覆盖网络错误、HTTP 5xx、微信 `-1` 与 `45009`
+- [x] access_token 拉取失败同样纳入有限重试，token 失效仍保持刷新一次后重发
+- [x] 永久错误不重试，订阅消息发送失败继续只记录日志，不阻断审批 / 驳回主流程
+- 验证：`cd backend && go test ./internal/usecase/wechatnotify ./internal/usecase/workflow ./internal/wire` 于 2026-06-09 通过
+- 发布前核对：正式订阅消息模板关键词仍需与 `miniapp/README.md` 中字段映射一致
+
+## 2026-06-09 小程序资产与 AI 快录分包
+
+- [x] 新增资产服务层，接通资产列表、按编码查询、详情、领用、维修、报废接口
+- [x] 新增 `packages/asset` 分包，支持资产台账、扫码定位、详情查看和领用 / 维修 / 报废申请
+- [x] 新增 AI 快录服务层与 `packages/ai/quick` 页面，支持自然语言会话、草稿摘要、提交生成单据和取消会话
+- [x] 工作台快捷入口按角色补齐资产 / 快录；统一扫码页可带资产码直达资产详情
+- 验证：`cd miniapp && npm run verify` 于 2026-06-09 通过
+- 验证：`cd miniapp && find miniprogram scripts -name '*.js' -print0 | xargs -0 -n1 node --check` 于 2026-06-09 通过
+
+## 2026-06-09 小程序收口复验与飞书同步
+
+- [x] 复验小程序结构、发布产物和本地 JS 语法
+- [x] 复验订阅消息、工作流直达待办、通知装配和配置读取相关后端用例
+- [x] 更新飞书多维表格《CloudPSI 需求与进度追踪》中的小程序主线、附件上传、角色导航、工作台、审批模板、表单模板、REQ-02/47/48/49/50/57/58/59 与功能模块进度
+- 验证：`cd miniapp && npm run verify` 于 2026-06-09 通过，覆盖 17 个页面、22 个 JSON、43 个 JS import 和组件发布产物
+- 验证：`cd miniapp && find miniprogram scripts -name '*.js' -print0 | xargs -0 -n1 node --check` 于 2026-06-09 通过
+- 验证：`cd backend && GOCACHE=/tmp/cloudpsi-gocache GOTMPDIR=/tmp/cloudpsi-gotmp go test ./internal/usecase/wechatnotify ./internal/usecase/workflow ./internal/interface/restful/controllers ./internal/interface/restful/router/routes ./internal/wire ./configs` 于 2026-06-09 通过
+- 验证：`git diff --check` 于 2026-06-09 通过
+- 剩余风险：正式微信 AppID、订阅消息模板关键词、真机预览截图和关键流程录屏仍需在发布前完成；调货 / 临采移动页、签收差异专用字段、状态详情页、附件回看入口和库存流水详情页仍是后续增强项
+
+## 2026-06-10 小程序移动业务细节补齐
+
+- [x] 供应链调货 / 报损 / 临采详情页的留证附件从纯文本改为可点击回看，复用当前图片预览能力
+- [x] 发运签收新增实收件数和差异说明字段，小程序确认收货时与收货附件一起提交，已收货详情可回看签收人、签收时间、实收件数、差异说明和附件
+- [x] 后端 `shipments` 补齐 `received_package_count` 与 `receipt_variance` 字段，REST 入参、service、PostgreSQL repository 和迁移均已接通；负数实收件数会在库存流水副作用前被拒绝
+- [x] 库存首页最近流水可进入详情页，移动端可核对流水类型、数量变化、单位成本、来源单据、仓库、门店、发生时间和操作人
+- [x] 角色工作台快捷入口补齐资产查询和 AI 快录，避免资产与 conversations 页面只能通过间接路径访问
+- [x] 工作台通知区恢复模板驱动的“开启提醒”入口，仅在 `/notifications/subscribe-options` 返回可用模板时展示，点击后触发 `wx.requestSubscribeMessage`
+- [x] 小程序通知中心和工作台通知卡片补齐 `PurchaseInbound`、`StockCount`、`StockAdjust` 直达库存单据详情路由
+- [x] 后端通知 feed / 未读数补齐 `purchase_inbound.rejected`、`stock_count.rejected`、`stock_adjust.rejected` 聚合，库存三类驳回通知可被小程序收到并直达对应详情
+- [x] `npm run verify` 已把库存流水详情、供应链附件回看和发运签收差异字段纳入业务完成度合同
+- [x] `npm run verify` 已把资产 / AI 快录快捷入口、工作台订阅提醒入口和库存单据通知直达纳入业务完成度合同
+- 验证：`cd backend && go test ./internal/usecase/shipment ./internal/interface/restful/controllers ./internal/infrastructure/gateways/persistence/postgres/repository` 于 2026-06-10 通过
+- 验证：`cd backend && go test ./internal/usecase/freightnotification ./internal/interface/restful/controllers` 于 2026-06-10 通过，覆盖库存三类驳回通知 feed 和未读数
+- 验证：`cd miniapp && npm run verify` 于 2026-06-10 通过，覆盖 21 个页面、13 个服务、21 个关键业务页和 7 个脚本约束
+- 验证：`cd miniapp && npm run build:mp-weixin` 于 2026-06-10 通过，覆盖微信小程序产物 21 个页面和组件引用
+- 验证：`find miniapp ... -name '*.js' ... node --check` 于 2026-06-10 通过
+- 剩余发布项：正式微信 AppID、HTTPS API 合法域名、开启 `urlCheck` 后的 release build、真机预览 / 上传提审证据仍需真实微信环境完成
+
+## 2026-06-10 小程序通知直达补齐
+
+- [x] 新增资产流程详情页，通知可直达资产领用、维修、报废单，并可查看附件、审批记录和驳回后重新提交
+- [x] 新增运费详情页，运费逾期通知可直达运费记录，并可查看关联业务、金额、物流信息、附件和标记已付款
+- [x] 工作台通知和通知中心路由补齐 `AssetClaim`、`AssetRepair`、`AssetScrap`、`FreightRecord`
+- [x] 后端通知 feed / 未读数补齐 `asset_claim.rejected`、`asset_repair.rejected`、`asset_scrap.rejected` 聚合，资产三类驳回通知可被小程序收到并直达对应详情
+- [x] `npm run verify` 已把资产流程详情、运费详情、资产 / 运费通知直达和相关服务函数纳入业务完成度合同
+- 验证：`cd miniapp && npm run verify` 于 2026-06-10 通过，覆盖 23 个页面、14 个服务、23 个关键业务页和 7 个脚本约束
+- 验证：`find miniapp ... -name '*.js' ... node --check` 于 2026-06-10 通过
+- 验证：`cd miniapp && npm run build:mp-weixin` 于 2026-06-10 通过，覆盖微信小程序产物 23 个页面和组件引用
+- 验证：`cd backend && go test ./internal/usecase/freightnotification ./internal/interface/restful/controllers` 于 2026-06-10 通过，覆盖资产三类驳回通知 feed 和未读数
+- 验证：`cd miniapp && npm run verify:release` 于 2026-06-10 预期失败，正确拦截空 `mp-weixin.appid`
+- 剩余发布项：正式微信 AppID、HTTPS API 合法域名、开启 `urlCheck` 后的 release build、真机预览 / 上传提审证据仍需真实微信环境完成
+
+## 2026-06-11 小程序运费台账入口补齐
+
+- [x] 新增移动端运费台账列表页，支持全部 / 未付款 / 已付款筛选、关键字检索和进入运费详情
+- [x] 新增移动端运费登记 / 编辑页，支持关联业务单、金额、承运商、物流单号、备注和单附件
+- [x] 运费详情页补齐编辑、标记已付款和删除，移动端可完成运费台账写入闭环
+- [x] 运费服务层补齐 `listFreightRecords`、`createFreightRecord`、`updateFreightRecord`、`deleteFreightRecord`，复用后端 `/freight-records` 作用域过滤和写权限
+- [x] 店长、供应链负责人和默认工作台快捷入口补齐“运费台账”，避免运费记录只能从逾期通知进入
+- [x] `npm run verify` 已把运费台账列表、登记/编辑页、详情动作和快捷入口纳入业务完成度合同
+- 验证：`cd miniapp && npm run verify` 于 2026-06-11 通过，覆盖 25 个页面、14 个服务、25 个关键业务页和 7 个脚本约束
+- 验证：`find miniapp ... -name '*.js' ... node --check` 于 2026-06-11 通过
+- 验证：静态路由交叉检查通过，25 个声明页面、18 个路由引用、0 个缺失
+- 验证：`cd miniapp && npm run build:mp-weixin` 于 2026-06-11 通过，覆盖微信小程序产物 25 个页面和组件引用
+- 剩余发布项：正式微信 AppID、HTTPS API 合法域名、开启 `urlCheck` 后的 release build、真机预览 / 上传提审证据仍需真实微信环境完成
+
+## 2026-06-11 小程序资产台账入口补齐
+
+- [x] 新增移动端资产清单页，支持按在库、领用中、维修中、已报废筛选，关键字检索并进入资产详情
+- [x] 新增移动端资产流程列表页，支持领用、维修、报废三类记录按状态筛选，并直达现有资产流程详情
+- [x] 资产服务层补齐 `getAsset`、`listAssetFlows` 和资产详情归一化，扫码查询与清单详情共用后端 `AssetDetail` 结构
+- [x] 资产详情页补齐分类、门店、负责人、采购成本、维保到期、备注和资产事件记录展示
+- [x] 资产流程详情补齐领用归还和维修完成动作，移动端可把 `approved` 领用单流转为 `returned`，把 `approved` 维修单登记实际费用并流转为 `completed`
+- [x] 工作台快捷入口从单点“查资产”升级为“资产清单”，管理/供应链相关入口补齐“资产流程”
+- [x] `npm run verify` 已把资产清单、资产流程列表、资产详情字段、资产事件、领用归还、维修完成和工作台入口纳入业务完成度合同
+- 验证：`cd miniapp && npm run verify` 于 2026-06-11 通过，覆盖 27 个页面、14 个服务、27 个关键业务页和 7 个脚本约束
+- 验证：`find miniapp ... -name '*.js' ... node --check` 于 2026-06-11 通过
+- 验证：静态路由交叉检查通过，27 个声明页面、14 个路由引用、0 个缺失
+- 验证：`cd miniapp && npm run build:mp-weixin` 于 2026-06-11 通过，覆盖微信小程序产物 27 个页面和组件引用
+- 验证：`cd backend && go test ./internal/usecase/asset ./internal/usecase/freightnotification ./internal/interface/restful/controllers` 于 2026-06-11 通过
+- 验证：`cd miniapp && npm run verify:release` 于 2026-06-11 预期失败，正确拦截空 `mp-weixin.appid`
+- 剩余发布项：正式微信 AppID、HTTPS API 合法域名、微信后台 request/uploadFile 合法域名、开启 `urlCheck` 后的 release build、真机预览 / 上传提审证据仍需真实微信环境完成
+
+## 2026-06-11 小程序门店经营看板与文档状态同步
+
+- [x] 新增移动端门店经营看板页，汇总本店库存 SKU / 库存总量 / 今日订货 / 低库预警四类指标
+- [x] 看板页补齐本店库存概览、今日订货状态、近期报损 / 盘点汇总、经营预警和最近库存流水，并支持跳转订货、库存、报损、盘点和流水详情
+- [x] 店长工作台新增“门店看板”快捷入口，路由配置新增 `packages/dashboard/store/index`
+- [x] `npm run verify` 已把门店看板页面、dashboard / inventory / order / damage / count 服务依赖和店长入口纳入业务完成度合同
+- [x] 同步 `docs/project-intro.md`、`docs/requirements-v4-full.md` 和 `miniapp/README.md`，小程序技术选型、项目状态、门店端小程序与门店看板状态均与当前实现一致
+- 验证：`cd miniapp && npm run verify` 于 2026-06-11 通过，覆盖 28 个页面、15 个服务、28 个关键业务页和 7 个脚本约束
+- 验证：`cd miniapp && npm run build:mp-weixin` 于 2026-06-11 通过，覆盖微信小程序产物 28 个页面和组件引用
+- 验证：`find miniapp ... -name '*.js' ... node --check` 于 2026-06-11 通过，排除 `node_modules`、`dist` 和 `__MACOSX` 非源码目录
+- 剩余发布项：正式微信 AppID、HTTPS API 合法域名、微信后台 request/uploadFile 合法域名、开启 `urlCheck` 后的 release build、真机预览 / 上传提审证据仍需真实微信环境完成
+
+## 2026-06-12 小程序 Taro 4 重做
+
+- [x] 将 `miniapp/` 重做为 Taro 4 + React + TypeScript + Zustand，源码入口收口到 `src/`
+- [x] 保留 28 个业务页面路径与分包结构，覆盖登录、身份切换、工作台、扫码、通知、库存、订货、审批、门店经营看板、供应链、发运、资产、运费和 AI 快录
+- [x] 重建 Taro 服务层，继续携带 `Authorization`、`X-CloudPSI-Role`、`Idempotency-Key`，保留刷新 token、订阅消息和附件上传能力
+- [x] 同步 `miniapp/README.md`、`docs/project-intro.md`、`docs/requirements-v4-full.md`，将小程序技术状态更新为 Taro 4
+- [x] `npm run verify` 已切到 TypeScript、Taro 源码结构和业务契约检查
+- [x] `npm run build:weapp` 已切到 Taro 微信产物构建并自动运行 `npm run verify:dist`
+- 验证：`cd miniapp && npm run verify` 于 2026-06-12 通过，覆盖 28 个 Taro 页面、15 个服务和业务契约片段
+- 验证：`cd miniapp && npm run build:weapp` 于 2026-06-12 通过，产物 `dist/build/mp-weixin` 覆盖 28 个页面
+- 剩余发布项：正式微信 AppID、HTTPS API 合法域名、微信后台 request/uploadFile 合法域名、开启 `urlCheck` 后的 release build、真机预览 / 上传提审证据仍需真实微信环境完成
+
+## 2026-06-15 小程序发运收货体验推进
+
+- [x] 盘点 Taro 小程序当前进度：源码结构已覆盖 28 个页面、15 个服务，`npm run verify` 的 TypeScript、结构和业务契约检查均通过
+- [x] 发运收货页从单行压缩实现整理为可维护页面，列表展示路线、业务类型、物流摘要和创建时间
+- [x] 发运处理补齐物流公司、物流单号和发运备注维护，分配和确认发运时会把 `carrier`、`tracking_no`、`remark` 发送到后端
+- [x] 收货确认界面改为门店操作文案，支持实收件数、差异说明和收货留证；提交时将 `received_package_count` 转为数字 payload，避免字符串被后端忽略
+- [x] 补齐 `allocating` 状态中文文案和警示态徽标，新增发运页路线、表单和操作按钮样式，避免小屏内容拥挤
+- [x] 运费台账列表移除路由字符串展示，改为金额、付款状态和创建时间；运费登记 / 详情页将 `biz_type`、`biz_id`、`amount_cents`、`payment_status`、`attachment_url` 等技术标签改为业务文案
+- [x] `npm run verify` 已把物流字段、实收件数和数字化 payload 纳入小程序业务完成度合同
+- 验证：`cd miniapp && npm run verify` 于 2026-06-15 通过，覆盖 28 个 Taro 页面、15 个服务和业务契约片段
+- 验证：`cd miniapp && npm run build:weapp` 于 2026-06-15 通过，产物 `dist/build/mp-weixin` 覆盖 28 个页面
+- 剩余发布项：正式微信 AppID、HTTPS API 合法域名、微信后台 request/uploadFile 合法域名、开启 `urlCheck` 后的 release build、真机预览 / 上传提审证据仍需真实微信环境完成
+
+## 2026-06-16 全量需求收口
+
+- [x] AI 查询从单表限制升级为白名单跨表 JOIN，SQL Guard 会对所有带门店范围的事实表注入 Data Scope，并继续拒绝写 SQL、未知表和非全局账号的纯维表查询
+- [x] AI 内置模板补齐商品热销 / 动销分析与库存分类汇总，未配置 LLM 时仍可覆盖关键跨表分析场景
+- [x] 生产运行配置改为将 SQLite、上传附件和备份归档统一写入 `/_lzc/files/home/cloudpsi`
+- [x] SQLite 连接前自动创建父目录，避免首次启动时懒猫文件区目录不存在导致数据库打开失败
+- [x] Web 经营看板新增产品负责人、运营负责人、供应链负责人三类专用视角，接入品类销售、门店运营、供应商采购和运费汇总
+- [x] 同步 `docs/requirements-v4-full.md`、`docs/project-intro.md`、`docs/rewrite-frontend/17-build-deploy.md` 的全量需求状态与生产数据路径
+- 验证：`cd backend && go test ./internal/interface/restful/controllers ./internal/usecase/aiquery` 于 2026-06-16 通过
+- 待验收：正式微信 AppID、合法域名、订阅模板、真机录屏和生产环境懒猫文件区读写需要发布环境确认
