@@ -30,6 +30,7 @@ func New(
 	docs repositories.PurchaseReturn,
 	movements repositories.StockMovement,
 ) Contract {
+	// 1. 返回“purchasereturn.New”的业务处理结果
 	return &Service{
 		q:         q,
 		txManager: txManager,
@@ -40,32 +41,43 @@ func New(
 }
 
 func (s *Service) CreateDraft(ctx context.Context, p CreateDraftParams) (*entities.PurchaseReturn, error) {
+	// 1. 调用“s.ensureReady”校验“purchasereturn.CreateDraft”的业务前置条件或分支条件
 	if err := s.ensureReady(false); err != nil {
 		return nil, err
 	}
+	// 2. 调用“shared.EnsureContextAdminConsolePermission”校验“purchasereturn.CreateDraft”的业务前置条件或分支条件
 	if err := shared.EnsureContextAdminConsolePermission(ctx, s.q, shared.PermissionCreatePurchaseReturn, "owner", "admin", "buyer", "warehouse_clerk"); err != nil {
 		return nil, err
 	}
+	// 3. 调用“strings.TrimSpace”校验“purchasereturn.CreateDraft”的业务前置条件或分支条件
 	if strings.TrimSpace(p.SourceDocID) == "" {
 		return nil, errors.New("SOURCE_DOC_REQUIRED")
 	}
+	// 4. 调用“UTC”获取或更新“purchasereturn.CreateDraft”的业务数据
 	occurredAt := time.Now().UTC()
+	// 5. 调用“p.OccurredAt.IsZero”校验“purchasereturn.CreateDraft”的业务前置条件或分支条件
 	if p.OccurredAt != nil && !p.OccurredAt.IsZero() {
 		occurredAt = p.OccurredAt.UTC()
 	}
 
+	// 6. 调用“s.inbounds.GetByID”获取或更新“purchasereturn.CreateDraft”的业务数据
 	source, err := s.inbounds.GetByID(ctx, p.SourceDocID)
+	// 7. 在“purchasereturn.CreateDraft”中校验业务分支条件
 	if err != nil {
 		return nil, err
 	}
+	// 8. 调用“errors.New”校验“purchasereturn.CreateDraft”的业务前置条件或分支条件
 	if source == nil {
 		return nil, errors.New("SOURCE_DOC_NOT_FOUND")
 	}
+	// 9. 调用“errors.New”校验“purchasereturn.CreateDraft”的业务前置条件或分支条件
 	if source.Status != shared.DocStatusCompleted {
 		return nil, errors.New("SOURCE_DOC_STATUS_INVALID")
 	}
 
+	// 10. 在“purchasereturn.CreateDraft”中声明业务处理所需数据
 	var doc *entities.PurchaseReturn
+	// 11. 调用“s.txManager.Exec”获取或更新“purchasereturn.CreateDraft”的业务数据
 	err = s.txManager.Exec(ctx, func(txCtx context.Context, tx repositories.Tx) error {
 		q := shared.NewTxQuerier(tx)
 		returnedQty := make(map[string]int64, len(source.Lines))
@@ -144,19 +156,24 @@ func (s *Service) CreateDraft(ctx context.Context, p CreateDraftParams) (*entiti
 			"line_count":    len(lines),
 		})
 	})
+	// 12. 在“purchasereturn.CreateDraft”中校验业务分支条件
 	if err != nil {
 		return nil, err
 	}
+	// 13. 返回“purchasereturn.CreateDraft”的业务处理结果
 	return doc, nil
 }
 
 func (s *Service) Submit(ctx context.Context, documentID, actorID string) (*entities.PurchaseReturn, error) {
+	// 1. 调用“s.ensureReady”校验“purchasereturn.Submit”的业务前置条件或分支条件
 	if err := s.ensureReady(false); err != nil {
 		return nil, err
 	}
+	// 2. 调用“shared.EnsureContextAdminConsolePermission”校验“purchasereturn.Submit”的业务前置条件或分支条件
 	if err := shared.EnsureContextAdminConsolePermission(ctx, s.q, shared.PermissionSubmitPurchaseReturn, "owner", "admin", "buyer", "warehouse_clerk"); err != nil {
 		return nil, err
 	}
+	// 3. 调用“s.transition”生成并返回“purchasereturn.Submit”的业务处理结果
 	return s.transition(ctx, documentID, actorID, shared.DocStatusDraft, shared.DocStatusPendingReview, "purchase_return.submitted", func(doc *entities.PurchaseReturn) {
 		doc.SubmittedBy = actorID
 		doc.SubmittedAt = time.Now().UTC()
@@ -164,23 +181,30 @@ func (s *Service) Submit(ctx context.Context, documentID, actorID string) (*enti
 }
 
 func (s *Service) Approve(ctx context.Context, documentID, actorID, actorRole string) (*entities.PurchaseReturn, error) {
+	// 1. 调用“s.ensureReady”校验“purchasereturn.Approve”的业务前置条件或分支条件
 	if err := s.ensureReady(true); err != nil {
 		return nil, err
 	}
+	// 2. 调用“shared.EnsureAdminConsolePermission”校验“purchasereturn.Approve”的业务前置条件或分支条件
 	if err := shared.EnsureAdminConsolePermission(ctx, s.q, actorRole, shared.PermissionReviewPurchaseReturn, "owner", "admin"); err != nil {
 		return nil, err
 	}
+	// 3. 调用“s.docs.GetByID”获取或更新“purchasereturn.Approve”的业务数据
 	doc, err := s.docs.GetByID(ctx, documentID)
+	// 4. 在“purchasereturn.Approve”中校验业务分支条件
 	if err != nil {
 		return nil, err
 	}
+	// 5. 调用“errors.New”校验“purchasereturn.Approve”的业务前置条件或分支条件
 	if doc == nil {
 		return nil, errors.New("NOT_FOUND")
 	}
+	// 6. 调用“errors.New”校验“purchasereturn.Approve”的业务前置条件或分支条件
 	if doc.Status != shared.DocStatusPendingReview {
 		return nil, errors.New("INVALID_STATUS")
 	}
 
+	// 7. 调用“s.txManager.Exec”获取或更新“purchasereturn.Approve”的业务数据
 	err = s.txManager.Exec(ctx, func(txCtx context.Context, tx repositories.Tx) error {
 		q := shared.NewTxQuerier(tx)
 		now := time.Now().UTC()
@@ -250,32 +274,44 @@ func (s *Service) Approve(ctx context.Context, documentID, actorID, actorRole st
 			"line_count":    len(doc.Lines),
 		})
 	})
+	// 8. 在“purchasereturn.Approve”中校验业务分支条件
 	if err != nil {
 		return nil, err
 	}
+	// 9. 返回“purchasereturn.Approve”的业务处理结果
 	return doc, nil
 }
 
 func (s *Service) Cancel(ctx context.Context, documentID, actorID, actorRole string) (*entities.PurchaseReturn, error) {
+	// 1. 调用“s.ensureReady”校验“purchasereturn.Cancel”的业务前置条件或分支条件
 	if err := s.ensureReady(false); err != nil {
 		return nil, err
 	}
+	// 2. 调用“shared.EnsureAdminConsolePermission”校验“purchasereturn.Cancel”的业务前置条件或分支条件
 	if err := shared.EnsureAdminConsolePermission(ctx, s.q, actorRole, shared.PermissionCancelPurchaseReturn, "owner", "admin"); err != nil {
 		return nil, err
 	}
+	// 3. 调用“s.docs.GetByID”获取或更新“purchasereturn.Cancel”的业务数据
 	doc, err := s.docs.GetByID(ctx, documentID)
+	// 4. 在“purchasereturn.Cancel”中校验业务分支条件
 	if err != nil {
 		return nil, err
 	}
+	// 5. 调用“errors.New”校验“purchasereturn.Cancel”的业务前置条件或分支条件
 	if doc == nil {
 		return nil, errors.New("NOT_FOUND")
 	}
+	// 6. 调用“errors.New”校验“purchasereturn.Cancel”的业务前置条件或分支条件
 	if doc.Status == shared.DocStatusCompleted || doc.Status == shared.DocStatusCanceled {
 		return nil, errors.New("INVALID_STATUS")
 	}
+	// 7. 在“purchasereturn.Cancel”中计算并保存业务中间结果
 	doc.Status = shared.DocStatusCanceled
+	// 8. 在“purchasereturn.Cancel”中计算并保存业务中间结果
 	doc.CanceledBy = actorID
+	// 9. 调用“UTC”获取或更新“purchasereturn.Cancel”的业务数据
 	doc.CanceledAt = time.Now().UTC()
+	// 10. 调用“s.txManager.Exec”获取或更新“purchasereturn.Cancel”的业务数据
 	err = s.txManager.Exec(ctx, func(txCtx context.Context, tx repositories.Tx) error {
 		q := shared.NewTxQuerier(tx)
 		if err := s.docs.Update(txCtx, q, doc); err != nil {
@@ -286,41 +322,54 @@ func (s *Service) Cancel(ctx context.Context, documentID, actorID, actorRole str
 			"source_doc_no": doc.SourceDocNo,
 		})
 	})
+	// 11. 在“purchasereturn.Cancel”中校验业务分支条件
 	if err != nil {
 		return nil, err
 	}
+	// 12. 返回“purchasereturn.Cancel”的业务处理结果
 	return doc, nil
 }
 
 func (s *Service) Get(ctx context.Context, id string) (*entities.PurchaseReturn, error) {
+	// 1. 调用“s.ensureReady”校验“purchasereturn.Get”的业务前置条件或分支条件
 	if err := s.ensureReady(false); err != nil {
 		return nil, err
 	}
+	// 2. 调用“s.docs.GetByID”生成并返回“purchasereturn.Get”的业务处理结果
 	return s.docs.GetByID(ctx, id)
 }
 
 func (s *Service) List(ctx context.Context, status string, limit int) ([]entities.PurchaseReturn, error) {
+	// 1. 调用“s.ensureReady”校验“purchasereturn.List”的业务前置条件或分支条件
 	if err := s.ensureReady(false); err != nil {
 		return nil, err
 	}
+	// 2. 调用“s.docs.List”生成并返回“purchasereturn.List”的业务处理结果
 	return s.docs.List(ctx, status, limit)
 }
 
 func (s *Service) transition(ctx context.Context, documentID, actorID, fromStatus, toStatus, action string, mutator func(*entities.PurchaseReturn)) (*entities.PurchaseReturn, error) {
+	// 1. 调用“s.docs.GetByID”获取或更新“purchasereturn.transition”的业务数据
 	doc, err := s.docs.GetByID(ctx, documentID)
+	// 2. 在“purchasereturn.transition”中校验业务分支条件
 	if err != nil {
 		return nil, err
 	}
+	// 3. 调用“errors.New”校验“purchasereturn.transition”的业务前置条件或分支条件
 	if doc == nil {
 		return nil, errors.New("NOT_FOUND")
 	}
+	// 4. 调用“errors.New”校验“purchasereturn.transition”的业务前置条件或分支条件
 	if doc.Status != fromStatus {
 		return nil, errors.New("INVALID_STATUS")
 	}
+	// 5. 在“purchasereturn.transition”中计算并保存业务中间结果
 	doc.Status = toStatus
+	// 6. 调用“mutator”校验“purchasereturn.transition”的业务前置条件或分支条件
 	if mutator != nil {
 		mutator(doc)
 	}
+	// 7. 调用“s.txManager.Exec”获取或更新“purchasereturn.transition”的业务数据
 	err = s.txManager.Exec(ctx, func(txCtx context.Context, tx repositories.Tx) error {
 		q := shared.NewTxQuerier(tx)
 		if err := s.docs.Update(txCtx, q, doc); err != nil {
@@ -331,28 +380,37 @@ func (s *Service) transition(ctx context.Context, documentID, actorID, fromStatu
 			"source_doc_no": doc.SourceDocNo,
 		})
 	})
+	// 8. 在“purchasereturn.transition”中校验业务分支条件
 	if err != nil {
 		return nil, err
 	}
+	// 9. 返回“purchasereturn.transition”的业务处理结果
 	return doc, nil
 }
 
 func (s *Service) ensureReady(requireMovements bool) error {
+	// 1. 调用“errors.New”校验“purchasereturn.ensureReady”的业务前置条件或分支条件
 	if s == nil || s.q == nil || s.txManager == nil || s.inbounds == nil || s.docs == nil {
 		return errors.New("service unavailable")
 	}
+	// 2. 调用“errors.New”校验“purchasereturn.ensureReady”的业务前置条件或分支条件
 	if requireMovements && s.movements == nil {
 		return errors.New("service unavailable")
 	}
+	// 3. 返回“purchasereturn.ensureReady”的业务处理结果
 	return nil
 }
 
 func pickPurchaseReturnLines(sourceLines []entities.PurchaseInboundLine, returnedQty map[string]int64, requested []LineParam) ([]entities.PurchaseInboundLine, error) {
+	// 1. 调用“make”获取或更新“purchasereturn.pickPurchaseReturnLines”的业务数据
 	lineByID := make(map[string]entities.PurchaseInboundLine, len(sourceLines))
+	// 2. 调用“make”获取或更新“purchasereturn.pickPurchaseReturnLines”的业务数据
 	selected := make([]entities.PurchaseInboundLine, 0, len(sourceLines))
+	// 3. 在“purchasereturn.pickPurchaseReturnLines”中遍历业务数据并逐项处理
 	for _, line := range sourceLines {
 		lineByID[line.ID] = line
 	}
+	// 4. 调用“len”校验“purchasereturn.pickPurchaseReturnLines”的业务前置条件或分支条件
 	if len(requested) == 0 {
 		for _, line := range sourceLines {
 			remaining := line.Qty - returnedQty[line.ID]
@@ -367,6 +425,7 @@ func pickPurchaseReturnLines(sourceLines []entities.PurchaseInboundLine, returne
 		}
 		return selected, nil
 	}
+	// 5. 调用“strings.TrimSpace”遍历并处理“purchasereturn.pickPurchaseReturnLines”的业务数据
 	for _, item := range requested {
 		line, ok := lineByID[strings.TrimSpace(item.SourceLineID)]
 		if !ok {
@@ -382,5 +441,6 @@ func pickPurchaseReturnLines(sourceLines []entities.PurchaseInboundLine, returne
 		line.Qty = item.Qty
 		selected = append(selected, line)
 	}
+	// 6. 返回“purchasereturn.pickPurchaseReturnLines”的业务处理结果
 	return selected, nil
 }

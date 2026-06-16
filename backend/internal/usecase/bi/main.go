@@ -33,20 +33,28 @@ type aggregationSpec struct {
 }
 
 func New(q repositories.Querier) Contract {
+	// 1. 返回“bi.New”的业务处理结果
 	return &Service{q: q}
 }
 
 func (s *Service) Sales(ctx context.Context, actor *authdomain.ActorScope, params QueryParams) (*SeriesResponse, error) {
+	// 1. 调用“fmt.Errorf”校验“bi.Sales”的业务前置条件或分支条件
 	if s == nil || s.q == nil {
 		return nil, fmt.Errorf("missing bi database")
 	}
+	// 2. 调用“s.aggregationSpec”获取或更新“bi.Sales”的业务数据
 	spec, err := s.aggregationSpec("sales", params)
+	// 3. 在“bi.Sales”中校验业务分支条件
 	if err != nil {
 		return nil, err
 	}
+	// 4. 在“bi.Sales”中计算并保存业务中间结果
 	args := sqlArgs{}
+	// 5. 调用“args.add”获取或更新“bi.Sales”的业务数据
 	fromArg := args.add(params.From)
+	// 6. 调用“args.add”获取或更新“bi.Sales”的业务数据
 	toArg := args.add(params.To)
+	// 7. 调用“fmt.Sprintf”获取或更新“bi.Sales”的业务数据
 	query := fmt.Sprintf(`
 		SELECT %s
 		FROM sales_outbounds AS so
@@ -60,24 +68,34 @@ func (s *Service) Sales(ctx context.Context, actor *authdomain.ActorScope, param
 		ORDER BY %s
 	`, spec.selectSQL, spec.joinSQL, fromArg, toArg, args.storeScope(actor, "so.store_id"), spec.groupSQL, spec.orderSQL)
 
+	// 8. 调用“s.queryAggRows”获取或更新“bi.Sales”的业务数据
 	rows, err := s.queryAggRows(ctx, query, args.values...)
+	// 9. 在“bi.Sales”中校验业务分支条件
 	if err != nil {
 		return nil, err
 	}
+	// 10. 调用“buildResponse”生成并返回“bi.Sales”的业务处理结果
 	return buildResponse(actor, params, rows), nil
 }
 
 func (s *Service) Purchase(ctx context.Context, actor *authdomain.ActorScope, params QueryParams) (*SeriesResponse, error) {
+	// 1. 调用“fmt.Errorf”校验“bi.Purchase”的业务前置条件或分支条件
 	if s == nil || s.q == nil {
 		return nil, fmt.Errorf("missing bi database")
 	}
+	// 2. 调用“s.aggregationSpec”获取或更新“bi.Purchase”的业务数据
 	spec, err := s.aggregationSpec("purchase", params)
+	// 3. 在“bi.Purchase”中校验业务分支条件
 	if err != nil {
 		return nil, err
 	}
+	// 4. 在“bi.Purchase”中计算并保存业务中间结果
 	args := sqlArgs{}
+	// 5. 调用“args.add”获取或更新“bi.Purchase”的业务数据
 	fromArg := args.add(params.From)
+	// 6. 调用“args.add”获取或更新“bi.Purchase”的业务数据
 	toArg := args.add(params.To)
+	// 7. 调用“fmt.Sprintf”获取或更新“bi.Purchase”的业务数据
 	query := fmt.Sprintf(`
 		SELECT %s
 		FROM purchase_inbounds AS pi
@@ -91,24 +109,34 @@ func (s *Service) Purchase(ctx context.Context, actor *authdomain.ActorScope, pa
 		ORDER BY %s
 	`, spec.selectSQL, spec.joinSQL, fromArg, toArg, args.storeScope(actor, "pi.store_id"), spec.groupSQL, spec.orderSQL)
 
+	// 8. 调用“s.queryAggRows”获取或更新“bi.Purchase”的业务数据
 	rows, err := s.queryAggRows(ctx, query, args.values...)
+	// 9. 在“bi.Purchase”中校验业务分支条件
 	if err != nil {
 		return nil, err
 	}
+	// 10. 调用“buildResponse”生成并返回“bi.Purchase”的业务处理结果
 	return buildResponse(actor, params, rows), nil
 }
 
 func (s *Service) Inventory(ctx context.Context, actor *authdomain.ActorScope, params QueryParams) (*SeriesResponse, error) {
+	// 1. 调用“fmt.Errorf”校验“bi.Inventory”的业务前置条件或分支条件
 	if s == nil || s.q == nil {
 		return nil, fmt.Errorf("missing bi database")
 	}
+	// 2. 调用“s.inventoryAggregationSpec”获取或更新“bi.Inventory”的业务数据
 	spec, err := s.inventoryAggregationSpec(params)
+	// 3. 在“bi.Inventory”中校验业务分支条件
 	if err != nil {
 		return nil, err
 	}
+	// 4. 在“bi.Inventory”中计算并保存业务中间结果
 	args := sqlArgs{}
+	// 5. 调用“args.add”获取或更新“bi.Inventory”的业务数据
 	fromArg := args.add(params.From)
+	// 6. 调用“args.add”获取或更新“bi.Inventory”的业务数据
 	toArg := args.add(params.To)
+	// 7. 调用“fmt.Sprintf”获取或更新“bi.Inventory”的业务数据
 	query := fmt.Sprintf(`
 		SELECT %s
 		FROM stock_movements AS sm
@@ -120,16 +148,22 @@ func (s *Service) Inventory(ctx context.Context, actor *authdomain.ActorScope, p
 		ORDER BY %s
 	`, spec.selectSQL, spec.joinSQL, fromArg, toArg, args.storeScope(actor, "sm.store_id"), spec.groupSQL, spec.orderSQL)
 
+	// 8. 调用“s.queryAggRows”获取或更新“bi.Inventory”的业务数据
 	rows, err := s.queryAggRows(ctx, query, args.values...)
+	// 9. 在“bi.Inventory”中校验业务分支条件
 	if err != nil {
 		return nil, err
 	}
+	// 10. 调用“buildResponse”生成并返回“bi.Inventory”的业务处理结果
 	return buildResponse(actor, params, rows), nil
 }
 
 func (s *Service) aggregationSpec(domain string, params QueryParams) (aggregationSpec, error) {
+	// 1. 调用“domainAlias”获取或更新“bi.aggregationSpec”的业务数据
 	domainAlias := domainAlias(domain)
+	// 2. 调用“lineAlias”获取或更新“bi.aggregationSpec”的业务数据
 	lineAlias := lineAlias(domain)
+	// 3. 调用“fmt.Sprintf”获取或更新“bi.aggregationSpec”的业务数据
 	switch params.GroupBy {
 	case GroupByStore:
 		return aggregationSpec{
@@ -190,6 +224,7 @@ func (s *Service) aggregationSpec(domain string, params QueryParams) (aggregatio
 }
 
 func (s *Service) inventoryAggregationSpec(params QueryParams) (aggregationSpec, error) {
+	// 1. 调用“fmt.Errorf”获取或更新“bi.inventoryAggregationSpec”的业务数据
 	switch params.GroupBy {
 	case GroupByStore:
 		return aggregationSpec{
@@ -225,13 +260,18 @@ func (s *Service) inventoryAggregationSpec(params QueryParams) (aggregationSpec,
 }
 
 func (s *Service) queryAggRows(ctx context.Context, query string, args ...any) ([]aggRow, error) {
+	// 1. 调用“s.q.Query”获取或更新“bi.queryAggRows”的业务数据
 	rows, err := s.q.Query(ctx, query, args...)
+	// 2. 在“bi.queryAggRows”中校验业务分支条件
 	if err != nil {
 		return nil, err
 	}
+	// 3. 调用“rows.Close”获取或更新“bi.queryAggRows”的业务数据
 	defer rows.Close()
 
+	// 4. 调用“make”获取或更新“bi.queryAggRows”的业务数据
 	items := make([]aggRow, 0)
+	// 5. 调用“rows.Next”遍历并处理“bi.queryAggRows”的业务数据
 	for rows.Next() {
 		var item aggRow
 		if err := rows.Scan(&item.Key, &item.Label, &item.Bucket, &item.ValueCents, &item.Qty, &item.Count); err != nil {
@@ -239,14 +279,18 @@ func (s *Service) queryAggRows(ctx context.Context, query string, args ...any) (
 		}
 		items = append(items, item)
 	}
+	// 6. 调用“rows.Err”校验“bi.queryAggRows”的业务前置条件或分支条件
 	if err := rows.Err(); err != nil {
 		return nil, err
 	}
+	// 7. 调用“normalizeRows”获取或更新“bi.queryAggRows”的业务数据
 	normalizeRows(items)
+	// 8. 返回“bi.queryAggRows”的业务处理结果
 	return items, nil
 }
 
 func buildResponse(actor *authdomain.ActorScope, params QueryParams, rows []aggRow) *SeriesResponse {
+	// 1. 调用“make”获取或更新“bi.buildResponse”的业务数据
 	response := &SeriesResponse{
 		GroupBy: params.GroupBy,
 		Bucket:  params.Bucket,
@@ -254,11 +298,13 @@ func buildResponse(actor *authdomain.ActorScope, params QueryParams, rows []aggR
 		To:      params.To,
 		Series:  make([]SeriesPoint, 0, len(rows)),
 	}
+	// 2. 调用“string”校验“bi.buildResponse”的业务前置条件或分支条件
 	if actor != nil {
 		response.ScopeMode = string(actor.Mode)
 		response.StoreIDs = actor.StoreIDs
 		response.OrgNodeIDs = actor.OrgNodeIDs
 	}
+	// 3. 调用“time.Parse”遍历并处理“bi.buildResponse”的业务数据
 	for _, row := range rows {
 		point := SeriesPoint{
 			Key:        row.Key,
@@ -274,10 +320,12 @@ func buildResponse(actor *authdomain.ActorScope, params QueryParams, rows []aggR
 		}
 		response.Series = append(response.Series, point)
 	}
+	// 4. 返回“bi.buildResponse”的业务处理结果
 	return response
 }
 
 func normalizeRows(rows []aggRow) {
+	// 1. 调用“sort.SliceStable”获取或更新“bi.normalizeRows”的业务数据
 	sort.SliceStable(rows, func(i, j int) bool {
 		if rows[i].Bucket != rows[j].Bucket {
 			return rows[i].Bucket < rows[j].Bucket
@@ -293,6 +341,7 @@ func normalizeRows(rows []aggRow) {
 }
 
 func (s *Service) bucketExpression(column string, bucket string) string {
+	// 1. 调用“s.q.Dialect”校验“bi.bucketExpression”的业务前置条件或分支条件
 	if s != nil && s.q != nil && s.q.Dialect() == repositories.DialectPostgres {
 		unit := "day"
 		switch bucket {
@@ -303,6 +352,7 @@ func (s *Service) bucketExpression(column string, bucket string) string {
 		}
 		return fmt.Sprintf("to_char(date_trunc('%s', %s), 'YYYY-MM-DD\"T\"HH24:MI:SS\"Z\"')", unit, column)
 	}
+	// 2. 在“bi.bucketExpression”中按业务条件选择处理分支
 	switch bucket {
 	case BucketWeek:
 		return "strftime('%Y-%m-%dT00:00:00Z', date(" + column + ", 'weekday 1', '-7 days'))"
@@ -318,25 +368,33 @@ type sqlArgs struct {
 }
 
 func (a *sqlArgs) add(value any) string {
+	// 1. 调用“append”获取或更新“bi.add”的业务数据
 	a.values = append(a.values, value)
+	// 2. 调用“strconv.Itoa”生成并返回“bi.add”的业务处理结果
 	return "$" + strconv.Itoa(len(a.values))
 }
 
 func (a *sqlArgs) storeScope(actor *authdomain.ActorScope, column string) string {
+	// 1. 在“bi.storeScope”中校验业务分支条件
 	if actor == nil || actor.Mode == authdomain.ScopeModeGlobal {
 		return ""
 	}
+	// 2. 调用“len”校验“bi.storeScope”的业务前置条件或分支条件
 	if len(actor.StoreIDs) == 0 {
 		return "AND 1 = 0"
 	}
+	// 3. 调用“make”获取或更新“bi.storeScope”的业务数据
 	placeholders := make([]string, 0, len(actor.StoreIDs))
+	// 4. 调用“append”遍历并处理“bi.storeScope”的业务数据
 	for _, id := range actor.StoreIDs {
 		placeholders = append(placeholders, a.add(id))
 	}
+	// 5. 调用“fmt.Sprintf”生成并返回“bi.storeScope”的业务处理结果
 	return fmt.Sprintf("AND %s IN (%s)", column, strings.Join(placeholders, ", "))
 }
 
 func domainAlias(domain string) string {
+	// 1. 在“bi.domainAlias”中按业务条件选择处理分支
 	switch domain {
 	case "purchase":
 		return "pi"
@@ -346,6 +404,7 @@ func domainAlias(domain string) string {
 }
 
 func lineAlias(domain string) string {
+	// 1. 在“bi.lineAlias”中按业务条件选择处理分支
 	switch domain {
 	case "purchase":
 		return "pil"

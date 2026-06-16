@@ -134,6 +134,7 @@ type AdminConsoleSettings struct {
 }
 
 func DefaultAdminConsoleSettings() AdminConsoleSettings {
+	// 1. 返回“shared.DefaultAdminConsoleSettings”的业务处理结果
 	return AdminConsoleSettings{
 		Permissions: AdminConsolePermissionMatrix{
 			Owner: AdminConsolePermissionProfile{
@@ -342,11 +343,15 @@ func DefaultAdminConsoleSettings() AdminConsoleSettings {
 }
 
 func LoadAdminConsoleSettings(ctx context.Context, q repositories.Querier) (*AdminConsoleSettings, error) {
+	// 1. 调用“DefaultAdminConsoleSettings”获取或更新“shared.LoadAdminConsoleSettings”的业务数据
 	defaults := DefaultAdminConsoleSettings()
+	// 2. 在“shared.LoadAdminConsoleSettings”中校验业务分支条件
 	if q == nil {
 		return &defaults, nil
 	}
+	// 3. 在“shared.LoadAdminConsoleSettings”中声明业务处理所需数据
 	var item entities.SystemSetting
+	// 4. 调用“Scan”校验“shared.LoadAdminConsoleSettings”的业务前置条件或分支条件
 	if err := q.QueryRow(ctx, `
 		SELECT key, value_json, updated_by, updated_at
 		FROM system_settings
@@ -357,27 +362,40 @@ func LoadAdminConsoleSettings(ctx context.Context, q repositories.Querier) (*Adm
 		}
 		return nil, err
 	}
+	// 5. 在“shared.LoadAdminConsoleSettings”中计算并保存业务中间结果
 	rawBytes := []byte(item.ValueJSON)
+	// 6. 在“shared.LoadAdminConsoleSettings”中声明业务处理所需数据
 	var settings AdminConsoleSettings
+	// 7. 调用“json.Unmarshal”校验“shared.LoadAdminConsoleSettings”的业务前置条件或分支条件
 	if err := json.Unmarshal(rawBytes, &settings); err != nil {
 		return &defaults, nil
 	}
+	// 8. 在“shared.LoadAdminConsoleSettings”中声明业务处理所需数据
 	var rawMap map[string]any
+	// 9. 调用“json.Unmarshal”获取或更新“shared.LoadAdminConsoleSettings”的业务数据
 	_ = json.Unmarshal(rawBytes, &rawMap)
+	// 10. 调用“mergeAdminConsoleSettings”获取或更新“shared.LoadAdminConsoleSettings”的业务数据
 	settings = mergeAdminConsoleSettings(defaults, settings, rawMap)
+	// 11. 调用“resolveUserDisplayName”获取或更新“shared.LoadAdminConsoleSettings”的业务数据
 	settings.UpdatedByName = resolveUserDisplayName(ctx, q, settings.UpdatedBy)
+	// 12. 返回“shared.LoadAdminConsoleSettings”的业务处理结果
 	return &settings, nil
 }
 
 func SaveAdminConsoleSettings(ctx context.Context, q repositories.Querier, settings AdminConsoleSettings) error {
+	// 1. 调用“errors.New”校验“shared.SaveAdminConsoleSettings”的业务前置条件或分支条件
 	if q == nil {
 		return errors.New("nil db")
 	}
+	// 2. 在“shared.SaveAdminConsoleSettings”中计算并保存业务中间结果
 	settings.UpdatedByName = ""
+	// 3. 调用“json.Marshal”获取或更新“shared.SaveAdminConsoleSettings”的业务数据
 	value, err := json.Marshal(settings)
+	// 4. 在“shared.SaveAdminConsoleSettings”中校验业务分支条件
 	if err != nil {
 		return err
 	}
+	// 5. 调用“q.Exec”生成并返回“shared.SaveAdminConsoleSettings”的业务处理结果
 	return q.Exec(ctx, `
 		INSERT INTO system_settings (key, value_json, updated_by, updated_at)
 		VALUES ($1, $2, $3, $4)
@@ -389,11 +407,15 @@ func SaveAdminConsoleSettings(ctx context.Context, q repositories.Querier, setti
 }
 
 func resolveUserDisplayName(ctx context.Context, q repositories.Querier, userID string) string {
+	// 1. 调用“strings.TrimSpace”获取或更新“shared.resolveUserDisplayName”的业务数据
 	userID = strings.TrimSpace(userID)
+	// 2. 在“shared.resolveUserDisplayName”中校验业务分支条件
 	if userID == "" || q == nil {
 		return ""
 	}
+	// 3. 在“shared.resolveUserDisplayName”中声明业务处理所需数据
 	var name string
+	// 4. 调用“Scan”校验“shared.resolveUserDisplayName”的业务前置条件或分支条件
 	if err := q.QueryRow(ctx, `
 		SELECT COALESCE(NULLIF(nickname, ''), email, '')
 		FROM users
@@ -401,26 +423,35 @@ func resolveUserDisplayName(ctx context.Context, q repositories.Querier, userID 
 	`, userID).Scan(&name); err != nil {
 		return ""
 	}
+	// 5. 调用“strings.TrimSpace”生成并返回“shared.resolveUserDisplayName”的业务处理结果
 	return strings.TrimSpace(name)
 }
 
 func ValidateAdminConsoleSettings(settings AdminConsoleSettings) error {
+	// 1. 调用“errors.New”校验“shared.ValidateAdminConsoleSettings”的业务前置条件或分支条件
 	if settings.Alerts.SettlementOverdueGraceDays < 0 || settings.Alerts.SettlementOverdueGraceDays > 60 {
 		return errors.New("INVALID_SETTLEMENT_OVERDUE_GRACE_DAYS")
 	}
+	// 2. 返回“shared.ValidateAdminConsoleSettings”的业务处理结果
 	return nil
 }
 
 func HasAdminConsolePermission(settings *AdminConsoleSettings, role, capability string) bool {
+	// 1. 调用“strings.TrimSpace”获取或更新“shared.HasAdminConsolePermission”的业务数据
 	role = strings.TrimSpace(role)
+	// 2. 在“shared.HasAdminConsolePermission”中校验业务分支条件
 	if role == "" {
 		return false
 	}
+	// 3. 调用“DefaultAdminConsoleSettings”获取或更新“shared.HasAdminConsolePermission”的业务数据
 	current := DefaultAdminConsoleSettings()
+	// 4. 在“shared.HasAdminConsolePermission”中校验业务分支条件
 	if settings != nil {
 		current = *settings
 	}
+	// 5. 调用“profileByRole”获取或更新“shared.HasAdminConsolePermission”的业务数据
 	profile := profileByRole(current.Permissions, role)
+	// 6. 在“shared.HasAdminConsolePermission”中按业务条件选择处理分支
 	switch capability {
 	case PermissionReviewDocuments:
 		return profile.ReviewDocuments
@@ -512,6 +543,7 @@ func HasAdminConsolePermission(settings *AdminConsoleSettings, role, capability 
 }
 
 func EnsureAdminConsolePermission(ctx context.Context, q repositories.Querier, role, capability string, allowedRoles ...string) error {
+	// 1. 调用“authdomain.AuthorizationFromContext”校验“shared.EnsureAdminConsolePermission”的业务前置条件或分支条件
 	if authz := authdomain.AuthorizationFromContext(ctx); authz != nil {
 		checkCtx := repositories.WithQuerier(ctx, q)
 		resp, err := authz.Check(checkCtx, &authdomain.CheckRequest{
@@ -532,10 +564,13 @@ func EnsureAdminConsolePermission(ctx context.Context, q repositories.Querier, r
 		return errors.New(reason)
 	}
 
+	// 2. 调用“strings.TrimSpace”获取或更新“shared.EnsureAdminConsolePermission”的业务数据
 	role = strings.TrimSpace(role)
+	// 3. 调用“errors.New”校验“shared.EnsureAdminConsolePermission”的业务前置条件或分支条件
 	if role == "" {
 		return errors.New("ROLE_REQUIRED")
 	}
+	// 4. 调用“len”校验“shared.EnsureAdminConsolePermission”的业务前置条件或分支条件
 	if len(allowedRoles) > 0 {
 		allowed := make(map[string]struct{}, len(allowedRoles))
 		for _, item := range allowedRoles {
@@ -547,17 +582,22 @@ func EnsureAdminConsolePermission(ctx context.Context, q repositories.Querier, r
 			return errors.New("FORBIDDEN")
 		}
 	}
+	// 5. 调用“LoadAdminConsoleSettings”获取或更新“shared.EnsureAdminConsolePermission”的业务数据
 	settings, err := LoadAdminConsoleSettings(ctx, q)
+	// 6. 在“shared.EnsureAdminConsolePermission”中校验业务分支条件
 	if err != nil {
 		return err
 	}
+	// 7. 调用“HasAdminConsolePermission”校验“shared.EnsureAdminConsolePermission”的业务前置条件或分支条件
 	if !HasAdminConsolePermission(settings, role, capability) {
 		return errors.New("FORBIDDEN")
 	}
+	// 8. 返回“shared.EnsureAdminConsolePermission”的业务处理结果
 	return nil
 }
 
 func profileByRole(matrix AdminConsolePermissionMatrix, role string) AdminConsolePermissionProfile {
+	// 1. 调用“strings.TrimSpace”获取或更新“shared.profileByRole”的业务数据
 	switch strings.TrimSpace(role) {
 	case "owner":
 		return matrix.Owner
@@ -587,12 +627,15 @@ func profileByRole(matrix AdminConsolePermissionMatrix, role string) AdminConsol
 }
 
 func mergeAdminConsoleSettings(defaults, current AdminConsoleSettings, raw map[string]any) AdminConsoleSettings {
+	// 1. 调用“hasNestedKey”校验“shared.mergeAdminConsoleSettings”的业务前置条件或分支条件
 	if !hasNestedKey(raw, "updated_at") || current.UpdatedAt.IsZero() {
 		current.UpdatedAt = defaults.UpdatedAt
 	}
+	// 2. 调用“hasNestedKey”校验“shared.mergeAdminConsoleSettings”的业务前置条件或分支条件
 	if !hasNestedKey(raw, "updated_by") || strings.TrimSpace(current.UpdatedBy) == "" {
 		current.UpdatedBy = defaults.UpdatedBy
 	}
+	// 3. 调用“hasNestedKey”获取或更新“shared.mergeAdminConsoleSettings”的业务数据
 	mergeProfile := func(roleKey string, currentProfile *AdminConsolePermissionProfile, defaultProfile AdminConsolePermissionProfile) {
 		if !hasNestedKey(raw, "permissions", roleKey, "review_documents") {
 			currentProfile.ReviewDocuments = defaultProfile.ReviewDocuments
@@ -841,59 +884,85 @@ func mergeAdminConsoleSettings(defaults, current AdminConsoleSettings, raw map[s
 			currentProfile.ManageUsers = defaultProfile.ManageUsers
 		}
 	}
+	// 4. 调用“mergeProfile”获取或更新“shared.mergeAdminConsoleSettings”的业务数据
 	mergeProfile("owner", &current.Permissions.Owner, defaults.Permissions.Owner)
+	// 5. 调用“mergeProfile”获取或更新“shared.mergeAdminConsoleSettings”的业务数据
 	mergeProfile("admin", &current.Permissions.Admin, defaults.Permissions.Admin)
+	// 6. 调用“mergeProfile”获取或更新“shared.mergeAdminConsoleSettings”的业务数据
 	mergeProfile("buyer", &current.Permissions.Buyer, defaults.Permissions.Buyer)
+	// 7. 调用“mergeProfile”获取或更新“shared.mergeAdminConsoleSettings”的业务数据
 	mergeProfile("seller", &current.Permissions.Seller, defaults.Permissions.Seller)
+	// 8. 调用“mergeProfile”获取或更新“shared.mergeAdminConsoleSettings”的业务数据
 	mergeProfile("warehouse_clerk", &current.Permissions.WarehouseClerk, defaults.Permissions.WarehouseClerk)
+	// 9. 调用“mergeProfile”获取或更新“shared.mergeAdminConsoleSettings”的业务数据
 	mergeProfile("auditor", &current.Permissions.Auditor, defaults.Permissions.Auditor)
+	// 10. 调用“mergeProfile”获取或更新“shared.mergeAdminConsoleSettings”的业务数据
 	mergeProfile("product_lead", &current.Permissions.ProductLead, defaults.Permissions.ProductLead)
+	// 11. 调用“mergeProfile”获取或更新“shared.mergeAdminConsoleSettings”的业务数据
 	mergeProfile("operations_lead", &current.Permissions.OperationsLead, defaults.Permissions.OperationsLead)
+	// 12. 调用“mergeProfile”获取或更新“shared.mergeAdminConsoleSettings”的业务数据
 	mergeProfile("supply_chain_lead", &current.Permissions.SupplyChainLead, defaults.Permissions.SupplyChainLead)
+	// 13. 调用“mergeProfile”获取或更新“shared.mergeAdminConsoleSettings”的业务数据
 	mergeProfile("store_manager", &current.Permissions.StoreManager, defaults.Permissions.StoreManager)
+	// 14. 调用“mergeProfile”获取或更新“shared.mergeAdminConsoleSettings”的业务数据
 	mergeProfile("store_clerk", &current.Permissions.StoreClerk, defaults.Permissions.StoreClerk)
+	// 15. 调用“hasNestedKey”校验“shared.mergeAdminConsoleSettings”的业务前置条件或分支条件
 	if !hasNestedKey(raw, "alerts", "low_stock_enabled") {
 		current.Alerts.LowStockEnabled = defaults.Alerts.LowStockEnabled
 	}
+	// 16. 调用“hasNestedKey”校验“shared.mergeAdminConsoleSettings”的业务前置条件或分支条件
 	if !hasNestedKey(raw, "alerts", "pending_review_enabled") {
 		current.Alerts.PendingReviewEnabled = defaults.Alerts.PendingReviewEnabled
 	}
+	// 17. 调用“hasNestedKey”校验“shared.mergeAdminConsoleSettings”的业务前置条件或分支条件
 	if !hasNestedKey(raw, "alerts", "settlement_overdue_enabled") {
 		current.Alerts.SettlementOverdueEnabled = defaults.Alerts.SettlementOverdueEnabled
 	}
+	// 18. 调用“hasNestedKey”校验“shared.mergeAdminConsoleSettings”的业务前置条件或分支条件
 	if !hasNestedKey(raw, "alerts", "settlement_overdue_grace_days") {
 		current.Alerts.SettlementOverdueGraceDays = defaults.Alerts.SettlementOverdueGraceDays
 	}
+	// 19. 返回“shared.mergeAdminConsoleSettings”的业务处理结果
 	return current
 }
 
 type actorRoleContextKey struct{}
 
 func WithActorRole(ctx context.Context, role string) context.Context {
+	// 1. 调用“context.WithValue”生成并返回“shared.WithActorRole”的业务处理结果
 	return context.WithValue(ctx, actorRoleContextKey{}, strings.TrimSpace(role))
 }
 
 func ActorRoleFromContext(ctx context.Context) string {
+	// 1. 在“shared.ActorRoleFromContext”中校验业务分支条件
 	if ctx == nil {
 		return ""
 	}
+	// 2. 调用“ctx.Value”获取或更新“shared.ActorRoleFromContext”的业务数据
 	role, _ := ctx.Value(actorRoleContextKey{}).(string)
+	// 3. 调用“strings.TrimSpace”生成并返回“shared.ActorRoleFromContext”的业务处理结果
 	return strings.TrimSpace(role)
 }
 
 func EnsureContextAdminConsolePermission(ctx context.Context, q repositories.Querier, capability string, allowedRoles ...string) error {
+	// 1. 调用“ActorRoleFromContext”获取或更新“shared.EnsureContextAdminConsolePermission”的业务数据
 	role := ActorRoleFromContext(ctx)
+	// 2. 在“shared.EnsureContextAdminConsolePermission”中校验业务分支条件
 	if role == "" {
 		return nil
 	}
+	// 3. 调用“EnsureAdminConsolePermission”生成并返回“shared.EnsureContextAdminConsolePermission”的业务处理结果
 	return EnsureAdminConsolePermission(ctx, q, role, capability, allowedRoles...)
 }
 
 func hasNestedKey(raw map[string]any, path ...string) bool {
+	// 1. 调用“len”校验“shared.hasNestedKey”的业务前置条件或分支条件
 	if len(path) == 0 {
 		return true
 	}
+	// 2. 调用“any”获取或更新“shared.hasNestedKey”的业务数据
 	current := any(raw)
+	// 3. 在“shared.hasNestedKey”中遍历业务数据并逐项处理
 	for _, key := range path {
 		nextMap, ok := current.(map[string]any)
 		if !ok {
@@ -905,5 +974,6 @@ func hasNestedKey(raw map[string]any, path ...string) bool {
 		}
 		current = next
 	}
+	// 4. 返回“shared.hasNestedKey”的业务处理结果
 	return true
 }

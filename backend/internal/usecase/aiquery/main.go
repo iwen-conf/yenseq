@@ -41,6 +41,7 @@ type Service struct {
 }
 
 func New(q repositories.Querier, llm domainai.LLMClient, guard domainai.SQLGuard) Contract {
+	// 1. 调用“defaultSchemaHint”生成并返回“aiquery.New”的业务处理结果
 	return &Service{
 		q:          q,
 		llm:        llm,
@@ -52,32 +53,43 @@ func New(q repositories.Querier, llm domainai.LLMClient, guard domainai.SQLGuard
 }
 
 func (s *Service) WithLLMResolver(resolver func(ctx context.Context) (domainai.LLMClient, error)) {
+	// 1. 在“aiquery.WithLLMResolver”中校验业务分支条件
 	if s == nil {
 		return
 	}
+	// 2. 在“aiquery.WithLLMResolver”中计算并保存业务中间结果
 	s.llmResolver = resolver
 }
 
 func (s *Service) Run(ctx context.Context, actor *authdomain.ActorScope, userID, question string) (*Result, error) {
+	// 1. 调用“strings.TrimSpace”获取或更新“aiquery.Run”的业务数据
 	question = strings.TrimSpace(question)
+	// 2. 调用“strings.TrimSpace”获取或更新“aiquery.Run”的业务数据
 	userID = strings.TrimSpace(userID)
+	// 3. 在“aiquery.Run”中校验业务分支条件
 	if question == "" {
 		return nil, ErrQuestionRequired
 	}
+	// 4. 调用“s.writeLog”校验“aiquery.Run”的业务前置条件或分支条件
 	if s.guard == nil {
 		s.writeLog(ctx, userID, question, "", "", statusRejected, ErrUnsafeSQL.Error(), 0, 0)
 		return nil, ErrUnsafeSQL
 	}
 
+	// 5. 在“aiquery.Run”中计算并保存业务中间结果
 	runCtx := ctx
+	// 6. 调用“context.WithTimeout”校验“aiquery.Run”的业务前置条件或分支条件
 	if s.timeout > 0 {
 		var cancel context.CancelFunc
 		runCtx, cancel = context.WithTimeout(ctx, s.timeout)
 		defer cancel()
 	}
 
+	// 7. 调用“time.Now”获取或更新“aiquery.Run”的业务数据
 	startedAt := time.Now()
+	// 8. 调用“builtinSQLForQuestion”获取或更新“aiquery.Run”的业务数据
 	generatedSQL, ok := builtinSQLForQuestion(question)
+	// 9. 调用“s.resolveLLM”校验“aiquery.Run”的业务前置条件或分支条件
 	if !ok {
 		llm, err := s.resolveLLM(ctx)
 		if err != nil {
@@ -98,60 +110,84 @@ func (s *Service) Run(ctx context.Context, actor *authdomain.ActorScope, userID,
 			return nil, mappedErr
 		}
 	}
+	// 10. 调用“normalizeGeneratedSQLDialect”获取或更新“aiquery.Run”的业务数据
 	normalizedSQL := normalizeGeneratedSQLDialect(generatedSQL)
+	// 11. 调用“s.guard.Inject”获取或更新“aiquery.Run”的业务数据
 	safeSQL, err := s.guard.Inject(runCtx, normalizedSQL, actor)
+	// 12. 调用“mapGuardError”校验“aiquery.Run”的业务前置条件或分支条件
 	if err != nil {
 		rejectErr := mapGuardError(err)
 		s.writeLog(ctx, userID, question, generatedSQL, "", statusRejected, rejectErr.Error(), 0, time.Since(startedAt))
 		return nil, rejectErr
 	}
 
+	// 13. 调用“s.executeReadOnly”获取或更新“aiquery.Run”的业务数据
 	result, err := s.executeReadOnly(runCtx, safeSQL)
+	// 14. 调用“s.writeLog”校验“aiquery.Run”的业务前置条件或分支条件
 	if err != nil {
 		s.writeLog(ctx, userID, question, generatedSQL, safeSQL, statusExecErr, err.Error(), 0, time.Since(startedAt))
 		return nil, err
 	}
+	// 15. 在“aiquery.Run”中计算并保存业务中间结果
 	result.Question = question
+	// 16. 在“aiquery.Run”中计算并保存业务中间结果
 	result.SQL = safeSQL
+	// 17. 调用“s.writeLog”获取或更新“aiquery.Run”的业务数据
 	s.writeLog(ctx, userID, question, generatedSQL, safeSQL, statusOK, "", int64(result.RowCount), time.Since(startedAt))
+	// 18. 返回“aiquery.Run”的业务处理结果
 	return result, nil
 }
 
 func (s *Service) resolveLLM(ctx context.Context) (domainai.LLMClient, error) {
+	// 1. 在“aiquery.resolveLLM”中校验业务分支条件
 	if s == nil {
 		return nil, nil
 	}
+	// 2. 调用“s.llmResolver”校验“aiquery.resolveLLM”的业务前置条件或分支条件
 	if s.llmResolver != nil {
 		llm, err := s.llmResolver(ctx)
 		if err != nil || llm != nil {
 			return llm, err
 		}
 	}
+	// 3. 返回“aiquery.resolveLLM”的业务处理结果
 	return s.llm, nil
 }
 
 func (s *Service) executeReadOnly(ctx context.Context, safeSQL string) (*Result, error) {
+	// 1. 调用“errors.New”校验“aiquery.executeReadOnly”的业务前置条件或分支条件
 	if s.q == nil {
 		return nil, errors.New("nil querier")
 	}
+	// 2. 调用“strings.TrimSpace”获取或更新“aiquery.executeReadOnly”的业务数据
 	query := strings.TrimSpace(safeSQL)
+	// 3. 在“aiquery.executeReadOnly”中校验业务分支条件
 	if query == "" {
 		return nil, ErrUnsafeSQL
 	}
+	// 4. 调用“strings.TrimSuffix”获取或更新“aiquery.executeReadOnly”的业务数据
 	query = strings.TrimSuffix(query, ";")
+	// 5. 调用“fmt.Sprintf”获取或更新“aiquery.executeReadOnly”的业务数据
 	limitedSQL := fmt.Sprintf("SELECT * FROM (%s) AS aiq LIMIT %d", query, positiveLimit(s.rowLimit, defaultRowLimit))
 
+	// 6. 调用“s.q.Query”获取或更新“aiquery.executeReadOnly”的业务数据
 	rows, err := s.q.Query(ctx, limitedSQL)
+	// 7. 在“aiquery.executeReadOnly”中校验业务分支条件
 	if err != nil {
 		return nil, err
 	}
+	// 8. 调用“rows.Close”获取或更新“aiquery.executeReadOnly”的业务数据
 	defer rows.Close()
 
+	// 9. 调用“rows.Columns”获取或更新“aiquery.executeReadOnly”的业务数据
 	columns, err := rows.Columns()
+	// 10. 在“aiquery.executeReadOnly”中校验业务分支条件
 	if err != nil {
 		return nil, err
 	}
+	// 11. 调用“make”获取或更新“aiquery.executeReadOnly”的业务数据
 	resultRows := make([]map[string]interface{}, 0)
+	// 12. 调用“rows.Next”遍历并处理“aiquery.executeReadOnly”的业务数据
 	for rows.Next() {
 		values := make([]interface{}, len(columns))
 		valueRefs := make([]interface{}, len(columns))
@@ -167,9 +203,11 @@ func (s *Service) executeReadOnly(ctx context.Context, safeSQL string) (*Result,
 		}
 		resultRows = append(resultRows, row)
 	}
+	// 13. 调用“rows.Err”校验“aiquery.executeReadOnly”的业务前置条件或分支条件
 	if err := rows.Err(); err != nil {
 		return nil, err
 	}
+	// 14. 调用“len”生成并返回“aiquery.executeReadOnly”的业务处理结果
 	return &Result{
 		Columns:  columns,
 		Rows:     resultRows,
@@ -178,6 +216,7 @@ func (s *Service) executeReadOnly(ctx context.Context, safeSQL string) (*Result,
 }
 
 func normalizeSQLValue(value interface{}) interface{} {
+	// 1. 调用“string”获取或更新“aiquery.normalizeSQLValue”的业务数据
 	switch v := value.(type) {
 	case []byte:
 		return string(v)
@@ -189,9 +228,11 @@ func normalizeSQLValue(value interface{}) interface{} {
 }
 
 func (s *Service) writeLog(ctx context.Context, userID, question, generatedSQL, executedSQL, status, rejectReason string, rowCount int64, duration time.Duration) {
+	// 1. 在“aiquery.writeLog”中校验业务分支条件
 	if s.q == nil {
 		return
 	}
+	// 2. 调用“s.q.Exec”获取或更新“aiquery.writeLog”的业务数据
 	_ = s.q.Exec(ctx, `
 		INSERT INTO ai_query_logs (
 			id, user_id, question, generated_sql, executed_sql, status, reject_reason, row_count, duration_ms, created_at
@@ -212,10 +253,13 @@ func (s *Service) writeLog(ctx context.Context, userID, question, generatedSQL, 
 }
 
 func mapGuardError(err error) error {
+	// 1. 在“aiquery.mapGuardError”中校验业务分支条件
 	if err == nil {
 		return nil
 	}
+	// 2. 调用“err.Error”获取或更新“aiquery.mapGuardError”的业务数据
 	message := err.Error()
+	// 3. 调用“strings.Contains”获取或更新“aiquery.mapGuardError”的业务数据
 	switch {
 	case strings.Contains(strings.ToUpper(message), "UNSAFE_SQL"):
 		return ErrUnsafeSQL
@@ -227,13 +271,16 @@ func mapGuardError(err error) error {
 }
 
 func positiveLimit(limit int, fallback int) int {
+	// 1. 在“aiquery.positiveLimit”中校验业务分支条件
 	if limit > 0 {
 		return limit
 	}
+	// 2. 返回“aiquery.positiveLimit”的业务处理结果
 	return fallback
 }
 
 func defaultSchemaHint() string {
+	// 1. 调用“strings.TrimSpace”生成并返回“aiquery.defaultSchemaHint”的业务处理结果
 	return strings.TrimSpace(`
 	Use SQLite syntax only.
 
@@ -267,7 +314,9 @@ func defaultSchemaHint() string {
 }
 
 func builtinSQLForQuestion(question string) (string, bool) {
+	// 1. 调用“strings.ReplaceAll”获取或更新“aiquery.builtinSQLForQuestion”的业务数据
 	normalized := strings.ReplaceAll(strings.TrimSpace(question), " ", "")
+	// 2. 调用“strings.Contains”校验“aiquery.builtinSQLForQuestion”的业务前置条件或分支条件
 	if strings.Contains(normalized, "热销") || strings.Contains(normalized, "动销") || strings.Contains(normalized, "销售最高") {
 		return `SELECT
   COALESCE(p.name, sol.product_name, sol.product_id) AS product_name,
@@ -281,6 +330,7 @@ GROUP BY COALESCE(p.name, sol.product_name, sol.product_id)
 ORDER BY sales_amount_cents DESC
 LIMIT 10`, true
 	}
+	// 3. 调用“strings.Contains”校验“aiquery.builtinSQLForQuestion”的业务前置条件或分支条件
 	if strings.Contains(normalized, "库存") && (strings.Contains(normalized, "分类") || strings.Contains(normalized, "品类")) {
 		return `SELECT
   COALESCE(pc.name, p.category_name, '未分类') AS category_name,
@@ -293,6 +343,7 @@ GROUP BY COALESCE(pc.name, p.category_name, '未分类')
 ORDER BY on_hand_qty DESC
 LIMIT 20`, true
 	}
+	// 4. 调用“strings.Contains”校验“aiquery.builtinSQLForQuestion”的业务前置条件或分支条件
 	if strings.Contains(normalized, "上个月") &&
 		strings.Contains(normalized, "门店") &&
 		strings.Contains(normalized, "报损") &&
@@ -305,24 +356,36 @@ GROUP BY store_id
 ORDER BY total_damage_cents DESC
 LIMIT 1`, true
 	}
+	// 5. 返回“aiquery.builtinSQLForQuestion”的业务处理结果
 	return "", false
 }
 
 func normalizeGeneratedSQLDialect(sql string) string {
+	// 1. 调用“stripSQLCodeFence”获取或更新“aiquery.normalizeGeneratedSQLDialect”的业务数据
 	sql = stripSQLCodeFence(strings.TrimSpace(sql))
+	// 2. 调用“postgresMonthStartMinusOnePattern.ReplaceAllString”获取或更新“aiquery.normalizeGeneratedSQLDialect”的业务数据
 	sql = postgresMonthStartMinusOnePattern.ReplaceAllString(sql, "date('now', 'start of month', '-1 month')")
+	// 3. 调用“postgresMonthStartPattern.ReplaceAllString”获取或更新“aiquery.normalizeGeneratedSQLDialect”的业务数据
 	sql = postgresMonthStartPattern.ReplaceAllString(sql, "date('now', 'start of month')")
+	// 4. 调用“postgresCurrentDateMinusDays.ReplaceAllString”获取或更新“aiquery.normalizeGeneratedSQLDialect”的业务数据
 	sql = postgresCurrentDateMinusDays.ReplaceAllString(sql, "date('now', '-$1 days')")
+	// 5. 返回“aiquery.normalizeGeneratedSQLDialect”的业务处理结果
 	return sql
 }
 
 func stripSQLCodeFence(sql string) string {
+	// 1. 调用“strings.TrimSpace”获取或更新“aiquery.stripSQLCodeFence”的业务数据
 	sql = strings.TrimSpace(sql)
+	// 2. 调用“strings.HasPrefix”校验“aiquery.stripSQLCodeFence”的业务前置条件或分支条件
 	if !strings.HasPrefix(sql, "```") {
 		return sql
 	}
+	// 3. 调用“strings.TrimPrefix”获取或更新“aiquery.stripSQLCodeFence”的业务数据
 	sql = strings.TrimPrefix(sql, "```")
+	// 4. 调用“strings.TrimPrefix”获取或更新“aiquery.stripSQLCodeFence”的业务数据
 	sql = strings.TrimPrefix(strings.TrimSpace(sql), "sql")
+	// 5. 调用“strings.TrimSuffix”获取或更新“aiquery.stripSQLCodeFence”的业务数据
 	sql = strings.TrimSuffix(strings.TrimSpace(sql), "```")
+	// 6. 调用“strings.TrimSpace”生成并返回“aiquery.stripSQLCodeFence”的业务处理结果
 	return strings.TrimSpace(sql)
 }
