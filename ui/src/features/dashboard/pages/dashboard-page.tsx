@@ -6,7 +6,8 @@ import {
   useBIInventory, 
   useUserScope,
   useDashboardOverview,
-  useDashboardAlerts
+  useDashboardAlerts,
+  useDashboardFreightSummary,
 } from '../hooks/use-bi'
 import { PageHeader } from '@/components/layout/page-header'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
@@ -21,7 +22,7 @@ import {
   PackageIcon, 
   AlertTriangleIcon,
 } from 'lucide-react'
-import type { BIDimension, BIBucket, DashboardAlert, DashboardHotProduct } from '../types'
+import type { BIDimension, BIBucket, BISeriesPoint, DashboardAlert, DashboardHotProduct, FreightSummaryRow } from '../types'
 
 // Lazy load charts to keep recharts out of main bundle
 const BILineChart = lazy(() => import('../components/charts/bi-line-chart'))
@@ -48,13 +49,20 @@ export function DashboardPage() {
     return p
   }, [dimension, bucket, dateRange])
 
+  const purchaseDimension = dimension === 'customer' ? 'supplier' : dimension
+  const inventoryDimension = dimension === 'time' || dimension === 'supplier' || dimension === 'customer' ? 'category' : dimension
+
   const salesQuery = useBISales(queryParams)
-  const purchaseQuery = useBIPurchase(queryParams)
+  const purchaseQuery = useBIPurchase({ ...queryParams, group_by: purchaseDimension })
   const inventoryQuery = useBIInventory({
-    group_by: dimension === 'time' ? 'category' : dimension,
+    group_by: inventoryDimension,
     from: queryParams.from,
     to: queryParams.to
   })
+  const productCategoryQuery = useBISales({ group_by: 'category', from: queryParams.from, to: queryParams.to })
+  const operationsStoreQuery = useBISales({ group_by: 'store', from: queryParams.from, to: queryParams.to })
+  const supplySupplierQuery = useBIPurchase({ group_by: 'supplier', from: queryParams.from, to: queryParams.to })
+  const supplyFreightQuery = useDashboardFreightSummary()
   
   const overviewQuery = useDashboardOverview()
   const alertsQuery = useDashboardAlerts(5)
@@ -141,9 +149,8 @@ export function DashboardPage() {
               <SelectItem value="region">按区域</SelectItem>
               <SelectItem value="category">按类目</SelectItem>
               <SelectItem value="product">按商品</SelectItem>
-              {dimension === 'customer' || dimension === 'supplier' ? (
-                 <SelectItem value={dimension}>{dimension === 'customer' ? '按客户' : '按供应商'}</SelectItem>
-              ) : null}
+              <SelectItem value="supplier">按供应商</SelectItem>
+              <SelectItem value="customer">按客户</SelectItem>
             </SelectContent>
           </Select>
         </div>
@@ -168,6 +175,13 @@ export function DashboardPage() {
            </div>
         </div>
       </div>
+
+      <RoleInsightPanels
+        productItems={productCategoryQuery.data?.series ?? []}
+        operationsItems={operationsStoreQuery.data?.series ?? []}
+        supplyItems={supplySupplierQuery.data?.series ?? []}
+        freightItems={supplyFreightQuery.data?.items ?? []}
+      />
 
       {/* BI Charts */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
@@ -254,6 +268,85 @@ export function DashboardPage() {
       </div>
     </div>
   )
+}
+
+function RoleInsightPanels({
+  productItems,
+  operationsItems,
+  supplyItems,
+  freightItems,
+}: {
+  productItems: BISeriesPoint[]
+  operationsItems: BISeriesPoint[]
+  supplyItems: BISeriesPoint[]
+  freightItems: FreightSummaryRow[]
+}) {
+  const freightTotal = freightItems.reduce((sum, item) => sum + (item.total_amount_cents ?? 0), 0)
+  const freightUnpaid = freightItems.reduce((sum, item) => sum + (item.unpaid_amount_cents ?? 0), 0)
+  return (
+    <div className="grid grid-cols-1 gap-4 xl:grid-cols-3">
+      <RoleInsightCard
+        title="产品负责人看板"
+        subtitle="品类贡献与商品结构"
+        items={topSeries(productItems)}
+        emptyText="暂无品类销售数据"
+      />
+      <RoleInsightCard
+        title="运营负责人看板"
+        subtitle="门店销售排行与运营异常"
+        items={topSeries(operationsItems)}
+        emptyText="暂无门店运营数据"
+      />
+      <RoleInsightCard
+        title="供应链负责人看板"
+        subtitle={`供应商采购与运费，未付运费 ${formatMoney(freightUnpaid)} / 总运费 ${formatMoney(freightTotal)}`}
+        items={topSeries(supplyItems)}
+        emptyText="暂无供应商采购数据"
+      />
+    </div>
+  )
+}
+
+function RoleInsightCard({
+  title,
+  subtitle,
+  items,
+  emptyText,
+}: {
+  title: string
+  subtitle: string
+  items: BISeriesPoint[]
+  emptyText: string
+}) {
+  return (
+    <Card>
+      <CardHeader className="pb-3">
+        <CardTitle className="text-sm font-medium">{title}</CardTitle>
+        <p className="text-xs text-muted-foreground">{subtitle}</p>
+      </CardHeader>
+      <CardContent className="space-y-3">
+        {items.length > 0 ? items.map((item) => (
+          <div key={item.key || item.label} className="flex items-center justify-between gap-3 border-b pb-3 last:border-0 last:pb-0">
+            <div className="min-w-0">
+              <div className="truncate text-sm font-medium">{item.label || item.key}</div>
+              <div className="text-xs text-muted-foreground">数量 {item.qty ?? 0} · 单据 {item.count ?? 0}</div>
+            </div>
+            <div className="shrink-0 text-sm font-semibold">{formatMoney(item.value_cents ?? 0)}</div>
+          </div>
+        )) : <div className="py-6 text-center text-xs text-muted-foreground">{emptyText}</div>}
+      </CardContent>
+    </Card>
+  )
+}
+
+function topSeries(items: BISeriesPoint[]): BISeriesPoint[] {
+  return [...items]
+    .sort((a, b) => (b.value_cents ?? 0) - (a.value_cents ?? 0))
+    .slice(0, 4)
+}
+
+function formatMoney(cents: number): string {
+  return `¥${(cents / 100).toLocaleString()}`
 }
 
 function MetricCard({ title, value, icon }: { title: string; value: string | number; icon: React.ReactNode }) {

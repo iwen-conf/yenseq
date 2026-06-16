@@ -11,7 +11,7 @@
     "tenant": "my.feishu.cn",
     "identity": "user",
     "created_at": "2026-06-12T11:18:51Z",
-    "updated_at": "2026-06-14T17:14:38Z"
+    "updated_at": "2026-06-16T04:39:39Z"
   },
   "resources": {
     "wiki_space": {
@@ -37,10 +37,54 @@
     },
     "drive_folder": null,
     "drive_folders": {},
-    "project_home": null,
-    "prd": null,
-    "requirements": null,
-    "architecture": null,
+    "project_home": {
+      "type": "docx",
+      "title": "CloudPSI（cloudpsi）",
+      "url": "https://my.feishu.cn/wiki/PNYkws71YikE3Hkr8UOcdX5unwe",
+      "token": "ADBIdFyYeo0xZ6xoAV7cSTRKnKd",
+      "node_token": "PNYkws71YikE3Hkr8UOcdX5unwe",
+      "local_path": "README.md",
+      "owner": "arc:docs",
+      "source": "lark-cli wiki +node-list --parent-node-token KJoZwfsshi4HO6kmEv7cfmsDnbI --as user",
+      "updated_at": "2026-06-16T04:39:39Z",
+      "status": "active"
+    },
+    "prd": {
+      "type": "docx",
+      "title": "docs/requirements-v4-full.md",
+      "url": "https://my.feishu.cn/wiki/TcOCwjji7ix7OMkd3W4c2P9Kn9b",
+      "token": "OloodEQQKoG4LIxvu0EcaLC3nYD",
+      "node_token": "TcOCwjji7ix7OMkd3W4c2P9Kn9b",
+      "local_path": "docs/requirements-v4-full.md",
+      "owner": "arc:docs",
+      "source": "lark-cli wiki +node-list --parent-node-token RZtrw6xGXiKASnkgTvvc4Imsn2e --as user",
+      "updated_at": "2026-06-16T04:39:39Z",
+      "status": "active"
+    },
+    "requirements": {
+      "type": "docx",
+      "title": "docs/requirements-v4-full.md",
+      "url": "https://my.feishu.cn/wiki/TcOCwjji7ix7OMkd3W4c2P9Kn9b",
+      "token": "OloodEQQKoG4LIxvu0EcaLC3nYD",
+      "node_token": "TcOCwjji7ix7OMkd3W4c2P9Kn9b",
+      "local_path": "docs/requirements-v4-full.md",
+      "owner": "arc:docs",
+      "source": "lark-cli docs +fetch --api-version v2 --scope keyword",
+      "updated_at": "2026-06-16T04:39:39Z",
+      "status": "active"
+    },
+    "architecture": {
+      "type": "docx",
+      "title": "docs/supply-chain-extension.md",
+      "url": "https://my.feishu.cn/wiki/MyPmwOruxikRrhkWANVcCUGLnVf",
+      "token": "DSRedQopNoZ138xMZrDcTeAHnkc",
+      "node_token": "MyPmwOruxikRrhkWANVcCUGLnVf",
+      "local_path": "docs/supply-chain-extension.md",
+      "owner": "arc:docs",
+      "source": "lark-cli docs +fetch --api-version v2 --scope full",
+      "updated_at": "2026-06-16T04:39:39Z",
+      "status": "active"
+    },
     "requirements_base": null,
     "sprint_base": null,
     "progress_base": null,
@@ -94,7 +138,20 @@
     "attendance_records": [],
     "native_openapi": [],
     "custom_lark_skills": [],
-    "delivery": [],
+    "delivery": [
+      {
+        "type": "docx",
+        "title": "tasks/todo.md",
+        "url": "https://my.feishu.cn/wiki/OvWDwUt19i94R2kGSUAcyciOnqb",
+        "token": "YXLJdi8Yeob0b7xls30cMp4xnpe",
+        "node_token": "OvWDwUt19i94R2kGSUAcyciOnqb",
+        "local_path": "tasks/todo.md",
+        "owner": "arc:docs",
+        "source": "lark-cli docs +fetch --api-version v2 --scope full",
+        "updated_at": "2026-06-16T04:39:39Z",
+        "status": "active"
+      }
+    ],
     "incidents": [],
     "audits": [],
     "thesis_support": []
@@ -105,7 +162,7 @@
     "search_command": ".ai-code-index/search.sh \"query\"",
     "struct_search_command": ".ai-code-index/struct-search.sh <language> '<pattern>'",
     "symbols_command": ".ai-code-index/symbols.sh",
-    "last_refreshed_at": "2026-06-14T17:14:38Z",
+    "last_refreshed_at": "2026-06-16T04:40:30Z",
     "status": "active"
   },
   "lifecycle": [
@@ -165,6 +222,71 @@
       ],
       "owner": "arc:frontend",
       "status": "completed"
+    },
+    {
+      "date": "2026-06-16T04:31:22Z",
+      "skill": "arc:build",
+      "event": "full_requirements_closure",
+      "summary": "Closed the audited full-version gaps by enabling scoped AI cross-table joins, moving production data paths to the Lazycat file area, adding role-specific Web dashboard panels, and synchronizing local requirement/status documentation.",
+      "local_paths": [
+        "backend/internal/domain/aiquery/sqlguard_vitess.go",
+        "backend/internal/usecase/aiquery/main.go",
+        "backend/internal/interface/restful/controllers/ai_query_test.go",
+        "backend/internal/infrastructure/gateways/persistence/sqlite/connect.go",
+        "backend/internal/infrastructure/gateways/persistence/sqlite/connect_test.go",
+        "ui/src/features/dashboard/pages/dashboard-page.tsx",
+        "ui/src/features/dashboard/api.ts",
+        "ui/src/features/dashboard/hooks/use-bi.ts",
+        "ui/src/features/dashboard/types.ts",
+        "lzc-manifest.yml",
+        "docs/requirements-v4-full.md",
+        "docs/project-intro.md",
+        "docs/rewrite-frontend/17-build-deploy.md",
+        "tasks/todo.md"
+      ],
+      "resource_keys": [
+        "wiki_node",
+        "markdown_files"
+      ],
+      "verification": [
+        "cd backend && GOCACHE=/tmp/cloudpsi-gocache GOTMPDIR=/tmp/cloudpsi-gotmp go test ./internal/interface/restful/controllers ./internal/domain/aiquery ./internal/infrastructure/gateways/persistence/sqlite ./configs ./internal/usecase/aiquery",
+        "cd ui && npm run typecheck",
+        "cd miniapp && npm run verify",
+        ".ai-code-index/reindex.sh"
+      ],
+      "owner": "arc:build",
+      "status": "completed",
+      "blocked_remote_updates": [
+        "task_base is not indexed in .lark.json, so no remote Lark task row was updated in this local closure pass."
+      ]
+    },
+    {
+      "date": "2026-06-16T04:39:39Z",
+      "skill": "arc:docs",
+      "event": "lark_remote_index_refresh",
+      "summary": "Verified the CloudPSI Wiki space, indexed the remote project home, v4 full requirements, supply-chain architecture note, and remote todo/status document; no accessible Base or Drive folder resource was found by title search.",
+      "remote_urls": [
+        "https://my.feishu.cn/wiki/KJoZwfsshi4HO6kmEv7cfmsDnbI",
+        "https://my.feishu.cn/wiki/PNYkws71YikE3Hkr8UOcdX5unwe",
+        "https://my.feishu.cn/wiki/TcOCwjji7ix7OMkd3W4c2P9Kn9b",
+        "https://my.feishu.cn/wiki/MyPmwOruxikRrhkWANVcCUGLnVf",
+        "https://my.feishu.cn/wiki/OvWDwUt19i94R2kGSUAcyciOnqb"
+      ],
+      "resource_keys": [
+        "wiki_space",
+        "wiki_node",
+        "project_home",
+        "prd",
+        "requirements",
+        "architecture",
+        "delivery"
+      ],
+      "owner": "arc:docs",
+      "status": "completed",
+      "unresolved_remote_resources": [
+        "drive_folder remains null because no accessible project Drive folder was returned by Drive search.",
+        "task_base and other Base resources remain null because no accessible CloudPSI/需求追踪 bitable was returned by Drive search."
+      ]
     }
   ]
 }

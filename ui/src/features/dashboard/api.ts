@@ -7,7 +7,8 @@ import type {
   UserScopeResponse,
   DashboardMetrics,
   DashboardHotProduct,
-  DashboardAlert
+  DashboardAlert,
+  FreightSummaryRow,
 } from './types'
 
 export const dashboardApi = {
@@ -37,6 +38,10 @@ export const dashboardApi = {
   },
   getAlerts: async (params: { limit?: number }) => {
     const res = await api.get<Envelope<{ items: DashboardAlert[] }>>('/dashboard/alerts', { params })
+    return unwrap(res.data)
+  },
+  getFreightSummary: async () => {
+    const res = await api.get<Envelope<{ items: FreightSummaryRow[] }>>('/freight-records/summary')
     return unwrap(res.data)
   }
 }

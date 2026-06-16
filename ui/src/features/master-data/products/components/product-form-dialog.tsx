@@ -71,12 +71,14 @@ export function ProductFormDialog({ open, onOpenChange, product, onSaved }: Prod
     defaultValues: product ? productToValues(product) : PRODUCT_FORM_DEFAULTS,
   })
   const save = useProductSaveMutation()
+  const { reset: resetForm } = form
+  const { reset: resetSaveState } = save
 
   useEffect(() => {
     if (!open) return
-    form.reset(product ? productToValues(product) : PRODUCT_FORM_DEFAULTS)
-    save.reset()
-  }, [open, product, form, save])
+    resetForm(product ? productToValues(product) : PRODUCT_FORM_DEFAULTS)
+    resetSaveState()
+  }, [open, product, resetForm, resetSaveState])
 
   const onSubmit = form.handleSubmit(async (values) => {
     try {

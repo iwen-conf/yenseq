@@ -336,6 +336,8 @@ function authProviderLabel(provider: string | undefined): string {
       return 'OIDC 账号'
     case 'onepasskey':
       return 'OnePassKey 账号'
+    case 'wechat':
+      return '微信账号'
     default:
       return '本地账号'
   }

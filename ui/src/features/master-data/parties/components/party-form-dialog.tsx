@@ -79,12 +79,14 @@ export function PartyFormDialog({ kind, open, onOpenChange, party, onSaved }: Pa
   const supplierSave = useSupplierSaveMutation()
   const customerSave = useCustomerSaveMutation()
   const save = kind === 'supplier' ? supplierSave : customerSave
+  const { reset: resetForm } = form
+  const { reset: resetSaveState } = save
 
   useEffect(() => {
     if (!open) return
-    form.reset(party ? partyToValues(party) : PARTY_FORM_DEFAULTS)
-    save.reset()
-  }, [open, party, form, save])
+    resetForm(party ? partyToValues(party) : PARTY_FORM_DEFAULTS)
+    resetSaveState()
+  }, [open, party, resetForm, resetSaveState])
 
   const onSubmit = form.handleSubmit(async (values) => {
     try {

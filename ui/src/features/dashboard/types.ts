@@ -64,3 +64,12 @@ export interface DashboardAlert {
   entity_id: string
   occurred_at: string
 }
+
+export interface FreightSummaryRow {
+  key: string
+  biz_type: string
+  biz_id: string
+  count: number
+  total_amount_cents: number
+  unpaid_amount_cents: number
+}

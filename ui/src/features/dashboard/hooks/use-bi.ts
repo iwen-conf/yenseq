@@ -53,3 +53,10 @@ export function useDashboardAlerts(limit: number = 12) {
     queryFn: () => dashboardApi.getAlerts({ limit }),
   })
 }
+
+export function useDashboardFreightSummary() {
+  return useQuery({
+    queryKey: ['dashboard', 'freight-summary'],
+    queryFn: () => dashboardApi.getFreightSummary(),
+  })
+}
