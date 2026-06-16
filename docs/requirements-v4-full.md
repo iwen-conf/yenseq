@@ -406,7 +406,7 @@
 | 后端框架 | Go + Gin + GORM | 现有技术栈，不换 |
 | 数据库 | SQLite（当前）→ Postgres（迁移就绪） | 所有新表 Postgres 兼容 |
 | 前端 | React 19 + TypeScript + Vite 8 + Tailwind + shadcn/ui | 现有技术栈 |
-| 小程序 | 待定（Taro / uni-app / 原生） | 门店端移动化时确定 |
+| 小程序 | Taro 4 + React + TypeScript + Zustand | 微信小程序移动作业端，构建目标 `weapp` / `mp-weixin` |
 | 实时推送 | SSE（Server-Sent Events） | 进程内 liveSync bus |
 | AI 引擎 | 外部 LLM API + 自写 SQL Guard | AST 解析 + 权限注入 |
 | 文件存储 | 懒猫网盘（生产）/ 本地文件系统（开发） | 通过 lzc-manifest inject |
@@ -425,11 +425,11 @@
 ### 7.2 非结构化数据（照片/附件/导出）
 
 - **开发环境**：本地文件系统
-- **生产环境**：懒猫网盘（通过 `lzc-manifest.yml` 配置 inject）
-- 前端标准 `<input type="file">` / `showOpenFilePicker()` 触发，inject 自动接管
+- **生产环境**：懒猫文件区 `/_lzc/files/home/cloudpsi`
+- `lzc-manifest.yml` 显式将 SQLite、上传附件和备份归档指向懒猫文件区
 - 后端返回标准 HTTP `Content-Disposition: attachment`
 - 照片用途：报损留证、资产照片、收货拍照
-- 附件用途：报表导出（Excel）、数据备份
+- 附件用途：报表导出（Excel）、数据备份；SQLite 数据库、附件和备份归档在生产环境同目录持久化
 
 ### 7.3 数据安全
 
@@ -494,32 +494,37 @@
 - [x] 门店间调货 (store_transfers)
 - [x] 报损管理 (stock_damages)
 - [x] 临时采购/物品登记 (ad_hoc_purchases)
-- [ ] 采购执行（下单 → 供应商）
-- [ ] 配货发货（总部发货 → 门店收货）
-- [ ] 运费台账
-- [ ] 固定资产管理
+- [x] 采购执行（采购入库 / 供应商台账 / 供应商对账）
+- [x] 配货发货（总部发货 → 门店收货）
+- [x] 运费台账
+- [x] 固定资产管理
 
 ### P1 — 体验与智能
 
 - [x] 扫码录入（BarcodeScanButton）
-- [ ] 拍照上传（PhotoUploader + 后端附件端点）
-- [ ] AI 智能查询（Text-to-SQL + SQL Guard）
-- [ ] 门店端小程序
-- [ ] 通知系统
+- [x] 拍照上传（PhotoUploader / 小程序 AttachmentUploader + 后端受控附件端点）
+- [x] AI 智能查询（Text-to-SQL + SQL Guard，支持白名单跨表 JOIN 和数据 scope 注入）
+- [x] 门店端小程序（Taro 4 重做完成，28 个页面已通过源码与 mp-weixin 产物验证）
+- [x] 通知系统（站内通知 + 小程序订阅消息触发）
 
 ### P2 — 看板与报表
 
 - [x] BI 经营看板（Dashboard）
-- [ ] 产品分析 / 运营 / 供应链专用看板
-- [ ] 门店看板
-- [ ] 报表导出（Excel）
+- [x] 产品分析 / 运营 / 供应链专用看板
+- [x] 门店看板
+- [x] 报表导出（Excel）
 
 ### P3 — 完善与增强
 
-- [ ] 盘点管理完整闭环
-- [ ] 供应商对账
-- [ ] 数据备份与恢复
-- [ ] 消息推送（短信/邮件）
+- [x] 盘点管理完整闭环
+- [x] 供应商对账
+- [x] 数据备份与归档（生产归档到懒猫文件区；恢复按备份包人工导入）
+- [x] 消息推送（站内 / 小程序订阅；短信/邮件为后续增强）
+
+### 发布环境待验收
+
+- [ ] 正式微信 AppID、request/uploadFile 合法域名、订阅消息模板关键词和真机录屏
+- [ ] 懒猫生产环境验证 `/_lzc/files/home/cloudpsi` 中 SQLite、上传附件、备份归档均可读写
 
 ---
 

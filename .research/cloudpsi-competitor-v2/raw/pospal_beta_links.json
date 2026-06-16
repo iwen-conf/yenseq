@@ -1,0 +1,1062 @@
+[
+  {
+    "text": "营业概况",
+    "href": "https://beta30.pospal.cn/Report/BusinessSummaryV2"
+  },
+  {
+    "text": "营业趋势分析",
+    "href": "https://beta30.pospal.cn/Report/SaleAnalysis"
+  },
+  {
+    "text": "营业占比分析",
+    "href": "https://beta30.pospal.cn/Report/SaleElement"
+  },
+  {
+    "text": "商品销售统计",
+    "href": "https://beta30.pospal.cn/ReportV2/ProductSale"
+  },
+  {
+    "text": "笔单价分析",
+    "href": "https://beta30.pospal.cn/Report/PerTicketSalesAnalysis"
+  },
+  {
+    "text": "折扣分析",
+    "href": "https://beta30.pospal.cn/Report/DiscountSummary"
+  },
+  {
+    "text": "网店概览",
+    "href": "https://beta30.pospal.cn/EshopReport/Dashboard"
+  },
+  {
+    "text": "门店销售汇总",
+    "href": "https://beta30.pospal.cn/Extension/ZhengZhong/BusinessSummary"
+  },
+  {
+    "text": "门店支付汇总",
+    "href": "https://beta30.pospal.cn/ReportV2/StorePaymentSummary"
+  },
+  {
+    "text": "销售单据",
+    "href": "https://beta30.pospal.cn/Report/Tickets"
+  },
+  {
+    "text": "销售流水明细",
+    "href": "https://beta30.pospal.cn/Report/ProductSaleDetails"
+  },
+  {
+    "text": "网店订单",
+    "href": "https://beta30.pospal.cn/Eshop/Orders"
+  },
+  {
+    "text": "营销订单",
+    "href": "https://beta30.pospal.cn/EshopOrder/EshopMarketingOrders"
+  },
+  {
+    "text": "顾客评论",
+    "href": "https://beta30.pospal.cn/Comment/Manage"
+  },
+  {
+    "text": "异常单据",
+    "href": "https://beta30.pospal.cn/Custom/ErrorTicket"
+  },
+  {
+    "text": "开票记录",
+    "href": "https://beta30.pospal.cn/Invoice/InvoiceLogs"
+  },
+  {
+    "text": "银豹付交易账单",
+    "href": "https://beta30.pospal.cn/CloudApp/UnionPayBillUrlMoveTip"
+  },
+  {
+    "text": "日结记录",
+    "href": "https://beta30.pospal.cn/Report/CashierDailySummaryLogs"
+  },
+  {
+    "text": "交班记录",
+    "href": "https://beta30.pospal.cn/Report/HandoverLogs"
+  },
+  {
+    "text": "货流管理",
+    "href": "https://beta30.pospal.cn/StockFlow/StockFlowList"
+  },
+  {
+    "text": "销售单历史",
+    "href": "https://beta30.pospal.cn/Enterprise/EnterpriseOrders"
+  },
+  {
+    "text": "销售单调整单",
+    "href": "https://beta30.pospal.cn/EnterpriseProductRequest/OrderModifyList"
+  },
+  {
+    "text": "开卡券销售单",
+    "href": "https://beta30.pospal.cn/Enterprise/EditEnterpriseOrder"
+  },
+  {
+    "text": "开卡券退售单",
+    "href": "https://beta30.pospal.cn/Enterprise/EditEnterpriseReturnOrder"
+  },
+  {
+    "text": "开商品退换货单",
+    "href": "https://beta30.pospal.cn/Enterprise/CreateProductRequestExchange"
+  },
+  {
+    "text": "商品退换货单历史",
+    "href": "https://beta30.pospal.cn/Enterprise/ProductRequestExchange"
+  },
+  {
+    "text": "开商品销售订单",
+    "href": "https://beta30.pospal.cn/Enterprise/CreateProductRequest"
+  },
+  {
+    "text": "开商品销售出库单",
+    "href": "https://beta30.pospal.cn/Enterprise/CreateEnterpriseProductOrder"
+  },
+  {
+    "text": "批量开商品销售订单",
+    "href": "https://beta30.pospal.cn/Enterprise/BatchCreateProductRequest"
+  },
+  {
+    "text": "商品销售订单历史",
+    "href": "https://beta30.pospal.cn/Enterprise/ProductRequest"
+  },
+  {
+    "text": "开商品退货申请单",
+    "href": "https://beta30.pospal.cn/Enterprise/CreateProductRequestReturn"
+  },
+  {
+    "text": "商品退货申请单历史",
+    "href": "https://beta30.pospal.cn/Enterprise/ProductRequestReturn"
+  },
+  {
+    "text": "小程序订货商品售后",
+    "href": "https://beta30.pospal.cn/EnterpriseProductRequest/AfterSales"
+  },
+  {
+    "text": "小程序购物车商品明细",
+    "href": "https://beta30.pospal.cn/EnterpriseProductRequest/EShopShoppingCart"
+  },
+  {
+    "text": "大客户订购商品统计表",
+    "href": "https://beta30.pospal.cn/EnterpriseReport/OrderProductReport"
+  },
+  {
+    "text": "套餐促销",
+    "href": "https://beta30.pospal.cn/EnterprisePromotion/Combo"
+  },
+  {
+    "text": "换购促销",
+    "href": "https://beta30.pospal.cn/EnterprisePromotion/ProductRedemption"
+  },
+  {
+    "text": "满减促销",
+    "href": "https://beta30.pospal.cn/EnterprisePromotion/CashBack"
+  },
+  {
+    "text": "搭赠促销",
+    "href": "https://beta30.pospal.cn/EnterprisePromotion/Gift"
+  },
+  {
+    "text": "梯度优惠",
+    "href": "https://beta30.pospal.cn/EnterprisePromotion/GradientDiscount"
+  },
+  {
+    "text": "打折特价促销",
+    "href": "https://beta30.pospal.cn/EnterprisePromotion/ProductDiscount"
+  },
+  {
+    "text": "余额充值规则",
+    "href": "https://beta30.pospal.cn/Enterprise/ChargeRule"
+  },
+  {
+    "text": "账款管理",
+    "href": "https://beta30.pospal.cn/Enterprise/CreditManage"
+  },
+  {
+    "text": "按单收款",
+    "href": "https://beta30.pospal.cn/Enterprise/PayByOrder"
+  },
+  {
+    "text": "合并收款",
+    "href": "https://beta30.pospal.cn/Enterprise/CreateMergePayment"
+  },
+  {
+    "text": "收款",
+    "href": "https://beta30.pospal.cn/Enterprise/CreatePayment"
+  },
+  {
+    "text": "收款单历史",
+    "href": "https://beta30.pospal.cn/Enterprise/PaymentList"
+  },
+  {
+    "text": "合并收款单历史",
+    "href": "https://beta30.pospal.cn/Enterprise/MergePaymentList"
+  },
+  {
+    "text": "账户余额充值",
+    "href": "https://beta30.pospal.cn/EnterpriseFund/CreateRecharge"
+  },
+  {
+    "text": "账户余额充值历史",
+    "href": "https://beta30.pospal.cn/EnterpriseFund/RechargeList"
+  },
+  {
+    "text": "销售单商品明细",
+    "href": "https://beta30.pospal.cn/EnterpriseReport/ProductOrderDetail"
+  },
+  {
+    "text": "销售订单商品明细",
+    "href": "https://beta30.pospal.cn/EnterpriseReport/ProductRequestDetail"
+  },
+  {
+    "text": "销售订单商品汇总",
+    "href": "https://beta30.pospal.cn/EnterpriseReport/ProductRequestSummary"
+  },
+  {
+    "text": "商品销售价核对表",
+    "href": "https://beta30.pospal.cn/EnterpriseReport/EnterpriseProductPriceDetail"
+  },
+  {
+    "text": "商品类别销售汇总",
+    "href": "https://beta30.pospal.cn/EnterpriseReport/ProductOrderCategorySummary"
+  },
+  {
+    "text": "商品销售和退货明细",
+    "href": "https://beta30.pospal.cn/EnterpriseReport/ProductRequestAndReturn"
+  },
+  {
+    "text": "商品销售和退货汇总",
+    "href": "https://beta30.pospal.cn/EnterpriseReport/ProductRequestAndReturnSummary"
+  },
+  {
+    "text": "商品配送大客户对比表",
+    "href": "https://beta30.pospal.cn/EnterpriseReport/DeliveryProductComparison"
+  },
+  {
+    "text": "商品每月销售对比分析",
+    "href": "https://beta30.pospal.cn/EnterpriseReport/ProductMonthlySaleCompareAnalysis"
+  },
+  {
+    "text": "预收定金明细",
+    "href": "https://beta30.pospal.cn/EnterpriseReport/EnterprisePrepaymentDetail"
+  },
+  {
+    "text": "账户余额变动汇总",
+    "href": "https://beta30.pospal.cn/EnterpriseReport/BalanceChangedLogGather"
+  },
+  {
+    "text": "账户余额变动明细",
+    "href": "https://beta30.pospal.cn/EnterpriseReport/BalanceChangedLog"
+  },
+  {
+    "text": "账户赠送余额变动",
+    "href": "https://beta30.pospal.cn/EnterpriseReport/GiftBalanceChangedLog"
+  },
+  {
+    "text": "业务员拜访记录",
+    "href": "https://beta30.pospal.cn/EnterpriseReport/VisitHistory"
+  },
+  {
+    "text": "业务员销售回款对账表",
+    "href": "https://beta30.pospal.cn/EnterpriseReport/GuiderReconciliation"
+  },
+  {
+    "text": "大客户对账",
+    "href": "https://beta30.pospal.cn/EnterpriseReport/AccountChecking"
+  },
+  {
+    "text": "大客户订货次数分析",
+    "href": "https://beta30.pospal.cn/ChainStoreSupplyReport/EnterpriseRequestFrequency"
+  },
+  {
+    "text": "大客户销售成本毛利汇总",
+    "href": "https://beta30.pospal.cn/EnterpriseReport/EnterpriseOrderProfitSummary"
+  },
+  {
+    "text": "大客户资料",
+    "href": "https://beta30.pospal.cn/Enterprise/Enterprise"
+  },
+  {
+    "text": "大客户等级",
+    "href": "https://beta30.pospal.cn/Enterprise/EnterpriseCategory"
+  },
+  {
+    "text": "大客户订货模板",
+    "href": "https://beta30.pospal.cn/EnterpriseProductRequest/OrderTemplateSet"
+  },
+  {
+    "text": "大客户期初欠款",
+    "href": "https://beta30.pospal.cn/Enterprise/EnterpriseOpenInit"
+  },
+  {
+    "text": "大客户期初余额",
+    "href": "https://beta30.pospal.cn/EnterpriseFund/BalanceInit"
+  },
+  {
+    "text": "大客户售价调价单",
+    "href": "https://beta30.pospal.cn/EnterpriseProductRequest/PriceScheduleList"
+  },
+  {
+    "text": "大客户商品销售管理",
+    "href": "https://beta30.pospal.cn/EnterpriseProductRequest/RequestPrice"
+  },
+  {
+    "text": "大客户注册资料必填管控",
+    "href": "https://beta30.pospal.cn/Enterprise/RequiredInfoConfig"
+  },
+  {
+    "text": "商品概览",
+    "href": "https://beta30.pospal.cn/Product/Dashboard"
+  },
+  {
+    "text": "商品资料",
+    "href": "https://beta30.pospal.cn/Product/Manage"
+  },
+  {
+    "text": "商品分类",
+    "href": "https://beta30.pospal.cn/Category/Manage"
+  },
+  {
+    "text": "商品设置",
+    "href": "https://beta30.pospal.cn/Product/BatchUpdateManage"
+  },
+  {
+    "text": "排序管理",
+    "href": "https://beta30.pospal.cn/Product/Sort"
+  },
+  {
+    "text": "组装拆分",
+    "href": "https://beta30.pospal.cn/Product/CaseProductItem"
+  },
+  {
+    "text": "商品调价单",
+    "href": "https://beta30.pospal.cn/Product/ProductPriceSchedule"
+  },
+  {
+    "text": "单品连锁调价",
+    "href": "https://beta30.pospal.cn/Product/BatchEditBuyprice"
+  },
+  {
+    "text": "商品税率设置",
+    "href": "https://beta30.pospal.cn/ChainStoreSupplySetting/ProductTaxRate"
+  },
+  {
+    "text": "商品状态调整单",
+    "href": "https://beta30.pospal.cn/Product/ProductLifecycleSchedule"
+  },
+  {
+    "text": "商品陈列量设置",
+    "href": "https://beta30.pospal.cn/ChainStoreSupplySetting/ProductDisplaySet"
+  },
+  {
+    "text": "商品统计科目设置",
+    "href": "https://beta30.pospal.cn/ChainStoreSupplySetting/ProductStockTypeSet"
+  },
+  {
+    "text": "库存查询",
+    "href": "https://beta30.pospal.cn/Inventory/StockCount"
+  },
+  {
+    "text": "库存统计",
+    "href": "https://beta30.pospal.cn/Inventory/StockElement"
+  },
+  {
+    "text": "库存预警",
+    "href": "https://beta30.pospal.cn/Inventory/StockWarning"
+  },
+  {
+    "text": "变动明细",
+    "href": "https://beta30.pospal.cn/Inventory/StockChangeHistory"
+  },
+  {
+    "text": "批次查询",
+    "href": "https://beta30.pospal.cn/Inventory/ProductBatch"
+  },
+  {
+    "text": "盘点历史",
+    "href": "https://beta30.pospal.cn/Inventory/StockTakingHistoryV2"
+  },
+  {
+    "text": "商品报损",
+    "href": "https://beta30.pospal.cn/Inventory/DiscardInventoryHistory"
+  },
+  {
+    "text": "寄存统计",
+    "href": "https://beta30.pospal.cn/Inventory/ProductDepositCount"
+  },
+  {
+    "text": "寄存取明细",
+    "href": "https://beta30.pospal.cn/Inventory/ProductDepositLog"
+  },
+  {
+    "text": "商品分析",
+    "href": "https://beta30.pospal.cn/Inventory/ProductAnalysis"
+  },
+  {
+    "text": "订货商品配货明细表",
+    "href": "https://beta30.pospal.cn/Stockflow/WarehouseDeliveryProductStoreComparison"
+  },
+  {
+    "text": "会员概览",
+    "href": "https://beta30.pospal.cn/CustomerReport/CustomerDashboard"
+  },
+  {
+    "text": "散客概览",
+    "href": "https://beta30.pospal.cn/Dashboard/Travel"
+  },
+  {
+    "text": "会员体系",
+    "href": "https://beta30.pospal.cn/Customer/Introduction"
+  },
+  {
+    "text": "会员消费分层",
+    "href": "https://beta30.pospal.cn/CustomerReport/RFM"
+  },
+  {
+    "text": "会员资料",
+    "href": "https://beta30.pospal.cn/Customer/Manage"
+  },
+  {
+    "text": "会员设置",
+    "href": "https://beta30.pospal.cn/Customer/CustomerBaseSetting"
+  },
+  {
+    "text": "微会员卡",
+    "href": "https://beta30.pospal.cn/Eshop/WxCardConfig"
+  },
+  {
+    "text": "会员对账",
+    "href": "https://beta30.pospal.cn/Customer/History"
+  },
+  {
+    "text": "分配公海会员",
+    "href": "https://beta30.pospal.cn/Customer/AssignToGuider"
+  },
+  {
+    "text": "等级管理",
+    "href": "https://beta30.pospal.cn/Customer/CategoryV2"
+  },
+  {
+    "text": "积分规则",
+    "href": "https://beta30.pospal.cn/CustomerSetting/PointV2"
+  },
+  {
+    "text": "充值规则",
+    "href": "https://beta30.pospal.cn/Recharge/Rule"
+  },
+  {
+    "text": "每日签到",
+    "href": "https://beta30.pospal.cn/EshopMarketing/RewardRuleForSignIn"
+  },
+  {
+    "text": "积分商城",
+    "href": "https://beta30.pospal.cn/CustomerSetting/CustomerPointExchangeRule"
+  },
+  {
+    "text": "积分抽奖",
+    "href": "https://beta30.pospal.cn/EshopMarketing/CustomerLotteryRule"
+  },
+  {
+    "text": "完善信息奖励",
+    "href": "https://beta30.pospal.cn/EshopMarketing/PerfectingInfoRewardRule"
+  },
+  {
+    "text": "会员RFM分析",
+    "href": "https://beta30.pospal.cn/CustomerReport/CustomerRFM"
+  },
+  {
+    "text": "客单价分析",
+    "href": "https://beta30.pospal.cn/CustomerReport/PerTicketSalesAnalysis"
+  },
+  {
+    "text": "近期消费时间",
+    "href": "https://beta30.pospal.cn/CustomerReport/RecentConsumption"
+  },
+  {
+    "text": "会员增长统计",
+    "href": "https://beta30.pospal.cn/CustomerReport/NewCustomerSummary"
+  },
+  {
+    "text": "会员消费汇总",
+    "href": "https://beta30.pospal.cn/CustomerReport/CustomerConsumerSummary"
+  },
+  {
+    "text": "会员构成分析",
+    "href": "https://beta30.pospal.cn/Customer/Analysis"
+  },
+  {
+    "text": "会员储值统计",
+    "href": "https://beta30.pospal.cn/CardReport/ReconciliationStatement"
+  },
+  {
+    "text": "项目充值明细",
+    "href": "https://beta30.pospal.cn/CardReport/RechargeLogs"
+  },
+  {
+    "text": "储值卡分析",
+    "href": "https://beta30.pospal.cn/CustomerReport/RechargeAndConsumptionSummary"
+  },
+  {
+    "text": "积分使用记录",
+    "href": "https://beta30.pospal.cn/CardReport/CustomerPointUsage"
+  },
+  {
+    "text": "积分获得记录",
+    "href": "https://beta30.pospal.cn/CardReport/CustomerPointGain"
+  },
+  {
+    "text": "积分分布",
+    "href": "https://beta30.pospal.cn/CustomerReport/PointDistribution"
+  },
+  {
+    "text": "场景营销参与明细",
+    "href": "https://beta30.pospal.cn/EshopMarketing/MatchedSceneMarketingTicket"
+  },
+  {
+    "text": "门店对账汇总",
+    "href": "https://beta30.pospal.cn/CustomerReport/StoreStatementCustomerMoneySummary"
+  },
+  {
+    "text": "工具箱",
+    "href": "https://beta30.pospal.cn/CDP/CDPDashboard/Tools"
+  },
+  {
+    "text": "全年营销",
+    "href": "https://beta30.pospal.cn/MarketingPlan/ManageV2"
+  },
+  {
+    "text": "营销日历",
+    "href": "https://beta30.pospal.cn/CDP/CDPMarketingRule/Calendar"
+  },
+  {
+    "text": "海报图库",
+    "href": "https://beta30.pospal.cn/EshopMarketing/PosterTemplateV2"
+  },
+  {
+    "text": "营销数据",
+    "href": "https://beta30.pospal.cn/Promotion/Dashboard"
+  },
+  {
+    "text": "门店渠道码",
+    "href": "https://beta30.pospal.cn/Setting/StoreWecomConfig"
+  },
+  {
+    "text": "社群活码",
+    "href": "https://beta30.pospal.cn/CDP/CDPWework/WeworkCustomerGroupAutoQR"
+  },
+  {
+    "text": "群标签管理",
+    "href": "https://beta30.pospal.cn/CDP/CDPWework/WeWorkGroupTag"
+  },
+  {
+    "text": "入群欢迎语",
+    "href": "https://beta30.pospal.cn/CDP/CDPWeWork/WeWorkWelcomeTemplate"
+  },
+  {
+    "text": "许可管理",
+    "href": "https://beta30.pospal.cn/CDP/CDPWeWork/LicenseManage"
+  },
+  {
+    "text": "促销活动",
+    "href": "https://beta30.pospal.cn/Promotion/Manage"
+  },
+  {
+    "text": "促销批量管理",
+    "href": "https://beta30.pospal.cn/Promotion/BatchUpdatePromotionAssignmentStores"
+  },
+  {
+    "text": "精准营销",
+    "href": "https://beta30.pospal.cn/CustomerSetting/CustomerAnalyzerDashboard"
+  },
+  {
+    "text": "精准营销记录",
+    "href": "https://beta30.pospal.cn/CustomerReport/CustomerAutoMarketingLogs"
+  },
+  {
+    "text": "场景营销",
+    "href": "https://beta30.pospal.cn/EshopMarketing/SceneMarketing"
+  },
+  {
+    "text": "疫苗提醒",
+    "href": "https://beta30.pospal.cn/Reminder/ProductReminderV2"
+  },
+  {
+    "text": "推荐商品策略",
+    "href": "https://beta30.pospal.cn/Recommendation/Rule"
+  },
+  {
+    "text": "短信群发",
+    "href": "https://beta30.pospal.cn/Customer/CustomerAnalyzer"
+  },
+  {
+    "text": "短信发送记录",
+    "href": "https://beta30.pospal.cn/Sms/Sentlogsv2"
+  },
+  {
+    "text": "微信场景发券",
+    "href": "https://beta30.pospal.cn/CloudApp/Index?pageUrl=https://cloudapp-pay{areaId}.pospal.cn/%23/additional/wechat-scene-coupon"
+  },
+  {
+    "text": "邀请有礼",
+    "href": "https://beta30.pospal.cn/EshopMarketing/CustomerReferral"
+  },
+  {
+    "text": "拼团",
+    "href": "https://beta30.pospal.cn/EshopMarketing/PeerPurchase"
+  },
+  {
+    "text": "团购",
+    "href": "https://beta30.pospal.cn/EshopMarketing/GroupPurchase"
+  },
+  {
+    "text": "砍价",
+    "href": "https://beta30.pospal.cn/EshopMarketing/BargainRule"
+  },
+  {
+    "text": "秒杀",
+    "href": "https://beta30.pospal.cn/EshopMarketing/SeckillRule"
+  },
+  {
+    "text": "预售",
+    "href": "https://beta30.pospal.cn/EshopMarketing/PresaleRule"
+  },
+  {
+    "text": "裂变优惠券",
+    "href": "https://beta30.pospal.cn/EshopMarketing/PromotionCouponFissionRule"
+  },
+  {
+    "text": "助力瓜分优惠券",
+    "href": "https://beta30.pospal.cn/EshopMarketing/PromotionCouponCarveUpRule"
+  },
+  {
+    "text": "盲盒福袋",
+    "href": "https://beta30.pospal.cn/EshopMarketing/PromotionBlindBoxRule"
+  },
+  {
+    "text": "集字游戏",
+    "href": "https://beta30.pospal.cn/EshopMarketing/CollectWordMarketingRule"
+  },
+  {
+    "text": "抖音团购",
+    "href": "https://beta30.pospal.cn/EshopMarketing/DouyinCouponSetting"
+  },
+  {
+    "text": "支付宝团购",
+    "href": "https://beta30.pospal.cn/Eshop/AliGroupPurchaseRule"
+  },
+  {
+    "text": "社区团购",
+    "href": "https://beta30.pospal.cn/EshopMarketing/CommunityGroupPurchase"
+  },
+  {
+    "text": "次卡",
+    "href": "https://beta30.pospal.cn/PassProduct/Manage"
+  },
+  {
+    "text": "优惠券",
+    "href": "https://beta30.pospal.cn/Promotion/Coupon"
+  },
+  {
+    "text": "购物卡",
+    "href": "https://beta30.pospal.cn/ShoppingCard/Rule"
+  },
+  {
+    "text": "预付卡",
+    "href": "https://beta30.pospal.cn/PrepaidCard/Rule"
+  },
+  {
+    "text": "礼品包",
+    "href": "https://beta30.pospal.cn/GiftPackage/Manage"
+  },
+  {
+    "text": "营销通管理",
+    "href": "https://beta30.pospal.cn/MarketingOpen/Manage"
+  },
+  {
+    "text": "推广员",
+    "href": "https://beta30.pospal.cn/Distributer/Manage"
+  },
+  {
+    "text": "商户联盟",
+    "href": "https://beta30.pospal.cn/Alliance/CouponCommission"
+  },
+  {
+    "text": "员工概览",
+    "href": "https://beta30.pospal.cn/Guider/Dashboard"
+  },
+  {
+    "text": "收银员资料",
+    "href": "https://beta30.pospal.cn/Cashier/CashiersV2"
+  },
+  {
+    "text": "美容师导购",
+    "href": "https://beta30.pospal.cn/Guider/Manage"
+  },
+  {
+    "text": "预约服务",
+    "href": "https://beta30.pospal.cn/Appointment/AppointmentPlan"
+  },
+  {
+    "text": "安排员工任务",
+    "href": "https://beta30.pospal.cn/Guider/GuiderAssignment"
+  },
+  {
+    "text": "收银员业绩",
+    "href": "https://beta30.pospal.cn/Cashier/CashHistory"
+  },
+  {
+    "text": "美容师导购绩效",
+    "href": "https://beta30.pospal.cn/Guider/GuiderCommissionCount"
+  },
+  {
+    "text": "美容师导购明细",
+    "href": "https://beta30.pospal.cn/Guider/GuideHistory"
+  },
+  {
+    "text": "银豹付交易账单",
+    "href": "https://beta30.pospal.cn/CloudApp/UnionPayBill"
+  },
+  {
+    "text": "商家结算明细",
+    "href": "https://beta30.pospal.cn/CloudApp/Index?pageUrl=https://cloudapp-pay{areaId}.pospal.cn/%23/additional/withdraw-settlement-details"
+  },
+  {
+    "text": "分账系统介绍",
+    "href": "https://beta30.pospal.cn/CloudApp/FenZhangAppLanding"
+  },
+  {
+    "text": "总账",
+    "href": "https://beta30.pospal.cn/Advanced/CloudFinanceLanding"
+  },
+  {
+    "text": "牌号管理",
+    "href": "https://beta30.pospal.cn/Setting/AreaAndTable"
+  },
+  {
+    "text": "寄养管理",
+    "href": "https://beta30.pospal.cn/Setting/AreaAndTableForPet"
+  },
+  {
+    "text": "门店广告",
+    "href": "https://beta30.pospal.cn/Setting/SecondScreenAD"
+  },
+  {
+    "text": "收银端公告",
+    "href": "https://beta30.pospal.cn/Setting/Notification"
+  },
+  {
+    "text": "收款码",
+    "href": "https://beta30.pospal.cn/Setting/ReceiveMoneyQRCode"
+  },
+  {
+    "text": "基础设置",
+    "href": "https://beta30.pospal.cn/EShop/NewInfo"
+  },
+  {
+    "text": "网店装修",
+    "href": "https://beta30.pospal.cn/EShop/Decoration"
+  },
+  {
+    "text": "小程序装修",
+    "href": "https://beta30.pospal.cn/Eshop/Wxminiapp"
+  },
+  {
+    "text": "网店公告",
+    "href": "https://beta30.pospal.cn/EShop/Remind"
+  },
+  {
+    "text": "网店广告",
+    "href": "https://beta30.pospal.cn/EShop/Banner"
+  },
+  {
+    "text": "配送管理",
+    "href": "https://beta30.pospal.cn/EshopSetting/TakeAwaySettingV2"
+  },
+  {
+    "text": "美团团购",
+    "href": "https://beta30.pospal.cn/Eshop/MeiTuanGroupPurchaseRuleForCommon"
+  },
+  {
+    "text": "自定义热卖",
+    "href": "https://beta30.pospal.cn/EShop/HotSale"
+  },
+  {
+    "text": "自助H5设置",
+    "href": "https://beta30.pospal.cn/Eshop/SelfServiceH5Setting"
+  },
+  {
+    "text": "公众号配置",
+    "href": "https://beta30.pospal.cn/WeChatPublic/MenuSetting"
+  },
+  {
+    "text": "外卖平台绑定",
+    "href": "https://beta30.pospal.cn/EShop/takeAwayBinding"
+  },
+  {
+    "text": "门店授权映射概览",
+    "href": "https://beta30.pospal.cn/JiChengApp/Index?pageUrl=https://waimai-product-manage${area}.pospal.cn/associa_status"
+  },
+  {
+    "text": "商品映射管理",
+    "href": "https://beta30.pospal.cn/JiChengApp/Index?pageUrl=https://waimai-product-manage${area}.pospal.cn/goods"
+  },
+  {
+    "text": "接单商品匹配失败明细",
+    "href": "https://beta30.pospal.cn/JiChengApp/Index?pageUrl=https://waimai-product-manage${area}.pospal.cn/associa_fail"
+  },
+  {
+    "text": "京东商家商品",
+    "href": "https://beta30.pospal.cn/JiChengApp/Index?pageUrl=https://waimai-product-manage${area}.pospal.cn/jd_goods"
+  },
+  {
+    "text": "连锁管理",
+    "href": "https://beta30.pospal.cn/Setting/ChainStoreSetting"
+  },
+  {
+    "text": "连锁大客户销售统一定价管控",
+    "href": "https://beta30.pospal.cn/EnterpriseProductRequest/ChainRationSetting"
+  },
+  {
+    "text": "流程设置",
+    "href": "https://beta30.pospal.cn/Setting/UserProcessSetting"
+  },
+  {
+    "text": "系统设置",
+    "href": "https://beta30.pospal.cn/Setting/BaseSystemSetting"
+  },
+  {
+    "text": "账户管理",
+    "href": "https://beta30.pospal.cn/Setting/Info"
+  },
+  {
+    "text": "资金账户",
+    "href": "https://beta30.pospal.cn/Wholesale/BankAccountManage"
+  },
+  {
+    "text": "支付方式",
+    "href": "https://beta30.pospal.cn/Setting/PayMethod"
+  },
+  {
+    "text": "发票配置",
+    "href": "https://beta30.pospal.cn/Invoice/Setting"
+  },
+  {
+    "text": "操作日志",
+    "href": "https://beta30.pospal.cn/Setting/OperationLogs"
+  },
+  {
+    "text": "使用参数设置",
+    "href": "https://beta30.pospal.cn/Setting/SystemParamsSetting"
+  },
+  {
+    "text": "推送通知设置",
+    "href": "https://beta30.pospal.cn/Setting/SystemNoticeSettingV2"
+  },
+  {
+    "text": "票据打印模板",
+    "href": "https://beta30.pospal.cn/Setting/TemplateSetting"
+  },
+  {
+    "text": "仓库进销存汇总报表(定制)",
+    "href": "https://beta30.pospal.cn/JiChongJia/WarehouseProductAnalysis"
+  },
+  {
+    "text": "分类销售概览",
+    "href": "https://beta30.pospal.cn/Extension/Loreal/CategorySale"
+  },
+  {
+    "text": "单据时段查询",
+    "href": "https://beta30.pospal.cn/Extension/LongChengXiDian/Tickets"
+  },
+  {
+    "text": "",
+    "href": "https://beta30.pospal.cn/Dashboard/Pet"
+  },
+  {
+    "text": "回到旧版",
+    "href": "https://beta30.pospal.cn/Dashboard/Index?Action=default"
+  },
+  {
+    "text": "更多",
+    "href": "https://beta30.pospal.cn/Report/BusinessSummaryV2"
+  },
+  {
+    "text": "地图",
+    "href": ""
+  },
+  {
+    "text": "更多",
+    "href": "https://beta30.pospal.cn/CustomerReport/CustomerDashboard"
+  },
+  {
+    "text": "短信群发",
+    "href": "https://beta30.pospal.cn/Customer/CustomerAnalyzer"
+  },
+  {
+    "text": "更多",
+    "href": "https://beta30.pospal.cn/Dashboard/Pet#"
+  },
+  {
+    "text": "查看商品",
+    "href": "https://beta30.pospal.cn/Product/Manage"
+  },
+  {
+    "text": "设置商品",
+    "href": "https://beta30.pospal.cn/Product/BatchUpdateManage"
+  },
+  {
+    "text": "核对会员信息",
+    "href": "https://beta30.pospal.cn/Customer/Manage"
+  },
+  {
+    "text": "销售单据",
+    "href": "https://beta30.pospal.cn/Report/Tickets"
+  },
+  {
+    "text": "进货&出库",
+    "href": "https://beta30.pospal.cn/StockFlow/StockFlowList"
+  },
+  {
+    "text": "设置促销活动",
+    "href": "https://beta30.pospal.cn/Promotion/Manage"
+  },
+  {
+    "text": "查看员工绩效",
+    "href": "https://beta30.pospal.cn/Guider/GuiderCommissionCount"
+  },
+  {
+    "text": "查看库存变动",
+    "href": "https://beta30.pospal.cn/Inventory/StockChangeHistory"
+  },
+  {
+    "text": "装修网店",
+    "href": "https://beta30.pospal.cn/EShop/Decoration"
+  },
+  {
+    "text": "设置疫苗驱虫提醒",
+    "href": "https://beta30.pospal.cn/Reminder/ProductReminder"
+  },
+  {
+    "text": "管理寄养",
+    "href": "https://beta30.pospal.cn/Setting/AreaAndTableForPet"
+  },
+  {
+    "text": "0",
+    "href": "https://beta30.pospal.cn/Setting/Notification"
+  },
+  {
+    "text": "充值",
+    "href": "javascript: rechargeSmsWidget.show();"
+  },
+  {
+    "text": "8",
+    "href": "https://beta30.pospal.cn/Inventory/StockWarning"
+  },
+  {
+    "text": "43",
+    "href": "https://beta30.pospal.cn/Inventory/StockWarning"
+  },
+  {
+    "text": "0",
+    "href": "https://beta30.pospal.cn/Customer/Manage"
+  },
+  {
+    "text": "1",
+    "href": "https://beta30.pospal.cn/Reminder/ProductReminder"
+  },
+  {
+    "text": "设置通知",
+    "href": "javascript: pospal.formPost('/Setting/EditSmsNoticeSetting', { userId:4060472, noticeType:221 }, true);"
+  },
+  {
+    "text": "设置通知",
+    "href": "javascript: pospal.formPost('/Setting/EditSmsNoticeSetting', { userId:4060472, noticeType:117 }, true);"
+  },
+  {
+    "text": "0",
+    "href": "https://beta30.pospal.cn/EshopMarketing/PeerPurchase"
+  },
+  {
+    "text": "0",
+    "href": "https://beta30.pospal.cn/EshopMarketing/GroupPurchase"
+  },
+  {
+    "text": "0",
+    "href": "https://beta30.pospal.cn/appointment/scheduling"
+  },
+  {
+    "text": "0",
+    "href": ""
+  },
+  {
+    "text": "0",
+    "href": ""
+  },
+  {
+    "text": "更多",
+    "href": "https://beta30.pospal.cn/Report/StorePerformanceTargets"
+  },
+  {
+    "text": "调整",
+    "href": ""
+  },
+  {
+    "text": "确认提交",
+    "href": ""
+  },
+  {
+    "text": "银豹收银软件服务协议",
+    "href": "http://pospal.cn/landing/agree/documentation/ybfwxy.html"
+  },
+  {
+    "text": "隐私权协议",
+    "href": "http://pospal.cn/landing/agree/documentation/ybyssm.html"
+  },
+  {
+    "text": "前往查看",
+    "href": "https://beta30.pospal.cn/System/Help"
+  },
+  {
+    "text": "了解更多",
+    "href": "http://blog.pospal.cn/"
+  },
+  {
+    "text": "隐私权政策",
+    "href": "http://pospal.cn/privacyAgreement.html"
+  },
+  {
+    "text": "用户服务协议",
+    "href": "http://pospal.cn/registerAgreement.html"
+  },
+  {
+    "text": "短信服务使用承诺函",
+    "href": "https://beta30.pospal.cn/agreement_sms.html"
+  },
+  {
+    "text": "立即设置",
+    "href": "https://beta30.pospal.cn/Setting/SystemNoticeSetting"
+  },
+  {
+    "text": "立即申请",
+    "href": "https://beta30.pospal.cn/Setting/EditSmsSignature?smsSignature=open"
+  },
+  {
+    "text": "更多设置",
+    "href": "https://beta30.pospal.cn/Setting/SystemNoticeSetting?action=sms"
+  },
+  {
+    "text": "群发营销短信",
+    "href": "https://beta30.pospal.cn/CustomerSetting/QueryRuleManage"
+  },
+  {
+    "text": "使用指引",
+    "href": "https://blog.pospal.cn/kb/5185"
+  },
+  {
+    "text": "查看任务管理",
+    "href": "https://beta30.pospal.cn/UserJob/Manage"
+  },
+  {
+    "text": "客服账号",
+    "href": ""
+  }
+]

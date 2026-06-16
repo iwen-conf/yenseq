@@ -181,8 +181,10 @@ jobs:
 
 - `package`: `cloud.lazycat.app.cloudpsi`
 - `application.subdomain`: `cloudpsi`
-- SQLite 路径：`/lzcapp/var/backend.db`
-- 文件路径：`/_lzc/files/home/cloudpsi`
+- SQLite 路径：`/_lzc/files/home/cloudpsi/backend.db`
+- 上传附件：`/_lzc/files/home/cloudpsi/uploads`
+- 备份归档：`/_lzc/files/home/cloudpsi/backups`
+- 旧版本 `/lzcapp/var/backend.db` 升级时需要先备份，再迁移到懒猫文件区
 
 升级时 Lazycat 会按同一应用包替换 lpk；后端启动后先执行当前 schema 初始化，再在 seed 运行后执行 `bootstrap.BackfillLegacyData`：
 

@@ -1,17 +1,18 @@
 import * as React from 'react'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Skeleton } from '@/components/ui/skeleton'
-import { AlertCircleIcon } from 'lucide-react'
+import { ErrorState } from '@/components/feedback/error-state'
 
 interface ChartCardProps {
   title: string
   loading?: boolean
-  error?: Error | null
+  error?: unknown
+  onRetry?: () => void
   children: React.ReactNode
   className?: string
 }
 
-export function ChartCard({ title, loading, error, children, className }: ChartCardProps) {
+export function ChartCard({ title, loading, error, onRetry, children, className }: ChartCardProps) {
   return (
     <Card className={className}>
       <CardHeader className="pb-2">
@@ -21,10 +22,12 @@ export function ChartCard({ title, loading, error, children, className }: ChartC
         {loading ? (
           <Skeleton className="h-full w-full rounded-lg" />
         ) : error ? (
-          <div className="flex h-full flex-col items-center justify-center gap-2 text-destructive">
-            <AlertCircleIcon className="size-8" />
-            <p className="text-sm">加载失败</p>
-          </div>
+          <ErrorState
+            title={`${title}加载失败`}
+            error={error}
+            {...(onRetry ? { onRetry } : {})}
+            className="h-full rounded-lg px-4 py-6"
+          />
         ) : (
           children
         )}

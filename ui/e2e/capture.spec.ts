@@ -197,15 +197,6 @@ async function capture(page: import('@playwright/test').Page, filename: string) 
   await page.screenshot({ path: path.join(outputDir, filename), fullPage: true })
 }
 
-async function expectPlaceholder(
-  page: import('@playwright/test').Page,
-  params: { title: string; description: string; milestone: string },
-) {
-  await expect(page.getByRole('heading', { name: params.title })).toBeVisible()
-  await expect(page.getByText(params.description)).toBeVisible()
-  await expect(page.getByText(`将在 ${params.milestone} 阶段上线`)).toBeVisible()
-}
-
 test.describe.configure({ mode: 'serial' })
 
 test('capture reviewer screenshots', async ({ page, request }) => {
@@ -215,7 +206,7 @@ test('capture reviewer screenshots', async ({ page, request }) => {
   const customer = `截图客户${suffix}`
 
   await page.goto('/')
-  await expect(page.getByText('CloudPSI', { exact: true })).toBeVisible()
+  await expect(page.getByRole('heading', { name: '欢迎回到 CloudPSI' })).toBeVisible()
   await expect(page.getByRole('button', { name: '登录' })).toBeVisible()
   await capture(page, '00-login.png')
 
@@ -247,43 +238,33 @@ test('capture reviewer screenshots', async ({ page, request }) => {
   await capture(page, '01-dashboard.png')
 
   await page.goto('/chat')
-  await expectPlaceholder(page, {
-    title: '快速录单',
-    description: '对话式录单会在 M3 阶段上线。',
-    milestone: 'M3',
-  })
+  await expect(page.getByRole('heading', { name: '快速录单' })).toBeVisible()
+  await expect(page.getByText('用自然语言完成业务录入、查询和单据提交。')).toBeVisible()
+  await expect(page.getByPlaceholder('输入录单内容')).toBeVisible()
   await capture(page, '02-chat.png')
 
   await page.goto('/documents/purchase-inbounds')
-  await expectPlaceholder(page, {
-    title: '采购入库',
-    description: '采购入库单；M2 阶段上线。',
-    milestone: 'M2',
-  })
+  await expect(page.getByRole('heading', { name: '采购入库' })).toBeVisible()
+  await expect(page.getByText('跟踪供应商采购入库、审核、入账与库存增加。')).toBeVisible()
+  await expect(page.getByRole('button', { name: '新建单据' })).toBeVisible()
   await capture(page, '03-purchase.png')
 
   await page.goto('/documents/sales-outbounds')
-  await expectPlaceholder(page, {
-    title: '销售出库',
-    description: '销售出库单；M2 阶段上线。',
-    milestone: 'M2',
-  })
+  await expect(page.getByRole('heading', { name: '销售出库' })).toBeVisible()
+  await expect(page.getByText('管理客户销售出库、审核扣减库存，并形成应收台账。')).toBeVisible()
+  await expect(page.getByRole('button', { name: '新建单据' })).toBeVisible()
   await capture(page, '04-sales.png')
 
   await page.goto('/documents/purchase-returns')
-  await expectPlaceholder(page, {
-    title: '采购退货',
-    description: '采购退货单；M2 阶段上线。',
-    milestone: 'M2',
-  })
+  await expect(page.getByRole('heading', { name: '采购退货' })).toBeVisible()
+  await expect(page.getByText('基于已完成采购入库单创建退货，审核后扣减库存与应付。')).toBeVisible()
+  await expect(page.getByRole('button', { name: '新建单据' })).toBeVisible()
   await capture(page, '05-purchase-return.png')
 
   await page.goto('/documents/sales-returns')
-  await expectPlaceholder(page, {
-    title: '销售退货',
-    description: '销售退货单；M2 阶段上线。',
-    milestone: 'M2',
-  })
+  await expect(page.getByRole('heading', { name: '销售退货' })).toBeVisible()
+  await expect(page.getByText('基于已完成销售出库单创建退货，审核后回补库存与应收。')).toBeVisible()
+  await expect(page.getByRole('button', { name: '新建单据' })).toBeVisible()
   await capture(page, '06-sales-return.png')
 
   await page.goto('/inventory/movements')
@@ -291,11 +272,9 @@ test('capture reviewer screenshots', async ({ page, request }) => {
   await capture(page, '07-inventory.png')
 
   await page.goto('/settlement/receivables')
-  await expectPlaceholder(page, {
-    title: '应收',
-    description: '应收与收款；M4 阶段上线。',
-    milestone: 'M4',
-  })
+  await expect(page.getByRole('heading', { name: '应收台账' })).toBeVisible()
+  await expect(page.getByText('跟踪客户应收、已收与未收余额。')).toBeVisible()
+  await expect(page.getByRole('button', { name: '刷新' })).toBeVisible()
   await capture(page, '08-settlement.png')
 
   await page.goto('/master-data/products')
@@ -303,18 +282,14 @@ test('capture reviewer screenshots', async ({ page, request }) => {
   await capture(page, '09-masterdata.png')
 
   await page.goto('/admin/users')
-  await expectPlaceholder(page, {
-    title: '成员与角色',
-    description: '成员管理；M4 阶段上线。',
-    milestone: 'M4',
-  })
+  await expect(page.getByRole('heading', { name: '成员与权限' })).toBeVisible()
+  await expect(page.getByText('创建本地成员账号，调整角色、启停状态，并为协作成员重置临时密码。')).toBeVisible()
+  await expect(page.getByRole('button', { name: '邀请成员' })).toBeVisible()
   await capture(page, '10-team.png')
 
   await page.goto('/admin/audit-logs')
-  await expectPlaceholder(page, {
-    title: '审计日志',
-    description: '审计与导出；M4 阶段上线。',
-    milestone: 'M4',
-  })
+  await expect(page.getByRole('heading', { name: '审计日志' })).toBeVisible()
+  await expect(page.getByText('追踪成员、单据、结算和资产相关的关键操作，便于回溯责任与异常。')).toBeVisible()
+  await expect(page.getByRole('button', { name: '查询' })).toBeVisible()
   await capture(page, '11-audit.png')
 })

@@ -1,0 +1,8 @@
+
+> cloudpsi-ui@0.1.0 dev
+> vite --host 127.0.0.1 --port 3001 --strictPort
+
+
+  VITE v8.0.9  ready in 154 ms
+
+  ➜  Local:   http://127.0.0.1:3001/

@@ -1,0 +1,866 @@
+[
+  {
+    "text": "预警采购",
+    "href": "https://css30.pospal.cn/ProductPurchasePlan/ProductWarnPurchase"
+  },
+  {
+    "text": "智能采购",
+    "href": "https://css30.pospal.cn/ProductPurchasePlan/ProductStockWarn"
+  },
+  {
+    "text": "采购计划单",
+    "href": "https://css30.pospal.cn/ProductPurchasePlan/Manage"
+  },
+  {
+    "text": "开采购订单",
+    "href": "https://css30.pospal.cn/ProductPurchase/AddNewProductPurchase"
+  },
+  {
+    "text": "采购订单历史",
+    "href": "https://css30.pospal.cn/ProductPurchase/Manage"
+  },
+  {
+    "text": "开采购退货单",
+    "href": "https://css30.pospal.cn/ProductPurchase/ProductPurchaseReturn?actionType=add"
+  },
+  {
+    "text": "采购退货单历史",
+    "href": "https://css30.pospal.cn/ProductPurchase/ProductPurchaseReturn"
+  },
+  {
+    "text": "采购进货汇总单",
+    "href": "https://css30.pospal.cn/ChainStoreSupply/StockFlowGatherList"
+  },
+  {
+    "text": "采购进货调整单",
+    "href": "https://css30.pospal.cn/ChainStoreSupplySeller/StockFlowModifyList"
+  },
+  {
+    "text": "采购退货和普通出库调整单",
+    "href": "https://css30.pospal.cn/ChainStoreSupplySeller/StockFlowReturnModifyList"
+  },
+  {
+    "text": "采购基数设置",
+    "href": "https://css30.pospal.cn/ChainStoreSupplySetting/PurchaseProductSet"
+  },
+  {
+    "text": "门店外采物料管控",
+    "href": "https://css30.pospal.cn/ChainStoreSupplySetting/ProductoutSourcedSet"
+  },
+  {
+    "text": "供货商资料",
+    "href": "https://css30.pospal.cn/Supplier/Manage"
+  },
+  {
+    "text": "供货商账号管理",
+    "href": "https://css30.pospal.cn/VipUser/SupplierAccountValidityPeriodList"
+  },
+  {
+    "text": "供货商商品管理",
+    "href": "https://css30.pospal.cn/SupplierProduct/Manage"
+  },
+  {
+    "text": "供货商上下架商品申请单",
+    "href": "https://css30.pospal.cn/ChainStoreSupplySetting/SupplierProductShelvingApplyList"
+  },
+  {
+    "text": "供货商采购询价单",
+    "href": "https://css30.pospal.cn/ChainStoreSupplySetting/SupplierPurchaseInquiryList"
+  },
+  {
+    "text": "供货商协议报价单",
+    "href": "https://css30.pospal.cn/ChainStoreSupplySetting/SupplierAgreementQuotationList"
+  },
+  {
+    "text": "供货商协议报价明细表",
+    "href": "https://css30.pospal.cn/ChainStoreSupplySetting/SupplierAgreementQuotationDetailList"
+  },
+  {
+    "text": "供货商商品返利设置",
+    "href": "https://css30.pospal.cn/ProductPurchaseRebate/ProductSupplierRebateSetting"
+  },
+  {
+    "text": "供货商合同管理",
+    "href": "https://css30.pospal.cn/ChainStoreSupplySetting/SupplierContractApplyList"
+  },
+  {
+    "text": "供货商资质管理",
+    "href": "https://css30.pospal.cn/ChainStoreSupply/SupplierQualificationList"
+  },
+  {
+    "text": "供货商资质到期查询",
+    "href": "https://css30.pospal.cn/ChainStoreSupply/SupplierQualificationExpireDateList"
+  },
+  {
+    "text": "应付供货商期初欠款",
+    "href": "https://css30.pospal.cn/SupplierPayment/SupplierInit"
+  },
+  {
+    "text": "智能需求预测",
+    "href": "https://css30.pospal.cn/ProductPurchaseForecast/Manage"
+  },
+  {
+    "text": "智能订货",
+    "href": "https://css30.pospal.cn/ProductRequest/OrderTemplateSet"
+  },
+  {
+    "text": "订货单",
+    "href": "https://css30.pospal.cn/ChainStoreSupply/ProductRequest"
+  },
+  {
+    "text": "预估生产单",
+    "href": "https://css30.pospal.cn/CloudErpApp/Index?pageUrl=https://clouderp.pospal.cn/cloud-erp/%23/production-estimated-production-order-list/index"
+  },
+  {
+    "text": "订货缺货看板",
+    "href": "https://css30.pospal.cn/ChainStoreSupplySeller/ProductRequestLackBoard"
+  },
+  {
+    "text": "订货商品明细看板",
+    "href": "https://css30.pospal.cn/ChainStoreSupplySeller/ProductRequestItemBoard"
+  },
+  {
+    "text": "订货商品汇总看板",
+    "href": "https://css30.pospal.cn/ChainStoreSupplySeller/ProductRequestSummaryBoard"
+  },
+  {
+    "text": "供货商代店下单申请",
+    "href": "https://css30.pospal.cn/ChainStoreSupplySeller/SupplierProductRequestApplyList"
+  },
+  {
+    "text": "代店下单",
+    "href": "https://css30.pospal.cn/ChainStoreSupply/NewProductRequest"
+  },
+  {
+    "text": "批量代店下单",
+    "href": "https://css30.pospal.cn/ChainStoreSupply/MulNewProductRequest"
+  },
+  {
+    "text": "代分公司下单",
+    "href": "https://css30.pospal.cn/ChainStoreSupply/NewProductRequest?forRegional=1"
+  },
+  {
+    "text": "直发门店验收单",
+    "href": "https://css30.pospal.cn/ChainStoreSupply/ReceiveSheetList"
+  },
+  {
+    "text": "订货价设置",
+    "href": "https://css30.pospal.cn/ChainStoreSupplySetting/RequestPrice"
+  },
+  {
+    "text": "订货价调价单",
+    "href": "https://css30.pospal.cn/ChainStoreSupplySetting/RequestPriceScheduleList"
+  },
+  {
+    "text": "捆绑订货设置",
+    "href": "https://css30.pospal.cn/ProductRequest/ProductRequestBindSetting"
+  },
+  {
+    "text": "组织订货管控",
+    "href": "https://css30.pospal.cn/ChainStoreSupply/ChainStoreManage"
+  },
+  {
+    "text": "运费模板设置",
+    "href": "https://css30.pospal.cn/ChainStoreSupply/ShippingTemplate"
+  },
+  {
+    "text": "分仓发货设置",
+    "href": "https://css30.pospal.cn/ChainStoreSupply/ProductWarehouse"
+  },
+  {
+    "text": "供应商发货设置",
+    "href": "https://css30.pospal.cn/ChainStoreSupply/ProductDeliveryMode"
+  },
+  {
+    "text": "期初门店欠款",
+    "href": "https://css30.pospal.cn/ChainStoreSupplySeller/StoreOpenInit"
+  },
+  {
+    "text": "开销售订单",
+    "href": "https://css30.pospal.cn/Enterprise/CreateProductRequest"
+  },
+  {
+    "text": "销售订单历史",
+    "href": "https://css30.pospal.cn/Enterprise/ProductRequest"
+  },
+  {
+    "text": "开退货申请单",
+    "href": "https://css30.pospal.cn/Enterprise/CreateProductRequestReturn"
+  },
+  {
+    "text": "退货申请单历史",
+    "href": "https://css30.pospal.cn/Enterprise/ProductRequestReturn"
+  },
+  {
+    "text": "收款",
+    "href": "https://css30.pospal.cn/Enterprise/CreatePayment"
+  },
+  {
+    "text": "收款单历史",
+    "href": "https://css30.pospal.cn/Enterprise/PaymentList"
+  },
+  {
+    "text": "大客户退货",
+    "href": "https://css30.pospal.cn/EnterpriseProductRequest/ProductRequestSplitReturn"
+  },
+  {
+    "text": "门店退货看板",
+    "href": "https://css30.pospal.cn/ChainStoreSupplySeller/SFItemBoard"
+  },
+  {
+    "text": "开普通入库单",
+    "href": "https://css30.pospal.cn/StockFlow/StockFlowIn?orderType=35"
+  },
+  {
+    "text": "直发仓库验收单",
+    "href": "https://css30.pospal.cn/ChainStoreSupply/WareReceiveSheetList"
+  },
+  {
+    "text": "生成拣货单",
+    "href": "https://css30.pospal.cn/ChainStoreSupplyWarehouse/AllocatePicking"
+  },
+  {
+    "text": "摘果拣货单",
+    "href": "https://css30.pospal.cn/ChainStoreSupplyWarehouse/PickingOrderWork"
+  },
+  {
+    "text": "播种拣货单",
+    "href": "https://css30.pospal.cn/ChainStoreSupplyWarehouse/GatherPickingOrderWork"
+  },
+  {
+    "text": "拣货汇总看板",
+    "href": "https://css30.pospal.cn/ChainStoreSupplyWarehouse/AllocationPlanBoard"
+  },
+  {
+    "text": "员工PDA分货记录",
+    "href": "https://css30.pospal.cn/ChainStoreSupplyWarehouse/SplitItemAllocation"
+  },
+  {
+    "text": "仓库配货",
+    "href": "https://css30.pospal.cn/ChainStoreSupply/ProductRequestSplit"
+  },
+  {
+    "text": "仓库配货看板",
+    "href": "https://css30.pospal.cn/ChainStoreSupply/WareRationBoard"
+  },
+  {
+    "text": "订货汇总看板",
+    "href": "https://css30.pospal.cn/ChainStoreSupplyWarehouse/WareProductRequestSummaryBoard"
+  },
+  {
+    "text": "送货打印",
+    "href": "https://css30.pospal.cn/ChainStoreSupplyWarehouse/DeliveryPrinting"
+  },
+  {
+    "text": "调拨申请",
+    "href": "https://css30.pospal.cn/ChainStoreSupply/StockFlowRequestDetail"
+  },
+  {
+    "text": "调拨申请单",
+    "href": "https://css30.pospal.cn/ChainStoreSupply/StockFlowRequestList"
+  },
+  {
+    "text": "开普通出库单",
+    "href": "https://css30.pospal.cn/StockFlow/StockFlowReturn?orderType=17"
+  },
+  {
+    "text": "货流管理",
+    "href": "https://css30.pospal.cn/StockFlow/StockFlowList"
+  },
+  {
+    "text": "盘点计划",
+    "href": "https://css30.pospal.cn/Stocktaking/StocktakingProjectList"
+  },
+  {
+    "text": "盘点任务",
+    "href": "https://css30.pospal.cn/Stocktaking/StocktakingTaskList"
+  },
+  {
+    "text": "盘点历史",
+    "href": "https://css30.pospal.cn/Inventory/StockTakingHistoryV2"
+  },
+  {
+    "text": "库区盘点历史",
+    "href": "https://css30.pospal.cn/Inventory/AreaStockTakingHistory"
+  },
+  {
+    "text": "仓库报损",
+    "href": "https://css30.pospal.cn/Inventory/DiscardInventory"
+  },
+  {
+    "text": "移库作业",
+    "href": "https://css30.pospal.cn/ProductArea/StockTransferList"
+  },
+  {
+    "text": "组装拆卸单",
+    "href": "https://css30.pospal.cn/ChainStoreSupplySeller/PackageProductOrderList"
+  },
+  {
+    "text": "批次信息修改",
+    "href": "https://css30.pospal.cn/ProductExt/BatchInfoEdit"
+  },
+  {
+    "text": "库区商品存储状态管理",
+    "href": "https://css30.pospal.cn/ProductArea/AreaProductStorageStatusList"
+  },
+  {
+    "text": "线路管理",
+    "href": "https://css30.pospal.cn/DeliveryRoute/ManageForWarehouse"
+  },
+  {
+    "text": "调拨价设置",
+    "href": "https://css30.pospal.cn/ChainStoreSupplySetting/StockFlowRequestPrice"
+  },
+  {
+    "text": "调拨申请模板",
+    "href": "https://css30.pospal.cn/ChainStoreSupplySetting/StockFlowRequestTemplateList"
+  },
+  {
+    "text": "组装拆卸设置",
+    "href": "https://css30.pospal.cn/ChainStoreSupplySeller/PackageProductRuleList"
+  },
+  {
+    "text": "期初批次库存导入",
+    "href": "https://css30.pospal.cn/ChainStoreSupply/InitProductBatch"
+  },
+  {
+    "text": "智能派单",
+    "href": "https://css30.pospal.cn/TransportDispatch/Dispatching"
+  },
+  {
+    "text": "订单配送跟踪",
+    "href": "https://css30.pospal.cn/TransportReport/DispatchInfoList"
+  },
+  {
+    "text": "车型管理",
+    "href": "https://css30.pospal.cn/TransportCar/CarType"
+  },
+  {
+    "text": "车辆管理",
+    "href": "https://css30.pospal.cn/TransportCar/Car"
+  },
+  {
+    "text": "司机管理",
+    "href": "https://css30.pospal.cn/TransportCarDriver/Driver"
+  },
+  {
+    "text": "采购质检单",
+    "href": "https://css30.pospal.cn/ChainStoreSupplyQualityInspection/QualityInspectionSheetList"
+  },
+  {
+    "text": "采购质检检测项设置",
+    "href": "https://css30.pospal.cn/ChainStoreSupplyQualityInspection/TestEntry"
+  },
+  {
+    "text": "采购质检检测模板设置",
+    "href": "https://css30.pospal.cn/ChainStoreSupplyQualityInspection/TestTemplate"
+  },
+  {
+    "text": "采购入库必检商品设置",
+    "href": "https://css30.pospal.cn/ChainStoreSupplySetting/ProductQualityInspectionSet"
+  },
+  {
+    "text": "智能返点到余额",
+    "href": "https://css30.pospal.cn/ChainStoreSupplySetting/BalanceBackRule"
+  },
+  {
+    "text": "门店费用单",
+    "href": "https://css30.pospal.cn/ChainStoreSupplyFund/StoreFeeBill"
+  },
+  {
+    "text": "门店订货结算",
+    "href": "https://css30.pospal.cn/ChainStoreSupply/InArrearChainStores"
+  },
+  {
+    "text": "门店订货对账单明细",
+    "href": "https://css30.pospal.cn/ChainStoreSupply/StoreBillForStore"
+  },
+  {
+    "text": "门店挂账还款历史",
+    "href": "https://css30.pospal.cn/ChainStoreSupply/RepaymentHistory"
+  },
+  {
+    "text": "门店间调货结算",
+    "href": "https://css30.pospal.cn/ChainStoreSupply/ShiftChainStores"
+  },
+  {
+    "text": "门店账户余额充值",
+    "href": "https://css30.pospal.cn/ChainStoreSupplyFund/RechargeList"
+  },
+  {
+    "text": "预付款单",
+    "href": "https://css30.pospal.cn/Finance/CreateSupplierPrepayment"
+  },
+  {
+    "text": "预付款单历史",
+    "href": "https://css30.pospal.cn/Finance/SupplierPrepaymentList"
+  },
+  {
+    "text": "供货商费用单",
+    "href": "https://css30.pospal.cn/SupplierPayment/SupplierFeeBill"
+  },
+  {
+    "text": "采购费用分摊单",
+    "href": "https://css30.pospal.cn/ProductPurchase/PurchaseFeeShare"
+  },
+  {
+    "text": "采购返利计算单",
+    "href": "https://css30.pospal.cn/ProductPurchaseRebate/ProductPurchaseRebateBill"
+  },
+  {
+    "text": "购销供货商应付统计",
+    "href": "https://css30.pospal.cn/SupplierPaymentReport/SupplierPayableSummary"
+  },
+  {
+    "text": "购销供货商应付余额",
+    "href": "https://css30.pospal.cn/SupplierPayment/SupplierPurchasePaymentSummary"
+  },
+  {
+    "text": "购销供货商对账申请单",
+    "href": "https://css30.pospal.cn/SupplierPayment/SupplierPurchaseBillRequestList"
+  },
+  {
+    "text": "购销供货商对账",
+    "href": "https://css30.pospal.cn/SupplierPayment/SupplierPurchaseBill"
+  },
+  {
+    "text": "购销供货商结算",
+    "href": "https://css30.pospal.cn/SupplierPayment/SupplierPurchaseBillPaymentItem"
+  },
+  {
+    "text": "购销供货商结算单",
+    "href": "https://css30.pospal.cn/SupplierPayment/SupplierPurchaseBillPayment"
+  },
+  {
+    "text": "代销促销进价单",
+    "href": "https://css30.pospal.cn/SupplierPayment/ReplaceSalePromotionBill"
+  },
+  {
+    "text": "代销供货商对账",
+    "href": "https://css30.pospal.cn/SupplierPayment/SupplierReplaceSaleBill"
+  },
+  {
+    "text": "代销供货商结算",
+    "href": "https://css30.pospal.cn/SupplierPayment/SupplierReplaceSaleBillPayment"
+  },
+  {
+    "text": "联营供货商对账",
+    "href": "https://css30.pospal.cn/SupplierPayment/SupplierConsignmentBill"
+  },
+  {
+    "text": "联营供货商结算",
+    "href": "https://css30.pospal.cn/SupplierPayment/SupplierConsignmentBillPayment"
+  },
+  {
+    "text": "订单发货结算",
+    "href": "https://css30.pospal.cn/ChainStoreSupply/WarehouseStatementCount"
+  },
+  {
+    "text": "存货成本核算(按月加权)",
+    "href": "https://css30.pospal.cn/ChainStoreSupplySeller/InventoryCostAccountList"
+  },
+  {
+    "text": "进销存成本汇总(按月加权)",
+    "href": "https://css30.pospal.cn/ChainStoreSupplySeller/WarehouseProductAnalysisWeighted"
+  },
+  {
+    "text": "进销存成本汇总(按移动加权)",
+    "href": "https://css30.pospal.cn/ChainStoreSupplyReport/WarehouseProductAnalysis"
+  },
+  {
+    "text": "存货成本核算(按月加权)",
+    "href": "https://css30.pospal.cn/ChainStoreSupplySeller/StoreInventoryCostAccountList"
+  },
+  {
+    "text": "进销存成本汇总(按月加权)",
+    "href": "https://css30.pospal.cn/ChainStoreSupplySeller/StoreProductAnalysisWeighted"
+  },
+  {
+    "text": "进销存成本汇总(按移动加权)",
+    "href": "https://css30.pospal.cn/ChainStoreSupplyReport/StoreProductAnalysis"
+  },
+  {
+    "text": "套餐促销",
+    "href": "https://css30.pospal.cn/ChainStoreSupplyPromotion/Combo"
+  },
+  {
+    "text": "满额立减",
+    "href": "https://css30.pospal.cn/ChainStoreSupplyPromotion/CashBack"
+  },
+  {
+    "text": "换购促销",
+    "href": "https://css30.pospal.cn/ChainStoreSupplyPromotion/ProductRedemption"
+  },
+  {
+    "text": "打折特价",
+    "href": "https://css30.pospal.cn/ChainStoreSupplyPromotion/ProductDiscount"
+  },
+  {
+    "text": "搭赠促销",
+    "href": "https://css30.pospal.cn/ChainStoreSupplyPromotion/Gift"
+  },
+  {
+    "text": "门店订货次数分析",
+    "href": "https://css30.pospal.cn/ChainStoreSupplyReport/StoreRequestFrequency"
+  },
+  {
+    "text": "门店订货金额占销比",
+    "href": "https://css30.pospal.cn/ChainStoreSupplyReport/StoreRequestAmountSaleRate"
+  },
+  {
+    "text": "门店订货金额时段对比",
+    "href": "https://css30.pospal.cn/ChainStoreSupplyReport/StoreRequestTimePeriodsComparison"
+  },
+  {
+    "text": "门店订货金额月度统计(T+1)",
+    "href": "https://reportbi.pospal.cn/shareDashboard/a56fc3bc98554f2f97a5d89f396356f9?type=LOGIN"
+  },
+  {
+    "text": "门店商品进货渠道明细",
+    "href": "https://css30.pospal.cn/ChainStoreSupplyReport/StoreProductInChannelLog"
+  },
+  {
+    "text": "门店商品进货渠道汇总",
+    "href": "https://css30.pospal.cn/ChainStoreSupplyReport/StoreProductInChannelProduct"
+  },
+  {
+    "text": "门店订货配送收货分析",
+    "href": "https://css30.pospal.cn/ChainStoreSupplyReport/StockFlowProductRequestAnalysis"
+  },
+  {
+    "text": "仓库动销率",
+    "href": "https://css30.pospal.cn/ChainStoreSupplyReport/WarehouseOutSaleRate"
+  },
+  {
+    "text": "仓库库存周转率",
+    "href": "https://css30.pospal.cn/ChainStoreSupplyReport/WarehouseStockBalance"
+  },
+  {
+    "text": "仓库库存周转明细",
+    "href": "https://css30.pospal.cn/ChainStoreSupplyReport/WarehouseProductStockBalance"
+  },
+  {
+    "text": "采购进货价分析",
+    "href": "https://css30.pospal.cn/StockFlow/SupplyPrice"
+  },
+  {
+    "text": "采购价格波动分析",
+    "href": "https://css30.pospal.cn/ChainStoreSupplyReport/PurchasePriceFluctuationAnalysis"
+  },
+  {
+    "text": "供货商到货率",
+    "href": "https://css30.pospal.cn/ChainStoreSupplyReport/SupplierArrivalRate"
+  },
+  {
+    "text": "供货商到货率明细",
+    "href": "https://css30.pospal.cn/ChainStoreSupplyReport/SupplierArrivalRateItem"
+  },
+  {
+    "text": "商品库存呆滞时长统计(T+1)",
+    "href": "https://reportbi.pospal.cn/shareDashboard/4fe76890dda2419aac300dd4cdc11cf9?type=LOGIN"
+  },
+  {
+    "text": "商品库存账龄天数统计(T+1)",
+    "href": "https://reportbi.pospal.cn/shareDashboard/3cbd322e4054441f8835a22b9c67fe1a?type=LOGIN"
+  },
+  {
+    "text": "订货单利润率",
+    "href": "https://css30.pospal.cn/ChainStoreSupplyReport/ProductRequestProfitRate"
+  },
+  {
+    "text": "订货组织利润率",
+    "href": "https://css30.pospal.cn/ChainStoreSupplyReport/ProductRequestCompanyProfitRate"
+  },
+  {
+    "text": "订货商品利润率",
+    "href": "https://css30.pospal.cn/ChainStoreSupplyReport/ProductRequestProductProfitRate"
+  },
+  {
+    "text": "仓库出库毛利表",
+    "href": "https://css30.pospal.cn/ChainStoreSupplyReport/WarehouseDeliveryGrossProfit"
+  },
+  {
+    "text": "仓库出库毛利明细",
+    "href": "https://css30.pospal.cn/ChainStoreSupplyReport/WarehouseDeliveryProductGrossProfit"
+  },
+  {
+    "text": "仓库出库批次成本毛利明细",
+    "href": "https://css30.pospal.cn/ChainStoreSupplyReport/WareBatchCostGrossProfitDetail"
+  },
+  {
+    "text": "仓库库存毛利明细",
+    "href": "https://css30.pospal.cn/ChainStoreSupplyReport/WarehouseStockGrossProfitDetail"
+  },
+  {
+    "text": "仓库进销存成本明细(按月加权)",
+    "href": "https://css30.pospal.cn/ChainStoreSupplySeller/WarehouseProductAnalysisWeightedDetails"
+  },
+  {
+    "text": "仓库商品出入库成本明细(按月加权)",
+    "href": "https://css30.pospal.cn/ChainStoreSupplySeller/WareProductOutInCostLog"
+  },
+  {
+    "text": "仓库采购和发货在途商品成本明细",
+    "href": "https://css30.pospal.cn/ChainStoreSupplyReport/WarePurchaseRationOnWayProduct"
+  },
+  {
+    "text": "门店销售单据",
+    "href": "https://css30.pospal.cn/Report/Tickets"
+  },
+  {
+    "text": "门店商品销售统计",
+    "href": "https://css30.pospal.cn/ReportV2/ProductSale"
+  },
+  {
+    "text": "门店间调货统计",
+    "href": "https://reportbi.pospal.cn/shareDashboard/596b603ceb4948d1848d557b5b7bb795?type=LOGIN"
+  },
+  {
+    "text": "门店间调货账单毛利",
+    "href": "https://css30.pospal.cn/ChainStoreSupply/BrotherStoreShiftBillDetail"
+  },
+  {
+    "text": "组织调拨出入库汇总",
+    "href": "https://css30.pospal.cn/StockFlow/StoreAudit"
+  },
+  {
+    "text": "组织调拨出入库明细",
+    "href": "https://css30.pospal.cn/ChainStoreSupplyReport/WarehouseAllocateProductItem"
+  },
+  {
+    "text": "供货商直发单毛利",
+    "href": "https://css30.pospal.cn/ChainStoreSupplyReport/SupplierStraightOrder"
+  },
+  {
+    "text": "门店订货退货资金对账明细",
+    "href": "https://css30.pospal.cn/ChainStoreSupplyReport/StoreOrderReturnFundReconciliationDetail"
+  },
+  {
+    "text": "门店账户余额变动明细",
+    "href": "https://css30.pospal.cn/ChainStoreSupply/BalanceChangedLog"
+  },
+  {
+    "text": "门店账户余额变动汇总",
+    "href": "https://css30.pospal.cn/ChainStoreSupply/BalanceChangedLogGather"
+  },
+  {
+    "text": "门店账户赠送余额变动",
+    "href": "https://css30.pospal.cn/ChainStoreSupplyReport/GiftBalanceChangedLog"
+  },
+  {
+    "text": "门店订货返还余额账单表",
+    "href": "https://css30.pospal.cn/ChainStoreSupplyReport/RequestBackList"
+  },
+  {
+    "text": "门店订货单预收定金明细",
+    "href": "https://css30.pospal.cn/ChainStoreSupplyReport/StoreAdvancePaymentDetail"
+  },
+  {
+    "text": "组织商品进出货对账表",
+    "href": "https://css30.pospal.cn/ChainStoreSupplyReport/ProductInOutBill"
+  },
+  {
+    "text": "供货商购销对账单结算明细",
+    "href": "https://css30.pospal.cn/SupplierPaymentReport/SupplierPurchaseBill"
+  },
+  {
+    "text": "供货商购销对账单结算汇总",
+    "href": "https://css30.pospal.cn/SupplierPaymentReport/SupplierPurchaseBillGather"
+  },
+  {
+    "text": "供货商代销商品已勾兑明细",
+    "href": "https://css30.pospal.cn/SupplierPaymentReport/SupplierReplaceSaleProductConfirmedDetail"
+  },
+  {
+    "text": "供货商代销商品未勾兑明细",
+    "href": "https://css30.pospal.cn/SupplierPaymentReport/SupplierReplaceSaleProductUnconfirmedDetail"
+  },
+  {
+    "text": "采购出入库明细",
+    "href": "https://css30.pospal.cn/ChainStoreSupplyReport/PurchaseOutInLog"
+  },
+  {
+    "text": "采购订单入库明细",
+    "href": "https://css30.pospal.cn/ChainStoreSupplyReport/ProductPurchaseItem"
+  },
+  {
+    "text": "采购订单入库批次",
+    "href": "https://css30.pospal.cn/ChainStoreSupplyReport/ProductPurchaseSplitItemBatch"
+  },
+  {
+    "text": "采购退单退货明细",
+    "href": "https://css30.pospal.cn/ChainStoreSupplyReport/ProductPurchaseReturnItem"
+  },
+  {
+    "text": "采购退单退货批次",
+    "href": "https://css30.pospal.cn/ChainStoreSupplyReport/ProductPurchaseReturnItemBatch"
+  },
+  {
+    "text": "采购订单仓库分次入库",
+    "href": "https://css30.pospal.cn/ChainStoreSupplyReport/ProductPurchaseSplitItem"
+  },
+  {
+    "text": "订货价核对表",
+    "href": "https://css30.pospal.cn/ChainStoreSupplyReport/StoreProductPriceDetail"
+  },
+  {
+    "text": "订货单出库批次",
+    "href": "https://css30.pospal.cn/ChainStoreSupplyReport/ProductRequestDeliveryBatch"
+  },
+  {
+    "text": "订货退单退收明细",
+    "href": "https://css30.pospal.cn/ChainStoreSupplyReport/OrderReturnDetail"
+  },
+  {
+    "text": "订货单订配收明细",
+    "href": "https://css30.pospal.cn/ChainStoreSupplyReport/ProductRequestItem"
+  },
+  {
+    "text": "订货单订配收汇总",
+    "href": "https://css30.pospal.cn/ChainStoreSupplyReport/ProductRequestItemSummary"
+  },
+  {
+    "text": "订货单仓库分次出库",
+    "href": "https://css30.pospal.cn/ChainStoreSupplyReport/WarehouseProductRequestDeliveryItem"
+  },
+  {
+    "text": "订货单供货商直发明细",
+    "href": "https://css30.pospal.cn/ChainStoreSupplyReport/SupplierStraightDetail"
+  },
+  {
+    "text": "仓库配送门店对比表",
+    "href": "https://css30.pospal.cn/ChainStoreSupplyReport/WareRationToStoreComparison"
+  },
+  {
+    "text": "仓库配送商品门店对比表",
+    "href": "https://css30.pospal.cn/ChainStoreSupplyReport/WarehouseDeliveryProductStoreComparison"
+  },
+  {
+    "text": "仓库配送大客户对比表",
+    "href": "https://css30.pospal.cn/EnterpriseReport/DeliveryComparison"
+  },
+  {
+    "text": "仓库配送商品大客户对比表",
+    "href": "https://css30.pospal.cn/EnterpriseReport/DeliveryProductComparison"
+  },
+  {
+    "text": "门店商品库存",
+    "href": "https://css30.pospal.cn/ChainStoreSupply/StoreStockCount"
+  },
+  {
+    "text": "门店库存消化天数",
+    "href": "https://css30.pospal.cn/ChainStoreSupplyReport/StoreStockDigestDays"
+  },
+  {
+    "text": "仓库商品库存",
+    "href": "https://css30.pospal.cn/ChainStoreSupply/StockCount"
+  },
+  {
+    "text": "仓库库存消化天数",
+    "href": "https://css30.pospal.cn/ChainStoreSupplyReport/WarehouseProductNoMovingDays"
+  },
+  {
+    "text": "仓库商品进出汇总",
+    "href": "https://css30.pospal.cn/ChainStoreSupplyReport/WarehouseProductInOutSummary"
+  },
+  {
+    "text": "商品调货统计",
+    "href": "https://css30.pospal.cn/StockFlow/ProductStockFlow"
+  },
+  {
+    "text": "商品保质期预警",
+    "href": "https://css30.pospal.cn/Inventory/ProductBatch"
+  },
+  {
+    "text": "商品出入库明细",
+    "href": "https://css30.pospal.cn/StockFlow/ProductStockFlowHistory"
+  },
+  {
+    "text": "商品库存分布明细",
+    "href": "https://css30.pospal.cn/Inventory/StockCount"
+  },
+  {
+    "text": "商品库存变动明细",
+    "href": "https://css30.pospal.cn/Inventory/StockChangeHistory"
+  },
+  {
+    "text": "商品库区库存变动明细",
+    "href": "https://css30.pospal.cn/ChainStoreSupplyReport/AreaStockChangeHistory"
+  },
+  {
+    "text": "商品批次库存变动明细",
+    "href": "https://css30.pospal.cn/ChainStoreSupplyReport/ProductBatchStockChangeHistory"
+  },
+  {
+    "text": "供应链设置",
+    "href": "https://css30.pospal.cn/ChainStoreSupplySetting/ConfigSetting"
+  },
+  {
+    "text": "连锁组织架构",
+    "href": "https://css30.pospal.cn/ChainStoreSupply/ChainStoreTree"
+  },
+  {
+    "text": "",
+    "href": "https://css30.pospal.cn/Dashboard/ChainStoreSupplyCompany"
+  },
+  {
+    "text": "银豹收银软件服务协议",
+    "href": "http://pospal.cn/landing/agree/documentation/ybfwxy.html"
+  },
+  {
+    "text": "隐私权协议",
+    "href": "http://pospal.cn/landing/agree/documentation/ybyssm.html"
+  },
+  {
+    "text": "前往查看",
+    "href": "https://css30.pospal.cn/System/Help"
+  },
+  {
+    "text": "了解更多",
+    "href": "http://blog.pospal.cn/"
+  },
+  {
+    "text": "隐私权政策",
+    "href": "http://pospal.cn/privacyAgreement.html"
+  },
+  {
+    "text": "用户服务协议",
+    "href": "http://pospal.cn/registerAgreement.html"
+  },
+  {
+    "text": "隐私权政策",
+    "href": "http://pospal.cn/privacyAgreement.html"
+  },
+  {
+    "text": "用户服务协议",
+    "href": "http://pospal.cn/registerAgreement.html"
+  },
+  {
+    "text": "立即设置",
+    "href": "https://css30.pospal.cn/Setting/SystemNoticeSetting"
+  },
+  {
+    "text": "立即申请",
+    "href": "https://css30.pospal.cn/Setting/EditSmsSignature?smsSignature=open"
+  },
+  {
+    "text": "更多设置",
+    "href": "https://css30.pospal.cn/Setting/SystemNoticeSetting?action=sms"
+  },
+  {
+    "text": "群发营销短信",
+    "href": "https://css30.pospal.cn/CustomerSetting/QueryRuleManage"
+  },
+  {
+    "text": "使用指引",
+    "href": "https://blog.pospal.cn/kb/5185"
+  },
+  {
+    "text": "查看任务管理",
+    "href": "https://css30.pospal.cn/UserJob/Manage"
+  },
+  {
+    "text": "客服账号",
+    "href": ""
+  }
+]

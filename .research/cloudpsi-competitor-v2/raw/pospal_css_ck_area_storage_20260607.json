@@ -1,0 +1,880 @@
+{
+  "bodyText": "概览 采购 供货商 订货 仓配 物流 品控 报表 设置 云后台 应用 采购 采购业务 采购进货汇总单 采购退货和普通出库调整单 供货商 供货商资质到期查询 订货 仓配 入库业务 采购订单 采购入库 大客户退货 门店退货看板 开普通入库单 直发门店验收单 直发仓库验收单 分拣业务 生成拣货单 摘果拣货单 播种拣货单 拣货汇总看板 员工PDA分货记录 配货业务 仓库配货 仓库配货看板 订货汇总看板 复核出库 送货打印 调拨申请 调拨申请单 开普通出库单 库管业务 货流管理 盘点计划 盘点任务 盘点历史 库区盘点历史 仓库报损 移库作业 组装拆卸单 供货商费用单 批次信息修改 库区商品存储状态管理 仓库设置 盘点单位 盘点模板 库位规则 库区管理 线路管理 组装拆卸设置 配货辅助单位 分拣APP设置 期初批次库存导入 期初库区非批次库存导入 物流 智能派单 订单配送跟踪 车型管理 车辆管理 司机管理 品控 采购质检 采购质检单 采购质检检测项设置 采购质检检测模板设置 采购入库必检商品设置 报表 运营报表 门店订货配送收货分析 商品库存呆滞时长统计(T+1) 商品库存账龄天数统计(T+1) 资金报表 门店订货对账单明细 组织商品进出货对账表 采购报表 采购订单入库明细 采购订单仓库分次入库 订货报表 订货单出库批次 订货单订配收明细 订货单订配收汇总 仓库配送门店对比表 仓库配送商品门店对比表 仓库配送大客户对比表 仓库配送商品大客户对比表 库存报表 仓库商品库存 商品调货统计 商品保质期预警 商品出入库明细 商品库存分布明细 商品库存变动明细 商品库区库存变动明细 商品批次库存变动明细 设置 系统 供应链设置 库区商品存储状态管理 增值服务 搜功能、商品、会员… 导出 库存为0 全部库区 全部存储状态 查询 选择 操作 商品条码 商品名称 商品分类 现有库区库存 所属库区 存储状态 选择 操作 商品条码 商品名称 商品分类 现有库区库存 所属库区 存储状态 禁用存储 12124778658124 榴莲 水果 -2 成品区 启用存储 禁用存储 12124778658124 榴莲 水果 -1 冷藏区 启用存储 禁用存储 123456 123包 蔬菜 -0.1 冷藏区 启用存储 禁用存储 2103030957264 白菜 蔬菜 -201 冷冻区 启用存储 禁用存储 2103030957264 白菜 蔬菜 -777.1 冷藏区 启用存储 禁用存储 2103030957516 萝卜 蔬菜 -2 冷冻区 启用存储 禁用存储 2103030957516 萝卜 蔬菜 -103 冷藏区 启用存储 禁用存储 2103030958117 芹菜 蔬菜 -5.1 冷藏区 启用存储 禁用存储 2103030958414 金针菇（包） 蔬菜 -1 冷冻区 启用存储 禁用存储 2103030958414 金针菇（包） 蔬菜 -1 冷藏区 启用存储 禁用存储 2103030959244 香菇（包） 蔬菜 -1 冷冻区 启用存储 禁用存储 2103030959244 香菇（包） 蔬菜 -1 冷藏区 启用存储 禁用存储 2103031004189 香蕉 水果 0 冷冻区 启用存储 禁用存储 2103031005285 普通鸡蛋 蛋类 -1 冷藏区 启用存储 禁用存储 2103031005551 土鸡蛋 蛋类 -10 成品区 启用存储 禁用存储 2103031005551 土鸡蛋 蛋类 -3 冷藏区 启用存储 禁用存储 2103031006176 鸡蛋礼盒 蛋类 -12 冷冻区 启用存储 禁用存储 2103031007319 鸡胸肉 鸡肉类 -10 冷藏区 启用存储 禁用存储 2103031007319 鸡胸肉 鸡肉类 -1 冷冻区 启用存储 禁用存储 2103031008026 整鸡 鸡肉类 -5 冷藏区 启用存储 禁用存储 2103031008026 整鸡 鸡肉类 -1 冷冻区 启用存储 禁用存储 2103031008507 鸡头 鸡肉类 -4 冷藏区 启用存储 禁用存储 2103031008507 鸡头 鸡肉类 -1 冷冻区 启用存储 禁用存储 2103031009108 鸡爪 鸡肉类 -3 冷藏区 启用存储 禁用存储 2103031009108 鸡爪 鸡肉类 -1 冷冻区 启用存储 禁用存储 2103031009283 五花肉 猪肉类 -2 冷藏区 启用存储 禁用存储 2103031009283 五花肉 猪肉类 -1 冷冻区 启用存储 禁用存储 2103031010340 猪耳朵 猪肉类 -2 冷藏区 启用存储 禁用存储 2103151745016 啤酒 饮品 -1 成品区 启用存储 禁用存储 2103151745016 啤酒 饮品 -500 冷藏区 启用存储 禁用存储 2104221135430 测试商品2 蛋类 0 冷藏区 启用存储 禁用存储 2105042005186 批次牛奶 水果 -1 冷藏区 启用存储 禁用存储 2106181350281 批次测试01 LK测试 -2 冷冻区 启用存储 禁用存储 2106181350281 批次测试01 LK测试 -1 冷藏区 启用存储 禁用存储 2107061853441 草莓奶昔 饮品 -2 冷藏区 启用存储 禁用存储 2108171508375 芝士绿妍 饮品 -2 冷藏区 启用存储 禁用存储 2202161254041 樱桃1 水果 -604 冷藏区 启用存储 禁用存储 2204241619573 测试222 数码产品 -1 冷藏区 启用存储 禁用存储 2204261132342 鼎义丰牛肉面 冰墩墩 -20 冷藏区 启用存储 禁用存储 2303291613484 LK批次 LK测试 -6 冷藏区 启用存储 禁用存储 2304241418579 牛奶（批次测试） 饮品 -1 冷藏区 启用存储 禁用存储 2305111721034 批次管理2023.05.111 水果 -11 冷冻区 启用存储 禁用存储 2305111721034 批次管理2023.05.111 水果 -1 冷藏区 启用存储 禁用存储 2305111723335 批次餐饮 鸡肉类 -1 冷藏区 启用存储 禁用存储 2307181015556 批次管理 箩筐一级分类 -1 冷藏区 启用存储 禁用存储 2310301035440 cece批次 LK测试 -1 冷藏区 启用存储 禁用存储 2310301036089 ss批次 LK测试 -1 冷藏区 启用存储 禁用存储 2311131424565 卤猪脚 热闹卤味 -1 冷冻区 启用存储 禁用存储 2311161140473 供货微信通知编辑 热闹卤味 0 冷冻区 启用存储 禁用存储 2312271538105 大白菜（批次） 蔬菜 -1 冷藏区 启用存储 本页全选 已选中(0) 全部(59) (重选) 批量设置 总商品数 59 首页 前一页 第 页 共2页 下一页 尾页 每页50条",
+  "buttons": [
+    "采购进货汇总单",
+    "采购退货和普通出库调整单",
+    "供货商资质到期查询",
+    "采购订单",
+    "采购入库",
+    "大客户退货",
+    "门店退货看板",
+    "开普通入库单",
+    "直发门店验收单",
+    "直发仓库验收单",
+    "生成拣货单",
+    "摘果拣货单",
+    "播种拣货单",
+    "拣货汇总看板",
+    "员工PDA分货记录",
+    "仓库配货",
+    "仓库配货看板",
+    "订货汇总看板",
+    "复核出库",
+    "送货打印",
+    "调拨申请",
+    "调拨申请单",
+    "开普通出库单",
+    "货流管理",
+    "盘点计划",
+    "盘点任务",
+    "盘点历史",
+    "库区盘点历史",
+    "仓库报损",
+    "移库作业",
+    "组装拆卸单",
+    "供货商费用单",
+    "批次信息修改",
+    "库区商品存储状态管理",
+    "盘点单位",
+    "盘点模板",
+    "库位规则",
+    "库区管理",
+    "线路管理",
+    "组装拆卸设置",
+    "配货辅助单位",
+    "分拣APP设置",
+    "期初批次库存导入",
+    "期初库区非批次库存导入",
+    "智能派单",
+    "订单配送跟踪",
+    "车型管理",
+    "车辆管理",
+    "司机管理",
+    "采购质检单",
+    "采购质检检测项设置",
+    "采购质检检测模板设置",
+    "采购入库必检商品设置",
+    "门店订货配送收货分析",
+    "商品库存呆滞时长统计(T+1)",
+    "商品库存账龄天数统计(T+1)",
+    "门店订货对账单明细",
+    "组织商品进出货对账表",
+    "采购订单入库明细",
+    "采购订单仓库分次入库",
+    "订货单出库批次",
+    "订货单订配收明细",
+    "订货单订配收汇总",
+    "仓库配送门店对比表",
+    "仓库配送商品门店对比表",
+    "仓库配送大客户对比表",
+    "仓库配送商品大客户对比表",
+    "仓库商品库存",
+    "商品调货统计",
+    "商品保质期预警",
+    "商品出入库明细",
+    "商品库存分布明细",
+    "商品库存变动明细",
+    "商品库区库存变动明细",
+    "商品批次库存变动明细",
+    "供应链设置",
+    "银豹收银软件服务协议",
+    "隐私权协议",
+    "前往查看",
+    "了解更多",
+    "隐私权政策",
+    "用户服务协议",
+    "隐私权政策",
+    "用户服务协议",
+    "立即设置",
+    "立即申请",
+    "更多设置",
+    "群发营销短信",
+    "使用指引",
+    "查看任务管理",
+    "客服账号"
+  ],
+  "fields": [
+    {
+      "i": 0,
+      "placeholder": "",
+      "tag": "INPUT",
+      "text": "",
+      "type": "hidden",
+      "value": ""
+    },
+    {
+      "i": 1,
+      "placeholder": "",
+      "tag": "INPUT",
+      "text": "",
+      "type": "hidden",
+      "value": "false"
+    },
+    {
+      "i": 2,
+      "placeholder": "",
+      "tag": "INPUT",
+      "text": "",
+      "type": "hidden",
+      "value": ""
+    },
+    {
+      "i": 3,
+      "placeholder": "",
+      "tag": "INPUT",
+      "text": "",
+      "type": "hidden",
+      "value": "102"
+    },
+    {
+      "i": 4,
+      "placeholder": "",
+      "tag": "INPUT",
+      "text": "",
+      "type": "hidden",
+      "value": ""
+    },
+    {
+      "i": 5,
+      "placeholder": "",
+      "tag": "INPUT",
+      "text": "",
+      "type": "hidden",
+      "value": "2"
+    },
+    {
+      "i": 6,
+      "placeholder": "",
+      "tag": "INPUT",
+      "text": "",
+      "type": "hidden",
+      "value": "https://help.pospal.cn"
+    },
+    {
+      "i": 7,
+      "placeholder": "",
+      "tag": "INPUT",
+      "text": "",
+      "type": "hidden",
+      "value": "4060476"
+    },
+    {
+      "i": 8,
+      "placeholder": "",
+      "tag": "INPUT",
+      "text": "",
+      "type": "hidden",
+      "value": "gyl_ck1"
+    },
+    {
+      "i": 9,
+      "placeholder": "",
+      "tag": "INPUT",
+      "text": "",
+      "type": "hidden",
+      "value": "30"
+    },
+    {
+      "i": 10,
+      "placeholder": "",
+      "tag": "INPUT",
+      "text": "",
+      "type": "hidden",
+      "value": "False"
+    },
+    {
+      "i": 11,
+      "placeholder": "",
+      "tag": "INPUT",
+      "text": "",
+      "type": "hidden",
+      "value": "https://cs.pospal.cn/kf"
+    },
+    {
+      "i": 12,
+      "placeholder": "",
+      "tag": "INPUT",
+      "text": "",
+      "type": "hidden",
+      "value": "0"
+    },
+    {
+      "i": 13,
+      "placeholder": "",
+      "tag": "INPUT",
+      "text": "",
+      "type": "hidden",
+      "value": "https://advertsystem.pospal.cn"
+    },
+    {
+      "i": 14,
+      "placeholder": "",
+      "tag": "INPUT",
+      "text": "",
+      "type": "hidden",
+      "value": "4"
+    },
+    {
+      "i": 15,
+      "placeholder": "",
+      "tag": "INPUT",
+      "text": "",
+      "type": "hidden",
+      "value": "True"
+    },
+    {
+      "i": 16,
+      "placeholder": "",
+      "tag": "INPUT",
+      "text": "",
+      "type": "hidden",
+      "value": "[1801213,1801237,1803069]"
+    },
+    {
+      "i": 17,
+      "placeholder": "",
+      "tag": "INPUT",
+      "text": "",
+      "type": "text",
+      "value": "输入关键字搜索"
+    },
+    {
+      "i": 18,
+      "placeholder": "",
+      "tag": "INPUT",
+      "text": "",
+      "type": "text",
+      "value": "输入关键字搜索"
+    },
+    {
+      "i": 19,
+      "placeholder": "",
+      "tag": "INPUT",
+      "text": "",
+      "type": "text",
+      "value": "输入关键字搜索"
+    },
+    {
+      "i": 20,
+      "placeholder": "商品条码/名称/拼音码",
+      "tag": "INPUT",
+      "text": "",
+      "type": "text",
+      "value": ""
+    },
+    {
+      "i": 21,
+      "placeholder": "",
+      "tag": "INPUT",
+      "text": "",
+      "type": "checkbox",
+      "value": "on"
+    },
+    {
+      "i": 22,
+      "placeholder": "",
+      "tag": "INPUT",
+      "text": "",
+      "type": "checkbox",
+      "value": "on"
+    },
+    {
+      "i": 23,
+      "placeholder": "",
+      "tag": "INPUT",
+      "text": "",
+      "type": "checkbox",
+      "value": "on"
+    },
+    {
+      "i": 24,
+      "placeholder": "",
+      "tag": "INPUT",
+      "text": "",
+      "type": "checkbox",
+      "value": "on"
+    },
+    {
+      "i": 25,
+      "placeholder": "",
+      "tag": "INPUT",
+      "text": "",
+      "type": "checkbox",
+      "value": "on"
+    },
+    {
+      "i": 26,
+      "placeholder": "",
+      "tag": "INPUT",
+      "text": "",
+      "type": "checkbox",
+      "value": "on"
+    },
+    {
+      "i": 27,
+      "placeholder": "",
+      "tag": "INPUT",
+      "text": "",
+      "type": "checkbox",
+      "value": "on"
+    },
+    {
+      "i": 28,
+      "placeholder": "",
+      "tag": "INPUT",
+      "text": "",
+      "type": "checkbox",
+      "value": "on"
+    },
+    {
+      "i": 29,
+      "placeholder": "",
+      "tag": "INPUT",
+      "text": "",
+      "type": "checkbox",
+      "value": "on"
+    },
+    {
+      "i": 30,
+      "placeholder": "",
+      "tag": "INPUT",
+      "text": "",
+      "type": "checkbox",
+      "value": "on"
+    },
+    {
+      "i": 31,
+      "placeholder": "",
+      "tag": "INPUT",
+      "text": "",
+      "type": "checkbox",
+      "value": "on"
+    },
+    {
+      "i": 32,
+      "placeholder": "",
+      "tag": "INPUT",
+      "text": "",
+      "type": "checkbox",
+      "value": "on"
+    },
+    {
+      "i": 33,
+      "placeholder": "",
+      "tag": "INPUT",
+      "text": "",
+      "type": "checkbox",
+      "value": "on"
+    },
+    {
+      "i": 34,
+      "placeholder": "",
+      "tag": "INPUT",
+      "text": "",
+      "type": "checkbox",
+      "value": "on"
+    },
+    {
+      "i": 35,
+      "placeholder": "",
+      "tag": "INPUT",
+      "text": "",
+      "type": "checkbox",
+      "value": "on"
+    },
+    {
+      "i": 36,
+      "placeholder": "",
+      "tag": "INPUT",
+      "text": "",
+      "type": "checkbox",
+      "value": "on"
+    },
+    {
+      "i": 37,
+      "placeholder": "",
+      "tag": "INPUT",
+      "text": "",
+      "type": "checkbox",
+      "value": "on"
+    },
+    {
+      "i": 38,
+      "placeholder": "",
+      "tag": "INPUT",
+      "text": "",
+      "type": "checkbox",
+      "value": "on"
+    },
+    {
+      "i": 39,
+      "placeholder": "",
+      "tag": "INPUT",
+      "text": "",
+      "type": "checkbox",
+      "value": "on"
+    },
+    {
+      "i": 40,
+      "placeholder": "",
+      "tag": "INPUT",
+      "text": "",
+      "type": "checkbox",
+      "value": "on"
+    },
+    {
+      "i": 41,
+      "placeholder": "",
+      "tag": "INPUT",
+      "text": "",
+      "type": "checkbox",
+      "value": "on"
+    },
+    {
+      "i": 42,
+      "placeholder": "",
+      "tag": "INPUT",
+      "text": "",
+      "type": "checkbox",
+      "value": "on"
+    },
+    {
+      "i": 43,
+      "placeholder": "",
+      "tag": "INPUT",
+      "text": "",
+      "type": "checkbox",
+      "value": "on"
+    },
+    {
+      "i": 44,
+      "placeholder": "",
+      "tag": "INPUT",
+      "text": "",
+      "type": "checkbox",
+      "value": "on"
+    },
+    {
+      "i": 45,
+      "placeholder": "",
+      "tag": "INPUT",
+      "text": "",
+      "type": "checkbox",
+      "value": "on"
+    },
+    {
+      "i": 46,
+      "placeholder": "",
+      "tag": "INPUT",
+      "text": "",
+      "type": "checkbox",
+      "value": "on"
+    },
+    {
+      "i": 47,
+      "placeholder": "",
+      "tag": "INPUT",
+      "text": "",
+      "type": "checkbox",
+      "value": "on"
+    },
+    {
+      "i": 48,
+      "placeholder": "",
+      "tag": "INPUT",
+      "text": "",
+      "type": "checkbox",
+      "value": "on"
+    },
+    {
+      "i": 49,
+      "placeholder": "",
+      "tag": "INPUT",
+      "text": "",
+      "type": "checkbox",
+      "value": "on"
+    },
+    {
+      "i": 50,
+      "placeholder": "",
+      "tag": "INPUT",
+      "text": "",
+      "type": "checkbox",
+      "value": "on"
+    },
+    {
+      "i": 51,
+      "placeholder": "",
+      "tag": "INPUT",
+      "text": "",
+      "type": "checkbox",
+      "value": "on"
+    },
+    {
+      "i": 52,
+      "placeholder": "",
+      "tag": "INPUT",
+      "text": "",
+      "type": "checkbox",
+      "value": "on"
+    },
+    {
+      "i": 53,
+      "placeholder": "",
+      "tag": "INPUT",
+      "text": "",
+      "type": "checkbox",
+      "value": "on"
+    },
+    {
+      "i": 54,
+      "placeholder": "",
+      "tag": "INPUT",
+      "text": "",
+      "type": "checkbox",
+      "value": "on"
+    },
+    {
+      "i": 55,
+      "placeholder": "",
+      "tag": "INPUT",
+      "text": "",
+      "type": "checkbox",
+      "value": "on"
+    },
+    {
+      "i": 56,
+      "placeholder": "",
+      "tag": "INPUT",
+      "text": "",
+      "type": "checkbox",
+      "value": "on"
+    },
+    {
+      "i": 57,
+      "placeholder": "",
+      "tag": "INPUT",
+      "text": "",
+      "type": "checkbox",
+      "value": "on"
+    },
+    {
+      "i": 58,
+      "placeholder": "",
+      "tag": "INPUT",
+      "text": "",
+      "type": "checkbox",
+      "value": "on"
+    },
+    {
+      "i": 59,
+      "placeholder": "",
+      "tag": "INPUT",
+      "text": "",
+      "type": "checkbox",
+      "value": "on"
+    },
+    {
+      "i": 60,
+      "placeholder": "",
+      "tag": "INPUT",
+      "text": "",
+      "type": "checkbox",
+      "value": "on"
+    },
+    {
+      "i": 61,
+      "placeholder": "",
+      "tag": "INPUT",
+      "text": "",
+      "type": "checkbox",
+      "value": "on"
+    },
+    {
+      "i": 62,
+      "placeholder": "",
+      "tag": "INPUT",
+      "text": "",
+      "type": "checkbox",
+      "value": "on"
+    },
+    {
+      "i": 63,
+      "placeholder": "",
+      "tag": "INPUT",
+      "text": "",
+      "type": "checkbox",
+      "value": "on"
+    },
+    {
+      "i": 64,
+      "placeholder": "",
+      "tag": "INPUT",
+      "text": "",
+      "type": "checkbox",
+      "value": "on"
+    },
+    {
+      "i": 65,
+      "placeholder": "",
+      "tag": "INPUT",
+      "text": "",
+      "type": "checkbox",
+      "value": "on"
+    },
+    {
+      "i": 66,
+      "placeholder": "",
+      "tag": "INPUT",
+      "text": "",
+      "type": "checkbox",
+      "value": "on"
+    },
+    {
+      "i": 67,
+      "placeholder": "",
+      "tag": "INPUT",
+      "text": "",
+      "type": "checkbox",
+      "value": "on"
+    },
+    {
+      "i": 68,
+      "placeholder": "",
+      "tag": "INPUT",
+      "text": "",
+      "type": "checkbox",
+      "value": "on"
+    },
+    {
+      "i": 69,
+      "placeholder": "",
+      "tag": "INPUT",
+      "text": "",
+      "type": "checkbox",
+      "value": "on"
+    },
+    {
+      "i": 70,
+      "placeholder": "",
+      "tag": "INPUT",
+      "text": "",
+      "type": "checkbox",
+      "value": "on"
+    },
+    {
+      "i": 71,
+      "placeholder": "",
+      "tag": "INPUT",
+      "text": "",
+      "type": "checkbox",
+      "value": "on"
+    },
+    {
+      "i": 72,
+      "placeholder": "",
+      "tag": "INPUT",
+      "text": "",
+      "type": "radio",
+      "value": "0"
+    },
+    {
+      "i": 73,
+      "placeholder": "",
+      "tag": "INPUT",
+      "text": "",
+      "type": "radio",
+      "value": "1"
+    },
+    {
+      "i": 74,
+      "placeholder": "",
+      "tag": "INPUT",
+      "text": "",
+      "type": "text",
+      "value": "1"
+    },
+    {
+      "i": 75,
+      "placeholder": "",
+      "tag": "INPUT",
+      "text": "",
+      "type": "text",
+      "value": "输入关键字搜索"
+    },
+    {
+      "i": 76,
+      "placeholder": "",
+      "tag": "INPUT",
+      "text": "",
+      "type": "text",
+      "value": ""
+    },
+    {
+      "i": 77,
+      "placeholder": "",
+      "tag": "TEXTAREA",
+      "text": "",
+      "type": "textarea",
+      "value": ""
+    },
+    {
+      "i": 78,
+      "placeholder": "",
+      "tag": "INPUT",
+      "text": "",
+      "type": "text",
+      "value": "输入手机号码，获得完整1v1售后服务"
+    },
+    {
+      "i": 79,
+      "placeholder": "输入手机验证码",
+      "tag": "INPUT",
+      "text": "",
+      "type": "text",
+      "value": ""
+    }
+  ],
+  "headers": [
+    "选择",
+    "操作",
+    "商品条码",
+    "商品名称",
+    "商品分类",
+    "现有库区库存",
+    "所属库区",
+    "存储状态",
+    "选择",
+    "操作",
+    "商品条码",
+    "商品名称",
+    "商品分类",
+    "现有库区库存",
+    "所属库区",
+    "存储状态"
+  ],
+  "rows": [
+    [
+      "",
+      "禁用存储",
+      "12124778658124",
+      "榴莲",
+      "水果",
+      "-2",
+      "成品区",
+      "启用存储"
+    ],
+    [
+      "",
+      "禁用存储",
+      "12124778658124",
+      "榴莲",
+      "水果",
+      "-1",
+      "冷藏区",
+      "启用存储"
+    ],
+    [
+      "",
+      "禁用存储",
+      "123456",
+      "123包",
+      "蔬菜",
+      "-0.1",
+      "冷藏区",
+      "启用存储"
+    ],
+    [
+      "",
+      "禁用存储",
+      "2103030957264",
+      "白菜",
+      "蔬菜",
+      "-201",
+      "冷冻区",
+      "启用存储"
+    ],
+    [
+      "",
+      "禁用存储",
+      "2103030957264",
+      "白菜",
+      "蔬菜",
+      "-777.1",
+      "冷藏区",
+      "启用存储"
+    ],
+    [
+      "",
+      "禁用存储",
+      "2103030957516",
+      "萝卜",
+      "蔬菜",
+      "-2",
+      "冷冻区",
+      "启用存储"
+    ],
+    [
+      "",
+      "禁用存储",
+      "2103030957516",
+      "萝卜",
+      "蔬菜",
+      "-103",
+      "冷藏区",
+      "启用存储"
+    ],
+    [
+      "",
+      "禁用存储",
+      "2103030958117",
+      "芹菜",
+      "蔬菜",
+      "-5.1",
+      "冷藏区",
+      "启用存储"
+    ],
+    [
+      "",
+      "禁用存储",
+      "2103030958414",
+      "金针菇（包）",
+      "蔬菜",
+      "-1",
+      "冷冻区",
+      "启用存储"
+    ],
+    [
+      "",
+      "禁用存储",
+      "2103030958414",
+      "金针菇（包）",
+      "蔬菜",
+      "-1",
+      "冷藏区",
+      "启用存储"
+    ],
+    [
+      "",
+      "禁用存储",
+      "2103030959244",
+      "香菇（包）",
+      "蔬菜",
+      "-1",
+      "冷冻区",
+      "启用存储"
+    ],
+    [
+      "",
+      "禁用存储",
+      "2103030959244",
+      "香菇（包）",
+      "蔬菜",
+      "-1",
+      "冷藏区",
+      "启用存储"
+    ]
+  ],
+  "title": "库区商品存储状态管理",
+  "url": "https://css30.pospal.cn/ProductArea/AreaProductStorageStatusList"
+}

@@ -34,6 +34,8 @@
 - `GET /v1/auth/oidc/callback`
 - `POST /v1/auth/register`
 - `POST /v1/auth/login`
+- `POST /v1/auth/wechat/login`
+- `POST /v1/auth/wechat/bind`
 - `POST /v1/auth/refresh`
 - `GET /v1/me`
 
@@ -41,8 +43,25 @@
 
 - `OIDC` 作为微服统一登录主路径
 - 本地注册 / 登录继续保留，供公开试用和评审兜底
+- 小程序端通过 `wx.login` 获取 `code` 后提交 `/auth/wechat/login`；后端使用微信 `jscode2session` 换取 `openid` 并登录已绑定的官方账号，不向小程序返回 `session_key`
+- 已有账号环境下，未绑定的微信登录会返回 `WECHAT_ACCOUNT_UNBOUND`；用户需先用官方账号登录，再调用需认证的 `/auth/wechat/bind` 完成绑定
 
-## 1.1 Users / Roles
+## 1.1 Notifications
+
+- `GET /v1/notifications?limit=&include_dismissed=`
+- `GET /v1/notifications/unread-count`
+- `GET /v1/notifications/subscribe-options`
+- `POST /v1/notifications/mark-all-read`
+- `POST /v1/notifications/:source_type/:source_id/read`
+- `POST /v1/notifications/:source_type/:source_id/dismiss`
+
+说明：
+
+- `/notifications/subscribe-options` 返回已配置的小程序订阅消息模板 ID，供小程序在用户点击后调用 `wx.requestSubscribeMessage`
+- 后端在审批待办生成、单据驳回后触发微信订阅消息发送；优先读取 `user_identity_bindings(provider=wechat)` 的绑定 openid，并兼容旧的 `oidc_subject=wechat:<openid>` 数据
+- 微信 `access_token` 使用项目 Cache 缓存，失效后自动刷新一次；发送失败不阻断审批主流程
+
+## 1.2 Users / Roles
 
 - `GET /v1/users?keyword=&limit=`：列出成员
 - `PATCH /v1/users/:id/role`：更新成员角色
@@ -110,6 +129,20 @@
 - `POST /v1/stock-adjusts/:id/approve`
 - `POST /v1/stock-adjusts/:id/cancel`
 
+### 3.4 Workflow
+
+- `GET /v1/workflow/definitions?code=`
+- `GET /v1/workflow/tasks`
+- `GET /v1/workflow/tasks/:id`
+- `POST /v1/workflow/tasks/:id/approve`
+- `POST /v1/workflow/tasks/:id/reject`
+- `GET /v1/workflow/instances/:bizType/:bizID`
+- `GET /v1/workflow/instances/:bizType/:bizID/tasks`
+
+说明：
+
+- `GET /workflow/tasks/:id` 只返回当前登录用户仍处于 pending 状态的待办，供小程序订阅消息直达审批详情页使用
+
 ## 4. Inventory（库存）
 
 - `GET /v1/inventory?warehouse_id=&sku_id=&keyword=`
@@ -117,7 +150,22 @@
 - `GET /v1/stock-movements?warehouse_id=&sku_id=&from=&to=&doc_no=`
   - 返回库存流水（审计、对账）
 
-## 4.1 Settlement（结算）
+## 4.1 Assets（资产）
+
+- `GET /v1/assets?status=&limit=`
+- `GET /v1/assets/:id`
+- `GET /v1/assets/by-code/:code`
+- `POST /v1/asset-claims`
+- `POST /v1/asset-repairs`
+- `POST /v1/asset-scraps`
+
+说明：
+
+- 小程序资产分包通过资产码 / 二维码调用 `/assets/by-code/:code`，用于扫码直达资产详情
+- 领用、维修、报废申请提交后进入后台既有 workflow 审批链路
+- `requester_id` 可由后端根据当前登录用户兜底，小程序仍会尽量传当前用户 ID
+
+## 4.2 Settlement（结算）
 
 - `GET /v1/settlements/receivables?status=&counterparty_name=`
 - `GET /v1/settlements/payables?status=&counterparty_name=`
@@ -161,6 +209,10 @@ MVP 草案：
 - `POST /v1/conversations/:id/actions/commit`
   - 用户确认提交，当前默认执行“创建采购入库草稿 -> 提交 -> 审核”这一条最小闭环
 - `POST /v1/conversations/:id/actions/cancel`
+
+说明：
+
+- 小程序 AI 快录分包复用同一组接口，移动端只负责对话、草稿摘要、提交和取消，不在端侧执行解析逻辑
 
 返回示例（草案）：
 

@@ -1,0 +1,33 @@
+<hr/>
+<h1>十一、2026-06-07 登录补采记录</h1>
+<callout background-color="light-green" border-color="green">
+  <p><b>补采结论：</b>已使用用户提供账号重新登录 WMS、PosPal beta、PosPal CSS 总部、仓库、门店。此前因登录态失效只能列为“入口确认”的 PosPal CSS 采购退货、询价、协议报价、仓库报损等页面，已提升为页面级验证；但未提交新的采购退货单或报损单，因此仍不标记为实单闭环。</p>
+</callout>
+
+<table>
+  <thead><tr><th background-color="light-gray">系统/角色</th><th background-color="light-gray">登录结果</th><th background-color="light-gray">记录文件</th></tr></thead>
+  <tbody>
+    <tr><td>WMS</td><td>进入 <code>https://wms.eshine.cn/dashboard?vendor_id=80000004222</code>，首页显示待办和账号入口。</td><td><code>wms_relogin_dashboard_20260607.png</code>、<code>wms_relogin_dashboard_20260607.txt</code></td></tr>
+    <tr><td>PosPal beta 总部</td><td>进入 <code>https://beta30.pospal.cn/Dashboard/Pet</code>，可见概览、销售、供应链、大客户、商品、会员、营销、员工、数据、财务等菜单。</td><td><code>pospal_beta_relogin_dashboard_20260607.png</code></td></tr>
+    <tr><td>PosPal CSS 总部</td><td>进入 <code>https://css30.pospal.cn/Dashboard/ChainStoreSupplyCompany</code>，可见采购、供货商、订货、仓配、物流、品控、结算、成本、营销、报表、设置。</td><td><code>pospal_css_hq_relogin_dashboard_20260607.png</code></td></tr>
+    <tr><td>PosPal CSS 仓库</td><td>进入 <code>https://css30.pospal.cn/Dashboard/ChainStoreSupplyWare</code>，可见采购入库、拣货、仓库配货、复核出库、盘点、仓库报损、库区/库位等仓库菜单。</td><td><code>pospal_css_ck_relogin_dashboard_20260607.png</code></td></tr>
+    <tr><td>PosPal CSS 门店</td><td>进入 <code>https://css30.pospal.cn/StockFlow/StockFlowList</code>，默认落在货流管理；可见智能需求预测、普通入库/出库、销售单据、商品销售统计、门店库存、订配收明细。</td><td><code>pospal_css_md_relogin_dashboard_20260607.png</code></td></tr>
+  </tbody>
+</table>
+
+<table>
+  <thead><tr><th background-color="light-gray">补采模块</th><th background-color="light-gray">页面级证据</th><th background-color="light-gray">观察结论</th></tr></thead>
+  <tbody>
+    <tr><td>采购退货</td><td><code>pospal_css_hq_purchase_return_add_20260607.png</code>、<code>pospal_css_hq_purchase_return_history_20260607.png</code></td><td>新增采购退货弹窗可见退货仓库、供货商、出库价格；历史页表头包含退货单号、退款状态、退货状态、审核人、审核时间、出库单号、采购订单。</td></tr>
+    <tr><td>供货商采购询价</td><td><code>pospal_css_hq_supplier_inquiry_20260607.png</code></td><td>询价单页面存在真实记录 <code>CGXJ-20260602193652-378</code>，动作包括询价详情、报价详情、通知供货商、复用；字段包含询价开始/结束、报价开始/结束、审核人和状态。</td></tr>
+    <tr><td>供货商协议报价</td><td><code>pospal_css_hq_supplier_quotation_20260607.png</code>、<code>pospal_css_hq_supplier_quotation_detail_20260607.png</code></td><td>协议报价单和明细表已打开；字段包括报价模式、生效期、调整供应商数、调整组织数、调整商品数、上期原采购价、本期新采购价、审核时间。</td></tr>
+    <tr><td>审批/审核相关</td><td><code>pospal_css_hq_supplier_shelving_apply_20260607.png</code>、<code>pospal_css_hq_supplier_qualification_20260607.png</code></td><td>供货商上下架申请单含申请状态、审核人、审核时间、审核备注；供货商资质管理有已通过和待审核记录，待审核行暴露“审核”动作。</td></tr>
+    <tr><td>仓库报损</td><td><code>pospal_css_hq_warehouse_loss_20260607.png</code>、<code>pospal_css_ck_warehouse_loss_20260607.png</code></td><td>总部和仓库角色都能进入仓库报损页，字段包括报损单号、报损仓库、报损库区、报损数量、报损金额、制单人、审核人、状态。</td></tr>
+    <tr><td>仓库剩余模块</td><td><code>pospal_css_ck_ordinary_out_20260607.png</code>、<code>pospal_css_ck_transfer_request_20260607.png</code>、<code>pospal_css_ck_stocktaking_plan_20260607.png</code>、<code>pospal_css_ck_check_delivery_20260607.png</code>、<code>pospal_css_ck_area_storage_20260607.png</code>、<code>pospal_css_ck_location_rule_20260607.png</code></td><td>仓库账号下普通出库、调拨申请、盘点计划、复核出库、库区库存状态、库位规则均有页面级证据。</td></tr>
+    <tr><td>门店剩余模块</td><td><code>pospal_css_md_smart_demand_20260607.png</code>、<code>pospal_css_md_ordinary_out_20260607.png</code>、<code>pospal_css_md_sales_tickets_20260607.png</code>、<code>pospal_css_md_product_sale_20260607.png</code>、<code>pospal_css_md_store_stock_20260607.png</code>、<code>pospal_css_md_request_item_20260607.png</code></td><td>门店账号下智能需求预测、普通出库、销售单据、商品销售统计、门店库存、订配收明细均已记录；门店菜单未发现独立“退货”入口，相关入口主要表现为采购退货和普通出库调整单、普通出库。</td></tr>
+  </tbody>
+</table>
+
+<callout background-color="light-yellow" border-color="yellow">
+  <p><b>仍需边界声明：</b>本轮补采是页面级验证，不等同于新增真实业务闭环。采购退货、协议报价、仓库报损、门店普通出库等页面已确认字段和入口，但未继续提交新单据，避免污染测试系统数据。</p>
+</callout>

@@ -1,0 +1,463 @@
+{
+  "bodyText": "采购 订货 仓配 结算 成本 报表 设置 云后台 应用 采购 采购业务 采购进货汇总单 采购进货调整单 采购退货和普通出库调整单 订货 门店订货需求 智能需求预测 仓配 入库业务 开普通入库单 配货业务 开普通出库单 库管业务 货流管理 盘点计划 盘点任务 盘点历史 批次信息修改 库区商品存储状态管理 仓库设置 期初批次库存导入 结算 门店结算 门店间调货结算 成本 门店成本 进销存成本汇总(按移动加权) 报表 运营报表 门店订货金额占销比 门店商品进货渠道明细 门店商品进货渠道汇总 采购进货价分析 采购价格波动分析 商品库存呆滞时长统计(T+1) 商品库存账龄天数统计(T+1) 成本毛利 门店销售单据 门店商品销售统计 组织调拨出入库汇总 组织调拨出入库明细 资金报表 门店账户余额变动明细 门店账户赠送余额变动 门店订货对账单明细 组织商品进出货对账表 订货报表 订货单订配收明细 库存报表 门店商品库存 门店库存消化天数 商品调货统计 商品保质期预警 商品出入库明细 商品库存分布明细 商品库存变动明细 商品批次库存变动明细 设置 系统 供应链设置 门店商品销售统计 增值服务 搜功能、商品、会员… 导出 合并同货号商品 有销量 - 查询 高级搜索 操作 商品名称 商品条码 货号 规格 单位 颜色 尺码 商品分类 供应商 现有库存 销售数量 商品总售价 实收金额 实收占比 利润 利润率 操作 商品名称 商品条码 货号 规格 单位 颜色 尺码 商品分类 供应商 现有库存 销售数量 商品总售价 实收金额 实收占比 利润 利润率 未查询到符合条件的记录",
+  "buttons": [
+    "采购进货汇总单",
+    "采购进货调整单",
+    "采购退货和普通出库调整单",
+    "智能需求预测",
+    "开普通入库单",
+    "开普通出库单",
+    "货流管理",
+    "盘点计划",
+    "盘点任务",
+    "盘点历史",
+    "批次信息修改",
+    "库区商品存储状态管理",
+    "期初批次库存导入",
+    "门店间调货结算",
+    "进销存成本汇总(按移动加权)",
+    "门店订货金额占销比",
+    "门店商品进货渠道明细",
+    "门店商品进货渠道汇总",
+    "采购进货价分析",
+    "采购价格波动分析",
+    "商品库存呆滞时长统计(T+1)",
+    "商品库存账龄天数统计(T+1)",
+    "门店销售单据",
+    "门店商品销售统计",
+    "组织调拨出入库汇总",
+    "组织调拨出入库明细",
+    "门店账户余额变动明细",
+    "门店账户赠送余额变动",
+    "门店订货对账单明细",
+    "组织商品进出货对账表",
+    "订货单订配收明细",
+    "门店商品库存",
+    "门店库存消化天数",
+    "商品调货统计",
+    "商品保质期预警",
+    "商品出入库明细",
+    "商品库存分布明细",
+    "商品库存变动明细",
+    "商品批次库存变动明细",
+    "供应链设置",
+    "按小时统计",
+    "按天统计",
+    "银豹收银软件服务协议",
+    "隐私权协议",
+    "前往查看",
+    "了解更多",
+    "隐私权政策",
+    "用户服务协议",
+    "隐私权政策",
+    "用户服务协议",
+    "立即设置",
+    "立即申请",
+    "更多设置",
+    "群发营销短信",
+    "使用指引",
+    "查看任务管理",
+    "客服账号"
+  ],
+  "fields": [
+    {
+      "i": 0,
+      "placeholder": "",
+      "tag": "INPUT",
+      "text": "",
+      "type": "hidden",
+      "value": ""
+    },
+    {
+      "i": 1,
+      "placeholder": "",
+      "tag": "INPUT",
+      "text": "",
+      "type": "hidden",
+      "value": "false"
+    },
+    {
+      "i": 2,
+      "placeholder": "",
+      "tag": "INPUT",
+      "text": "",
+      "type": "hidden",
+      "value": ""
+    },
+    {
+      "i": 3,
+      "placeholder": "",
+      "tag": "INPUT",
+      "text": "",
+      "type": "hidden",
+      "value": "105"
+    },
+    {
+      "i": 4,
+      "placeholder": "",
+      "tag": "INPUT",
+      "text": "",
+      "type": "hidden",
+      "value": ""
+    },
+    {
+      "i": 5,
+      "placeholder": "",
+      "tag": "INPUT",
+      "text": "",
+      "type": "hidden",
+      "value": "0"
+    },
+    {
+      "i": 6,
+      "placeholder": "",
+      "tag": "INPUT",
+      "text": "",
+      "type": "hidden",
+      "value": "https://help.pospal.cn"
+    },
+    {
+      "i": 7,
+      "placeholder": "",
+      "tag": "INPUT",
+      "text": "",
+      "type": "hidden",
+      "value": "4060484"
+    },
+    {
+      "i": 8,
+      "placeholder": "",
+      "tag": "INPUT",
+      "text": "",
+      "type": "hidden",
+      "value": "gyl_md"
+    },
+    {
+      "i": 9,
+      "placeholder": "",
+      "tag": "INPUT",
+      "text": "",
+      "type": "hidden",
+      "value": "30"
+    },
+    {
+      "i": 10,
+      "placeholder": "",
+      "tag": "INPUT",
+      "text": "",
+      "type": "hidden",
+      "value": "False"
+    },
+    {
+      "i": 11,
+      "placeholder": "",
+      "tag": "INPUT",
+      "text": "",
+      "type": "hidden",
+      "value": "https://cs.pospal.cn/kf"
+    },
+    {
+      "i": 12,
+      "placeholder": "",
+      "tag": "INPUT",
+      "text": "",
+      "type": "hidden",
+      "value": "0"
+    },
+    {
+      "i": 13,
+      "placeholder": "",
+      "tag": "INPUT",
+      "text": "",
+      "type": "hidden",
+      "value": "https://advertsystem.pospal.cn"
+    },
+    {
+      "i": 14,
+      "placeholder": "",
+      "tag": "INPUT",
+      "text": "",
+      "type": "hidden",
+      "value": "4"
+    },
+    {
+      "i": 15,
+      "placeholder": "",
+      "tag": "INPUT",
+      "text": "",
+      "type": "hidden",
+      "value": "True"
+    },
+    {
+      "i": 16,
+      "placeholder": "",
+      "tag": "INPUT",
+      "text": "",
+      "type": "hidden",
+      "value": "[1595844,1595860,1595872]"
+    },
+    {
+      "i": 17,
+      "placeholder": "",
+      "tag": "INPUT",
+      "text": "",
+      "type": "hidden",
+      "value": "False"
+    },
+    {
+      "i": 18,
+      "placeholder": "",
+      "tag": "INPUT",
+      "text": "",
+      "type": "hidden",
+      "value": "[{\"id\":4060484,\"industryNum\":105,\"categoryTypeList\":[]}]"
+    },
+    {
+      "i": 19,
+      "placeholder": "",
+      "tag": "INPUT",
+      "text": "",
+      "type": "text",
+      "value": "输入关键字搜索"
+    },
+    {
+      "i": 20,
+      "placeholder": "",
+      "tag": "INPUT",
+      "text": "",
+      "type": "text",
+      "value": "输入关键字搜索"
+    },
+    {
+      "i": 21,
+      "placeholder": "开始日期",
+      "tag": "INPUT",
+      "text": "",
+      "type": "text",
+      "value": "2026.06.07 00:00"
+    },
+    {
+      "i": 22,
+      "placeholder": "结束日期",
+      "tag": "INPUT",
+      "text": "",
+      "type": "text",
+      "value": "2026.06.07 23:59"
+    },
+    {
+      "i": 23,
+      "placeholder": "",
+      "tag": "INPUT",
+      "text": "",
+      "type": "text",
+      "value": "商品条码/名称"
+    },
+    {
+      "i": 24,
+      "placeholder": "输入关键字查询",
+      "tag": "INPUT",
+      "text": "",
+      "type": "text",
+      "value": ""
+    },
+    {
+      "i": 25,
+      "placeholder": "",
+      "tag": "INPUT",
+      "text": "",
+      "type": "text",
+      "value": "1"
+    },
+    {
+      "i": 26,
+      "placeholder": "",
+      "tag": "INPUT",
+      "text": "",
+      "type": "text",
+      "value": "输入关键字搜索"
+    },
+    {
+      "i": 27,
+      "placeholder": "",
+      "tag": "INPUT",
+      "text": "",
+      "type": "text",
+      "value": "搜索关键字"
+    },
+    {
+      "i": 28,
+      "placeholder": "",
+      "tag": "INPUT",
+      "text": "",
+      "type": "text",
+      "value": "搜索关键字"
+    },
+    {
+      "i": 29,
+      "placeholder": "输入关键字搜索",
+      "tag": "INPUT",
+      "text": "",
+      "type": "text",
+      "value": ""
+    },
+    {
+      "i": 30,
+      "placeholder": "输入关键字搜索",
+      "tag": "INPUT",
+      "text": "",
+      "type": "text",
+      "value": ""
+    },
+    {
+      "i": 31,
+      "placeholder": "输入关键字搜索",
+      "tag": "INPUT",
+      "text": "",
+      "type": "text",
+      "value": ""
+    },
+    {
+      "i": 32,
+      "placeholder": "",
+      "tag": "INPUT",
+      "text": "",
+      "type": "text",
+      "value": ""
+    },
+    {
+      "i": 33,
+      "placeholder": "",
+      "tag": "TEXTAREA",
+      "text": "",
+      "type": "textarea",
+      "value": ""
+    },
+    {
+      "i": 34,
+      "placeholder": "",
+      "tag": "INPUT",
+      "text": "",
+      "type": "text",
+      "value": "输入手机号码，获得完整1v1售后服务"
+    },
+    {
+      "i": 35,
+      "placeholder": "输入手机验证码",
+      "tag": "INPUT",
+      "text": "",
+      "type": "text",
+      "value": ""
+    },
+    {
+      "i": 36,
+      "placeholder": "搜问题…",
+      "tag": "INPUT",
+      "text": "",
+      "type": "text",
+      "value": ""
+    },
+    {
+      "i": 37,
+      "placeholder": "请输入1000元以上金额",
+      "tag": "INPUT",
+      "text": "",
+      "type": "text",
+      "value": ""
+    },
+    {
+      "i": 38,
+      "placeholder": "",
+      "tag": "INPUT",
+      "text": "",
+      "type": "text",
+      "value": "100"
+    },
+    {
+      "i": 39,
+      "placeholder": "请输入手机号",
+      "tag": "INPUT",
+      "text": "",
+      "type": "text",
+      "value": ""
+    },
+    {
+      "i": 40,
+      "placeholder": "输入关键字，按回车搜索",
+      "tag": "INPUT",
+      "text": "",
+      "type": "text",
+      "value": ""
+    },
+    {
+      "i": 41,
+      "placeholder": "请输入名称搜索",
+      "tag": "INPUT",
+      "text": "",
+      "type": "text",
+      "value": ""
+    },
+    {
+      "i": 42,
+      "placeholder": "请输入门店账号，多个门店请用逗号、空格或换行分割",
+      "tag": "TEXTAREA",
+      "text": "",
+      "type": "textarea",
+      "value": ""
+    }
+  ],
+  "headers": [
+    "操作",
+    "图片",
+    "商品名称",
+    "商品条码",
+    "货号",
+    "扩展条码",
+    "规格",
+    "单位",
+    "颜色",
+    "尺码",
+    "商品分类",
+    "品牌",
+    "供应商",
+    "现有库存",
+    "销售数量",
+    "商品总售价",
+    "商品总进价",
+    "实收金额",
+    "实收占比",
+    "利润",
+    "利润率",
+    "创建时间",
+    "自定义3",
+    "操作",
+    "图片",
+    "商品名称",
+    "商品条码",
+    "货号",
+    "扩展条码",
+    "规格",
+    "单位",
+    "颜色",
+    "尺码",
+    "商品分类",
+    "品牌",
+    "供应商",
+    "现有库存",
+    "销售数量",
+    "商品总售价",
+    "商品总进价",
+    "实收金额",
+    "实收占比",
+    "利润",
+    "利润率",
+    "创建时间",
+    "自定义3"
+  ],
+  "rows": [
+    [
+      "未查询到符合条件的记录"
+    ]
+  ],
+  "title": "门店商品销售统计",
+  "url": "https://css30.pospal.cn/ReportV2/ProductSale"
+}

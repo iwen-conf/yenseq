@@ -1,0 +1,266 @@
+<title>WMS 与 PosPal 供应链系统完整调研报告</title>
+
+<callout background-color="light-blue" border-color="blue">
+  <p><b>结论摘要：</b>本报告基于两轮实操取证整理，覆盖 WMS 供应商仓配门户、PosPal beta 云后台、PosPal CSS 供应链总部、仓库、门店五类后台。WMS 更接近轻量供应商协同加仓库履约门户；PosPal 是总部、仓库、门店、供应商、大客户共同参与的连锁供应链中台。</p>
+  <p><b>完整性边界：</b>WMS 和 PosPal 已完成核心闭环实操，但本报告不把未提交真实单据的页面写成已实操。采购退货、询价、报价、仓库报损等 PosPal CSS 页面已确认菜单和 URL 入口，其中部分缺少本轮独立截图或实单提交，已在证据等级中标注。</p>
+</callout>
+
+<h1>一、调研范围与证据等级</h1>
+<p>本次报告的目标不是简单罗列菜单，而是把两个系统放到供应链业务维度下对齐：主数据、采购、订货、仓配、库存、门店、权限、报表、架构和开发路线。证据来源包括页面快照、截图、跨角色实操单据和当前轮次补充目检。</p>
+
+<table>
+  <thead><tr><th background-color="light-gray">证据项</th><th background-color="light-gray">数量或样本</th><th background-color="light-gray">说明</th></tr></thead>
+  <tbody>
+    <tr><td>v2 截图</td><td>225 张</td><td><code>.research/cloudpsi-competitor-v2/screenshots</code>，包含 WMS、PosPal 总部、仓库、门店、beta 后台。</td></tr>
+    <tr><td>v2 页面快照</td><td>120 个 raw 文件</td><td><code>.research/cloudpsi-competitor-v2/raw</code>，包含页面文本、字段、按钮、表头和部分操作结果。</td></tr>
+    <tr><td>补充截图</td><td>66 张</td><td><code>artifacts/competitor-research/screenshots</code>，补齐 beta 调价、促销、员工角色，以及 CSS 供应商、采购、仓配、门店销售等页面。</td></tr>
+    <tr><td>关键测试对象</td><td><code>FULLWMS0607</code>、<code>DH-20260310211245-074</code>、<code>20260607100202</code>、<code>202606070958491</code></td><td>用于证明物料、订货、货流、批次、收货和库存报表之间的真实关联。</td></tr>
+  </tbody>
+</table>
+
+<table>
+  <thead><tr><th background-color="light-gray">证据等级</th><th background-color="light-gray">定义</th><th background-color="light-gray">本报告使用方式</th></tr></thead>
+  <tbody>
+    <tr><td>实单闭环</td><td>已经创建或处理真实测试单据，并在后续页面看到状态或库存变化。</td><td>WMS 物料、采购、入库、盘点、报损、退货；PosPal 代店下单、仓库入库、批次、配货、出库、门店收货。</td></tr>
+    <tr><td>页面级验证</td><td>已登录页面并采集截图或 raw 快照，确认字段、按钮、表头和交互入口。</td><td>beta 商品、分类、调价、促销、员工角色；CSS 供应商、采购订单、仓配、盘点、库区库位、门店报表。</td></tr>
+    <tr><td>入口确认</td><td>菜单和 URL 已确认，但没有本轮独立截图或没有提交真实单据。</td><td>CSS 开采购退货单、采购退货单历史、供货商采购询价单、供货商协议报价单、仓库报损。</td></tr>
+    <tr><td>阻塞验证</td><td>已明确遇到权限、登录态、锁盘或业务前置条件阻塞。</td><td>WMS 订单/发货权限阻塞，PosPal 门店锁盘阻塞，当前轮次 PosPal 登录态失效。</td></tr>
+  </tbody>
+</table>
+
+<hr/>
+
+<h1>二、系统定位与业务边界</h1>
+<p>WMS 和 PosPal 都服务供应链，但系统边界不同。WMS 是单仓或少量仓库场景下的供应商协同和履约后台，强项是订单、采购、库存和供应商关系；PosPal 是连锁门店经营上方的供应链 SaaS，强项是总部管控、多组织、多角色和报表闭环。</p>
+
+<grid>
+  <column width-ratio="0.5">
+    <h2>WMS 定位</h2>
+    <ul>
+      <li>围绕门店订单、采购补货、供应商、物料、库存和结账展开。</li>
+      <li>物料和供应商关系是核心模型，客户物料映射用于处理门店侧名称差异。</li>
+      <li>更像轻量 WMS 加供应商门户，不是重型库位、波次、PDA 驱动的大仓系统。</li>
+    </ul>
+  </column>
+  <column width-ratio="0.5">
+    <h2>PosPal 定位</h2>
+    <ul>
+      <li>覆盖总部、仓库、门店、供应商、大客户等多角色协同。</li>
+      <li>业务层级从商品、价格、促销、采购延伸到订货、配货、批次、结算和经营报表。</li>
+      <li>明显是多租户 SaaS，账号、组织、菜单和数据范围共同决定可见业务。</li>
+    </ul>
+  </column>
+</grid>
+
+<table>
+  <thead><tr><th background-color="light-gray">业务域</th><th background-color="light-gray">WMS</th><th background-color="light-gray">PosPal</th><th background-color="light-gray">差异判断</th></tr></thead>
+  <tbody>
+    <tr><td>主数据</td><td>物料、分类、库区、供应商、客户映射。</td><td>商品、分类、品牌、规格、供应商、组织、门店、员工角色、促销和价格。</td><td>PosPal 粒度更细，WMS 更贴近采购履约。</td></tr>
+    <tr><td>采购</td><td>待采购、采购下单、收货、采购退货、采购策略。</td><td>预警采购、智能采购、计划单、采购订单、采购退货、询价、报价、供应商协议价。</td><td>PosPal 有更强的价格、供应商和计划体系。</td></tr>
+    <tr><td>仓配</td><td>订单接收、发货、签收差异、库存流水。</td><td>生成拣货、摘果/播种拣货、仓库配货、复核出库、门店收货。</td><td>PosPal 更接近专业仓配作业链。</td></tr>
+    <tr><td>库存</td><td>库存查询、盘点、盘盈、报损、采购退货流水。</td><td>实际库存、可用库存、预入库、预出库、批次、库区、货流、盘点锁盘。</td><td>PosPal 库存维度更丰富，锁盘约束更明显。</td></tr>
+    <tr><td>报表</td><td>进销存、销售结账、采购结账。</td><td>采购、订货、库存、资金、成本毛利、门店销售、配送收货分析。</td><td>PosPal 报表覆盖经营和供应链两端。</td></tr>
+  </tbody>
+</table>
+
+<hr/>
+
+<h1>三、组织、角色与权限模型</h1>
+<p>两个系统都不是单用户工具。WMS 以仓库和供应商协同为主，权限偏轻；PosPal 同时有 beta 云后台和 CSS 供应链后台，角色、组织、门店、仓库、菜单权限和数据范围共同生效。</p>
+
+<table>
+  <thead><tr><th background-color="light-gray">系统</th><th background-color="light-gray">已观察角色</th><th background-color="light-gray">权限表现</th><th background-color="light-gray">证据</th></tr></thead>
+  <tbody>
+    <tr><td>WMS</td><td>仓库主账号、成员、供应商相关视角。</td><td>订单和发货页面存在权限阻塞，物料、供应商、库存、采购页面可按账号能力操作。</td><td><code>wms_full_order_pending.txt</code>、<code>wms_full_delivery_pending.txt</code>、成员管理截图。</td></tr>
+    <tr><td>PosPal beta</td><td>连锁总部、仓库、门店、收银员、员工角色。</td><td>通过连锁管理维护门店和仓库，收银员资料中含角色、所属门店、状态；员工角色编辑页有功能权限勾选。</td><td><code>pospal_beta_hq_employee_role.png</code>、<code>pospal_beta_hq_employee_role_edit.png</code>、<code>pospal_beta_hq_cashiers.png</code>。</td></tr>
+    <tr><td>PosPal CSS</td><td>总部 <code>gyl_zb</code>、仓库 <code>gyl_ck1</code>、门店角色。</td><td>同一供应链菜单按角色裁剪。总部可见采购、供应商、订货、仓配、结算和设置；仓库更聚焦采购入库、拣货、配货、盘点、库区库位；门店更聚焦入出库、货流、库存、销售和订配收。</td><td><code>pospal_hq_pages_summary.tsv</code>、<code>pospal_ck_pages_summary.tsv</code>、<code>pospal_md_pages_summary.tsv</code>。</td></tr>
+  </tbody>
+</table>
+
+<callout background-color="light-yellow" border-color="yellow">
+  <p><b>权限开发启示：</b>CloudPSI 后续不能只做一个粗粒度 <code>admin/user</code>。至少需要组织范围、门店范围、仓库范围、菜单权限、单据动作权限、报表权限和流程审批权限六类控制，否则无法覆盖 PosPal 类连锁供应链场景。</p>
+</callout>
+
+<hr/>
+
+<h1>四、主数据与档案体系</h1>
+<p>主数据是两个系统差异最大的地方。WMS 的物料档案围绕采购和库存，PosPal 的商品档案同时服务收银、促销、库存、供应链和报表。</p>
+
+<h2>WMS 主数据</h2>
+<table>
+  <thead><tr><th background-color="light-gray">对象</th><th background-color="light-gray">字段和交互</th><th background-color="light-gray">实操结果</th></tr></thead>
+  <tbody>
+    <tr><td>物料</td><td>名称、规格、编码、包装、称重、库区、分类、备注、客户范围、供应商关系。</td><td>创建测试物料 <code>FULLWMS0607</code>，后续可在库存、采购、盘点、报损和采购退货中追踪。</td></tr>
+    <tr><td>供应商</td><td>供应商资料、联系方式、供应物料关系、价格、起订量、提前天数、到货日。</td><td>已创建供应商并关联物料，证明供应商不是单纯备注字段，而是采购约束的一部分。</td></tr>
+    <tr><td>客户配置</td><td>订货截止、提前发货、客户可订物料范围、客户物料名称映射。</td><td>已打开客户物料映射页面，说明 WMS 支持门店或客户侧商品名称差异处理。</td></tr>
+  </tbody>
+</table>
+
+<h2>PosPal 主数据</h2>
+<table>
+  <thead><tr><th background-color="light-gray">对象</th><th background-color="light-gray">页面证据</th><th background-color="light-gray">关键字段或能力</th></tr></thead>
+  <tbody>
+    <tr><td>商品资料</td><td><code>pospal_beta_hq_product_manage.png</code>、<code>pospal_beta_商品资料.png</code></td><td>商品名称、条码、状态、货号、分类、库存、单位、进货价、销售价、毛利率、供应商、生产日期、保质期。</td></tr>
+    <tr><td>商品分类</td><td><code>pospal_beta_hq_category_manage.png</code>、<code>pospal_beta_商品分类.png</code></td><td>树形分类，支持新增子分类和排序，供应链报表按分类统计。</td></tr>
+    <tr><td>调价</td><td><code>pospal_beta_hq_price_schedule.png</code>、<code>pospal_hq_订货价设置.png</code></td><td>beta 侧有调价单，CSS 侧有订货价设置，说明收银售价和供应链订货价是两套可配置价格。</td></tr>
+    <tr><td>促销</td><td><code>pospal_beta_hq_promotion_manage.png</code>、<code>pospal_beta_hq_promotion_new_form.png</code></td><td>支持折扣、满减、换购、搭赠、第二件优惠等营销活动入口。</td></tr>
+    <tr><td>组织和员工</td><td><code>pospal_beta_hq_employee_role.png</code>、<code>pospal_beta_hq_employee_role_edit.png</code>、<code>pospal_beta_连锁管理.png</code></td><td>连锁组织包含仓库和门店；员工角色可编辑权限；收银员资料绑定门店和角色。</td></tr>
+  </tbody>
+</table>
+
+<hr/>
+
+<h1>五、采购与供应商协同流程</h1>
+<p>采购是两个系统都重点覆盖的业务。WMS 强调从库存缺口到采购收货的轻量闭环；PosPal 除采购订单外，还把供应商资料、供应商商品、询价、协议报价和采购报表放进同一条链。</p>
+
+<table>
+  <thead><tr><th background-color="light-gray">流程节点</th><th background-color="light-gray">WMS 已验证</th><th background-color="light-gray">PosPal 已验证或确认</th></tr></thead>
+  <tbody>
+    <tr><td>采购需求</td><td>待采购页面可按分类、库区和物料搜索，添加物料后生成采购单。</td><td>总部有预警采购、智能采购、采购计划单；字段包含仓库库存、门店销量、缺货数量、在途量、建议采购量。</td></tr>
+    <tr><td>采购下单</td><td>测试物料可进入采购单，后续在收货和库存中体现。</td><td>开采购订单页面字段包括采购仓库、供货商、采购量、赠送量、采购单价、协议报价、税率、附件。</td></tr>
+    <tr><td>采购入库</td><td>已完成采购入库，库存增加。</td><td>仓库普通入库和采购入库已验证，批次商品需要录入批次号并影响批次库存。</td></tr>
+    <tr><td>采购退货</td><td>已对 <code>FULLWMS0607</code> 做采购退货，库存和流水减少。</td><td>CSS 已确认 <code>/ProductPurchase/ProductPurchaseReturn?actionType=add</code> 和历史页入口；当前登录态失效，未补采独立页面截图。</td></tr>
+    <tr><td>询价和报价</td><td>未观察到独立询价报价模块。</td><td>CSS 已确认供货商采购询价单、供货商协议报价单、协议报价明细表 URL；页面级截图本轮未完成。</td></tr>
+    <tr><td>供应商档案</td><td>供应商创建、详情、物料关系已实操。</td><td>供货商资料和供货商商品管理已截图，列表含经营方式、授权状态、供货价、上次进货价、毛利率、交货周期。</td></tr>
+  </tbody>
+</table>
+
+<callout background-color="light-green" border-color="green">
+  <p><b>开发建议：</b>CloudPSI 的采购能力应优先实现“采购需求、采购订单、采购入库、采购退货、供应商商品价”五个对象。询价、协议报价、合同资质可以作为 P1/P2 扩展，但数据结构应提前预留供应商报价和生效期。</p>
+</callout>
+
+<hr/>
+
+<h1>六、订货、配货与仓库履约闭环</h1>
+<p>PosPal 已完成一条跨角色强证据链：总部代门店下单，仓库处理入库和批次，仓库配货并确认出货，门店解除锁盘阻塞后确认收货，再从门店库存和订配收报表核验结果。</p>
+
+<whiteboard type="mermaid">
+flowchart LR
+  HQ[总部代店下单] --> Audit[总部审核]
+  Audit --> WH[仓库配货]
+  WH --> Pick[拣货和复核出库]
+  Pick --> Out[确认出货]
+  Out --> Store[门店确认收货]
+  Store --> Report[库存和订配收报表核验]
+  Lock[门店锁盘任务] --> Block[收货阻塞]
+  Block --> Void[作废盘点锁盘]
+  Void --> Store
+</whiteboard>
+
+<table>
+  <thead><tr><th background-color="light-gray">节点</th><th background-color="light-gray">证据</th><th background-color="light-gray">业务含义</th></tr></thead>
+  <tbody>
+    <tr><td>总部代店下单</td><td><code>pospal_hq_cross_01_new_order_page.png</code> 到 <code>pospal_hq_cross_14_order_after_audit.png</code></td><td>总部可代表门店创建订货单并审核，测试单据包括 <code>DH-20260310211245-074</code>。</td></tr>
+    <tr><td>仓库普通入库</td><td><code>pospal_full_ck_13_ordinary_in_empty.png</code> 到 <code>pospal_full_ck_28_after_successful_ordinary_in.png</code></td><td>仓库可对商品做普通入库，批次商品需要批次录入。</td></tr>
+    <tr><td>批次校验</td><td><code>pospal_full_ck_32_batch_change_202606070958491.png</code></td><td>批次 <code>202606070958491</code> 可在批次库存变动明细中查询。</td></tr>
+    <tr><td>仓库配货和出货</td><td><code>pospal_full_ck_33_allocation_after_inbound_list.png</code> 到 <code>pospal_full_ck_40_allocation_status2_after_confirm_out.png</code></td><td>配货单从待处理进入确认出货，关联订货单号和货流单。</td></tr>
+    <tr><td>门店收货</td><td><code>pospal_full_md_04_confirm_receive_modal.png</code> 到 <code>pospal_full_md_14_after_receive_success_attempt2.png</code></td><td>门店侧确认收货前被锁盘阻塞，作废盘点锁盘任务后完成收货。</td></tr>
+    <tr><td>报表核验</td><td><code>pospal_full_md_16_store_stock_69001_after_receive.png</code>、<code>pospal_full_md_18_request_item_report_DH202603_after_receive.png</code></td><td>门店库存和订配收明细可以反查订货、配货、收货数量。</td></tr>
+  </tbody>
+</table>
+
+<h2>WMS 履约链路</h2>
+<p>WMS 的履约链路较短，主要从订单待处理到发货、待签收、签收差异和发货单查询。当前已验证订单和发货权限阻塞，说明该系统有菜单级和动作级权限边界，但没有观察到 PosPal 那样的摘果、播种、复核出库和锁盘机制。</p>
+
+<hr/>
+
+<h1>七、库存、批次、盘点、报损与调拨</h1>
+<p>库存是本次取证最强的部分之一。WMS 已验证库存增加、盘盈、报损、采购退货导致的库存和流水变化；PosPal 已验证普通入库、批次库存、锁盘、门店收货后的库存变化，并补齐库区库位、调拨、普通出库和复核出库页面证据。</p>
+
+<table>
+  <thead><tr><th background-color="light-gray">能力</th><th background-color="light-gray">WMS</th><th background-color="light-gray">PosPal</th><th background-color="light-gray">证据等级</th></tr></thead>
+  <tbody>
+    <tr><td>库存查询</td><td>物料库存页可查看当前库存和详情。</td><td>仓库商品库存、门店商品库存、库存变动明细、批次库存变动明细。</td><td>实单闭环。</td></tr>
+    <tr><td>盘点</td><td>已对测试物料做盘盈，库存流水可见。</td><td>盘点计划、盘点任务页面已截图；门店锁盘任务阻塞收货并已作废。</td><td>WMS 实单闭环，PosPal 阻塞验证。</td></tr>
+    <tr><td>报损</td><td>已填写报损数量和原因，库存减少并生成报损记录。</td><td>CSS 菜单已确认仓库报损 URL <code>/Inventory/DiscardInventory</code>；缺少独立截图。</td><td>WMS 实单闭环，PosPal 入口确认。</td></tr>
+    <tr><td>采购退货</td><td>已完成采购退货并在库存和流水中体现。</td><td>采购退货页面入口已确认，未实单提交。</td><td>WMS 实单闭环，PosPal 入口确认。</td></tr>
+    <tr><td>普通出库</td><td>未作为核心模块观察。</td><td>总部、仓库、门店均有普通出库入口和截图；字段含出库组织、入库组织、商品、数量、成本价、出库价。</td><td>页面级验证。</td></tr>
+    <tr><td>调拨</td><td>未观察到成熟调拨链。</td><td>调拨申请、调拨申请单已截图，字段含进货方、出货方、调拨模板、申请调拨量、建议调拨量、调拨价。</td><td>页面级验证。</td></tr>
+    <tr><td>库区库位</td><td>物料可绑定库区，未观察复杂库位。</td><td>库区管理、库位规则、库区商品存储状态管理已截图。</td><td>页面级验证。</td></tr>
+    <tr><td>复核出库</td><td>未观察。</td><td>仓库复核出库页面已补齐，作为配货后出库校验环节。</td><td>页面级验证。</td></tr>
+  </tbody>
+</table>
+
+<callout background-color="light-yellow" border-color="yellow">
+  <p><b>重要边界：</b>PosPal 的“可用库存”不是单纯实际库存，页面提示包含预入库、实际库存、预出库、订货待审核、订货待出库、采购退货待出库等因素。CloudPSI 若只做简单库存字段，将无法解释跨仓配和门店订货场景下的库存差异。</p>
+</callout>
+
+<hr/>
+
+<h1>八、门店经营、销售、营销与报表</h1>
+<p>PosPal beta 和 CSS 在门店经营层面明显比 WMS 更强。beta 负责商品、收银、促销、销售单据和账户设置；CSS 负责供应链订货、门店库存、销售统计、订配收、对账和结算。</p>
+
+<table>
+  <thead><tr><th background-color="light-gray">模块</th><th background-color="light-gray">页面证据</th><th background-color="light-gray">观察结论</th></tr></thead>
+  <tbody>
+    <tr><td>订货入口</td><td><code>pospal_hq_cross_01_new_order_page.png</code>、<code>pospal_md_cross_01_product_request_item_found.png</code></td><td>总部可代门店下单；门店侧可在订配收明细中查到订货单和商品。</td></tr>
+    <tr><td>门店退货</td><td>CSS 菜单含开退货申请单、退货申请单历史、门店退货看板。</td><td>入口存在，但本轮未提交门店退货实单。</td></tr>
+    <tr><td>销售数据</td><td><code>pospal_beta_销售单据.png</code>、<code>pospal_md_门店销售单据.png</code>、<code>pospal_md_门店商品销售统计.png</code></td><td>销售单据和商品销售统计可按流水、日期、收银员、商品、利润等维度查询。</td></tr>
+    <tr><td>补货建议</td><td><code>pospal_hq_预警采购.png</code>、<code>pospal_hq_智能采购.png</code>、<code>pospal_md_智能需求预测.png</code></td><td>总部侧有预警采购和智能采购，门店侧有智能需求预测，说明补货建议从销量、库存和缺货量推导。</td></tr>
+    <tr><td>订配收报表</td><td><code>pospal_full_md_18_request_item_report_DH202603_after_receive.png</code></td><td>报表字段包含订货量、已配货量、待配货量、配货率、退货量、收货量、订货价、订货金额。</td></tr>
+    <tr><td>营销促销</td><td><code>pospal_beta_hq_promotion_manage.png</code>、<code>pospal_beta_hq_promotion_new_form.png</code></td><td>促销类型丰富，和商品资料、价格、门店范围共同构成经营后台。</td></tr>
+  </tbody>
+</table>
+
+<h2>WMS 报表边界</h2>
+<p>WMS 侧报表更偏结账和进销存，已观察销售结账单、采购结账单和进销存页面。它不以门店促销、会员销售、收银员业绩为中心，因此更适合作为仓配供应商协同工具，而不是完整零售经营后台。</p>
+
+<hr/>
+
+<h1>九、数据模型、架构推测与交互风险</h1>
+<p>两个系统都体现出 SaaS 多租户和按组织授权的特征。WMS URL 和本地状态中出现供应商或租户线索；PosPal 使用 beta30、css30 多域名，并通过账号进入总部、仓库、门店角色。</p>
+
+<table>
+  <thead><tr><th background-color="light-gray">模型域</th><th background-color="light-gray">WMS 推测</th><th background-color="light-gray">PosPal 推测</th></tr></thead>
+  <tbody>
+    <tr><td>租户</td><td>仓库或供应商组织为租户边界，客户、供应商、物料在租户内维护。</td><td>连锁商户为租户，门店、仓库、总部、供应商账号在租户下分组织。</td></tr>
+    <tr><td>商品/物料</td><td>Material、MaterialCategory、WarehouseArea、CustomerMaterialMapping。</td><td>Product、Category、Barcode、Sku、Batch、PriceSchedule、Promotion、SupplierProduct。</td></tr>
+    <tr><td>采购</td><td>PurchaseOrder、PurchaseReceipt、PurchaseReturn、SupplierRelation。</td><td>PurchasePlan、PurchaseOrder、PurchaseIn、PurchaseReturn、SupplierInquiry、SupplierQuotation。</td></tr>
+    <tr><td>库存</td><td>StockBalance、StockMovement、Stocktake、LossRecord。</td><td>StockFlow、StockBalance、AvailableStock、BatchStock、AreaStock、StocktakingTask、DiscardInventory。</td></tr>
+    <tr><td>履约</td><td>Order、Delivery、SignDiff、Return。</td><td>ProductRequest、SplitRequest、PickingOrder、Allocation、Delivery、StoreReceive。</td></tr>
+    <tr><td>权限</td><td>User、Member、Role、WarehouseScope。</td><td>Employee、Cashier、Role、StoreScope、WarehouseScope、MenuPermission、ActionPermission。</td></tr>
+  </tbody>
+</table>
+
+<table>
+  <thead><tr><th background-color="light-gray">交互风险</th><th background-color="light-gray">观察</th><th background-color="light-gray">CloudPSI 设计建议</th></tr></thead>
+  <tbody>
+    <tr><td>菜单过深</td><td>PosPal 功能非常完整，但菜单层级和字段密度高，非高频角色容易迷路。</td><td>首页按待办驱动，侧边栏按角色默认折叠低频模块。</td></tr>
+    <tr><td>字段密度高</td><td>采购订单、订货、库存页面字段很多，适合专业用户但不适合新手。</td><td>基础字段和高级字段分层，保留表头配置能力。</td></tr>
+    <tr><td>状态不可解释</td><td>配货中、锁盘、待出库、待收货等状态会互相阻塞。</td><td>每个阻塞状态必须显示原因、解除动作、影响单据和责任角色。</td></tr>
+    <tr><td>库存口径复杂</td><td>实际库存、可用库存、在途、预入库、预出库口径不同。</td><td>库存页面必须支持口径说明和钻取流水。</td></tr>
+    <tr><td>权限透明度不足</td><td>WMS 订单和发货页存在权限阻塞，PosPal 当前登录态失效时直接回登录。</td><td>权限拒绝时返回具体缺失权限和申请路径。</td></tr>
+  </tbody>
+</table>
+
+<hr/>
+
+<h1>十、开发路线图与证据索引</h1>
+<p>CloudPSI 若要吸收这两个系统的优势，应先保证轻量供应链闭环，再逐步增加连锁、仓配、结算和经营分析。不要一开始复制 PosPal 的全部菜单，否则复杂度会压垮实现和用户学习成本。</p>
+
+<table>
+  <thead><tr><th background-color="light-gray">优先级</th><th background-color="light-gray">建议功能</th><th background-color="light-gray">理由</th></tr></thead>
+  <tbody>
+    <tr><td>P0</td><td>商品/物料、供应商、客户/门店、采购订单、采购入库、销售/订货、库存流水、盘点、报损、基础权限。</td><td>覆盖 WMS 和 PosPal 的共同核心，能支撑真实库存闭环。</td></tr>
+    <tr><td>P1</td><td>采购退货、销售退货、门店订货、仓库配货、确认出货、门店收货、批次、库区、可用库存口径、报表导出。</td><td>进入多角色供应链协同，需要状态流转和库存口径。</td></tr>
+    <tr><td>P2</td><td>预警采购、智能补货、询价报价、供应商协议价、促销、调价、结算对账、成本毛利、组织权限矩阵。</td><td>对齐 PosPal 的中台能力，适合连锁门店和复杂采购场景。</td></tr>
+    <tr><td>P3</td><td>PDA、线路配送、波次策略、质检、合同资质、返利、门店费用、智能派单。</td><td>属于专业仓配和大型连锁扩展，建议在核心闭环稳定后建设。</td></tr>
+  </tbody>
+</table>
+
+<table>
+  <thead><tr><th background-color="light-gray">证据组</th><th background-color="light-gray">代表文件</th><th background-color="light-gray">覆盖内容</th></tr></thead>
+  <tbody>
+    <tr><td>WMS 实操</td><td><code>wms_full_37_stock_movement_panying.png</code>、<code>wms_full_38_loss_form_qty_reason.png</code>、<code>wms_full_47_purchase_return_query.png</code>、<code>wms_full_62_supplier_created.png</code></td><td>盘盈、报损、采购退货、供应商创建。</td></tr>
+    <tr><td>PosPal 跨角色</td><td><code>pospal_hq_cross_01_new_order_page.png</code>、<code>pospal_full_ck_32_batch_change_202606070958491.png</code>、<code>pospal_full_ck_39_after_confirm_out.png</code>、<code>pospal_full_md_14_after_receive_success_attempt2.png</code></td><td>总部下单、批次、仓库出货、门店收货。</td></tr>
+    <tr><td>beta 补齐</td><td><code>pospal_beta_hq_product_manage.png</code>、<code>pospal_beta_hq_price_schedule.png</code>、<code>pospal_beta_hq_promotion_manage.png</code>、<code>pospal_beta_hq_employee_role_edit.png</code></td><td>商品资料、调价、促销、员工角色权限。</td></tr>
+    <tr><td>CSS 补齐</td><td><code>pospal_css_hq_supplier_manage.png</code>、<code>pospal_css_hq_purchase_order_new.png</code>、<code>pospal_css_hq_stocktaking_plan.png</code>、<code>pospal_css_warehouse_check_delivery.png</code>、<code>pospal_css_store_product_sale.png</code></td><td>供应商、采购订单、盘点计划、复核出库、门店销售统计。</td></tr>
+    <tr><td>页面快照索引</td><td><code>pospal_hq_pages.jsonl</code>、<code>pospal_ck_pages.jsonl</code>、<code>pospal_md_pages.jsonl</code>、<code>pospal_beta_pages.jsonl</code>、<code>wms_pages.jsonl</code></td><td>菜单、URL、按钮、表头、字段、样例行。</td></tr>
+  </tbody>
+</table>
+
+<callout background-color="light-red" border-color="red">
+  <p><b>剩余风险：</b>当前 agent-browser 访问 PosPal CSS 采购退货 URL 时被重定向到登录页，说明登录态已失效。因此采购退货、询价、报价、仓库报损在 PosPal 侧只能列为入口确认或页面级缺口，不能写成已提交实单。若后续需要把这些页面提升为“页面级验证”或“实单闭环”，需要重新登录 PosPal CSS 后补采截图和 raw 快照。</p>
+</callout>
+
+<p><b>最终判断：</b>如果作为 CloudPSI 后续产品开发参考，最值得优先吸收的是 WMS 的轻量物料供应商协同、PosPal 的跨角色订货仓配闭环、批次库存和权限矩阵。最需要避免的是无节制复制深菜单，以及在库存口径、锁盘、在途、预出入库这些关键状态上缺少解释。</p>

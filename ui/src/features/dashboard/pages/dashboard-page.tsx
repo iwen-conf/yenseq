@@ -188,7 +188,8 @@ export function DashboardPage() {
         <ChartCard 
           title="销售分析" 
           loading={salesQuery.isLoading} 
-          error={salesQuery.error as Error}
+          error={salesQuery.error}
+          onRetry={() => salesQuery.refetch()}
         >
           <Suspense fallback={<div className="h-full w-full animate-pulse bg-muted rounded-lg" />}>
             {dimension === 'time' ? (
@@ -202,7 +203,8 @@ export function DashboardPage() {
         <ChartCard 
           title="采购分析" 
           loading={purchaseQuery.isLoading} 
-          error={purchaseQuery.error as Error}
+          error={purchaseQuery.error}
+          onRetry={() => purchaseQuery.refetch()}
         >
           <Suspense fallback={<div className="h-full w-full animate-pulse bg-muted rounded-lg" />}>
             {dimension === 'time' ? (
@@ -216,7 +218,8 @@ export function DashboardPage() {
         <ChartCard 
           title="库存分布" 
           loading={inventoryQuery.isLoading} 
-          error={inventoryQuery.error as Error}
+          error={inventoryQuery.error}
+          onRetry={() => inventoryQuery.refetch()}
           className="lg:col-span-2"
         >
           <Suspense fallback={<div className="h-full w-full animate-pulse bg-muted rounded-lg" />}>

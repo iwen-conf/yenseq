@@ -1,0 +1,85 @@
+# 2026-06-07 登录补采记录
+
+## 登录验证
+- WMS：已进入 `https://wms.eshine.cn/dashboard?vendor_id=80000004222`，页面账号显示提供的手机号。
+- PosPal beta：总部账号已进入 `https://beta30.pospal.cn/Dashboard/Pet`。
+- PosPal CSS 总部：已进入 `https://css30.pospal.cn/Dashboard/ChainStoreSupplyCompany`。
+- PosPal CSS 仓库：仓库账号已进入 `https://css30.pospal.cn/Dashboard/ChainStoreSupplyWare`。
+- PosPal CSS 门店：门店账号已进入 `https://css30.pospal.cn/StockFlow/StockFlowList`。
+
+## 页面补采
+- `pospal_css_hq_purchase_return_add_20260607`：采购退货单历史，URL：`https://css30.pospal.cn/ProductPurchase/ProductPurchaseReturn?actionType=add`
+  - 表头：操作 / 退货单号 / 退货仓库 / 供应商 / 退款状态 / 退货状态 / 退货金额 / 退款金额 / 制单时间 / 制单员 / 审核人 / 审核时间
+  - 样例行：未查询到符合条件的记录
+- `pospal_css_hq_purchase_return_history_20260607`：采购退货单历史，URL：`https://css30.pospal.cn/ProductPurchase/ProductPurchaseReturn`
+  - 表头：操作 / 退货单号 / 退货仓库 / 供应商 / 退款状态 / 退货状态 / 退货金额 / 退款金额 / 制单时间 / 制单员 / 审核人 / 审核时间
+  - 样例行：未查询到符合条件的记录
+- `pospal_css_hq_relogin_dashboard_20260607`：概览，URL：`https://css30.pospal.cn/Dashboard/ChainStoreSupplyCompany`
+- `pospal_css_hq_supplier_contract_apply_20260607`：(无标题)，URL：`https://css30.pospal.cn/?error=404`
+- `pospal_css_hq_supplier_inquiry_20260607`：供货商采购询价单，URL：`https://css30.pospal.cn/ChainStoreSupplySetting/SupplierPurchaseInquiryList`
+  - 表头：操作 / 单据号 / 询价模式 / 询价开始时间 / 询价结束时间 / 报价开始时间 / 报价结束时间 / 制单人 / 制单时间 / 审核人 / 审核时间 / 终止人
+  - 样例行：1 | 询价详情 报价详情 通知供货商 复用 | CGXJ-20260602193652-378 | 所有供货商询价 | 2026-06-01 | 2026-06-02 | 2026-06-02 | 2026-06-09
+- `pospal_css_hq_supplier_qualification_20260607`：供货商资质管理，URL：`https://css30.pospal.cn/ChainStoreSupply/SupplierQualificationList`
+  - 表头：序号 / 操作 / 编号 / 名称 / 提交审核时间 / 审核时间 / 审核人 / 资质状态 / 备注 / 序号 / 操作 / 编号
+  - 样例行：1 | 编辑 | 11 | 批发-老王 | 2024-02-29 14:52:21 | 2024-02-29 14:52:27 | 连锁供应链 | 已通过
+- `pospal_css_hq_supplier_quotation_20260607`：供货商协议报价单，URL：`https://css30.pospal.cn/ChainStoreSupplySetting/SupplierAgreementQuotationList`
+  - 表头：操作 / 单据号 / 报价模式 / 生效开始时间 / 生效结束时间 / 调整供应商数 / 调整组织数 / 调整商品数 / 制单人 / 制单时间 / 审核人 / 审核时间
+  - 样例行：未查询到符合条件的记录
+- `pospal_css_hq_supplier_quotation_detail_20260607`：供货商协议报价明细表，URL：`https://css30.pospal.cn/ChainStoreSupplySetting/SupplierAgreementQuotationDetailList`
+  - 表头：单据号 / 商品名称 / 条码 / 分类 / 单位 / 上期原采购价 / 本期新采购价 / 生效开始时间 / 生效结束时间 / 调整供应商数 / 调整组织数 / 单品备注
+  - 样例行：未查询到符合条件的记录
+- `pospal_css_hq_supplier_shelving_apply_20260607`：供货商上下架商品申请单，URL：`https://css30.pospal.cn/ChainStoreSupplySetting/SupplierProductShelvingApplyList`
+  - 表头：操作 / 申请单号 / 申请商品款数 / 申请供货商 / 申请类型 / 申请状态 / 审核人 / 审核时间 / 上下架状态 / 申请备注 / 审核备注 / 表头
+  - 样例行：未查询到符合条件的记录
+- `pospal_css_hq_warehouse_loss_20260607`：仓库报损，URL：`https://css30.pospal.cn/Inventory/DiscardInventory`
+  - 表头：操作 / 报损单号 / 报损仓库 / 报损库区 / 报损数量 / 报损金额 / 制单人 / 制单时间 / 编辑人 / 编辑时间 / 审核人 / 审核时间
+  - 样例行：未查询到符合条件的记录
+- `pospal_css_ck_area_rule_20260607`：(无标题)，URL：`https://css30.pospal.cn/ProductExt/ProductAreaRule`
+- `pospal_css_ck_area_storage_20260607`：库区商品存储状态管理，URL：`https://css30.pospal.cn/ProductArea/AreaProductStorageStatusList`
+  - 表头：选择 / 操作 / 商品条码 / 商品名称 / 商品分类 / 现有库区库存 / 所属库区 / 存储状态 / 选择 / 操作 / 商品条码 / 商品名称
+  - 样例行：禁用存储 | 12124778658124 | 榴莲 | 水果 | -2 | 成品区 | 启用存储
+- `pospal_css_ck_check_delivery_20260607`：复核出库，URL：`https://css30.pospal.cn/ChainStoreSupply/CheckDelivery`
+  - 表头：操作 / 订货单号 / 订货员 / 订货组织 / 配货单号 / 配货员 / 配货时间 / 配货状态 / 备注 / 操作 / 订货单号 / 订货员
+  - 样例行：未查询到符合条件的记录
+- `pospal_css_ck_location_rule_20260607`：仓库库位管理，URL：`https://css30.pospal.cn/ProductExt/StockPositionRule`
+  - 表头：参数值 / 操作
+- `pospal_css_ck_ordinary_out_20260607`：出库，URL：`https://css30.pospal.cn/StockFlow/StockFlowReturn?orderType=17`
+  - 表头：序号 / 删除 / 商品名称 / 条码 / 扩展码 / 规格 / 供货商 / 批次号 / 单位 / 出库库区 / 库存 / 出库量
+- `pospal_css_ck_relogin_dashboard_20260607`：概览，URL：`https://css30.pospal.cn/Dashboard/ChainStoreSupplyWare`
+  - 表头：商品 / 实际库存 / 上限库存 / 商品 / 库存消化天数
+- `pospal_css_ck_stocktaking_plan_20260607`：盘点计划，URL：`https://css30.pospal.cn/Stocktaking/StocktakingProjectList`
+  - 表头：操作 / 盘点名称 / 盘点计划单号 / 盘点计划开始时间 / 盘点计划结束时间 / 制单时间 / 制单人 / 盘点组织 / 盘点类型 / 盘点方式 / 计划状态 / 盘点状态
+  - 样例行：未查询到符合条件的记录
+- `pospal_css_ck_transfer_list_20260607`：调拨申请单，URL：`https://css30.pospal.cn/ChainStoreSupply/StockFlowRequestList`
+  - 表头：序号 / 操作 / 调拨申请单 / 单据类型 / 调拨类型 / 进货仓库 / 出货仓库 / 单据状态 / 配货状态 / 打印次数 / 调拨模板 / 期望到货时间
+  - 样例行：未查询到符合条件的记录
+- `pospal_css_ck_transfer_request_20260607`：调拨申请，URL：`https://css30.pospal.cn/ChainStoreSupply/StockFlowRequestDetail`
+  - 表头：序号 / 删除 / 商品名称 / 条码 / 分类 / 规格 / 品牌 / 单位 / 申请调拨量 / 建议调拨量 / 进货仓库存 / 调拨价(元)
+- `pospal_css_ck_warehouse_loss_20260607`：仓库报损，URL：`https://css30.pospal.cn/Inventory/DiscardInventory`
+  - 表头：操作 / 报损单号 / 报损仓库 / 报损库区 / 报损数量 / 报损金额 / 制单人 / 制单时间 / 编辑人 / 编辑时间 / 审核人 / 审核时间
+  - 样例行：未查询到符合条件的记录
+- `pospal_css_md_ordinary_out_20260607`：出库，URL：`https://css30.pospal.cn/StockFlow/StockFlowReturn?orderType=17`
+  - 表头：序号 / 删除 / 商品名称 / 条码 / 扩展码 / 规格 / 颜色 / 尺码 / 货号 / 供货商 / 批次号 / 单位
+- `pospal_css_md_product_sale_20260607`：门店商品销售统计，URL：`https://css30.pospal.cn/ReportV2/ProductSale`
+  - 表头：操作 / 图片 / 商品名称 / 商品条码 / 货号 / 扩展条码 / 规格 / 单位 / 颜色 / 尺码 / 商品分类 / 品牌
+  - 样例行：未查询到符合条件的记录
+- `pospal_css_md_relogin_dashboard_20260607`：货流管理，URL：`https://css30.pospal.cn/StockFlow/StockFlowList`
+  - 表头：序号 / 操作 / 货流单号 / 新货流单号 / 采购单据号 / 订货单号 / 货单类型 / 下单时间 / 下单门店 / 货单标签 / 出货方 / 进货方
+- `pospal_css_md_request_item_20260607`：订货单订配收明细，URL：`https://css30.pospal.cn/ChainStoreSupplyReport/ProductRequestItem`
+  - 表头：订货单号如您发现某些订单号不允许点击，说明该门店的订单不在您所属公司的配送范围，您无权查看订单详情！ / 订货时间 / 审核时间 / 订货组织 / 组织标签 / 组织联系人 / 组织编号 / 组织地址 / 配货仓库 / 商品名称 / 商品分类 / 条码
+  - 样例行：1 | DH-20260607081207-374 | 2026-06-07 08:19:52 | 2026-06-07 08:22:27 | 铁道学院门店 | 加盟店 | 张三 | M1002
+- `pospal_css_md_sales_tickets_20260607`：门店销售单据，URL：`https://css30.pospal.cn/Report/Tickets`
+  - 表头：操作 / 流水号 / 日期 / 类型 / 收银员 / 会员 / 商品数量 / 商品原价 / 实收金额 / 折让金额 / 利润 / 导购员
+  - 样例行：未查询到符合条件的记录
+- `pospal_css_md_smart_demand_20260607`：智能需求预测，URL：`https://css30.pospal.cn/ProductPurchaseForecast/Manage`
+  - 表头：操作 / 需求预测单号 / 订货组织 / 单据状态 / 制单时间 / 制单员 / 修改人 / 修改时间 / 审核人 / 审核时间 / 反审核人 / 反审核时间
+  - 样例行：未查询到符合条件的记录
+- `pospal_css_md_stockflow_adjust_20260607`：采购退货和普通出库调整单，URL：`https://css30.pospal.cn/ChainStoreSupplySeller/StockFlowReturnModifyList`
+  - 表头：操作 / 调整单号 / 单据类型 / 单据状态 / 采购退货单号 / 货流单号 / 出库方 / 供应商 / 制单时间 / 制单人 / 修改时间 / 修改人
+  - 样例行：未查询到符合条件的记录
+- `pospal_css_md_store_stock_20260607`：门店商品库存，URL：`https://css30.pospal.cn/ChainStoreSupply/StoreStockCount`
+  - 表头：序号 / 门店名称 / 商品名称 / 商品分类 / 条码 / 颜色 / 尺码 / 货号 / 规格 / 主单位 / 实际库存 / 辅助单位
+
+## 文件位置
+- 新增/更新截图约 31 张，目录：`.research/cloudpsi-competitor-v2/screenshots`
+- 新增/更新 raw/url/json 记录约 87 个，目录：`.research/cloudpsi-competitor-v2/raw`

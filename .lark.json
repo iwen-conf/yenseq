@@ -11,7 +11,7 @@
     "tenant": "my.feishu.cn",
     "identity": "user",
     "created_at": "2026-06-12T11:18:51Z",
-    "updated_at": "2026-06-16T08:43:45Z"
+    "updated_at": "2026-06-16T09:24:41Z"
   },
   "resources": {
     "wiki_space": {
@@ -162,7 +162,7 @@
     "search_command": ".ai-code-index/search.sh \"query\"",
     "struct_search_command": ".ai-code-index/struct-search.sh <language> '<pattern>'",
     "symbols_command": ".ai-code-index/symbols.sh",
-    "last_refreshed_at": "2026-06-16T08:43:45Z",
+    "last_refreshed_at": "2026-06-16T09:25:36Z",
     "status": "active"
   },
   "lifecycle": [
@@ -308,6 +308,37 @@
       ],
       "open_gaps": [
         "resources.task_base is null; no structured Lark task row was updated."
+      ]
+    },
+    {
+      "date": "2026-06-16T09:24:41Z",
+      "skill": "arc:build",
+      "event": "lazycat_microservice_deploy_verify",
+      "summary": "Built and installed CloudPSI on the default Lazycat microservice box, verified the deployed process, persistent SQLite path, backend health endpoint, local-account authentication, purchase inbound create/submit/approve flow, and resulting inventory query.",
+      "local_paths": [
+        "ui/e2e/capture.spec.ts",
+        "ui/e2e/supply-chain-shipment.spec.ts",
+        "cloudpsi.lpk",
+        "dist",
+        ".lark.json"
+      ],
+      "resource_keys": [
+        "local_index"
+      ],
+      "owner": "arc:build",
+      "status": "completed",
+      "verification": [
+        "make verify: backend go test ./..., frontend vitest, production build, Playwright E2E (36 passed, 38 skipped)",
+        "make install: lzc-cli project release -o cloudpsi.lpk and lzc-cli app install cloudpsi.lpk",
+        "lzc-cli app status cloud.lazycat.app.cloudpsi => Installed",
+        "deployed URL unauthenticated request redirects to Lazycat login as expected",
+        "nsenter deployed backend namespace: GET /health => 200 {\"status\":\"ok\"}",
+        "nsenter deployed backend namespace: login owner_a@cloudpsi.local, GET /api/v1/me, create/submit/approve purchase inbound PI-20260616-C774, inventory query matched 1 item",
+        ".ai-code-index/reindex.sh"
+      ],
+      "open_gaps": [
+        "resources.task_base is null; no structured Lark task row was updated.",
+        "Browser-level logged-in Lazycat UI verification requires a Lazycat user session or credentials; deployed backend business verification was completed through the app namespace API."
       ]
     }
   ]

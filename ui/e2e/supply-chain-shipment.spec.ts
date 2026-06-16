@@ -80,7 +80,7 @@ test.describe('Shipment actions and timeline', () => {
     await page.goto('/supply-chain/order-requests/OR-1')
     
     // Timeline should show 配货中
-    await expect(page.getByText('配货中')).toBeVisible()
+    await expect(page.getByText('配货中').first()).toBeVisible()
     
     // Action should show 配货确认 and 立即发货
     const btnAllocate = page.getByRole('button', { name: '配货确认' })

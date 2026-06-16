@@ -1,0 +1,766 @@
+[PASS] owner login and /me - owner_a@cloudpsi.local
+[PASS] owner /me/scope includes role - global
+[PASS] owner password login and /me - global
+[PASS] owner scope exposes active role - owner
+[PASS] store_manager password login and /me - org
+[PASS] store_manager scope exposes active role - store_manager
+[PASS] store_clerk password login and /me - org
+[PASS] store_clerk scope exposes active role - store_clerk
+[PASS] product_lead password login and /me - global
+[PASS] product_lead scope exposes active role - product_lead
+[PASS] operations_lead password login and /me - global
+[PASS] operations_lead scope exposes active role - operations_lead
+[PASS] supply_chain_lead password login and /me - global
+[PASS] supply_chain_lead scope exposes active role - supply_chain_lead
+[PASS] buyer password login and /me - org
+[PASS] buyer scope exposes active role - buyer
+[PASS] seller password login and /me - org
+[PASS] seller scope exposes active role - seller
+[PASS] warehouse_clerk password login and /me - org
+[PASS] warehouse_clerk scope exposes active role - warehouse_clerk
+[PASS] auditor password login and /me - org
+[PASS] auditor scope exposes active role - auditor
+[PASS] owner dashboard overview loads
+[PASS] owner dashboard alerts loads
+[PASS] owner unread count loads
+[PASS] owner notifications list loads
+[PASS] owner subscribe options loads
+[PASS] store_manager dashboard overview loads
+[PASS] store_manager dashboard alerts loads
+[PASS] store_manager unread count loads
+[PASS] store_manager notifications list loads
+[PASS] store_manager subscribe options loads
+[PASS] store_clerk dashboard overview loads
+[PASS] store_clerk dashboard alerts loads
+[PASS] store_clerk unread count loads
+[PASS] store_clerk notifications list loads
+[PASS] store_clerk subscribe options loads
+[PASS] product_lead dashboard overview loads
+[PASS] product_lead dashboard alerts loads
+[PASS] product_lead unread count loads
+[PASS] product_lead notifications list loads
+[PASS] product_lead subscribe options loads
+[PASS] operations_lead dashboard overview loads
+[PASS] operations_lead dashboard alerts loads
+[PASS] operations_lead unread count loads
+[PASS] operations_lead notifications list loads
+[PASS] operations_lead subscribe options loads
+[PASS] supply_chain_lead dashboard overview loads
+[PASS] supply_chain_lead dashboard alerts loads
+[PASS] supply_chain_lead unread count loads
+[PASS] supply_chain_lead notifications list loads
+[PASS] supply_chain_lead subscribe options loads
+[PASS] buyer dashboard overview loads
+[PASS] buyer dashboard alerts loads
+[PASS] buyer unread count loads
+[PASS] buyer notifications list loads
+[PASS] buyer subscribe options loads
+[PASS] seller dashboard overview loads
+[PASS] seller dashboard alerts loads
+[PASS] seller unread count loads
+[PASS] seller notifications list loads
+[PASS] seller subscribe options loads
+[PASS] warehouse_clerk dashboard overview loads
+[PASS] warehouse_clerk dashboard alerts loads
+[PASS] warehouse_clerk unread count loads
+[PASS] warehouse_clerk notifications list loads
+[PASS] warehouse_clerk subscribe options loads
+[PASS] auditor dashboard overview loads
+[PASS] auditor dashboard alerts loads
+[PASS] auditor unread count loads
+[PASS] auditor notifications list loads
+[PASS] auditor subscribe options loads
+[PASS] seed data exists: products - cdcfcd1e-78ce-46c5-8fba-ae9360919d4b
+[PASS] seed data exists: warehouses - wh_hq
+[PASS] suppliers list loads
+[PASS] owner receive create permission allowed - PI-20260609-E57C
+[PASS] store_manager receive create permission blocked - 403 FORBIDDEN
+[PASS] store_clerk receive create permission blocked - 403 FORBIDDEN
+[PASS] product_lead receive create permission blocked - 403 FORBIDDEN
+[PASS] operations_lead receive create permission blocked - 403 FORBIDDEN
+[PASS] supply_chain_lead receive create permission allowed - PI-20260609-D593
+[PASS] buyer receive create permission allowed - PI-20260609-D5A1
+[PASS] seller receive create permission blocked - 403 FORBIDDEN
+[PASS] warehouse_clerk receive create permission allowed - PI-20260609-2218
+[PASS] warehouse clerk submits receive for review - PI-20260609-2218 PENDING_REVIEW
+[PASS] supply chain lead approves receive document - PI-20260609-2218 COMPLETED
+[PASS] inventory refreshes after receive approval
+[PASS] auditor receive create permission blocked - 403 FORBIDDEN
+[PASS] store clerk creates stock count draft - SC-20260609-C938 DRAFT
+[PASS] store manager approves stock count - SC-20260609-C938
+[PASS] store clerk creates stock adjust draft - SA-20260609-165A DRAFT
+[PASS] store manager approves stock adjust - SA-20260609-165A
+[PASS] owner stock count create permission allowed - SC-20260609-DCED
+[PASS] store_manager stock count create permission allowed - SC-20260609-D409
+[PASS] store_clerk stock count create permission allowed - SC-20260609-A77D
+[PASS] product_lead stock count create permission blocked - 403 FORBIDDEN
+[PASS] operations_lead stock count create permission blocked - 403 FORBIDDEN
+[PASS] supply_chain_lead stock count create permission allowed - SC-20260609-33BA
+[PASS] buyer stock count create permission blocked - 403 FORBIDDEN
+[PASS] seller stock count create permission blocked - 403 FORBIDDEN
+[PASS] warehouse_clerk stock count create permission allowed - SC-20260609-E5AC
+[PASS] auditor stock count create permission blocked - 403 FORBIDDEN
+[PASS] owner order request create permission allowed - OR-20260609-67EC
+[PASS] store_manager order request create permission allowed - OR-20260609-D8D5
+[PASS] store_clerk order request create permission allowed - OR-20260609-2188
+[PASS] store_manager has pending workflow task - 3e00569c-c6dc-4dcb-ac54-fc36709072c4
+[PASS] store_manager approves workflow task - 320485c4-3938-4875-8187-7fef1ca4ae99
+[PASS] product_lead has pending workflow task - 3e00569c-c6dc-4dcb-ac54-fc36709072c4
+[PASS] product_lead approves workflow task - 1a22de81-707e-40d7-99c7-ff1b3043c98c
+[PASS] supply_chain_lead has pending workflow task - 3e00569c-c6dc-4dcb-ac54-fc36709072c4
+[PASS] supply_chain_lead approves workflow task - da846ea3-ed17-406a-8f55-db15a5dfcec6
+[PASS] order request workflow chain reaches supply chain execution - OR-20260609-2188
+[PASS] product_lead order request create permission blocked - 403 FORBIDDEN
+[PASS] operations_lead order request create permission blocked - 403 FORBIDDEN
+[PASS] supply_chain_lead order request create permission blocked - 403 FORBIDDEN
+[PASS] buyer order request create permission blocked - 403 FORBIDDEN
+[PASS] seller order request create permission blocked - 403 FORBIDDEN
+[PASS] warehouse_clerk order request create permission blocked - 403 FORBIDDEN
+[PASS] auditor order request create permission blocked - 403 FORBIDDEN
+[PASS] asset list loads
+[PASS] AI quick conversation creates id - b94d7a5e-00b5-4cf4-9731-df9b7f32594a
+[PASS] AI quick message returns reply and draft
+[PASS] AI quick commit returns business result or actionable validation - SUPPLIER_REQUIRED
+[PASS] invalid active role switch is rejected - 403 ROLE_NOT_AVAILABLE
+
+miniapp business QA PASSED: 124 checks
+{
+  "baseUrl": "http://127.0.0.1:8115/api/v1",
+  "startedAt": "2026-06-09T09:01:01.735Z",
+  "checks": [
+    {
+      "name": "owner login and /me",
+      "ok": true,
+      "note": "owner_a@cloudpsi.local"
+    },
+    {
+      "name": "owner /me/scope includes role",
+      "ok": true,
+      "note": "global"
+    },
+    {
+      "name": "owner password login and /me",
+      "ok": true,
+      "note": "global"
+    },
+    {
+      "name": "owner scope exposes active role",
+      "ok": true,
+      "note": "owner"
+    },
+    {
+      "name": "store_manager password login and /me",
+      "ok": true,
+      "note": "org"
+    },
+    {
+      "name": "store_manager scope exposes active role",
+      "ok": true,
+      "note": "store_manager"
+    },
+    {
+      "name": "store_clerk password login and /me",
+      "ok": true,
+      "note": "org"
+    },
+    {
+      "name": "store_clerk scope exposes active role",
+      "ok": true,
+      "note": "store_clerk"
+    },
+    {
+      "name": "product_lead password login and /me",
+      "ok": true,
+      "note": "global"
+    },
+    {
+      "name": "product_lead scope exposes active role",
+      "ok": true,
+      "note": "product_lead"
+    },
+    {
+      "name": "operations_lead password login and /me",
+      "ok": true,
+      "note": "global"
+    },
+    {
+      "name": "operations_lead scope exposes active role",
+      "ok": true,
+      "note": "operations_lead"
+    },
+    {
+      "name": "supply_chain_lead password login and /me",
+      "ok": true,
+      "note": "global"
+    },
+    {
+      "name": "supply_chain_lead scope exposes active role",
+      "ok": true,
+      "note": "supply_chain_lead"
+    },
+    {
+      "name": "buyer password login and /me",
+      "ok": true,
+      "note": "org"
+    },
+    {
+      "name": "buyer scope exposes active role",
+      "ok": true,
+      "note": "buyer"
+    },
+    {
+      "name": "seller password login and /me",
+      "ok": true,
+      "note": "org"
+    },
+    {
+      "name": "seller scope exposes active role",
+      "ok": true,
+      "note": "seller"
+    },
+    {
+      "name": "warehouse_clerk password login and /me",
+      "ok": true,
+      "note": "org"
+    },
+    {
+      "name": "warehouse_clerk scope exposes active role",
+      "ok": true,
+      "note": "warehouse_clerk"
+    },
+    {
+      "name": "auditor password login and /me",
+      "ok": true,
+      "note": "org"
+    },
+    {
+      "name": "auditor scope exposes active role",
+      "ok": true,
+      "note": "auditor"
+    },
+    {
+      "name": "owner dashboard overview loads",
+      "ok": true
+    },
+    {
+      "name": "owner dashboard alerts loads",
+      "ok": true
+    },
+    {
+      "name": "owner unread count loads",
+      "ok": true
+    },
+    {
+      "name": "owner notifications list loads",
+      "ok": true
+    },
+    {
+      "name": "owner subscribe options loads",
+      "ok": true
+    },
+    {
+      "name": "store_manager dashboard overview loads",
+      "ok": true
+    },
+    {
+      "name": "store_manager dashboard alerts loads",
+      "ok": true
+    },
+    {
+      "name": "store_manager unread count loads",
+      "ok": true
+    },
+    {
+      "name": "store_manager notifications list loads",
+      "ok": true
+    },
+    {
+      "name": "store_manager subscribe options loads",
+      "ok": true
+    },
+    {
+      "name": "store_clerk dashboard overview loads",
+      "ok": true
+    },
+    {
+      "name": "store_clerk dashboard alerts loads",
+      "ok": true
+    },
+    {
+      "name": "store_clerk unread count loads",
+      "ok": true
+    },
+    {
+      "name": "store_clerk notifications list loads",
+      "ok": true
+    },
+    {
+      "name": "store_clerk subscribe options loads",
+      "ok": true
+    },
+    {
+      "name": "product_lead dashboard overview loads",
+      "ok": true
+    },
+    {
+      "name": "product_lead dashboard alerts loads",
+      "ok": true
+    },
+    {
+      "name": "product_lead unread count loads",
+      "ok": true
+    },
+    {
+      "name": "product_lead notifications list loads",
+      "ok": true
+    },
+    {
+      "name": "product_lead subscribe options loads",
+      "ok": true
+    },
+    {
+      "name": "operations_lead dashboard overview loads",
+      "ok": true
+    },
+    {
+      "name": "operations_lead dashboard alerts loads",
+      "ok": true
+    },
+    {
+      "name": "operations_lead unread count loads",
+      "ok": true
+    },
+    {
+      "name": "operations_lead notifications list loads",
+      "ok": true
+    },
+    {
+      "name": "operations_lead subscribe options loads",
+      "ok": true
+    },
+    {
+      "name": "supply_chain_lead dashboard overview loads",
+      "ok": true
+    },
+    {
+      "name": "supply_chain_lead dashboard alerts loads",
+      "ok": true
+    },
+    {
+      "name": "supply_chain_lead unread count loads",
+      "ok": true
+    },
+    {
+      "name": "supply_chain_lead notifications list loads",
+      "ok": true
+    },
+    {
+      "name": "supply_chain_lead subscribe options loads",
+      "ok": true
+    },
+    {
+      "name": "buyer dashboard overview loads",
+      "ok": true
+    },
+    {
+      "name": "buyer dashboard alerts loads",
+      "ok": true
+    },
+    {
+      "name": "buyer unread count loads",
+      "ok": true
+    },
+    {
+      "name": "buyer notifications list loads",
+      "ok": true
+    },
+    {
+      "name": "buyer subscribe options loads",
+      "ok": true
+    },
+    {
+      "name": "seller dashboard overview loads",
+      "ok": true
+    },
+    {
+      "name": "seller dashboard alerts loads",
+      "ok": true
+    },
+    {
+      "name": "seller unread count loads",
+      "ok": true
+    },
+    {
+      "name": "seller notifications list loads",
+      "ok": true
+    },
+    {
+      "name": "seller subscribe options loads",
+      "ok": true
+    },
+    {
+      "name": "warehouse_clerk dashboard overview loads",
+      "ok": true
+    },
+    {
+      "name": "warehouse_clerk dashboard alerts loads",
+      "ok": true
+    },
+    {
+      "name": "warehouse_clerk unread count loads",
+      "ok": true
+    },
+    {
+      "name": "warehouse_clerk notifications list loads",
+      "ok": true
+    },
+    {
+      "name": "warehouse_clerk subscribe options loads",
+      "ok": true
+    },
+    {
+      "name": "auditor dashboard overview loads",
+      "ok": true
+    },
+    {
+      "name": "auditor dashboard alerts loads",
+      "ok": true
+    },
+    {
+      "name": "auditor unread count loads",
+      "ok": true
+    },
+    {
+      "name": "auditor notifications list loads",
+      "ok": true
+    },
+    {
+      "name": "auditor subscribe options loads",
+      "ok": true
+    },
+    {
+      "name": "seed data exists: products",
+      "ok": true,
+      "note": "cdcfcd1e-78ce-46c5-8fba-ae9360919d4b"
+    },
+    {
+      "name": "seed data exists: warehouses",
+      "ok": true,
+      "note": "wh_hq"
+    },
+    {
+      "name": "suppliers list loads",
+      "ok": true
+    },
+    {
+      "name": "owner receive create permission allowed",
+      "ok": true,
+      "note": "PI-20260609-E57C"
+    },
+    {
+      "name": "store_manager receive create permission blocked",
+      "ok": true,
+      "note": "403 FORBIDDEN"
+    },
+    {
+      "name": "store_clerk receive create permission blocked",
+      "ok": true,
+      "note": "403 FORBIDDEN"
+    },
+    {
+      "name": "product_lead receive create permission blocked",
+      "ok": true,
+      "note": "403 FORBIDDEN"
+    },
+    {
+      "name": "operations_lead receive create permission blocked",
+      "ok": true,
+      "note": "403 FORBIDDEN"
+    },
+    {
+      "name": "supply_chain_lead receive create permission allowed",
+      "ok": true,
+      "note": "PI-20260609-D593"
+    },
+    {
+      "name": "buyer receive create permission allowed",
+      "ok": true,
+      "note": "PI-20260609-D5A1"
+    },
+    {
+      "name": "seller receive create permission blocked",
+      "ok": true,
+      "note": "403 FORBIDDEN"
+    },
+    {
+      "name": "warehouse_clerk receive create permission allowed",
+      "ok": true,
+      "note": "PI-20260609-2218"
+    },
+    {
+      "name": "warehouse clerk submits receive for review",
+      "ok": true,
+      "note": "PI-20260609-2218 PENDING_REVIEW"
+    },
+    {
+      "name": "supply chain lead approves receive document",
+      "ok": true,
+      "note": "PI-20260609-2218 COMPLETED"
+    },
+    {
+      "name": "inventory refreshes after receive approval",
+      "ok": true
+    },
+    {
+      "name": "auditor receive create permission blocked",
+      "ok": true,
+      "note": "403 FORBIDDEN"
+    },
+    {
+      "name": "store clerk creates stock count draft",
+      "ok": true,
+      "note": "SC-20260609-C938 DRAFT"
+    },
+    {
+      "name": "store manager approves stock count",
+      "ok": true,
+      "note": "SC-20260609-C938"
+    },
+    {
+      "name": "store clerk creates stock adjust draft",
+      "ok": true,
+      "note": "SA-20260609-165A DRAFT"
+    },
+    {
+      "name": "store manager approves stock adjust",
+      "ok": true,
+      "note": "SA-20260609-165A"
+    },
+    {
+      "name": "owner stock count create permission allowed",
+      "ok": true,
+      "note": "SC-20260609-DCED"
+    },
+    {
+      "name": "store_manager stock count create permission allowed",
+      "ok": true,
+      "note": "SC-20260609-D409"
+    },
+    {
+      "name": "store_clerk stock count create permission allowed",
+      "ok": true,
+      "note": "SC-20260609-A77D"
+    },
+    {
+      "name": "product_lead stock count create permission blocked",
+      "ok": true,
+      "note": "403 FORBIDDEN"
+    },
+    {
+      "name": "operations_lead stock count create permission blocked",
+      "ok": true,
+      "note": "403 FORBIDDEN"
+    },
+    {
+      "name": "supply_chain_lead stock count create permission allowed",
+      "ok": true,
+      "note": "SC-20260609-33BA"
+    },
+    {
+      "name": "buyer stock count create permission blocked",
+      "ok": true,
+      "note": "403 FORBIDDEN"
+    },
+    {
+      "name": "seller stock count create permission blocked",
+      "ok": true,
+      "note": "403 FORBIDDEN"
+    },
+    {
+      "name": "warehouse_clerk stock count create permission allowed",
+      "ok": true,
+      "note": "SC-20260609-E5AC"
+    },
+    {
+      "name": "auditor stock count create permission blocked",
+      "ok": true,
+      "note": "403 FORBIDDEN"
+    },
+    {
+      "name": "owner order request create permission allowed",
+      "ok": true,
+      "note": "OR-20260609-67EC"
+    },
+    {
+      "name": "store_manager order request create permission allowed",
+      "ok": true,
+      "note": "OR-20260609-D8D5"
+    },
+    {
+      "name": "store_clerk order request create permission allowed",
+      "ok": true,
+      "note": "OR-20260609-2188"
+    },
+    {
+      "name": "store_manager has pending workflow task",
+      "ok": true,
+      "note": "3e00569c-c6dc-4dcb-ac54-fc36709072c4"
+    },
+    {
+      "name": "store_manager approves workflow task",
+      "ok": true,
+      "note": "320485c4-3938-4875-8187-7fef1ca4ae99"
+    },
+    {
+      "name": "product_lead has pending workflow task",
+      "ok": true,
+      "note": "3e00569c-c6dc-4dcb-ac54-fc36709072c4"
+    },
+    {
+      "name": "product_lead approves workflow task",
+      "ok": true,
+      "note": "1a22de81-707e-40d7-99c7-ff1b3043c98c"
+    },
+    {
+      "name": "supply_chain_lead has pending workflow task",
+      "ok": true,
+      "note": "3e00569c-c6dc-4dcb-ac54-fc36709072c4"
+    },
+    {
+      "name": "supply_chain_lead approves workflow task",
+      "ok": true,
+      "note": "da846ea3-ed17-406a-8f55-db15a5dfcec6"
+    },
+    {
+      "name": "order request workflow chain reaches supply chain execution",
+      "ok": true,
+      "note": "OR-20260609-2188"
+    },
+    {
+      "name": "product_lead order request create permission blocked",
+      "ok": true,
+      "note": "403 FORBIDDEN"
+    },
+    {
+      "name": "operations_lead order request create permission blocked",
+      "ok": true,
+      "note": "403 FORBIDDEN"
+    },
+    {
+      "name": "supply_chain_lead order request create permission blocked",
+      "ok": true,
+      "note": "403 FORBIDDEN"
+    },
+    {
+      "name": "buyer order request create permission blocked",
+      "ok": true,
+      "note": "403 FORBIDDEN"
+    },
+    {
+      "name": "seller order request create permission blocked",
+      "ok": true,
+      "note": "403 FORBIDDEN"
+    },
+    {
+      "name": "warehouse_clerk order request create permission blocked",
+      "ok": true,
+      "note": "403 FORBIDDEN"
+    },
+    {
+      "name": "auditor order request create permission blocked",
+      "ok": true,
+      "note": "403 FORBIDDEN"
+    },
+    {
+      "name": "asset list loads",
+      "ok": true
+    },
+    {
+      "name": "AI quick conversation creates id",
+      "ok": true,
+      "note": "b94d7a5e-00b5-4cf4-9731-df9b7f32594a"
+    },
+    {
+      "name": "AI quick message returns reply and draft",
+      "ok": true
+    },
+    {
+      "name": "AI quick commit returns business result or actionable validation",
+      "ok": true,
+      "note": "SUPPLIER_REQUIRED"
+    },
+    {
+      "name": "invalid active role switch is rejected",
+      "ok": true,
+      "note": "403 ROLE_NOT_AVAILABLE"
+    }
+  ],
+  "created": {
+    "purchaseInbound": {
+      "id": "1545f54e-6958-4924-8589-ac359cbdaadf",
+      "no": "PI-20260609-2218",
+      "status": "DRAFT",
+      "supplier_id": "7e2026d2-d928-4de9-b5bb-9ce35646f045",
+      "supplier_name": "Miniapp QA Supplier warehouse_clerk",
+      "store_id": "store_a",
+      "org_node_id": "org_store_a",
+      "warehouse_id": "wh_store_a",
+      "warehouse_name": "门店A仓",
+      "amount_excl_tax_cents": 250,
+      "amount_tax_cents": 0,
+      "amount_total_cents": 250,
+      "due_at": "2026-06-09T09:01:03.698552Z",
+      "occurred_at": "2026-06-09T09:01:03.698552Z",
+      "remark": "miniapp receive permission warehouse_clerk",
+      "created_by": "b1e1c6f3-b205-4e68-8c94-7bd8c91b991c",
+      "created_at": "2026-06-09T09:01:03.698598Z",
+      "submitted_by": "",
+      "submitted_at": "0001-01-01T00:00:00Z",
+      "approved_by": "",
+      "approved_at": "0001-01-01T00:00:00Z",
+      "canceled_by": "",
+      "canceled_at": "0001-01-01T00:00:00Z",
+      "completed_at": "0001-01-01T00:00:00Z",
+      "lines": [
+        {
+          "id": "9a8658ec-9a9d-445f-b7d0-3d7fb267b428",
+          "purchase_inbound_id": "1545f54e-6958-4924-8589-ac359cbdaadf",
+          "product_id": "cdcfcd1e-78ce-46c5-8fba-ae9360919d4b",
+          "product_name": "UI联测商品988447",
+          "qty": 1,
+          "unit_price_cents": 250,
+          "tax_mode": "EXCLUSIVE",
+          "tax_rate_bps": 0,
+          "line_subtotal_cents": 250,
+          "line_tax_cents": 0,
+          "line_total_cents": 250,
+          "created_at": "2026-06-09T09:01:03.698598Z"
+        }
+      ]
+    },
+    "orderRequest": {
+      "id": "3e00569c-c6dc-4dcb-ac54-fc36709072c4",
+      "no": "OR-20260609-2188",
+      "store_id": "store_a",
+      "org_node_id": "org_store_a",
+      "status": "submitted",
+      "total_amount_cents": 250,
+      "remark": "miniapp order permission store_clerk",
+      "created_by": "store_clerk_a",
+      "created_at": "2026-06-09T09:01:03.733871Z",
+      "updated_at": "2026-06-09T09:01:03.733871Z",
+      "items": [
+        {
+          "id": "d944fb62-58c2-4e02-923b-dd87465ebeb5",
+          "request_id": "3e00569c-c6dc-4dcb-ac54-fc36709072c4",
+          "product_id": "cdcfcd1e-78ce-46c5-8fba-ae9360919d4b",
+          "quantity": 1,
+          "unit_price_cents": 250,
+          "remark": ""
+        }
+      ]
+    }
+  },
+  "finishedAt": "2026-06-09T09:01:03.759Z",
+  "passed": true
+}
