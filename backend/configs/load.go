@@ -3,9 +3,7 @@ package configs
 import (
 	"flag"
 	"io"
-	"io/fs"
 	"os"
-	"path/filepath"
 	"strconv"
 	"strings"
 	"time"
@@ -197,19 +195,7 @@ func findConfigFile() string {
 			return path
 		}
 	}
-
-	var found string
-	_ = filepath.WalkDir(".", func(path string, d fs.DirEntry, err error) error {
-		if found != "" {
-			return fs.SkipAll
-		}
-		if err == nil && !d.IsDir() && filepath.Base(path) == "config.toml" {
-			found = path
-			return fs.SkipAll
-		}
-		return nil
-	})
-	return found
+	return ""
 }
 
 func firstEnv(lookup envLookup, keys ...string) string {

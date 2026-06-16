@@ -13,7 +13,23 @@ func OpenDB(dsn string) (*gorm.DB, error) {
 	if err := ensureSQLiteParentDir(dsn); err != nil {
 		return nil, err
 	}
-	return gorm.Open(glebarez.Open(dsn), &gorm.Config{})
+	return gorm.Open(glebarez.Open(sqliteDSNWithPragmas(dsn)), &gorm.Config{})
+}
+
+func sqliteDSNWithPragmas(dsn string) string {
+	dsn = strings.TrimSpace(dsn)
+	if dsn == "" || dsn == ":memory:" || strings.Contains(dsn, "mode=memory") {
+		return dsn
+	}
+	separator := "?"
+	if strings.Contains(dsn, "?") {
+		separator = "&"
+	}
+	return dsn + separator + strings.Join([]string{
+		"_pragma=busy_timeout(5000)",
+		"_pragma=journal_mode(WAL)",
+		"_pragma=synchronous(OFF)",
+	}, "&")
 }
 
 func ensureSQLiteParentDir(dsn string) error {

@@ -11,7 +11,7 @@
     "tenant": "my.feishu.cn",
     "identity": "user",
     "created_at": "2026-06-12T11:18:51Z",
-    "updated_at": "2026-06-17T02:13:00Z"
+    "updated_at": "2026-06-17T03:01:17Z"
   },
   "resources": {
     "wiki_space": {
@@ -162,7 +162,7 @@
     "search_command": ".ai-code-index/search.sh \"query\"",
     "struct_search_command": ".ai-code-index/struct-search.sh <language> '<pattern>'",
     "symbols_command": ".ai-code-index/symbols.sh",
-    "last_refreshed_at": "2026-06-17T02:13:00Z",
+    "last_refreshed_at": "2026-06-17T03:01:17Z",
     "status": "active"
   },
   "lifecycle": [
@@ -373,6 +373,64 @@
       ],
       "owner": "arc:build",
       "status": "completed"
+    },
+    {
+      "date": "2026-06-17T02:26:18Z",
+      "skill": "arc:build",
+      "event": "lazycat_lpk_build_install",
+      "summary": "Built the latest CloudPSI Lazycat LPK and installed it on the default Lazycat microservice box.",
+      "local_paths": [
+        "cloudpsi.lpk",
+        "dist",
+        ".lark.json"
+      ],
+      "resource_keys": [
+        "local_index"
+      ],
+      "owner": "arc:build",
+      "status": "completed",
+      "verification": [
+        "make install: lzc-cli project release -o cloudpsi.lpk and lzc-cli app install cloudpsi.lpk",
+        "ls -lh cloudpsi.lpk => 51M",
+        "lzc-cli app status cloud.lazycat.app.cloudpsi => Installed"
+      ],
+      "open_gaps": [
+        "lzc-cli project release reported warning: Unknown manifest fields detected: enable_media_access. Build and installation still succeeded."
+      ]
+    },
+    {
+      "date": "2026-06-17T03:00:37Z",
+      "skill": "arc:fix",
+      "event": "lazycat_auth_options_api_restore",
+      "summary": "Fixed the Lazycat deployment regression where OIDC and OnePassKey login entries disappeared because /api/v1/auth/options returned 502 while the backend was blocked during SQLite startup.",
+      "local_paths": [
+        "backend/configs/load.go",
+        "backend/internal/infrastructure/gateways/persistence/sqlite/connect.go",
+        "backend/internal/infrastructure/gateways/persistence/sqlite/connect_test.go",
+        "lzc-manifest.yml",
+        "cloudpsi.lpk",
+        ".lark.json"
+      ],
+      "resource_keys": [
+        "local_index"
+      ],
+      "owner": "arc:fix",
+      "status": "completed",
+      "verification": [
+        "cd backend && go test ./internal/infrastructure/gateways/persistence/sqlite ./internal/wire",
+        "cd backend && go test ./...",
+        "lzc-cli project lint (warning only: enable_media_access)",
+        "make install",
+        "deployed namespace: ss shows backend listening on :8115",
+        "deployed /api/v1/auth/options => oidc_enabled=true, onepasskey_enabled=true",
+        "deployed /api/v1/auth/options with X-HC headers => onepasskey_available=true",
+        "lzc-cli app status cloud.lazycat.app.cloudpsi => Installed"
+      ],
+      "root_cause": "The new Lazycat media/file access work exposed two startup hazards: config loading recursively walked the process cwd when it was '/', and the backend SQLite database had been placed under Lazycat user-file storage where startup migrations blocked in SQLite fsync. While the backend was not listening, the login page could not load auth options and hid OIDC/OnePassKey.",
+      "open_gaps": [
+        "resources.task_base is null; no structured Lark task row was updated.",
+        "lzc-cli still warns that enable_media_access is an unknown manifest field, but build, install, injected file chooser, and auth options verification succeeded."
+      ]
     }
   ]
 }
