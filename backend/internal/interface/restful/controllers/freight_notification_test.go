@@ -135,6 +135,71 @@ func seedFreightBizDocs(t *testing.T, db *gorm.DB) {
 		CreatedAt:        now,
 		UpdatedAt:        now,
 	})
+	mustCreate(&entities.StockCount{
+		ID:            "sc_notify_a",
+		No:            "SC-A",
+		Status:        "pending_review",
+		WarehouseID:   supplychaintest.WarehouseAID,
+		WarehouseName: "WH-A",
+		OccurredAt:    now,
+		Remark:        "count check",
+		CreatedBy:     supplychaintest.UserManagerA,
+		CreatedAt:     now,
+	})
+	mustCreate(&entities.StockAdjust{
+		ID:            "sa_notify_a",
+		No:            "SA-A",
+		Status:        "pending_review",
+		WarehouseID:   supplychaintest.WarehouseAID,
+		WarehouseName: "WH-A",
+		Reason:        "damage adjustment",
+		OccurredAt:    now,
+		CreatedBy:     supplychaintest.UserManagerA,
+		CreatedAt:     now,
+	})
+	mustCreate(&entities.Asset{
+		ID:        "asset_a",
+		Code:      "ASSET-A",
+		Name:      "门店平板",
+		OrgNodeID: supplychaintest.OrgStoreAID,
+		StoreID:   stringPtrValue(supplychaintest.StoreAID),
+		Status:    "in_stock",
+		CreatedAt: now,
+		UpdatedAt: now,
+	})
+	mustCreate(&entities.AssetClaim{
+		ID:          "ac_notify_a",
+		No:          "AC-A",
+		AssetID:     "asset_a",
+		RequesterID: supplychaintest.UserManagerA,
+		OrgNodeID:   supplychaintest.OrgStoreAID,
+		Purpose:     "门店巡检",
+		Status:      "draft",
+		CreatedAt:   now,
+		UpdatedAt:   now,
+	})
+	mustCreate(&entities.AssetRepair{
+		ID:          "ar_notify_a",
+		No:          "AR-A",
+		AssetID:     "asset_a",
+		RequesterID: supplychaintest.UserManagerA,
+		OrgNodeID:   supplychaintest.OrgStoreAID,
+		Problem:     "屏幕损坏",
+		Status:      "draft",
+		CreatedAt:   now,
+		UpdatedAt:   now,
+	})
+	mustCreate(&entities.AssetScrap{
+		ID:          "as_notify_a",
+		No:          "AS-A",
+		AssetID:     "asset_a",
+		RequesterID: supplychaintest.UserManagerA,
+		OrgNodeID:   supplychaintest.OrgStoreAID,
+		Reason:      "无法维修",
+		Status:      "draft",
+		CreatedAt:   now,
+		UpdatedAt:   now,
+	})
 }
 
 func seedWorkflowTaskNotification(t *testing.T, db *gorm.DB) string {
@@ -418,7 +483,15 @@ func TestNotificationFeedCoversThreeSourcesAndUnreadCount(t *testing.T) {
 	taskID := seedWorkflowTaskNotification(t, db)
 	rejectAt := time.Now().UTC().Add(-90 * time.Minute)
 	rejectID := seedRejectedAudit(t, db, "order_request.rejected", "or_notify_a", "OR-A", supplychaintest.UserManagerB, rejectAt)
+	purchaseRejectID := seedRejectedAudit(t, db, "purchase_inbound.rejected", "pi_store_a", "PI-A", supplychaintest.UserManagerB, rejectAt.Add(time.Minute))
+	countRejectID := seedRejectedAudit(t, db, "stock_count.rejected", "sc_notify_a", "SC-A", supplychaintest.UserManagerB, rejectAt.Add(2*time.Minute))
+	adjustRejectID := seedRejectedAudit(t, db, "stock_adjust.rejected", "sa_notify_a", "SA-A", supplychaintest.UserManagerB, rejectAt.Add(3*time.Minute))
+	assetClaimRejectID := seedRejectedAudit(t, db, "asset_claim.rejected", "ac_notify_a", "AC-A", supplychaintest.UserManagerB, rejectAt.Add(4*time.Minute))
+	assetRepairRejectID := seedRejectedAudit(t, db, "asset_repair.rejected", "ar_notify_a", "AR-A", supplychaintest.UserManagerB, rejectAt.Add(5*time.Minute))
+	assetScrapRejectID := seedRejectedAudit(t, db, "asset_scrap.rejected", "as_notify_a", "AS-A", supplychaintest.UserManagerB, rejectAt.Add(6*time.Minute))
 	seedRejectComment(t, db, "order_request", "or_notify_a", "库存不足", rejectAt)
+	seedRejectComment(t, db, "stock_count", "sc_notify_a", "盘点数据异常", rejectAt.Add(2*time.Minute))
+	seedRejectComment(t, db, "asset_claim", "ac_notify_a", "领用理由不足", rejectAt.Add(4*time.Minute))
 	overdue := &entities.FreightRecord{
 		ID:            "fr_overdue_a",
 		No:            "FR-A",
@@ -439,11 +512,12 @@ func TestNotificationFeedCoversThreeSourcesAndUnreadCount(t *testing.T) {
 	router.Use(func(c *gin.Context) {
 		setControllerAuthContext(c, supplychaintest.UserManagerA, "")
 		c.Set(authdomain.CtxKeyActorScope, &authdomain.ActorScope{
-			UserID:     supplychaintest.UserManagerA,
-			BaseRole:   "store_manager",
-			Mode:       authdomain.ScopeModeOrg,
-			StoreIDs:   []string{supplychaintest.StoreAID},
-			OrgNodeIDs: []string{supplychaintest.OrgStoreAID},
+			UserID:       supplychaintest.UserManagerA,
+			BaseRole:     "store_manager",
+			Mode:         authdomain.ScopeModeOrg,
+			StoreIDs:     []string{supplychaintest.StoreAID},
+			WarehouseIDs: []string{supplychaintest.WarehouseAID},
+			OrgNodeIDs:   []string{supplychaintest.OrgStoreAID},
 		})
 		c.Next()
 	})
@@ -457,18 +531,22 @@ func TestNotificationFeedCoversThreeSourcesAndUnreadCount(t *testing.T) {
 		t.Fatalf("notifications expected 200, got %d body=%s", feedResp.Code, feedResp.Body.String())
 	}
 	body := feedResp.Body.String()
-	if !strings.Contains(body, taskID) || !strings.Contains(body, rejectID) || !strings.Contains(body, overdue.ID) {
-		t.Fatalf("expected workflow/rejected/freight notifications, body=%s", body)
+	for _, want := range []string{taskID, rejectID, purchaseRejectID, countRejectID, adjustRejectID, assetClaimRejectID, assetRepairRejectID, assetScrapRejectID, overdue.ID} {
+		if !strings.Contains(body, want) {
+			t.Fatalf("expected notification %s in body=%s", want, body)
+		}
 	}
-	if !strings.Contains(body, "库存不足") {
-		t.Fatalf("expected reject comment in notification body=%s", body)
+	for _, want := range []string{"库存不足", "盘点数据异常", "领用理由不足", "采购入库单", "盘点单", "调整单", "固定资产领用单", "固定资产维修单", "固定资产报废单"} {
+		if !strings.Contains(body, want) {
+			t.Fatalf("expected %q in notification body=%s", want, body)
+		}
 	}
 
 	countReq := httptest.NewRequest(http.MethodGet, "/notifications/unread-count", nil)
 	countResp := httptest.NewRecorder()
 	router.ServeHTTP(countResp, countReq)
-	if !bytes.Contains(countResp.Body.Bytes(), []byte(`"count":3`)) {
-		t.Fatalf("expected unread count 3, got %s", countResp.Body.String())
+	if !bytes.Contains(countResp.Body.Bytes(), []byte(`"count":9`)) {
+		t.Fatalf("expected unread count 9, got %s", countResp.Body.String())
 	}
 }
 

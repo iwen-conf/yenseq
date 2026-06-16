@@ -34,6 +34,10 @@ func (s *stubAuthService) LoginWithWechatCode(_ context.Context, p authService.W
 	return s.wechatResult, s.wechatErr
 }
 
+func (s *stubAuthService) BindWechatCode(context.Context, string, authService.WechatLoginParams) (*authService.AuthResult, error) {
+	return nil, nil
+}
+
 func (s *stubAuthService) SyncOIDCUser(context.Context, authService.OIDCProfile) (*authService.AuthResult, error) {
 	return nil, nil
 }

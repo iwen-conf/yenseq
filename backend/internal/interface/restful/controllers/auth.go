@@ -81,12 +81,49 @@ func (c *Controllers) WechatLogin(ctx *gin.Context) {
 			responses.BadRequest(ctx, "INVALID_REQUEST_BODY", "提交内容不完整，请检查后重试")
 		case "WECHAT_LOGIN_DISABLED":
 			responses.Unauthorized(ctx, "WECHAT_LOGIN_DISABLED", "当前环境未启用微信登录")
+		case "WECHAT_ACCOUNT_UNBOUND":
+			responses.Unauthorized(ctx, "WECHAT_ACCOUNT_UNBOUND", "请先使用官方账号登录并绑定微信")
 		case "ACCOUNT_INACTIVE":
 			responses.Forbidden(ctx, "ACCOUNT_INACTIVE", "当前账号已停用")
 		case "INVALID_WECHAT_SESSION":
 			responses.Unauthorized(ctx, "INVALID_WECHAT_SESSION", "微信登录信息无效，请重新授权")
 		default:
 			responses.InternalServerError(ctx, "INTERNAL_SERVER_ERROR", "暂时无法完成微信登录，请稍后重试")
+		}
+		return
+	}
+	responses.Success(ctx, gin.H{
+		"access_token":          res.AccessToken,
+		"refresh_token":         res.RefreshToken,
+		"access_token_expires":  res.AccessTokenExpires,
+		"refresh_token_expires": res.RefreshTokenExpires,
+		"user":                  res.User,
+	})
+}
+
+func (c *Controllers) BindWechat(ctx *gin.Context) {
+	var p authService.WechatLoginParams
+	if err := ctx.ShouldBindJSON(&p); err != nil {
+		responses.BadRequest(ctx, "INVALID_REQUEST_BODY", "请求体格式错误")
+		return
+	}
+	res, err := c.authService.BindWechatCode(ctx.Request.Context(), currentUserID(ctx), p)
+	if err != nil {
+		switch err.Error() {
+		case "INVALID_REQUEST_BODY", "INVALID_USER":
+			responses.BadRequest(ctx, err.Error(), "提交内容不完整，请检查后重试")
+		case "WECHAT_LOGIN_DISABLED":
+			responses.Unauthorized(ctx, "WECHAT_LOGIN_DISABLED", "当前环境未启用微信登录")
+		case "ACCOUNT_INACTIVE":
+			responses.Forbidden(ctx, "ACCOUNT_INACTIVE", "当前账号已停用")
+		case "INVALID_WECHAT_SESSION":
+			responses.Unauthorized(ctx, "INVALID_WECHAT_SESSION", "微信登录信息无效，请重新授权")
+		case "WECHAT_ALREADY_BOUND":
+			responses.Conflict(ctx, "WECHAT_ALREADY_BOUND", "当前微信已绑定其他账号")
+		case "WECHAT_ACCOUNT_HAS_BINDING":
+			responses.Conflict(ctx, "WECHAT_ACCOUNT_HAS_BINDING", "当前账号已绑定其他微信")
+		default:
+			responses.InternalServerError(ctx, "INTERNAL_SERVER_ERROR", "暂时无法完成微信绑定，请稍后重试")
 		}
 		return
 	}
