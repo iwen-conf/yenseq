@@ -12,7 +12,10 @@ import (
 	"vitess.io/vitess/go/vt/sqlparser"
 )
 
-var ErrUnsafeSQL = errors.New("UNSAFE_SQL")
+var (
+	ErrUnsafeSQL          = errors.New("UNSAFE_SQL")
+	ErrSensitiveOperation = errors.New("SENSITIVE_OPERATION")
+)
 
 type ScopeColumnResolver interface {
 	ScopeColumn(table string) string
@@ -105,14 +108,14 @@ func (g *VitessSQLGuard) Inject(ctx context.Context, rawSQL string, actor *authd
 		return sqlparser.String(selectStmt), nil
 	}
 	if len(actor.StoreIDs) == 0 {
-		return "", ErrUnsafeSQL
+		return "", ErrSensitiveOperation
 	}
 	predicate, err := g.buildScopePredicate(refs, actor)
 	if err != nil {
 		return "", err
 	}
 	if predicate == nil {
-		return "", ErrUnsafeSQL
+		return "", ErrSensitiveOperation
 	}
 	if selectStmt.Where == nil {
 		selectStmt.Where = sqlparser.NewWhere(sqlparser.WhereClause, predicate)
@@ -140,7 +143,7 @@ func (g *VitessSQLGuard) buildScopePredicate(refs []tableRef, actor *authdomain.
 		values = append(values, sqlparser.NewStrLiteral(storeID))
 	}
 	if len(values) == 0 {
-		return nil, ErrUnsafeSQL
+		return nil, ErrSensitiveOperation
 	}
 	var predicate sqlparser.Expr
 	for _, ref := range refs {
@@ -151,7 +154,7 @@ func (g *VitessSQLGuard) buildScopePredicate(refs []tableRef, actor *authdomain.
 		predicate = andExpr(predicate, tablePredicate)
 	}
 	if predicate == nil {
-		return nil, ErrUnsafeSQL
+		return nil, ErrSensitiveOperation
 	}
 	return predicate, nil
 }

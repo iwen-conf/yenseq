@@ -261,6 +261,10 @@ func mapGuardError(err error) error {
 	message := err.Error()
 	// 3. 调用“strings.Contains”获取或更新“aiquery.mapGuardError”的业务数据
 	switch {
+	case strings.Contains(strings.ToUpper(message), "SENSITIVE_OPERATION"):
+		return ErrSensitiveOperation
+	case errors.Is(err, domainai.ErrSensitiveOperation):
+		return ErrSensitiveOperation
 	case strings.Contains(strings.ToUpper(message), "UNSAFE_SQL"):
 		return ErrUnsafeSQL
 	case errors.Is(err, domainai.ErrUnsafeSQL):

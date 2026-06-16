@@ -281,7 +281,7 @@ func TestRunAIQueryAllowsScopedWhitelistedJoin(t *testing.T) {
 	}
 }
 
-func TestRunAIQueryRejectsUnscopedDimensionOnlyQuery(t *testing.T) {
+func TestRunAIQueryRejectsStoreScopedDimensionOnlyQueryAsSensitiveOperation(t *testing.T) {
 	t.Parallel()
 
 	gin.SetMode(gin.TestMode)
@@ -302,15 +302,58 @@ func TestRunAIQueryRejectsUnscopedDimensionOnlyQuery(t *testing.T) {
 	resp := httptest.NewRecorder()
 	router.ServeHTTP(resp, req)
 
-	if resp.Code != http.StatusBadRequest {
-		t.Fatalf("expected 400, got %d body=%s", resp.Code, resp.Body.String())
+	if resp.Code != http.StatusForbidden {
+		t.Fatalf("expected 403, got %d body=%s", resp.Code, resp.Body.String())
 	}
 	var payload responses.Response[any]
 	if err := json.Unmarshal(resp.Body.Bytes(), &payload); err != nil {
 		t.Fatalf("decode response: %v", err)
 	}
-	if payload.Code != "UNSAFE_SQL" || payload.Error == nil || payload.Error.Code != "UNSAFE_SQL" {
-		t.Fatalf("expected unsafe sql code, got %s", resp.Body.String())
+	if payload.Code != "SENSITIVE_OPERATION" || payload.Error == nil || payload.Error.Code != "SENSITIVE_OPERATION" {
+		t.Fatalf("expected sensitive operation code, got %s", resp.Body.String())
+	}
+	if payload.Error.Message != "敏感操作，当前门店和角色不支持此操作。请联系管理员或老板" {
+		t.Fatalf("unexpected sensitive operation message: %s", resp.Body.String())
+	}
+}
+
+func TestRunAIQueryAllowsGlobalOwnerDimensionOnlyQuery(t *testing.T) {
+	t.Parallel()
+
+	gin.SetMode(gin.TestMode)
+	db := openAIQueryTestDB(t)
+	seedAIQueryFacts(t, db)
+	ctrl := newAIQueryController(db, fakeLLM{sql: "select id, name from products order by id"})
+
+	router := gin.New()
+	router.Use(func(c *gin.Context) {
+		setControllerAuthContext(c, "owner-1", "")
+		c.Set(authdomain.CtxKeyActorScope, &authdomain.ActorScope{
+			UserID:   "owner-1",
+			BaseRole: "owner",
+			Mode:     authdomain.ScopeModeGlobal,
+		})
+		c.Next()
+	})
+	router.POST("/ai-query", ctrl.RunAIQuery)
+
+	req := httptest.NewRequest(http.MethodPost, "/ai-query", bytes.NewBufferString(`{"question":"查商品"}`))
+	req.Header.Set("Content-Type", "application/json")
+	resp := httptest.NewRecorder()
+	router.ServeHTTP(resp, req)
+
+	if resp.Code != http.StatusOK {
+		t.Fatalf("expected 200, got %d body=%s", resp.Code, resp.Body.String())
+	}
+	var payload responses.Response[aiqueryService.Result]
+	if err := json.Unmarshal(resp.Body.Bytes(), &payload); err != nil {
+		t.Fatalf("decode response: %v", err)
+	}
+	if payload.Data.RowCount != 0 || len(payload.Data.Columns) != 2 {
+		t.Fatalf("unexpected global dimension query result: %+v", payload.Data)
+	}
+	if bytes.Contains([]byte(payload.Data.SQL), []byte("store_id in")) {
+		t.Fatalf("did not expect scoped predicate for global owner, got %s", payload.Data.SQL)
 	}
 }
 

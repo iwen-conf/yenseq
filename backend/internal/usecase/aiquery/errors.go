@@ -8,5 +8,6 @@ var (
 	ErrQuestionRequired      = errors.New("QUESTION_REQUIRED")
 	ErrUnsupportedQuery      = errors.New("UNSUPPORTED_QUERY")
 	ErrUnsafeSQL             = errors.New("UNSAFE_SQL")
+	ErrSensitiveOperation    = errors.New("SENSITIVE_OPERATION")
 	ErrMultiTableUnsupported = errors.New("MULTI_TABLE_UNSUPPORTED")
 )

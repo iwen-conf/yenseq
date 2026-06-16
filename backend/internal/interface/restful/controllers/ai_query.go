@@ -34,6 +34,8 @@ func (c *Controllers) RunAIQuery(ctx *gin.Context) {
 			responses.GatewayTimeout(ctx, "LLM_TIMEOUT", "AI 服务响应超时，请稍后重试")
 		case errors.Is(err, aiqueryService.ErrUnsafeSQL):
 			responses.BadRequest(ctx, "UNSAFE_SQL", "生成的查询不安全，已拒绝执行")
+		case errors.Is(err, aiqueryService.ErrSensitiveOperation):
+			responses.Forbidden(ctx, "SENSITIVE_OPERATION", "敏感操作，当前门店和角色不支持此操作。请联系管理员或老板")
 		case errors.Is(err, aiqueryService.ErrMultiTableUnsupported):
 			responses.BadRequest(ctx, "MULTI_TABLE_UNSUPPORTED", "暂不支持跨表查询")
 		case errors.Is(err, aiqueryService.ErrUnsupportedQuery):
