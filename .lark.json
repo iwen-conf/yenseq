@@ -11,7 +11,7 @@
     "tenant": "my.feishu.cn",
     "identity": "user",
     "created_at": "2026-06-12T11:18:51Z",
-    "updated_at": "2026-06-17T03:06:59Z"
+    "updated_at": "2026-06-17T14:08:57Z"
   },
   "resources": {
     "wiki_space": {
@@ -162,7 +162,7 @@
     "search_command": ".ai-code-index/search.sh \"query\"",
     "struct_search_command": ".ai-code-index/struct-search.sh <language> '<pattern>'",
     "symbols_command": ".ai-code-index/symbols.sh",
-    "last_refreshed_at": "2026-06-17T03:06:59Z",
+    "last_refreshed_at": "2026-06-17T14:08:57Z",
     "status": "active"
   },
   "lifecycle": [
@@ -451,6 +451,38 @@
       ],
       "open_gaps": [
         "resources.task_base is null; no structured Lark task row was updated."
+      ]
+    },
+    {
+      "date": "2026-06-17T14:08:57Z",
+      "skill": "arc:build",
+      "event": "lazycat_lpk_build_install",
+      "summary": "Built the latest CloudPSI Lazycat LPK, installed it on the default Lazycat microservice box, and verified the running deployed backend.",
+      "local_paths": [
+        "cloudpsi.lpk",
+        "dist",
+        ".lark.json"
+      ],
+      "resource_keys": [
+        "local_index"
+      ],
+      "owner": "arc:build",
+      "status": "completed",
+      "verification": [
+        "make install: lzc-cli project release -o cloudpsi.lpk and lzc-cli app install cloudpsi.lpk",
+        "cloudpsi.lpk => 52M, sha256 27211eba9fc30563bad9154a7f8c44b1da123689dc82397e9ece2fa472ea179d",
+        "lzc-cli app status cloud.lazycat.app.cloudpsi => Installed",
+        "lzc-cli project info => Target URL https://cloudpsi.ezer.heiyu.space, Instance status Status_Running, Deployed version 0.5.1, container healthy",
+        "unauthenticated GET https://cloudpsi.ezer.heiyu.space => 307 redirect to Lazycat login",
+        "deployed namespace: backend process listens on :8115",
+        "deployed namespace: GET /health => 200 {\"status\":\"ok\"}",
+        "deployed namespace: GET /api/v1/auth/options => oidc_enabled=true, onepasskey_enabled=true",
+        "deployed namespace: GET /api/v1/auth/options with X-HC headers => onepasskey_available=true"
+      ],
+      "open_gaps": [
+        "resources.task_base is null; no structured Lark task row was updated.",
+        "Browser-level logged-in Lazycat UI verification requires a Lazycat user session or credentials; deployed backend and gateway verification succeeded.",
+        "lzc-cli project release reported warning: Unknown manifest fields detected: enable_media_access. Build and installation still succeeded."
       ]
     }
   ]
