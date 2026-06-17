@@ -63,7 +63,7 @@ export function AdHocPurchaseDraftPage() {
       return
     }
     if (data.items.some(item => !item.product_id.trim() || (item.quantity || 0) <= 0)) {
-      toast.error('请补全商品 ID，并确保数量大于 0')
+      toast.error('请补全商品编号，并确保数量大于 0')
       return
     }
     setShowConfirm(true)
@@ -126,7 +126,7 @@ export function AdHocPurchaseDraftPage() {
           </div>
           <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
             <div className="space-y-2">
-              <Label>门店 ID</Label>
+              <Label>门店编号</Label>
               <Input
                 value={data.store_id}
                 onChange={(event) => setData({ ...data, store_id: event.target.value })}
@@ -165,13 +165,13 @@ export function AdHocPurchaseDraftPage() {
             {data.items.map((item, index) => (
               <div key={index} className="flex flex-col items-start gap-3 rounded-lg border bg-muted/20 p-3 sm:flex-row sm:items-end">
                 <div className="w-full flex-1 space-y-1">
-                  <Label className="text-xs">商品 ID</Label>
+                  <Label className="text-xs">商品编号</Label>
                   <div className="flex gap-2">
                     <Input
                       list="ad-hoc-product-options"
                       value={item.product_id}
                       onChange={(event) => handleItemChange(index, 'product_id', event.target.value)}
-                      placeholder="product_id"
+                      placeholder="请输入商品编号"
                       className="flex-1"
                     />
                     <BarcodeScanButton

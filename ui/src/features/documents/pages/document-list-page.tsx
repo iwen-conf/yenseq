@@ -743,7 +743,7 @@ function DocumentDraftDialog({
             ) : null}
             {isReturn ? (
               <div className="space-y-1.5">
-                <Label htmlFor={`${config.kind}-source`}>源单 ID</Label>
+                <Label htmlFor={`${config.kind}-source`}>源单编号</Label>
                 <Input
                   id={`${config.kind}-source`}
                   value={form.sourceDocId}
@@ -799,7 +799,7 @@ function DocumentDraftDialog({
                 >
                   {isReturn ? (
                     <div className="space-y-1.5">
-                      <Label htmlFor={`${line.id}-source-line`}>源明细 ID</Label>
+                      <Label htmlFor={`${line.id}-source-line`}>源明细编号</Label>
                       <Input
                         id={`${line.id}-source-line`}
                         value={line.sourceLineId}

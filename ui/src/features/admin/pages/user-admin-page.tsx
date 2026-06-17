@@ -122,7 +122,7 @@ export function UserAdminPage() {
       <div className="grid gap-3 md:grid-cols-3">
         <SummaryCard label="成员总数" value={String(users.length)} helper="本地、OIDC 与 OnePassKey 账号" />
         <SummaryCard label="启用账号" value={String(activeCount)} helper="可正常登录并执行授权操作" />
-        <SummaryCard label="Owner" value={String(ownerCount)} helper="系统至少保留一个启用老板账号" />
+        <SummaryCard label="老板账号" value={String(ownerCount)} helper="系统至少保留一个启用老板账号" />
       </div>
 
       <section className="rounded-xl border bg-card p-4">

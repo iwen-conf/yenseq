@@ -26,7 +26,7 @@ export function WorkflowTracePage() {
           <div className="mb-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div>
               <h2 className="text-lg font-semibold">审批时间线</h2>
-              <p className="text-sm text-muted-foreground mt-1">业务类型: {bizType} / 单据 ID: {bizId}</p>
+              <p className="text-sm text-muted-foreground mt-1">业务类型：{bizType} / 单据编号：{bizId}</p>
             </div>
           </div>
           

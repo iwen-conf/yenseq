@@ -15,7 +15,7 @@ export function RouteErrorPage({ error }: RouteErrorPageProps) {
     >
       <AlertTriangleIcon className="size-10 text-danger-500" aria-hidden="true" />
       <div className="space-y-1">
-        <p className="text-xs font-medium uppercase tracking-wider text-muted-foreground">Error</p>
+        <p className="text-xs font-medium uppercase tracking-wider text-muted-foreground">错误</p>
         <h1 className="text-2xl font-semibold tracking-tight">页面出了点问题</h1>
         <p className="max-w-md text-sm text-muted-foreground">
           当前页面渲染失败。可以刷新页面，或返回看板后继续操作。

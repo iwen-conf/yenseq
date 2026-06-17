@@ -124,7 +124,7 @@ export function DashboardPage() {
           icon={<ShoppingBagIcon className="size-4 text-blue-500" />}
         />
         <MetricCard 
-          title="库存 SKU" 
+          title="库存商品数" 
           value={metrics ? metrics.inventory_sku_count : '...'} 
           icon={<PackageIcon className="size-4 text-orange-500" />}
         />
@@ -171,7 +171,7 @@ export function DashboardPage() {
         <div className="ml-auto flex flex-col gap-1.5">
            <label className="text-xs text-muted-foreground font-medium uppercase tracking-wider">作用域范围</label>
            <div className="h-10 flex items-center px-3 rounded-md border bg-muted/40 text-sm font-medium">
-             {scopeQuery.data?.mode === 'global' ? '全渠道 (Global)' : `受限范围 (${scopeQuery.data?.stores?.length || 0} 门店)`}
+             {scopeQuery.data?.mode === 'global' ? '全渠道' : `受限范围（${scopeQuery.data?.stores?.length || 0} 家门店）`}
            </div>
         </div>
       </div>

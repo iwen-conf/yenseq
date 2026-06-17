@@ -110,7 +110,7 @@ export function OrderRequestDetailPage() {
                 <div className="mt-1"><DocumentStatusBadge status={data.status} /></div>
               </div>
               <div>
-                <div className="text-sm text-muted-foreground">门店 ID</div>
+                <div className="text-sm text-muted-foreground">门店编号</div>
                 <div className="mt-1 font-medium">{data.store_id}</div>
               </div>
               <div>
@@ -131,7 +131,7 @@ export function OrderRequestDetailPage() {
                 <table className="w-full text-sm text-left">
                   <thead className="bg-muted/40 text-muted-foreground border-b">
                     <tr>
-                      <th className="px-5 py-3 font-medium">商品 ID</th>
+                      <th className="px-5 py-3 font-medium">商品编号</th>
                       <th className="px-5 py-3 font-medium text-right">数量</th>
                       <th className="px-5 py-3 font-medium text-right">单价</th>
                       <th className="px-5 py-3 font-medium">备注</th>

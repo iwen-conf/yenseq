@@ -65,12 +65,12 @@ export function AuditLogPage() {
           />
         </div>
         <div className="space-y-1.5">
-          <Label htmlFor="audit-doc-id">对象 ID</Label>
+          <Label htmlFor="audit-doc-id">对象编号</Label>
           <Input
             id="audit-doc-id"
             value={docIdInput}
             onChange={(event) => setDocIdInput(event.target.value)}
-            placeholder="用户 ID 或单据 ID"
+            placeholder="用户编号或单据编号"
           />
         </div>
         <div className="space-y-1.5">

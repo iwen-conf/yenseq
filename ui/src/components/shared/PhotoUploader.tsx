@@ -78,7 +78,7 @@ export function PhotoUploader({
   className,
   accept = 'image/*',
   disabled = false,
-  buttonLabel = 'Add photos',
+  buttonLabel = '添加照片',
 }: PhotoUploaderProps) {
   const isControlled = value !== undefined
   const [internalFiles, setInternalFiles] = React.useState<File[]>(defaultValue)
@@ -108,18 +108,18 @@ export function PhotoUploader({
       const remainingSlots = Math.max(0, maxFiles - files.length)
 
       if (remainingSlots === 0) {
-        setMessage(`You can upload up to ${maxFiles} photos.`)
+        setMessage(`最多可上传 ${maxFiles} 张照片。`)
         return
       }
 
       for (const file of selectedFiles) {
         if (acceptedFiles.length >= remainingSlots) {
-          errors.push(`Only ${remainingSlots} more photo${remainingSlots === 1 ? '' : 's'} can be added.`)
+          errors.push(`最多还能添加 ${remainingSlots} 张照片。`)
           break
         }
 
         if (file.size > maxFileSizeBytes) {
-          errors.push(`${file.name} exceeds the ${formatFileSize(maxFileSizeBytes)} limit.`)
+          errors.push(`${file.name} 超过 ${formatFileSize(maxFileSizeBytes)} 大小限制。`)
           continue
         }
 
@@ -171,10 +171,10 @@ export function PhotoUploader({
       <div className="flex items-center justify-between gap-3">
         <div className="space-y-1">
           <p className="text-sm font-medium text-foreground">
-            {files.length} / {maxFiles} selected
+            已选 {files.length} / {maxFiles} 张
           </p>
           <p className="text-xs text-muted-foreground">
-            JPG, PNG, or HEIC up to {formatFileSize(maxFileSizeBytes)} each.
+            支持 JPG、PNG、HEIC，单张不超过 {formatFileSize(maxFileSizeBytes)}。
           </p>
         </div>
         <input
@@ -216,7 +216,7 @@ export function PhotoUploader({
               <div className="aspect-square">
                 <img
                   src={preview.previewUrl || undefined}
-                  alt={`Preview ${index + 1}: ${preview.file.name}`}
+                  alt={`预览 ${index + 1}：${preview.file.name}`}
                   className="h-full w-full object-cover"
                 />
               </div>
@@ -225,7 +225,7 @@ export function PhotoUploader({
                   <span className="truncate text-sm font-medium text-foreground">{preview.file.name}</span>
                   {index === 0 ? (
                     <span className="rounded-full bg-primary/10 px-2 py-0.5 text-[11px] font-semibold uppercase tracking-wide text-primary">
-                      Primary
+                      主图
                     </span>
                   ) : null}
                 </div>
@@ -239,7 +239,7 @@ export function PhotoUploader({
                     variant="secondary"
                     className="rounded-full shadow-sm"
                     onClick={() => handlePromote(index)}
-                    aria-label={`Make ${preview.file.name} the primary photo`}
+                    aria-label={`将 ${preview.file.name} 设为主图`}
                   >
                     <ArrowUpToLineIcon className="size-4" />
                   </Button>
@@ -250,7 +250,7 @@ export function PhotoUploader({
                   variant="destructive"
                   className="rounded-full shadow-sm"
                   onClick={() => handleRemove(index)}
-                  aria-label={`Remove ${preview.file.name}`}
+                  aria-label={`移除 ${preview.file.name}`}
                 >
                   <Trash2Icon className="size-4" />
                 </Button>
@@ -268,9 +268,9 @@ export function PhotoUploader({
         >
           <ImagePlusIcon className="size-10 text-muted-foreground" aria-hidden="true" />
           <div className="space-y-1">
-            <p className="text-sm font-medium text-foreground">Upload photos for this form</p>
+            <p className="text-sm font-medium text-foreground">为表单上传照片</p>
             <p className="text-sm text-muted-foreground">
-              Choose one or more images, then promote the best shot to the first slot.
+              选择一张或多张图片，可将最佳照片置顶为主图。
             </p>
           </div>
         </label>

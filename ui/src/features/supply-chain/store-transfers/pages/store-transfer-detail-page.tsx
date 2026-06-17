@@ -89,11 +89,11 @@ export function StoreTransferDetailPage() {
                 <div className="mt-1"><DocumentStatusBadge status={data.status} /></div>
               </div>
               <div>
-                <div className="text-sm text-muted-foreground">调出门店 ID</div>
+                <div className="text-sm text-muted-foreground">调出门店编号</div>
                 <div className="mt-1 font-medium">{data.from_store_id}</div>
               </div>
               <div>
-                <div className="text-sm text-muted-foreground">调入门店 ID</div>
+                <div className="text-sm text-muted-foreground">调入门店编号</div>
                 <div className="mt-1 font-medium">{data.to_store_id}</div>
               </div>
               <div>
@@ -110,7 +110,7 @@ export function StoreTransferDetailPage() {
                 <table className="w-full text-sm text-left">
                   <thead className="bg-muted/40 text-muted-foreground border-b">
                     <tr>
-                      <th className="px-5 py-3 font-medium">商品 ID</th>
+                      <th className="px-5 py-3 font-medium">商品编号</th>
                       <th className="px-5 py-3 font-medium text-right">数量</th>
                       <th className="px-5 py-3 font-medium text-right">单价</th>
                       <th className="px-5 py-3 font-medium">备注</th>

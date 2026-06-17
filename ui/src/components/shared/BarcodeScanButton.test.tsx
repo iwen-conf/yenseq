@@ -53,11 +53,11 @@ describe('BarcodeScanButton', () => {
     const onScan = vi.fn()
     render(<BarcodeScanButton onScan={onScan} />)
 
-    await userEvent.click(screen.getByRole('button', { name: 'Scan barcode' }))
+    await userEvent.click(screen.getByRole('button', { name: '扫描条码' }))
 
-    await screen.findByText(/Camera permission was denied/i)
-    await userEvent.type(screen.getByPlaceholderText('Enter a barcode manually'), 'MANUAL-42')
-    await userEvent.click(screen.getByRole('button', { name: 'Use this code' }))
+    await screen.findByText(/摄像头权限被拒绝/)
+    await userEvent.type(screen.getByPlaceholderText('手动输入条码'), 'MANUAL-42')
+    await userEvent.click(screen.getByRole('button', { name: '使用此条码' }))
 
     await waitFor(() => expect(onScan).toHaveBeenCalledWith('MANUAL-42'))
   })
@@ -85,7 +85,7 @@ describe('BarcodeScanButton', () => {
     const onScan = vi.fn()
     render(<BarcodeScanButton onScan={onScan} />)
 
-    await userEvent.click(screen.getByRole('button', { name: 'Scan barcode' }))
+    await userEvent.click(screen.getByRole('button', { name: '扫描条码' }))
 
     await waitFor(() => expect(onScan).toHaveBeenCalledWith('NATIVE-001'))
     expect(stop).toHaveBeenCalled()
@@ -121,7 +121,7 @@ describe('BarcodeScanButton', () => {
     const onScan = vi.fn()
     render(<BarcodeScanButton onScan={onScan} />)
 
-    await userEvent.click(screen.getByRole('button', { name: 'Scan barcode' }))
+    await userEvent.click(screen.getByRole('button', { name: '扫描条码' }))
 
     await waitFor(() => expect(onScan).toHaveBeenCalledWith('FALLBACK-900'))
     expect(decodeFromVideoElement).toHaveBeenCalled()

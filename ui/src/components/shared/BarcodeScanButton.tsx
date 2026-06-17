@@ -45,12 +45,12 @@ export function BarcodeScanButton({
   onScan,
   onError,
   className,
-  buttonLabel = 'Scan barcode',
-  dialogTitle = 'Scan barcode',
-  dialogDescription = 'Point the rear camera at a barcode or QR code, or enter it manually.',
+  buttonLabel = '扫描条码',
+  dialogTitle = '扫描条码',
+  dialogDescription = '将后置摄像头对准条码或二维码，也可手动输入。',
   formats = DEFAULT_FORMATS,
-  manualEntryPlaceholder = 'Enter a barcode manually',
-  cancelLabel = 'Cancel',
+  manualEntryPlaceholder = '手动输入条码',
+  cancelLabel = '取消',
   defaultMuted = false,
   disabled = false,
 }: BarcodeScanButtonProps) {
@@ -103,7 +103,7 @@ export function BarcodeScanButton({
         onError?.(error)
         return
       }
-      onError?.(new Error(typeof error === 'string' ? error : 'Unknown scanner error'))
+      onError?.(new Error(typeof error === 'string' ? error : '未知扫描错误'))
     },
     [onError],
   )
@@ -213,7 +213,7 @@ export function BarcodeScanButton({
         } catch (error) {
           reportError(error)
           setScanState('error')
-          setScanMessage('Native barcode detection failed. Retry the camera or enter the code manually.')
+          setScanMessage('原生条码识别失败，请重试摄像头或手动输入条码。')
           return
         }
 
@@ -274,7 +274,7 @@ export function BarcodeScanButton({
 
     if (!navigator.mediaDevices?.getUserMedia) {
       setScanState('error')
-      setScanMessage('This browser does not expose camera access APIs. Enter the code manually instead.')
+      setScanMessage('当前浏览器不支持摄像头访问，请改用手动输入。')
       return
     }
 
@@ -327,12 +327,12 @@ export function BarcodeScanButton({
         ['NotAllowedError', 'PermissionDeniedError', 'SecurityError'].includes(error.name)
       ) {
         setScanState('permission-denied')
-        setScanMessage('Camera permission was denied. Retry after granting access, or enter the code manually.')
+        setScanMessage('摄像头权限被拒绝，请授权后重试，或手动输入条码。')
         return
       }
 
       setScanState('error')
-      setScanMessage('We could not start the camera. Close any other app using it, then retry or type the code.')
+      setScanMessage('无法启动摄像头。请关闭其他正在使用摄像头的应用后重试，或手动输入条码。')
     }
   }, [reportError, startFallbackScan, startNativeScan, stopScanner])
 
@@ -417,7 +417,7 @@ export function BarcodeScanButton({
               <div className="absolute inset-0 flex items-center justify-center bg-background/80">
                 <div className="inline-flex items-center gap-2 rounded-full border bg-background px-4 py-2 text-sm text-muted-foreground shadow-sm">
                   <LoaderCircleIcon className="size-4 animate-spin" aria-hidden="true" />
-                  Requesting camera access...
+                  正在请求摄像头权限…
                 </div>
               </div>
             ) : null}
@@ -425,7 +425,7 @@ export function BarcodeScanButton({
 
           {scanState === 'scanning' ? (
             <p className="text-sm text-muted-foreground">
-              Keep the code centered and hold steady for automatic detection.
+              将条码置于取景框中央并保持稳定，即可自动识别。
             </p>
           ) : null}
 
@@ -441,7 +441,7 @@ export function BarcodeScanButton({
           <div className="flex flex-wrap items-center gap-2">
             <Button type="button" variant="outline" onClick={() => void startScan()}>
               <RefreshCcwIcon className="size-4" />
-              Retry camera
+              重试摄像头
             </Button>
             <Button
               type="button"
@@ -449,7 +449,7 @@ export function BarcodeScanButton({
               onClick={() => setIsManualEntryOpen((open) => !open)}
             >
               <KeyboardIcon className="size-4" />
-              {isManualEntryOpen ? 'Hide manual entry' : 'Enter code manually'}
+              {isManualEntryOpen ? '隐藏手动输入' : '手动输入'}
             </Button>
             <Button
               type="button"
@@ -458,14 +458,14 @@ export function BarcodeScanButton({
               aria-pressed={isMuted}
             >
               {isMuted ? <VolumeXIcon className="size-4" /> : <Volume2Icon className="size-4" />}
-              {isMuted ? 'Sound off' : 'Sound on'}
+              {isMuted ? '提示音关' : '提示音开'}
             </Button>
           </div>
 
           {isManualEntryOpen ? (
             <form className="space-y-2 rounded-xl border bg-background p-4" onSubmit={handleManualSubmit}>
               <label className="space-y-2 text-sm font-medium text-foreground">
-                Manual entry
+                手动输入
                 <Input
                   autoFocus
                   value={manualValue}
@@ -476,7 +476,7 @@ export function BarcodeScanButton({
               <div className="flex justify-end">
                 <Button type="submit" disabled={manualValue.trim().length === 0}>
                   <CameraIcon className="size-4" />
-                  Use this code
+                  使用此条码
                 </Button>
               </div>
             </form>

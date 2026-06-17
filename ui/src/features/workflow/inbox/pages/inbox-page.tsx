@@ -94,7 +94,7 @@ export function InboxPage() {
                   <div>
                     <h3 className="font-medium">节点: {task.node}</h3>
                     <p className="text-sm text-muted-foreground font-mono mt-1 text-ellipsis overflow-hidden">
-                      任务 ID: {task.id?.slice(0, 12) ?? 'unknown'}...
+                      任务编号：{task.id?.slice(0, 12) ?? '未知'}…
                     </p>
                   </div>
                   {isOrJoin && (

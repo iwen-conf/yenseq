@@ -40,9 +40,9 @@ export default function DevSandbox() {
             <div className="mt-6 flex flex-col gap-4">
               <BarcodeScanButton
                 onScan={setScanResult}
-                buttonLabel="Open scanner"
-                dialogTitle="Scan a product code"
-                dialogDescription="Use the rear camera when possible, or type the code manually."
+                buttonLabel="打开扫描器"
+                dialogTitle="扫描商品条码"
+                dialogDescription="优先使用后置摄像头，也可手动输入条码。"
               />
               <div
                 className="rounded-2xl border border-dashed border-border bg-muted/20 px-4 py-3"
@@ -52,7 +52,7 @@ export default function DevSandbox() {
                   Last resolved code
                 </p>
                 <p className="mt-1 text-lg font-semibold">
-                  {scanResult || 'No code scanned yet'}
+                  {scanResult || '尚未扫描条码'}
                 </p>
               </div>
             </div>
@@ -84,7 +84,7 @@ export default function DevSandbox() {
                       </li>
                     ))
                   ) : (
-                    <li className="text-muted-foreground">No photos selected yet</li>
+                    <li className="text-muted-foreground">尚未选择照片</li>
                   )}
                 </ol>
               </div>

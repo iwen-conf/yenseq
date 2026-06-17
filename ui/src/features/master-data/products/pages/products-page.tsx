@@ -43,7 +43,7 @@ export function ProductsPage() {
           <div className="space-y-0.5">
             <div className="font-medium text-foreground">{row.name}</div>
             {row.sku_code ? (
-              <div className="text-xs text-muted-foreground">SKU {row.sku_code}</div>
+              <div className="text-xs text-muted-foreground">编码 {row.sku_code}</div>
             ) : null}
           </div>
         ),
@@ -170,7 +170,7 @@ export function ProductsPage() {
           <Input
             value={keyword}
             onChange={(event) => setKeyword(event.target.value)}
-            placeholder="搜索商品名称 / SKU"
+            placeholder="搜索商品名称 / 编码"
             className="pl-9"
           />
         </div>

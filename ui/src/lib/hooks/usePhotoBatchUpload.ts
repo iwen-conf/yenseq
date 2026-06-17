@@ -80,7 +80,7 @@ export function usePhotoBatchUpload(endpoint: string) {
             })
 
             if (!response.ok) {
-              throw new Error(`Upload failed with status ${response.status}`)
+              throw new Error(`上传失败（状态码 ${response.status}）`)
             }
 
             const payload = (await response.json()) as unknown
@@ -103,7 +103,7 @@ export function usePhotoBatchUpload(endpoint: string) {
             }
           } catch (error) {
             const resolvedError =
-              error instanceof Error ? error : new Error(typeof error === 'string' ? error : 'Upload failed')
+              error instanceof Error ? error : new Error(typeof error === 'string' ? error : '上传失败')
 
             setUploads((currentUploads) =>
               updateUploadAt(currentUploads, index, (item) => ({

@@ -60,17 +60,17 @@ import type {
 import { MATRIX_ROLE_OPTIONS, PERMISSION_GROUPS } from '../admin-metadata'
 
 const AI_PROTOCOL_OPTIONS: Array<{ value: AIProtocol; label: string }> = [
-  { value: 'response', label: 'Response' },
-  { value: 'chat', label: 'Chat' },
+  { value: 'response', label: '响应协议' },
+  { value: 'chat', label: '对话协议' },
   { value: 'anthropic', label: 'Anthropic' },
 ]
 
 const AI_PROVIDER_EXAMPLES: Array<{ name: string; protocol: string; baseURL: string }> = [
-  { name: 'OpenAI', protocol: 'Response / Chat', baseURL: 'https://api.openai.com/v1' },
+  { name: 'OpenAI', protocol: '响应 / 对话', baseURL: 'https://api.openai.com/v1' },
   { name: 'Anthropic', protocol: 'Anthropic', baseURL: 'https://api.anthropic.com/v1' },
-  { name: '阿里百炼', protocol: 'Chat', baseURL: 'https://dashscope.aliyuncs.com/compatible-mode/v1' },
-  { name: '火山方舟', protocol: 'Chat', baseURL: 'https://ark.cn-beijing.volces.com/api/v3' },
-  { name: 'DeepSeek', protocol: 'Chat', baseURL: 'https://api.deepseek.com/v1' },
+  { name: '阿里百炼', protocol: '对话', baseURL: 'https://dashscope.aliyuncs.com/compatible-mode/v1' },
+  { name: '火山方舟', protocol: '对话', baseURL: 'https://ark.cn-beijing.volces.com/api/v3' },
+  { name: 'DeepSeek', protocol: '对话', baseURL: 'https://api.deepseek.com/v1' },
 ]
 
 type AdminConsoleSection = 'ai' | 'security' | 'roles' | 'license'
@@ -172,7 +172,7 @@ function AISettingsSection() {
     <div className="flex flex-col gap-6">
       <PageHeader
         title="AI 配置"
-        description="配置数据问答使用的协议、BaseURL、API Key 和模型，变更后会影响 AI 查询入口。"
+        description="配置数据问答使用的协议、接口地址、API 密钥和模型，变更后会影响 AI 查询入口。"
       />
 
       <AISettingsPanel
@@ -296,7 +296,7 @@ function SecuritySection() {
     <div className="flex flex-col gap-6">
       <PageHeader
         title="安全"
-        description="维护 OnePassKey 登录映射、身份 Header 和控制台风险提醒策略。"
+        description="维护 OnePassKey 登录映射、身份请求头和控制台风险提醒策略。"
         actions={
           <>
             <Button
@@ -1056,7 +1056,7 @@ function AISettingsPanel({
             <BotIcon className="size-4 text-muted-foreground" aria-hidden="true" />
             AI 配置
           </h2>
-          <p className="text-xs text-muted-foreground">配置数据问答使用的协议、BaseURL、API Key 和模型。</p>
+          <p className="text-xs text-muted-foreground">配置数据问答使用的协议、接口地址、API 密钥和模型。</p>
         </div>
         <Button variant="outline" size="sm" onClick={onRefresh} disabled={isLoading}>
           <RefreshCwIcon className="size-4" aria-hidden="true" />
@@ -1098,7 +1098,7 @@ function AISettingsPanel({
             </div>
 
             <div className="min-w-0 flex-1 space-y-1.5">
-              <Label htmlFor="ai-base-url">BaseURL</Label>
+              <Label htmlFor="ai-base-url">接口地址</Label>
               <Input
                 id="ai-base-url"
                 value={draft.base_url}
@@ -1115,7 +1115,7 @@ function AISettingsPanel({
 
           <div className="flex flex-col gap-4 lg:flex-row">
             <div className="min-w-0 flex-1 space-y-1.5">
-              <Label htmlFor="ai-api-key">API Key</Label>
+              <Label htmlFor="ai-api-key">API 密钥</Label>
               <Input
                 id="ai-api-key"
                 type="password"
@@ -1164,7 +1164,7 @@ function AISettingsPanel({
               ))}
             </div>
             <p className="mt-2 break-all text-xs text-muted-foreground">
-              模型列表接口：{modelListURL || '等待填写 BaseURL'}
+              模型列表接口：{modelListURL || '等待填写接口地址'}
             </p>
           </div>
 
@@ -1220,7 +1220,7 @@ function OnePassKeySettingsPanel({
             <FingerprintIcon className="size-4 text-muted-foreground" aria-hidden="true" />
             OnePassKey 登录配置
           </h2>
-          <p className="text-xs text-muted-foreground">配置 Lazycat 身份 Header、默认角色和账号生成规则。</p>
+          <p className="text-xs text-muted-foreground">配置 Lazycat 身份请求头、默认角色和账号生成规则。</p>
         </div>
         <div className="flex flex-wrap gap-2">
           <Button variant="outline" size="sm" onClick={onRefresh} disabled={isLoading}>
@@ -1252,7 +1252,7 @@ function OnePassKeySettingsPanel({
 
           <div className="grid gap-4 md:grid-cols-3">
             <div className="space-y-1.5">
-              <Label htmlFor="onepasskey-user-id-header">用户 ID Header</Label>
+              <Label htmlFor="onepasskey-user-id-header">用户编号请求头</Label>
               <Input
                 id="onepasskey-user-id-header"
                 value={draft.headers.user_id}
@@ -1261,7 +1261,7 @@ function OnePassKeySettingsPanel({
               />
             </div>
             <div className="space-y-1.5">
-              <Label htmlFor="onepasskey-user-role-header">用户角色 Header</Label>
+              <Label htmlFor="onepasskey-user-role-header">用户角色请求头</Label>
               <Input
                 id="onepasskey-user-role-header"
                 value={draft.headers.user_role}
@@ -1270,7 +1270,7 @@ function OnePassKeySettingsPanel({
               />
             </div>
             <div className="space-y-1.5">
-              <Label htmlFor="onepasskey-device-id-header">设备 Header</Label>
+              <Label htmlFor="onepasskey-device-id-header">设备请求头</Label>
               <Input
                 id="onepasskey-device-id-header"
                 value={draft.headers.device_id}
@@ -1282,12 +1282,12 @@ function OnePassKeySettingsPanel({
 
           <div className="grid gap-4 md:grid-cols-3">
             <RoleSelect
-              label="ADMIN 映射"
+              label="管理员角色映射"
               value={draft.role_mapping.admin}
               onChange={(value) => onRoleChange('admin', value)}
             />
             <RoleSelect
-              label="NORMAL 映射"
+              label="普通用户角色映射"
               value={draft.role_mapping.normal}
               onChange={(value) => onRoleChange('normal', value)}
             />
@@ -1300,7 +1300,7 @@ function OnePassKeySettingsPanel({
 
           <div className="grid gap-4 md:grid-cols-2">
             <div className="space-y-1.5">
-              <Label htmlFor="onepasskey-subject-prefix">Subject 前缀</Label>
+              <Label htmlFor="onepasskey-subject-prefix">主体前缀</Label>
               <Input
                 id="onepasskey-subject-prefix"
                 value={draft.subject_prefix}

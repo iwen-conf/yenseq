@@ -116,7 +116,7 @@ export function AssetRepairDetailPage() {
         <div className="rounded-md border bg-card p-6">
           <h3 className="text-lg font-medium mb-4">单据详情</h3>
           <div className="grid grid-cols-2 gap-y-4 text-sm">
-            <div><span className="text-muted-foreground">申请人 ID:</span> {repair.requester_id}</div>
+            <div><span className="text-muted-foreground">申请人编号：</span> {repair.requester_id}</div>
             <div><span className="text-muted-foreground">资产条码:</span> {repair.asset?.code || '-'}</div>
             <div><span className="text-muted-foreground">建议维修商:</span> {repair.vendor || '-'}</div>
             <div><span className="text-muted-foreground">预计费用:</span> {repair.estimated_cost_cents ? `¥${(repair.estimated_cost_cents/100).toFixed(2)}` : '-'}</div>

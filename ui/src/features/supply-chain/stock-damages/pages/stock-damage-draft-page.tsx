@@ -48,7 +48,7 @@ export function StockDamageDraftPage() {
 
   const handleSubmit = () => {
     if (!data.store_id.trim() || !data.reason.trim() || data.items.length === 0) {
-      toast.error('请填写门店ID、报损原因，并添加至少一个商品')
+      toast.error('请填写门店编号、报损原因，并添加至少一个商品')
       return
     }
     setShowConfirm(true)
@@ -83,7 +83,7 @@ export function StockDamageDraftPage() {
       <div className="flex-1 overflow-auto p-4 md:p-6 space-y-6">
         <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
           <div className="space-y-2">
-            <Label>门店 ID</Label>
+            <Label>门店编号</Label>
             <Input 
               value={data.store_id} 
               onChange={(e) => setData({ ...data, store_id: e.target.value })} 
@@ -121,12 +121,12 @@ export function StockDamageDraftPage() {
             {data.items.map((item, index) => (
               <div key={index} className="flex flex-col sm:flex-row gap-3 items-start sm:items-end border p-3 rounded-lg bg-muted/20">
                 <div className="space-y-1 flex-1 w-full">
-                  <Label className="text-xs">商品 ID</Label>
+                  <Label className="text-xs">商品编号</Label>
                   <div className="flex gap-2">
                     <Input 
                       value={item.product_id} 
                       onChange={(e) => handleItemChange(index, 'product_id', e.target.value)} 
-                      placeholder="product_id"
+                      placeholder="请输入商品编号"
                       className="flex-1"
                     />
                     <BarcodeScanButton

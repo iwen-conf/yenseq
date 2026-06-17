@@ -76,7 +76,7 @@ describe('usePhotoBatchUpload', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Upload photos' }))
 
     await waitFor(() =>
-      expect(screen.getByText('receipt.png:error:none:Upload failed with status 500')).toBeInTheDocument(),
+      expect(screen.getByText('receipt.png:error:none:上传失败（状态码 500）')).toBeInTheDocument(),
     )
   })
 })

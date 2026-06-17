@@ -104,7 +104,7 @@ export function AdHocPurchaseDetailPage() {
             <div className="mt-1 font-medium">{data.kind === 'purchase' ? '临时采购' : '物品登记'}</div>
           </div>
           <div>
-            <div className="text-sm text-muted-foreground">门店 ID</div>
+            <div className="text-sm text-muted-foreground">门店编号</div>
             <div className="mt-1 font-medium">{data.store_id}</div>
           </div>
           <div>
@@ -132,7 +132,7 @@ export function AdHocPurchaseDetailPage() {
           <table className="w-full text-left text-sm">
             <thead className="border-b bg-muted/40 text-muted-foreground">
               <tr>
-                <th className="px-5 py-3 font-medium">商品 ID</th>
+                <th className="px-5 py-3 font-medium">商品编号</th>
                 <th className="px-5 py-3 font-medium text-right">数量</th>
                 <th className="px-5 py-3 font-medium text-right">单价</th>
                 <th className="px-5 py-3 font-medium">备注</th>

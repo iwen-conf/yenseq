@@ -41,12 +41,12 @@ describe('PhotoUploader', () => {
     await userEvent.upload(input, [firstPhoto, secondPhoto])
 
     expect(onChange).toHaveBeenLastCalledWith([firstPhoto, secondPhoto])
-    expect(screen.getByText('Primary')).toBeInTheDocument()
+    expect(screen.getByText('主图')).toBeInTheDocument()
 
-    await userEvent.click(screen.getByRole('button', { name: 'Make detail.png the primary photo' }))
+    await userEvent.click(screen.getByRole('button', { name: '将 detail.png 设为主图' }))
     expect(onChange).toHaveBeenLastCalledWith([secondPhoto, firstPhoto])
 
-    await userEvent.click(screen.getByRole('button', { name: 'Remove detail.png' }))
+    await userEvent.click(screen.getByRole('button', { name: '移除 detail.png' }))
     expect(onChange).toHaveBeenLastCalledWith([firstPhoto])
     expect(revokeObjectURL).toHaveBeenCalledWith('blob:photo-2')
   })
@@ -60,10 +60,10 @@ describe('PhotoUploader', () => {
 
     await userEvent.upload(input, [oversized, extra])
 
-    expect(screen.getByRole('alert')).toHaveTextContent(/large\.png exceeds/i)
+    expect(screen.getByRole('alert')).toHaveTextContent(/large\.png 超过/)
 
     await userEvent.upload(input, [extra])
-    expect(screen.getByText('1 / 1 selected')).toBeInTheDocument()
+    expect(screen.getByText('已选 1 / 1 张')).toBeInTheDocument()
   })
 
   it('revokes preview URLs on unmount', async () => {

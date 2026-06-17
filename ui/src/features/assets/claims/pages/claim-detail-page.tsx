@@ -39,7 +39,7 @@ export function AssetClaimDetailPage() {
         <div className="rounded-md border bg-card p-6">
           <h3 className="text-lg font-medium mb-4">单据详情</h3>
           <div className="grid grid-cols-2 gap-y-4 text-sm">
-            <div><span className="text-muted-foreground">申请人 ID:</span> {claim.requester_id}</div>
+            <div><span className="text-muted-foreground">申请人编号：</span> {claim.requester_id}</div>
             <div><span className="text-muted-foreground">资产条码:</span> {claim.asset?.code || '-'}</div>
             <div><span className="text-muted-foreground">预计归还日期:</span> {claim.expected_return_date || '-'}</div>
             <div className="col-span-2">

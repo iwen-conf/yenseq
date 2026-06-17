@@ -39,7 +39,7 @@ export function AssetScrapDetailPage() {
         <div className="rounded-md border bg-card p-6">
           <h3 className="text-lg font-medium mb-4">单据详情</h3>
           <div className="grid grid-cols-2 gap-y-4 text-sm">
-            <div><span className="text-muted-foreground">申请人 ID:</span> {scrap.requester_id}</div>
+            <div><span className="text-muted-foreground">申请人编号：</span> {scrap.requester_id}</div>
             <div><span className="text-muted-foreground">资产条码:</span> {scrap.asset?.code || '-'}</div>
             <div><span className="text-muted-foreground">残值预期:</span> {scrap.residual_value_cents ? `¥${(scrap.residual_value_cents/100).toFixed(2)}` : '-'}</div>
             <div className="col-span-2">

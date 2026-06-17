@@ -21,11 +21,11 @@ test.describe('scanner and camera widgets', () => {
     await expect(page.getByText('1. front.png')).toBeVisible()
     await expect(page.getByText('2. detail.png')).toBeVisible()
 
-    await page.getByRole('button', { name: 'Make detail.png the primary photo' }).click()
+    await page.getByRole('button', { name: '将 detail.png 设为主图' }).click()
     await expect(page.getByText('1. detail.png')).toBeVisible()
     await expect(page.getByText('2. front.png')).toBeVisible()
 
-    await page.getByRole('button', { name: 'Remove detail.png' }).click()
+    await page.getByRole('button', { name: '移除 detail.png' }).click()
     await expect(page.getByText('1. front.png')).toBeVisible()
   })
 
@@ -47,11 +47,11 @@ test.describe('scanner and camera widgets', () => {
     })
 
     await page.goto('/dev/sandbox')
-    await page.getByRole('button', { name: 'Open scanner' }).click()
+    await page.getByRole('button', { name: '打开扫描器' }).click()
 
-    await expect(page.getByText(/Camera permission was denied/i)).toBeVisible()
-    await page.getByPlaceholder('Enter a barcode manually').fill('MANUAL-PLAYWRIGHT-7')
-    await page.getByRole('button', { name: 'Use this code' }).click()
+    await expect(page.getByText(/摄像头权限被拒绝/)).toBeVisible()
+    await page.getByPlaceholder('手动输入条码').fill('MANUAL-PLAYWRIGHT-7')
+    await page.getByRole('button', { name: '使用此条码' }).click()
 
     await expect(page.getByTestId('scan-result')).toContainText('MANUAL-PLAYWRIGHT-7')
   })
@@ -113,7 +113,7 @@ test.describe('scanner and camera widgets', () => {
     })
 
     await page.goto('/dev/sandbox')
-    await page.getByRole('button', { name: 'Open scanner' }).click()
+    await page.getByRole('button', { name: '打开扫描器' }).click()
 
     await expect(page.getByTestId('scan-result')).toContainText('NATIVE-PLAYWRIGHT-42')
     await expect.poll(() => page.evaluate(() => window.__scannerProbe?.stopCount ?? 0)).toBeGreaterThan(0)
@@ -161,13 +161,13 @@ test.describe('scanner and camera widgets', () => {
     await page.goto('/supply-chain/order-requests/new')
 
     await page.getByRole('button', { name: '添加商品' }).click()
-    await expect(page.getByPlaceholder('product_id')).toBeVisible()
+    await expect(page.getByPlaceholder('请输入商品编号')).toBeVisible()
 
     // Click the barcode scan button inside the item row
     const itemRow = page.locator('.rounded-lg.bg-muted\\/20').first()
     await itemRow.getByRole('button').filter({ has: page.locator('svg.lucide-scan-line') }).click()
 
     // Wait for the scanned value to appear in the product_id input
-    await expect(itemRow.getByPlaceholder('product_id')).toHaveValue('SCANNED-PRODUCT-001')
+    await expect(itemRow.getByPlaceholder('请输入商品编号')).toHaveValue('SCANNED-PRODUCT-001')
   })
 })
