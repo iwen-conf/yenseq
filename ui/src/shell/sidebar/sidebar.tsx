@@ -65,7 +65,7 @@ export function Sidebar({ className, forceExpanded = false, onNavigate }: Sideba
           {collapsed ? null : (
             <div className="min-w-0 leading-tight">
               <p className="truncate text-sm font-semibold tracking-tight">CloudPSI</p>
-              <p className="truncate text-[11px] text-muted-foreground">进销库存 · 对话录单</p>
+              <p className="truncate text-[11px] text-muted-foreground">进销库存 · 快速录单</p>
             </div>
           )}
         </Link>

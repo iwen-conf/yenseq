@@ -1,6 +1,7 @@
 /**
- * 中文文案集中地。未来要引 i18next 时，只需替换 `useText` 的实现。
+ * 中文文案集中地。
  * 约定：key 使用点号路径，文案按语境分组。
+ * 如需国际化，替换 useText 实现即可。
  */
 
 export const zhCN = {
@@ -20,7 +21,7 @@ export const zhCN = {
   },
   auth: {
     loginTitle: '欢迎回到 CloudPSI',
-    loginSubtitle: '进销库存 · 对话式录单 · 经营看板',
+    loginSubtitle: '进销库存 · 快速录单 · 经营看板',
     loginOIDC: '使用懒猫账号登录',
     loginLocal: '用本地账号登录',
     toRegister: '还没有账号？去注册',

@@ -463,8 +463,8 @@ export function BarcodeScanButton({
           </div>
 
           {isManualEntryOpen ? (
-            <form className="space-y-2 rounded-xl border bg-background p-4" onSubmit={handleManualSubmit}>
-              <label className="space-y-2 text-sm font-medium text-foreground">
+            <form className="space-y-4 rounded-xl border bg-background p-5" onSubmit={handleManualSubmit}>
+              <label className="flex flex-col gap-3 text-sm font-medium text-foreground">
                 手动输入
                 <Input
                   autoFocus
@@ -473,7 +473,7 @@ export function BarcodeScanButton({
                   placeholder={manualEntryPlaceholder}
                 />
               </label>
-              <div className="flex justify-end">
+              <div className="flex justify-end pt-1">
                 <Button type="submit" disabled={manualValue.trim().length === 0}>
                   <CameraIcon className="size-4" />
                   使用此条码

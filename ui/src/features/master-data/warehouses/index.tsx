@@ -51,7 +51,7 @@ export function WarehousesPage() {
     <div className="mx-auto flex w-full max-w-screen-2xl flex-col gap-6">
       <PageHeader
         title="仓库设置"
-        description="MVP 阶段单仓为主，多仓接入后将在此页统一维护。"
+        description="管理仓库信息，支持多仓库的库存隔离、单据与流水。"
         actions={
           <Button
             variant="outline"
@@ -76,7 +76,7 @@ export function WarehousesPage() {
           data={list.data ?? []}
           rowKey={(row) => row.id}
           loading={list.isLoading}
-          empty={<span>没有仓库数据。系统会自动创建默认仓库。</span>}
+          empty={<span>还没有仓库数据。</span>}
         />
       )}
     </div>

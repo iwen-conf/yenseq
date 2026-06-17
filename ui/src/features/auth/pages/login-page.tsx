@@ -43,7 +43,7 @@ export function LoginPage() {
         </p>
         <h1 className="text-2xl font-semibold tracking-tight">欢迎回到 CloudPSI</h1>
         <p className="text-sm text-muted-foreground">
-          今天也可以像聊天一样，轻松录完单子。
+          支持自然语言快速录单，轻松完成业务录入。
         </p>
       </header>
 

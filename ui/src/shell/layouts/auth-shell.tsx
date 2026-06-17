@@ -14,7 +14,7 @@ export function AuthShell() {
             <AppLogo className="size-10 rounded-xl" />
             <div className="space-y-0.5">
               <p className="text-sm font-semibold tracking-tight">CloudPSI</p>
-              <p className="text-xs text-muted-foreground">进销库存 · 对话式录单</p>
+              <p className="text-xs text-muted-foreground">进销库存 · 快速录单</p>
             </div>
           </div>
           <div className="space-y-5">
@@ -22,15 +22,15 @@ export function AuthShell() {
               面向小团队的进销库存平台
             </p>
             <h2 className="text-3xl font-semibold tracking-tight">
-              把录单和盘货，变回一句话就能完成的小事。
+              把录单和盘货，变成一句话或表单就能完成的小事。
             </h2>
             <p className="max-w-md text-sm text-muted-foreground">
-              登录后你可以像聊天一样录单，像老板一样看板——从采购入库到结算对账，一次串起来。
+              登录后支持自然语言快速录单，也可通过结构化表单操作，像老板一样看完整看板——从采购入库到结算对账全覆盖。
             </p>
             <ul className="space-y-2 text-sm text-muted-foreground">
               <li className="inline-flex items-center gap-2">
                 <span className="inline-flex size-1.5 rounded-full bg-brand-500" />
-                对话录单，5 分钟上手不忘。
+                快速录单与结构化工作流，5 分钟上手。
               </li>
               <li className="inline-flex items-center gap-2">
                 <span className="inline-flex size-1.5 rounded-full bg-brand-500" />
@@ -50,7 +50,7 @@ export function AuthShell() {
               <AppLogo className="size-10 rounded-xl" />
               <div className="space-y-0.5">
                 <p className="text-sm font-semibold tracking-tight">CloudPSI</p>
-                <p className="text-xs text-muted-foreground">进销库存 · 对话式录单</p>
+                <p className="text-xs text-muted-foreground">进销库存 · 快速录单</p>
               </div>
             </div>
             <Outlet />

@@ -24,7 +24,7 @@ export function text(key: TextKey, fallback = ''): string {
   return typeof cursor === 'string' ? cursor : fallback || key
 }
 
-/** React hook；未来对接 i18next 时只改这里。 */
+/** React hook；如需接入 i18next 等库，只需修改此处实现。 */
 export function useText() {
   return text
 }
