@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 import { useEffect, useState } from 'react'
-import { CommandIcon, Loader2Icon, MonitorIcon, MoonIcon, SunIcon } from 'lucide-react'
+import { CommandIcon, LinkIcon, Loader2Icon, MonitorIcon, MoonIcon, SunIcon } from 'lucide-react'
 import { toast } from 'sonner'
 
 import { PageHeader } from '@/components/layout/page-header'
@@ -85,13 +85,23 @@ export function SettingsPage() {
             <InfoRow
               label="懒猫登录"
               value={
-                <span className="inline-flex flex-wrap items-center gap-2">
-                  <Badge variant={oidcBound ? 'default' : 'outline'}>
+                <span className="flex min-h-8 flex-wrap items-center gap-2">
+                  <Badge className="h-6" variant={oidcBound ? 'default' : 'outline'}>
                     {oidcBound ? '已绑定' : '未绑定'}
                   </Badge>
                   {optionsQuery.data?.oidc_enabled && !oidcBound ? (
-                    <Button size="sm" variant="outline" onClick={handleBindOIDC} disabled={bindingOIDC}>
-                      {bindingOIDC ? <Loader2Icon className="size-4 animate-spin" aria-hidden="true" /> : null}
+                    <Button
+                      className="h-7 px-2.5 text-xs"
+                      size="sm"
+                      variant="outline"
+                      onClick={handleBindOIDC}
+                      disabled={bindingOIDC}
+                    >
+                      {bindingOIDC ? (
+                        <Loader2Icon className="size-3.5 animate-spin" aria-hidden="true" />
+                      ) : (
+                        <LinkIcon className="size-3.5" aria-hidden="true" />
+                      )}
                       绑定懒猫统一登录
                     </Button>
                   ) : null}
@@ -101,9 +111,14 @@ export function SettingsPage() {
             <InfoRow
               label="角色"
               value={
-                <span className="inline-flex items-center gap-2">
-                  {roleLabel(me?.role)}
-                  {me?.role ? <Badge variant="outline">{roleLabel(me.role)}</Badge> : null}
+                <span className="flex min-h-8 items-center">
+                  {me?.role ? (
+                    <Badge className="h-6" variant="outline">
+                      {roleLabel(me.role)}
+                    </Badge>
+                  ) : (
+                    roleLabel(me?.role)
+                  )}
                 </span>
               }
             />
@@ -160,7 +175,7 @@ export function SettingsPage() {
 
 function InfoRow({ label, value }: { label: string; value: ReactNode }) {
   return (
-    <div className="grid grid-cols-[96px_1fr] gap-3 text-sm">
+    <div className="grid min-h-8 grid-cols-[96px_1fr] items-center gap-3 text-sm">
       <dt className="text-muted-foreground">{label}</dt>
       <dd className="min-w-0 break-words font-medium">{value}</dd>
     </div>
