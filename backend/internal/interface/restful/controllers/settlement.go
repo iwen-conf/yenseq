@@ -14,6 +14,7 @@ import (
 
 func (c *Controllers) ListReceivables(ctx *gin.Context) {
 	items, err := c.settlementService.ListLedgers(ctx, setService.ListLedgersParams{
+		Actor:            actorScopeFromGin(ctx),
 		Direction:        shared.SettlementDirectionReceivable,
 		Status:           strings.TrimSpace(ctx.Query("status")),
 		CounterpartyName: strings.TrimSpace(ctx.Query("counterparty_name")),
@@ -28,6 +29,7 @@ func (c *Controllers) ListReceivables(ctx *gin.Context) {
 
 func (c *Controllers) ListPayables(ctx *gin.Context) {
 	items, err := c.settlementService.ListLedgers(ctx, setService.ListLedgersParams{
+		Actor:            actorScopeFromGin(ctx),
 		Direction:        shared.SettlementDirectionPayable,
 		Status:           strings.TrimSpace(ctx.Query("status")),
 		CounterpartyName: strings.TrimSpace(ctx.Query("counterparty_name")),
@@ -41,7 +43,7 @@ func (c *Controllers) ListPayables(ctx *gin.Context) {
 }
 
 func (c *Controllers) GetSettlementLedger(ctx *gin.Context) {
-	item, err := c.settlementService.GetLedger(ctx, ctx.Param("id"))
+	item, err := c.settlementService.GetLedger(ctx, actorScopeFromGin(ctx), ctx.Param("id"))
 	if err != nil {
 		responses.InternalServerError(ctx, "INTERNAL_SERVER_ERROR", "服务器内部错误")
 		return
@@ -55,6 +57,7 @@ func (c *Controllers) GetSettlementLedger(ctx *gin.Context) {
 
 func (c *Controllers) ListSettlementTransactions(ctx *gin.Context) {
 	items, err := c.settlementService.ListTransactions(ctx, setService.ListTransactionsParams{
+		Actor:    actorScopeFromGin(ctx),
 		LedgerID: strings.TrimSpace(ctx.Query("ledger_id")),
 		Limit:    parsePositiveInt(ctx.Query("limit"), 100, 500),
 	})
@@ -75,6 +78,7 @@ func (c *Controllers) RegisterPayment(ctx *gin.Context) {
 
 func (c *Controllers) ListCustomerReconciliation(ctx *gin.Context) {
 	items, err := c.settlementService.ListCounterpartySummary(ctx, setService.ListSummaryParams{
+		Actor:            actorScopeFromGin(ctx),
 		CounterpartyType: shared.SettlementCounterpartyCustomer,
 		Keyword:          strings.TrimSpace(ctx.Query("keyword")),
 		Limit:            parsePositiveInt(ctx.Query("limit"), 100, 500),
@@ -88,6 +92,7 @@ func (c *Controllers) ListCustomerReconciliation(ctx *gin.Context) {
 
 func (c *Controllers) ListSupplierReconciliation(ctx *gin.Context) {
 	items, err := c.settlementService.ListCounterpartySummary(ctx, setService.ListSummaryParams{
+		Actor:            actorScopeFromGin(ctx),
 		CounterpartyType: shared.SettlementCounterpartySupplier,
 		Keyword:          strings.TrimSpace(ctx.Query("keyword")),
 		Limit:            parsePositiveInt(ctx.Query("limit"), 100, 500),
@@ -112,6 +117,7 @@ func (c *Controllers) registerSettlementTx(ctx *gin.Context, fn func(context.Con
 		return
 	}
 	result, err := fn(ctx, setService.RegisterTxParams{
+		Actor:          actorScopeFromGin(ctx),
 		LedgerID:       ledgerID,
 		AmountCents:    b.AmountCents,
 		OccurredAt:     b.OccurredAt,

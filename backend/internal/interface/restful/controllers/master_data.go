@@ -5,7 +5,9 @@ import (
 	"time"
 
 	"cloudpsi-backend/internal/interface/restful/dto/responses"
+	inventoryService "cloudpsi-backend/internal/usecase/inventory"
 	masterdataService "cloudpsi-backend/internal/usecase/masterdata"
+	orgmanagementService "cloudpsi-backend/internal/usecase/orgmanagement"
 	"github.com/gin-gonic/gin"
 )
 
@@ -60,6 +62,23 @@ type supplierProductBody struct {
 	CutoffTime       string     `json:"cutoff_time"`
 	ValidFrom        *time.Time `json:"valid_from"`
 	ValidTo          *time.Time `json:"valid_to"`
+}
+
+type warehouseBody struct {
+	Name   string `json:"name"`
+	Remark string `json:"remark"`
+	Status string `json:"status"`
+}
+
+type storeBody struct {
+	Code            string `json:"code"`
+	Name            string `json:"name"`
+	ParentOrgNodeID string `json:"parent_org_node_id"`
+	WarehouseID     string `json:"warehouse_id"`
+	Contact         string `json:"contact"`
+	Address         string `json:"address"`
+	Timezone        string `json:"timezone"`
+	Status          string `json:"status"`
 }
 
 func (c *Controllers) ListProducts(ctx *gin.Context) {
@@ -142,6 +161,30 @@ func (c *Controllers) UpdateProduct(ctx *gin.Context) {
 	}
 	c.publishLiveSync(scopeMasterdata, scopeInventory, scopeDashboard, scopeSettlement)
 	responses.Success(ctx, item)
+}
+
+func (c *Controllers) DeleteProduct(ctx *gin.Context) {
+	service, err := c.masterDataServiceOrError()
+	if err != nil {
+		responses.InternalServerError(ctx, "INTERNAL_SERVER_ERROR", "服务器内部错误")
+		return
+	}
+	deleted, err := service.DeleteProduct(ctx.Request.Context(), ctx.Param("id"))
+	if err != nil {
+		switch err.Error() {
+		case "PRODUCT_IN_USE":
+			responses.Conflict(ctx, "PRODUCT_IN_USE", "商品已被单据、库存流水或供应商协议价引用，不能直接删除")
+		default:
+			responses.InternalServerError(ctx, "INTERNAL_SERVER_ERROR", "服务器内部错误")
+		}
+		return
+	}
+	if !deleted {
+		responses.NotFound(ctx, "NOT_FOUND", "商品不存在")
+		return
+	}
+	c.publishLiveSync(scopeMasterdata, scopeInventory, scopeDashboard, scopeSettlement)
+	responses.Success(ctx, gin.H{"deleted": true})
 }
 
 func (c *Controllers) ListProductCategories(ctx *gin.Context) {
@@ -327,6 +370,30 @@ func (c *Controllers) UpdateSupplier(ctx *gin.Context) {
 	responses.Success(ctx, item)
 }
 
+func (c *Controllers) DeleteSupplier(ctx *gin.Context) {
+	service, err := c.masterDataServiceOrError()
+	if err != nil {
+		responses.InternalServerError(ctx, "INTERNAL_SERVER_ERROR", "服务器内部错误")
+		return
+	}
+	deleted, err := service.DeleteSupplier(ctx.Request.Context(), ctx.Param("id"))
+	if err != nil {
+		switch err.Error() {
+		case "SUPPLIER_IN_USE":
+			responses.Conflict(ctx, "SUPPLIER_IN_USE", "供应商已被采购单、协议价、资产或结算台账引用，不能直接删除")
+		default:
+			responses.InternalServerError(ctx, "INTERNAL_SERVER_ERROR", "服务器内部错误")
+		}
+		return
+	}
+	if !deleted {
+		responses.NotFound(ctx, "NOT_FOUND", "供应商不存在")
+		return
+	}
+	c.publishLiveSync(scopeMasterdata, scopeInventory, scopeDashboard, scopeSettlement)
+	responses.Success(ctx, gin.H{"deleted": true})
+}
+
 func (c *Controllers) ListSupplierProducts(ctx *gin.Context) {
 	service, err := c.masterDataServiceOrError()
 	if err != nil {
@@ -498,18 +565,196 @@ func (c *Controllers) UpdateCustomer(ctx *gin.Context) {
 	responses.Success(ctx, item)
 }
 
+func (c *Controllers) DeleteCustomer(ctx *gin.Context) {
+	service, err := c.masterDataServiceOrError()
+	if err != nil {
+		responses.InternalServerError(ctx, "INTERNAL_SERVER_ERROR", "服务器内部错误")
+		return
+	}
+	deleted, err := service.DeleteCustomer(ctx.Request.Context(), ctx.Param("id"))
+	if err != nil {
+		switch err.Error() {
+		case "CUSTOMER_IN_USE":
+			responses.Conflict(ctx, "CUSTOMER_IN_USE", "客户已被销售单或结算台账引用，不能直接删除")
+		default:
+			responses.InternalServerError(ctx, "INTERNAL_SERVER_ERROR", "服务器内部错误")
+		}
+		return
+	}
+	if !deleted {
+		responses.NotFound(ctx, "NOT_FOUND", "客户不存在")
+		return
+	}
+	c.publishLiveSync(scopeMasterdata, scopeInventory, scopeDashboard, scopeSettlement)
+	responses.Success(ctx, gin.H{"deleted": true})
+}
+
 func (c *Controllers) ListWarehouses(ctx *gin.Context) {
 	service, err := c.inventoryServiceOrError()
 	if err != nil {
 		responses.InternalServerError(ctx, "INTERNAL_SERVER_ERROR", "服务器内部错误")
 		return
 	}
-	items, err := service.ListWarehouses(ctx.Request.Context(), parsePositiveInt(ctx.Query("limit"), 20, 100), ctx.Query("keyword"))
+	items, err := service.ListWarehouses(ctx.Request.Context(), actorScopeFromGin(ctx), parsePositiveInt(ctx.Query("limit"), 20, 100), ctx.Query("keyword"))
 	if err != nil {
 		responses.InternalServerError(ctx, "INTERNAL_SERVER_ERROR", "服务器内部错误")
 		return
 	}
 	responses.Success(ctx, gin.H{"items": items})
+}
+
+func (c *Controllers) CreateWarehouse(ctx *gin.Context) {
+	service, err := c.inventoryServiceOrError()
+	if err != nil {
+		responses.InternalServerError(ctx, "INTERNAL_SERVER_ERROR", "服务器内部错误")
+		return
+	}
+	var b warehouseBody
+	if err := ctx.ShouldBindJSON(&b); err != nil {
+		responses.BadRequest(ctx, "INVALID_REQUEST_BODY", "请求体格式错误")
+		return
+	}
+	item, err := service.CreateWarehouse(ctx.Request.Context(), actorScopeFromGin(ctx), warehouseParamsFromBody(b))
+	if err != nil {
+		handleWarehouseWriteError(ctx, err)
+		return
+	}
+	c.publishLiveSync(scopeMasterdata, scopeInventory, scopeDashboard)
+	responses.SuccessCreated(ctx, item)
+}
+
+func (c *Controllers) UpdateWarehouse(ctx *gin.Context) {
+	service, err := c.inventoryServiceOrError()
+	if err != nil {
+		responses.InternalServerError(ctx, "INTERNAL_SERVER_ERROR", "服务器内部错误")
+		return
+	}
+	var b warehouseBody
+	if err := ctx.ShouldBindJSON(&b); err != nil {
+		responses.BadRequest(ctx, "INVALID_REQUEST_BODY", "请求体格式错误")
+		return
+	}
+	item, err := service.UpdateWarehouse(ctx.Request.Context(), actorScopeFromGin(ctx), ctx.Param("id"), warehouseParamsFromBody(b))
+	if err != nil {
+		handleWarehouseWriteError(ctx, err)
+		return
+	}
+	c.publishLiveSync(scopeMasterdata, scopeInventory, scopeDashboard)
+	responses.Success(ctx, item)
+}
+
+func (c *Controllers) DeleteWarehouse(ctx *gin.Context) {
+	service, err := c.inventoryServiceOrError()
+	if err != nil {
+		responses.InternalServerError(ctx, "INTERNAL_SERVER_ERROR", "服务器内部错误")
+		return
+	}
+	deleted, err := service.DeleteWarehouse(ctx.Request.Context(), actorScopeFromGin(ctx), ctx.Param("id"))
+	if err != nil {
+		handleWarehouseWriteError(ctx, err)
+		return
+	}
+	if !deleted {
+		responses.NotFound(ctx, "NOT_FOUND", "仓库不存在")
+		return
+	}
+	c.publishLiveSync(scopeMasterdata, scopeInventory, scopeDashboard)
+	responses.Success(ctx, gin.H{"deleted": true})
+}
+
+func (c *Controllers) ListStores(ctx *gin.Context) {
+	service, err := c.orgManagementServiceOrError()
+	if err != nil {
+		responses.InternalServerError(ctx, "INTERNAL_SERVER_ERROR", "服务器内部错误")
+		return
+	}
+	items, err := service.ListStores(ctx.Request.Context(), actorScopeFromGin(ctx), parsePositiveInt(ctx.Query("limit"), 100, 500), ctx.Query("keyword"))
+	if err != nil {
+		responses.InternalServerError(ctx, "INTERNAL_SERVER_ERROR", "服务器内部错误")
+		return
+	}
+	responses.Success(ctx, gin.H{"items": items})
+}
+
+func (c *Controllers) GetStore(ctx *gin.Context) {
+	service, err := c.orgManagementServiceOrError()
+	if err != nil {
+		responses.InternalServerError(ctx, "INTERNAL_SERVER_ERROR", "服务器内部错误")
+		return
+	}
+	item, err := service.GetStore(ctx.Request.Context(), actorScopeFromGin(ctx), ctx.Param("id"))
+	if err != nil {
+		responses.InternalServerError(ctx, "INTERNAL_SERVER_ERROR", "服务器内部错误")
+		return
+	}
+	if item == nil {
+		responses.NotFound(ctx, "NOT_FOUND", "门店不存在")
+		return
+	}
+	responses.Success(ctx, item)
+}
+
+func (c *Controllers) CreateStore(ctx *gin.Context) {
+	service, err := c.orgManagementServiceOrError()
+	if err != nil {
+		responses.InternalServerError(ctx, "INTERNAL_SERVER_ERROR", "服务器内部错误")
+		return
+	}
+	var b storeBody
+	if err := ctx.ShouldBindJSON(&b); err != nil {
+		responses.BadRequest(ctx, "INVALID_REQUEST_BODY", "请求体格式错误")
+		return
+	}
+	item, err := service.CreateStore(ctx.Request.Context(), actorScopeFromGin(ctx), storeParamsFromBody(b))
+	if err != nil {
+		handleStoreWriteError(ctx, err)
+		return
+	}
+	c.publishLiveSync(scopeMasterdata, scopeInventory, scopeDashboard)
+	responses.SuccessCreated(ctx, item)
+}
+
+func (c *Controllers) UpdateStore(ctx *gin.Context) {
+	service, err := c.orgManagementServiceOrError()
+	if err != nil {
+		responses.InternalServerError(ctx, "INTERNAL_SERVER_ERROR", "服务器内部错误")
+		return
+	}
+	var b storeBody
+	if err := ctx.ShouldBindJSON(&b); err != nil {
+		responses.BadRequest(ctx, "INVALID_REQUEST_BODY", "请求体格式错误")
+		return
+	}
+	item, err := service.UpdateStore(ctx.Request.Context(), actorScopeFromGin(ctx), ctx.Param("id"), storeParamsFromBody(b))
+	if err != nil {
+		handleStoreWriteError(ctx, err)
+		return
+	}
+	if item == nil {
+		responses.NotFound(ctx, "NOT_FOUND", "门店不存在")
+		return
+	}
+	c.publishLiveSync(scopeMasterdata, scopeInventory, scopeDashboard)
+	responses.Success(ctx, item)
+}
+
+func (c *Controllers) DeleteStore(ctx *gin.Context) {
+	service, err := c.orgManagementServiceOrError()
+	if err != nil {
+		responses.InternalServerError(ctx, "INTERNAL_SERVER_ERROR", "服务器内部错误")
+		return
+	}
+	deleted, err := service.DeleteStore(ctx.Request.Context(), actorScopeFromGin(ctx), ctx.Param("id"))
+	if err != nil {
+		handleStoreWriteError(ctx, err)
+		return
+	}
+	if !deleted {
+		responses.NotFound(ctx, "NOT_FOUND", "门店不存在")
+		return
+	}
+	c.publishLiveSync(scopeMasterdata, scopeInventory, scopeDashboard)
+	responses.Success(ctx, gin.H{"deleted": true})
 }
 
 func productParamsFromBody(b productBody) masterdataService.ProductParams {
@@ -573,6 +818,27 @@ func supplierProductParamsFromBody(b supplierProductBody) masterdataService.Supp
 	}
 }
 
+func warehouseParamsFromBody(b warehouseBody) inventoryService.WarehouseParams {
+	return inventoryService.WarehouseParams{
+		Name:   b.Name,
+		Remark: b.Remark,
+		Status: b.Status,
+	}
+}
+
+func storeParamsFromBody(b storeBody) orgmanagementService.StoreParams {
+	return orgmanagementService.StoreParams{
+		Code:            b.Code,
+		Name:            b.Name,
+		ParentOrgNodeID: b.ParentOrgNodeID,
+		WarehouseID:     b.WarehouseID,
+		Contact:         b.Contact,
+		Address:         b.Address,
+		Timezone:        b.Timezone,
+		Status:          b.Status,
+	}
+}
+
 func respondMasterDataWriteError(ctx *gin.Context, err error, message string) {
 	if isUniqueConstraintText(err) {
 		responses.Conflict(ctx, "NAME_CONFLICT", message)
@@ -621,6 +887,60 @@ func handlePartyFieldError(ctx *gin.Context, err error, message string) bool {
 		return true
 	default:
 		return false
+	}
+}
+
+func handleWarehouseWriteError(ctx *gin.Context, err error) {
+	switch err.Error() {
+	case "WAREHOUSE_NAME_REQUIRED":
+		responses.BadRequest(ctx, "WAREHOUSE_NAME_REQUIRED", "仓库名称不能为空")
+	case "INVALID_WAREHOUSE_STATUS":
+		responses.BadRequest(ctx, "INVALID_WAREHOUSE_STATUS", "仓库状态不合法")
+	case "WAREHOUSE_NAME_EXISTS":
+		responses.Conflict(ctx, "WAREHOUSE_NAME_EXISTS", "仓库名称已存在")
+	case "WAREHOUSE_IN_USE":
+		responses.Conflict(ctx, "WAREHOUSE_IN_USE", "仓库已被门店、单据、盘点或库存流水引用，不能直接删除")
+	case "NOT_FOUND":
+		responses.NotFound(ctx, "NOT_FOUND", "仓库不存在")
+	case "FORBIDDEN":
+		responses.Forbidden(ctx, "FORBIDDEN", "当前账号不能维护该仓库")
+	default:
+		if isUniqueConstraintText(err) {
+			responses.Conflict(ctx, "WAREHOUSE_NAME_EXISTS", "仓库名称已存在")
+			return
+		}
+		responses.InternalServerError(ctx, "INTERNAL_SERVER_ERROR", "服务器内部错误")
+	}
+}
+
+func handleStoreWriteError(ctx *gin.Context, err error) {
+	switch err.Error() {
+	case "STORE_CODE_REQUIRED":
+		responses.BadRequest(ctx, "STORE_CODE_REQUIRED", "门店编码不能为空")
+	case "STORE_NAME_REQUIRED":
+		responses.BadRequest(ctx, "STORE_NAME_REQUIRED", "门店名称不能为空")
+	case "WAREHOUSE_REQUIRED":
+		responses.BadRequest(ctx, "WAREHOUSE_REQUIRED", "缺少绑定仓库")
+	case "INVALID_STORE_STATUS":
+		responses.BadRequest(ctx, "INVALID_STORE_STATUS", "门店状态不合法")
+	case "PARENT_ORG_NOT_FOUND":
+		responses.BadRequest(ctx, "PARENT_ORG_NOT_FOUND", "上级组织不存在或不能挂载门店")
+	case "WAREHOUSE_NOT_FOUND":
+		responses.BadRequest(ctx, "WAREHOUSE_NOT_FOUND", "绑定仓库不存在")
+	case "STORE_CODE_EXISTS":
+		responses.Conflict(ctx, "STORE_CODE_EXISTS", "门店编码已存在")
+	case "STORE_IN_USE":
+		responses.Conflict(ctx, "STORE_IN_USE", "门店已被用户、单据、资产、库存或流程引用，不能直接删除")
+	case "ORG_NODE_HAS_CHILDREN":
+		responses.Conflict(ctx, "ORG_NODE_HAS_CHILDREN", "门店组织节点下还有子节点，不能直接删除")
+	case "FORBIDDEN":
+		responses.Forbidden(ctx, "FORBIDDEN", "当前账号不能维护该门店")
+	default:
+		if isUniqueConstraintText(err) {
+			responses.Conflict(ctx, "STORE_CODE_EXISTS", "门店编码已存在")
+			return
+		}
+		responses.InternalServerError(ctx, "INTERNAL_SERVER_ERROR", "服务器内部错误")
 	}
 }
 

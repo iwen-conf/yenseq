@@ -10,10 +10,13 @@ import type {
   PartyWritePayload,
   Product,
   ProductWritePayload,
+  Store,
+  StoreWritePayload,
   Supplier,
   SupplierProduct,
   SupplierProductWritePayload,
   Warehouse,
+  WarehouseWritePayload,
 } from '@/types/api'
 
 interface ListQuery {
@@ -59,6 +62,10 @@ export const productsApi = {
     const res = await api.patch<Envelope<Product>>(`/products/${encodeURIComponent(id)}`, payload)
     return unwrap(res.data)
   },
+  delete: async (id: string) => {
+    const res = await api.delete<Envelope<{ deleted: boolean }>>(`/products/${encodeURIComponent(id)}`)
+    return unwrap(res.data)
+  },
   import: async (file: File, signal?: AbortSignal) => {
     const { form, cfg } = importConfig(file, signal)
     const res = await api.post<Envelope<ImportSummary>>('/products/import', form, cfg)
@@ -84,6 +91,10 @@ export const suppliersApi = {
   },
   update: async (id: string, payload: PartyWritePayload) => {
     const res = await api.patch<Envelope<Supplier>>(`/suppliers/${encodeURIComponent(id)}`, payload)
+    return unwrap(res.data)
+  },
+  delete: async (id: string) => {
+    const res = await api.delete<Envelope<{ deleted: boolean }>>(`/suppliers/${encodeURIComponent(id)}`)
     return unwrap(res.data)
   },
   listProducts: async (id: string, signal?: AbortSignal) => {
@@ -148,6 +159,10 @@ export const customersApi = {
     const res = await api.patch<Envelope<Customer>>(`/customers/${encodeURIComponent(id)}`, payload)
     return unwrap(res.data)
   },
+  delete: async (id: string) => {
+    const res = await api.delete<Envelope<{ deleted: boolean }>>(`/customers/${encodeURIComponent(id)}`)
+    return unwrap(res.data)
+  },
   import: async (file: File, signal?: AbortSignal) => {
     const { form, cfg } = importConfig(file, signal)
     const res = await api.post<Envelope<ImportSummary>>('/customers/import', form, cfg)
@@ -161,5 +176,41 @@ export const warehousesApi = {
   list: async (query?: ListQuery, signal?: AbortSignal) => {
     const res = await api.get<Envelope<ListEnvelope<Warehouse>>>('/warehouses', listConfig(query, signal))
     return unwrap(res.data).items
+  },
+  create: async (payload: WarehouseWritePayload) => {
+    const res = await api.post<Envelope<Warehouse>>('/warehouses', payload)
+    return unwrap(res.data)
+  },
+  update: async (id: string, payload: WarehouseWritePayload) => {
+    const res = await api.patch<Envelope<Warehouse>>(`/warehouses/${encodeURIComponent(id)}`, payload)
+    return unwrap(res.data)
+  },
+  delete: async (id: string) => {
+    const res = await api.delete<Envelope<{ deleted: boolean }>>(`/warehouses/${encodeURIComponent(id)}`)
+    return unwrap(res.data)
+  },
+}
+
+export const storesApi = {
+  list: async (query?: ListQuery, signal?: AbortSignal) => {
+    const res = await api.get<Envelope<ListEnvelope<Store>>>('/stores', listConfig(query, signal))
+    return unwrap(res.data).items
+  },
+  get: async (id: string, signal?: AbortSignal) => {
+    const cfg: AxiosRequestConfig = signal ? { signal } : {}
+    const res = await api.get<Envelope<Store>>(`/stores/${encodeURIComponent(id)}`, cfg)
+    return unwrap(res.data)
+  },
+  create: async (payload: StoreWritePayload) => {
+    const res = await api.post<Envelope<Store>>('/stores', payload)
+    return unwrap(res.data)
+  },
+  update: async (id: string, payload: StoreWritePayload) => {
+    const res = await api.patch<Envelope<Store>>(`/stores/${encodeURIComponent(id)}`, payload)
+    return unwrap(res.data)
+  },
+  delete: async (id: string) => {
+    const res = await api.delete<Envelope<{ deleted: boolean }>>(`/stores/${encodeURIComponent(id)}`)
+    return unwrap(res.data)
   },
 }

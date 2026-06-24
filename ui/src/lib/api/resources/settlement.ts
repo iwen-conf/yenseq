@@ -1,7 +1,7 @@
 import type { AxiosRequestConfig } from 'axios'
 
 import { api } from '../client'
-import { downloadWorkbook } from '../download'
+import { downloadWorkbook, type WorkbookSaveOptions } from '../download'
 import { unwrap, type Envelope } from '../envelope'
 import type {
   ListEnvelope,
@@ -19,6 +19,13 @@ export interface SettlementLedgerQuery {
 export interface SettlementReconciliationQuery {
   keyword?: string
   limit?: number
+}
+
+export interface SettlementRegisterTxPayload {
+  amount_cents: number
+  occurred_at?: string
+  remark?: string
+  attachments?: string[]
 }
 
 function config(params?: object, signal?: AbortSignal): AxiosRequestConfig {
@@ -55,6 +62,20 @@ export const settlementApi = {
     )
     return unwrap(res.data).items
   },
+  registerReceipt: async (ledgerId: string, payload: SettlementRegisterTxPayload) => {
+    const res = await api.post<Envelope<{ ledger: SettlementLedger; transaction: SettlementTransaction }>>(
+      `/settlements/receivables/${encodeURIComponent(ledgerId)}/receipts`,
+      payload,
+    )
+    return unwrap(res.data)
+  },
+  registerPayment: async (ledgerId: string, payload: SettlementRegisterTxPayload) => {
+    const res = await api.post<Envelope<{ ledger: SettlementLedger; transaction: SettlementTransaction }>>(
+      `/settlements/payables/${encodeURIComponent(ledgerId)}/payments`,
+      payload,
+    )
+    return unwrap(res.data)
+  },
   listCustomerReconciliation: async (
     query?: SettlementReconciliationQuery,
     signal?: AbortSignal,
@@ -75,16 +96,18 @@ export const settlementApi = {
     )
     return unwrap(res.data).items
   },
-  exportCustomerReconciliation: (query?: SettlementReconciliationQuery) =>
+  exportCustomerReconciliation: (query?: SettlementReconciliationQuery, options?: WorkbookSaveOptions) =>
     downloadWorkbook(
       '/settlements/reconciliations/customers/export',
       query as Record<string, unknown> | undefined,
       'cloudpsi-customer-reconciliation.xlsx',
+      options,
     ),
-  exportSupplierReconciliation: (query?: SettlementReconciliationQuery) =>
+  exportSupplierReconciliation: (query?: SettlementReconciliationQuery, options?: WorkbookSaveOptions) =>
     downloadWorkbook(
       '/settlements/reconciliations/suppliers/export',
       query as Record<string, unknown> | undefined,
       'cloudpsi-supplier-reconciliation.xlsx',
+      options,
     ),
 }

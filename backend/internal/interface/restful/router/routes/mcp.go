@@ -6,5 +6,7 @@ import (
 )
 
 func RegisterMCPRoutes(r *gin.RouterGroup, c *controllers.Controllers) {
+	r.GET("/mcp", c.HandleMCPInfo)
+	r.OPTIONS("/mcp", c.HandleMCPOptions)
 	r.POST("/mcp", c.HandleMCP)
 }

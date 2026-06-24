@@ -12,4 +12,6 @@ type Supplier interface {
 	GetByName(ctx context.Context, name string) (*entities.Supplier, error)
 	Create(ctx context.Context, s *entities.Supplier) error
 	Update(ctx context.Context, s *entities.Supplier) error
+	Delete(ctx context.Context, id string) (bool, error)
+	CountReferences(ctx context.Context, id string) (int64, error)
 }

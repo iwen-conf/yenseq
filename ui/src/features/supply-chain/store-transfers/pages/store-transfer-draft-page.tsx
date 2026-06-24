@@ -7,9 +7,11 @@ import { PageHeader } from '@/components/layout/page-header'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { BarcodeScanButton } from '@/components/shared/BarcodeScanButton'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+import { useProductsQuery } from '@/lib/queries/master-data'
+import { useUserScope } from '@/features/dashboard/hooks/use-bi'
 import { useDraftAutoSave } from '@/lib/hooks/use-draft-autosave'
 import { useCreateStoreTransfer } from '@/lib/queries/supply-chain'
 import type { StoreTransferCreateParam, DocumentLineParam } from '@/lib/api/resources/supply-chain'
@@ -29,6 +31,11 @@ export function StoreTransferDraftPage() {
   const [showDraftPrompt, setShowDraftPrompt] = useState(hasDraft)
   const [showConfirm, setShowConfirm] = useState(false)
   const mutation = useCreateStoreTransfer()
+  const scopeQuery = useUserScope()
+  const productsQuery = useProductsQuery({ limit: 300 })
+  const stores = scopeQuery.data?.stores ?? []
+  const products = productsQuery.data ?? []
+  const storeNameById = new Map(stores.map((store) => [store.id, store.name || store.id]))
 
   const handleAddItem = () => {
     setData({ ...data, items: [...data.items, { product_id: '', quantity: 1, remark: '' }] })
@@ -37,6 +44,23 @@ export function StoreTransferDraftPage() {
   const handleItemChange = (index: number, field: keyof DocumentLineParam, value: string | number) => {
     const newItems = [...data.items]
     newItems[index] = { ...newItems[index], [field]: value } as DocumentLineParam
+    setData({ ...data, items: newItems })
+  }
+
+  const handleProductChange = (index: number, productId: string) => {
+    const product = products.find((item) => item.id === productId)
+    const newItems = [...data.items]
+    const current = newItems[index]
+    if (!current) return
+    newItems[index] = {
+      ...current,
+      product_id: productId,
+      ...(product?.default_purchase_price_cents
+        ? { unit_price_cents: product.default_purchase_price_cents }
+        : current.unit_price_cents !== undefined
+          ? { unit_price_cents: current.unit_price_cents }
+          : {}),
+    }
     setData({ ...data, items: newItems })
   }
 
@@ -83,20 +107,42 @@ export function StoreTransferDraftPage() {
       <div className="flex-1 overflow-auto p-4 md:p-6 space-y-6">
         <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
           <div className="space-y-2">
-            <Label>调出门店编号</Label>
-            <Input 
-              value={data.from_store_id} 
-              onChange={(e) => setData({ ...data, from_store_id: e.target.value })} 
-              placeholder="例如: store_a"
-            />
+            <Label>调出门店</Label>
+            <Select
+              value={data.from_store_id}
+              onValueChange={(value) => setData({ ...data, from_store_id: value })}
+              disabled={scopeQuery.isLoading || stores.length === 0}
+            >
+              <SelectTrigger className="w-full">
+                <SelectValue placeholder="选择调出门店" />
+              </SelectTrigger>
+              <SelectContent>
+                {stores.map((store) => (
+                  <SelectItem key={store.id} value={store.id}>
+                    {store.name || store.id}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
           </div>
           <div className="space-y-2">
-            <Label>调入门店编号</Label>
-            <Input 
-              value={data.to_store_id} 
-              onChange={(e) => setData({ ...data, to_store_id: e.target.value })} 
-              placeholder="例如: store_b"
-            />
+            <Label>调入门店</Label>
+            <Select
+              value={data.to_store_id}
+              onValueChange={(value) => setData({ ...data, to_store_id: value })}
+              disabled={scopeQuery.isLoading || stores.length === 0}
+            >
+              <SelectTrigger className="w-full">
+                <SelectValue placeholder="选择调入门店" />
+              </SelectTrigger>
+              <SelectContent>
+                {stores.map((store) => (
+                  <SelectItem key={store.id} value={store.id}>
+                    {store.name || store.id}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
           </div>
           <div className="space-y-2 lg:col-span-3">
             <Label>备注</Label>
@@ -121,20 +167,19 @@ export function StoreTransferDraftPage() {
             {data.items.map((item, index) => (
               <div key={index} className="flex flex-col sm:flex-row gap-3 items-start sm:items-end border p-3 rounded-lg bg-muted/20">
                 <div className="space-y-1 flex-1 w-full">
-                  <Label className="text-xs">商品编号</Label>
-                  <div className="flex gap-2">
-                    <Input 
-                      value={item.product_id} 
-                      onChange={(e) => handleItemChange(index, 'product_id', e.target.value)} 
-                      placeholder="请输入商品编号"
-                      className="flex-1"
-                    />
-                    <BarcodeScanButton
-                      onScan={(code) => handleItemChange(index, 'product_id', code)}
-                      buttonLabel=""
-                      className="shrink-0"
-                    />
-                  </div>
+                  <Label className="text-xs">商品</Label>
+                  <Select value={item.product_id} onValueChange={(value) => handleProductChange(index, value)}>
+                    <SelectTrigger className="w-full">
+                      <SelectValue placeholder="选择商品" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {products.map((product) => (
+                        <SelectItem key={product.id} value={product.id}>
+                          {product.name}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
                 </div>
                 <div className="space-y-1 w-full sm:w-32">
                   <Label className="text-xs">数量</Label>
@@ -206,11 +251,11 @@ export function StoreTransferDraftPage() {
           <div className="space-y-3 py-3 text-sm">
             <div className="flex justify-between border-b pb-2">
               <span className="text-muted-foreground">调出门店:</span>
-              <span className="font-medium">{data.from_store_id}</span>
+              <span className="font-medium">{storeNameById.get(data.from_store_id) ?? data.from_store_id}</span>
             </div>
             <div className="flex justify-between border-b pb-2">
               <span className="text-muted-foreground">调入门店:</span>
-              <span className="font-medium">{data.to_store_id}</span>
+              <span className="font-medium">{storeNameById.get(data.to_store_id) ?? data.to_store_id}</span>
             </div>
             <div className="flex justify-between border-b pb-2">
               <span className="text-muted-foreground">商品种类:</span>

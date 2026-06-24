@@ -58,7 +58,8 @@ func (c *Controllers) CreateSalesOutbound(ctx *gin.Context) {
 }
 
 func (c *Controllers) ListSalesOutbounds(ctx *gin.Context) {
-	items, err := c.salesOutboundService.List(ctx, ctx.Query("status"), 100)
+	requestCtx := shared.WithActorScope(ctx.Request.Context(), actorScopeFromGin(ctx))
+	items, err := c.salesOutboundService.List(requestCtx, ctx.Query("status"), 100)
 	if err != nil {
 		responses.InternalServerError(ctx, "INTERNAL_SERVER_ERROR", "服务器内部错误")
 		return
@@ -67,7 +68,8 @@ func (c *Controllers) ListSalesOutbounds(ctx *gin.Context) {
 }
 
 func (c *Controllers) GetSalesOutbound(ctx *gin.Context) {
-	doc, err := c.salesOutboundService.Get(ctx, ctx.Param("id"))
+	requestCtx := shared.WithActorScope(ctx.Request.Context(), actorScopeFromGin(ctx))
+	doc, err := c.salesOutboundService.Get(requestCtx, ctx.Param("id"))
 	if err != nil {
 		responses.InternalServerError(ctx, "INTERNAL_SERVER_ERROR", "服务器内部错误")
 		return
@@ -85,7 +87,9 @@ func (c *Controllers) GetSalesOutbound(ctx *gin.Context) {
 }
 
 func (c *Controllers) SubmitSalesOutbound(ctx *gin.Context) {
-	doc, err := c.salesOutboundService.Submit(shared.WithActorRole(ctx.Request.Context(), currentUserRole(ctx)), ctx.Param("id"), currentUserID(ctx))
+	requestCtx := shared.WithActorRole(ctx.Request.Context(), currentUserRole(ctx))
+	requestCtx = shared.WithActorScope(requestCtx, actorScopeFromGin(ctx))
+	doc, err := c.salesOutboundService.Submit(requestCtx, ctx.Param("id"), currentUserID(ctx))
 	if err != nil {
 		handleDocumentActionError(ctx, err)
 		return
@@ -95,7 +99,8 @@ func (c *Controllers) SubmitSalesOutbound(ctx *gin.Context) {
 }
 
 func (c *Controllers) ApproveSalesOutbound(ctx *gin.Context) {
-	doc, err := c.salesOutboundService.Approve(ctx, ctx.Param("id"), currentUserID(ctx), currentUserRole(ctx))
+	requestCtx := shared.WithActorScope(ctx.Request.Context(), actorScopeFromGin(ctx))
+	doc, err := c.salesOutboundService.Approve(requestCtx, ctx.Param("id"), currentUserID(ctx), currentUserRole(ctx))
 	if err != nil {
 		handleDocumentActionError(ctx, err)
 		return
@@ -105,7 +110,8 @@ func (c *Controllers) ApproveSalesOutbound(ctx *gin.Context) {
 }
 
 func (c *Controllers) CancelSalesOutbound(ctx *gin.Context) {
-	doc, err := c.salesOutboundService.Cancel(ctx, ctx.Param("id"), currentUserID(ctx), currentUserRole(ctx))
+	requestCtx := shared.WithActorScope(ctx.Request.Context(), actorScopeFromGin(ctx))
+	doc, err := c.salesOutboundService.Cancel(requestCtx, ctx.Param("id"), currentUserID(ctx), currentUserRole(ctx))
 	if err != nil {
 		handleDocumentActionError(ctx, err)
 		return

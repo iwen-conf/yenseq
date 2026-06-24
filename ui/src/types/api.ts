@@ -375,6 +375,39 @@ export interface Warehouse {
   updated_at: string
 }
 
+export interface WarehouseWritePayload {
+  name: string
+  remark?: string
+  status: MasterDataStatus
+}
+
+export interface Store {
+  id: string
+  org_node_id: string
+  parent_org_node_id?: string
+  warehouse_id: string
+  warehouse_name: string
+  code: string
+  name: string
+  contact: string
+  address: string
+  timezone: string
+  status: MasterDataStatus
+  created_at: string
+  updated_at: string
+}
+
+export interface StoreWritePayload {
+  code: string
+  name: string
+  parent_org_node_id?: string
+  warehouse_id: string
+  contact?: string
+  address?: string
+  timezone?: string
+  status: MasterDataStatus
+}
+
 export type ImportAction = 'CREATED' | 'UPDATED' | 'FAILED' | 'SKIPPED'
 
 export interface ImportResultItem {

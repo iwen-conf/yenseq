@@ -61,7 +61,7 @@ func (s *Service) CreateDraft(ctx context.Context, p CreateDraftParams) (*entiti
 	}
 
 	// 6. 调用“s.outbounds.GetByID”获取或更新“salesreturn.CreateDraft”的业务数据
-	source, err := s.outbounds.GetByID(ctx, p.SourceDocID)
+	source, err := s.outbounds.GetByID(ctx, shared.ActorScopeFromContext(ctx), p.SourceDocID)
 	// 7. 在“salesreturn.CreateDraft”中校验业务分支条件
 	if err != nil {
 		return nil, err
@@ -183,7 +183,7 @@ func (s *Service) Approve(ctx context.Context, documentID, actorID, actorRole st
 		return nil, err
 	}
 	// 3. 调用“s.docs.GetByID”获取或更新“salesreturn.Approve”的业务数据
-	doc, err := s.docs.GetByID(ctx, documentID)
+	doc, err := s.docs.GetByID(ctx, shared.ActorScopeFromContext(ctx), documentID)
 	// 4. 在“salesreturn.Approve”中校验业务分支条件
 	if err != nil {
 		return nil, err
@@ -270,7 +270,7 @@ func (s *Service) Cancel(ctx context.Context, documentID, actorID, actorRole str
 		return nil, err
 	}
 	// 3. 调用“s.docs.GetByID”获取或更新“salesreturn.Cancel”的业务数据
-	doc, err := s.docs.GetByID(ctx, documentID)
+	doc, err := s.docs.GetByID(ctx, shared.ActorScopeFromContext(ctx), documentID)
 	// 4. 在“salesreturn.Cancel”中校验业务分支条件
 	if err != nil {
 		return nil, err
@@ -314,7 +314,7 @@ func (s *Service) Get(ctx context.Context, id string) (*entities.SalesReturn, er
 		return nil, err
 	}
 	// 2. 调用“s.docs.GetByID”生成并返回“salesreturn.Get”的业务处理结果
-	return s.docs.GetByID(ctx, id)
+	return s.docs.GetByID(ctx, shared.ActorScopeFromContext(ctx), id)
 }
 
 func (s *Service) List(ctx context.Context, status string, limit int) ([]entities.SalesReturn, error) {
@@ -323,12 +323,12 @@ func (s *Service) List(ctx context.Context, status string, limit int) ([]entitie
 		return nil, err
 	}
 	// 2. 调用“s.docs.List”生成并返回“salesreturn.List”的业务处理结果
-	return s.docs.List(ctx, status, limit)
+	return s.docs.List(ctx, shared.ActorScopeFromContext(ctx), status, limit)
 }
 
 func (s *Service) transition(ctx context.Context, documentID, actorID, fromStatus, toStatus, action string, mutator func(*entities.SalesReturn)) (*entities.SalesReturn, error) {
 	// 1. 调用“s.docs.GetByID”获取或更新“salesreturn.transition”的业务数据
-	doc, err := s.docs.GetByID(ctx, documentID)
+	doc, err := s.docs.GetByID(ctx, shared.ActorScopeFromContext(ctx), documentID)
 	// 2. 在“salesreturn.transition”中校验业务分支条件
 	if err != nil {
 		return nil, err

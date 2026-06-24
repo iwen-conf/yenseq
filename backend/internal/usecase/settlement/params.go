@@ -2,7 +2,10 @@ package settlement
 
 import "time"
 
+import authdomain "cloudpsi-backend/internal/domain/auth"
+
 type ListLedgersParams struct {
+	Actor            *authdomain.ActorScope
 	Direction        string
 	CounterpartyType string
 	Status           string
@@ -11,11 +14,13 @@ type ListLedgersParams struct {
 }
 
 type ListTransactionsParams struct {
+	Actor    *authdomain.ActorScope
 	LedgerID string
 	Limit    int
 }
 
 type RegisterTxParams struct {
+	Actor          *authdomain.ActorScope
 	LedgerID       string
 	AmountCents    int64
 	OccurredAt     *time.Time
@@ -27,6 +32,7 @@ type RegisterTxParams struct {
 }
 
 type ListSummaryParams struct {
+	Actor            *authdomain.ActorScope
 	CounterpartyType string
 	Keyword          string
 	Limit            int

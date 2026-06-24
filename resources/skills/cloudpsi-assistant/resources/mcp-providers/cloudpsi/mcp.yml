@@ -1,0 +1,15 @@
+name: cloudpsi
+transport: streamable-http
+endpoint: /api/v1/mcp?view=default
+protocol_version: "2024-11-05"
+auth:
+  type: tool-login
+  login_tool: cloudpsi_login
+  session_argument: session_id
+tools:
+  - cloudpsi_login
+  - cloudpsi_refresh_session
+  - cloudpsi_logout
+  - cloudpsi_api_call
+  - cloudpsi_ai_query
+  - cloudpsi_backup_manifest

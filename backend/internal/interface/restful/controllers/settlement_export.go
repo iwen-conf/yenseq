@@ -30,6 +30,7 @@ func (c *Controllers) exportCounterpartyReconciliation(ctx *gin.Context, counter
 	ledgerLimit := parsePositiveInt(ctx.Query("ledger_limit"), 2000, 10000)
 
 	summaries, err := c.settlementService.ListCounterpartySummary(ctx, setService.ListSummaryParams{
+		Actor:            actorScopeFromGin(ctx),
 		CounterpartyType: counterpartyType,
 		Keyword:          keyword,
 		Limit:            summaryLimit,
@@ -39,6 +40,7 @@ func (c *Controllers) exportCounterpartyReconciliation(ctx *gin.Context, counter
 		return
 	}
 	ledgers, err := c.settlementService.ListLedgers(ctx, setService.ListLedgersParams{
+		Actor:            actorScopeFromGin(ctx),
 		CounterpartyType: counterpartyType,
 		CounterpartyName: keyword,
 		Limit:            ledgerLimit,

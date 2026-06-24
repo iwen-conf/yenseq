@@ -258,6 +258,49 @@ func TestBISalesStoreScopeIsolation(t *testing.T) {
 	}
 }
 
+func TestBISalesWarehouseOnlyScopeIsolation(t *testing.T) {
+	t.Parallel()
+
+	gin.SetMode(gin.TestMode)
+	db := supplychaintest.OpenDB(t, "bi_sales_warehouse_scope")
+	supplychaintest.Seed(t, db)
+	seedBIFacts(t, db)
+	ctrl := newDataController(db)
+
+	router := gin.New()
+	router.Use(func(c *gin.Context) {
+		c.Set(authdomain.CtxKeyActorScope, &authdomain.ActorScope{
+			UserID:       "warehouse-manager-a",
+			BaseRole:     "warehouse_clerk",
+			Mode:         authdomain.ScopeModeOrg,
+			WarehouseIDs: []string{supplychaintest.WarehouseAID},
+		})
+		c.Next()
+	})
+	router.GET("/bi/sales", ctrl.GetBISales)
+
+	req := httptest.NewRequest(http.MethodGet, "/bi/sales?group_by=store&from=2026-05-01&to=2026-06-01", nil)
+	resp := httptest.NewRecorder()
+	router.ServeHTTP(resp, req)
+
+	if resp.Code != http.StatusOK {
+		t.Fatalf("expected 200, got %d body=%s", resp.Code, resp.Body.String())
+	}
+
+	var payload struct {
+		Data biSeriesResponse `json:"data"`
+	}
+	if err := json.Unmarshal(resp.Body.Bytes(), &payload); err != nil {
+		t.Fatalf("decode response: %v", err)
+	}
+	if len(payload.Data.Series) != 1 {
+		t.Fatalf("expected 1 warehouse-scoped series row, got %+v", payload.Data.Series)
+	}
+	if payload.Data.Series[0].Key != supplychaintest.StoreAID || payload.Data.Series[0].ValueCents != 3000 {
+		t.Fatalf("unexpected warehouse scoped sales: %+v", payload.Data.Series[0])
+	}
+}
+
 func TestBISalesGlobalActorSeesAllStores(t *testing.T) {
 	t.Parallel()
 

@@ -1,4 +1,4 @@
-import { DownloadIcon, RefreshCwIcon, SearchIcon } from 'lucide-react'
+import { DownloadIcon, RefreshCwIcon, SaveIcon, SearchIcon } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { toast } from 'sonner'
 
@@ -61,12 +61,12 @@ export function InventoryPage() {
     [],
   )
 
-  const onExport = async () => {
+  const onExport = async (target: 'download' | 'cloud') => {
     try {
-      await exportMutation.mutateAsync()
-      toast.success('库存表已开始下载')
+      await exportMutation.mutateAsync({ target })
+      toast.success(target === 'cloud' ? '库存表已保存到云盘' : '库存表已开始下载')
     } catch (err) {
-      toast.error(getErrorMessage(err, '库存导出失败'))
+      toast.error(getErrorMessage(err, target === 'cloud' ? '保存到云盘失败' : '库存导出失败'))
     }
   }
 
@@ -89,9 +89,13 @@ export function InventoryPage() {
               />
               刷新
             </Button>
-            <Button onClick={onExport} disabled={exportMutation.isPending}>
+            <Button onClick={() => onExport('download')} disabled={exportMutation.isPending}>
               <DownloadIcon className="size-4" aria-hidden="true" />
               导出 Excel
+            </Button>
+            <Button variant="outline" onClick={() => onExport('cloud')} disabled={exportMutation.isPending}>
+              <SaveIcon className="size-4" aria-hidden="true" />
+              保存到云盘
             </Button>
           </>
         }

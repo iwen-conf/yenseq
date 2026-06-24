@@ -1,7 +1,7 @@
 import type { AxiosRequestConfig } from 'axios'
 
 import { api } from '../client'
-import { downloadWorkbook } from '../download'
+import { downloadWorkbook, type WorkbookSaveOptions } from '../download'
 import { unwrap, type Envelope } from '../envelope'
 import type {
   InventoryQuery,
@@ -40,8 +40,8 @@ export const inventoryApi = {
     const res = await api.get<Envelope<InventoryQuery>>('/inventory', buildInventoryConfig(query, signal))
     return unwrap(res.data)
   },
-  export: () =>
-    downloadWorkbook('/inventory/export', undefined, 'cloudpsi-inventory.xlsx'),
+  export: (options?: WorkbookSaveOptions) =>
+    downloadWorkbook('/inventory/export', undefined, 'cloudpsi-inventory.xlsx', options),
 }
 
 export const stockMovementsApi = {
@@ -49,6 +49,11 @@ export const stockMovementsApi = {
     const res = await api.get<Envelope<ListEnvelope<StockMovement>>>('/stock-movements', buildMovementsConfig(query, signal))
     return unwrap(res.data).items
   },
-  export: (query?: StockMovementsListQuery) =>
-    downloadWorkbook('/stock-movements/export', query as Record<string, unknown> | undefined, 'cloudpsi-stock-movements.xlsx'),
+  export: (query?: StockMovementsListQuery, options?: WorkbookSaveOptions) =>
+    downloadWorkbook(
+      '/stock-movements/export',
+      query as Record<string, unknown> | undefined,
+      'cloudpsi-stock-movements.xlsx',
+      options,
+    ),
 }

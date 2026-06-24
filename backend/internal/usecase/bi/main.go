@@ -66,7 +66,7 @@ func (s *Service) Sales(ctx context.Context, actor *authdomain.ActorScope, param
 		  %s
 		GROUP BY %s
 		ORDER BY %s
-	`, spec.selectSQL, spec.joinSQL, fromArg, toArg, args.storeScope(actor, "so.store_id"), spec.groupSQL, spec.orderSQL)
+	`, spec.selectSQL, spec.joinSQL, fromArg, toArg, args.locationScope(actor, "so.warehouse_id", "so.store_id"), spec.groupSQL, spec.orderSQL)
 
 	// 8. 调用“s.queryAggRows”获取或更新“bi.Sales”的业务数据
 	rows, err := s.queryAggRows(ctx, query, args.values...)
@@ -107,7 +107,7 @@ func (s *Service) Purchase(ctx context.Context, actor *authdomain.ActorScope, pa
 		  %s
 		GROUP BY %s
 		ORDER BY %s
-	`, spec.selectSQL, spec.joinSQL, fromArg, toArg, args.storeScope(actor, "pi.store_id"), spec.groupSQL, spec.orderSQL)
+	`, spec.selectSQL, spec.joinSQL, fromArg, toArg, args.locationScope(actor, "pi.warehouse_id", "pi.store_id"), spec.groupSQL, spec.orderSQL)
 
 	// 8. 调用“s.queryAggRows”获取或更新“bi.Purchase”的业务数据
 	rows, err := s.queryAggRows(ctx, query, args.values...)
@@ -146,7 +146,7 @@ func (s *Service) Inventory(ctx context.Context, actor *authdomain.ActorScope, p
 		  %s
 		GROUP BY %s
 		ORDER BY %s
-	`, spec.selectSQL, spec.joinSQL, fromArg, toArg, args.storeScope(actor, "sm.store_id"), spec.groupSQL, spec.orderSQL)
+	`, spec.selectSQL, spec.joinSQL, fromArg, toArg, args.locationScope(actor, "sm.warehouse_id", "sm.store_id"), spec.groupSQL, spec.orderSQL)
 
 	// 8. 调用“s.queryAggRows”获取或更新“bi.Inventory”的业务数据
 	rows, err := s.queryAggRows(ctx, query, args.values...)
@@ -302,6 +302,7 @@ func buildResponse(actor *authdomain.ActorScope, params QueryParams, rows []aggR
 	if actor != nil {
 		response.ScopeMode = string(actor.Mode)
 		response.StoreIDs = actor.StoreIDs
+		response.WarehouseIDs = actor.WarehouseIDs
 		response.OrgNodeIDs = actor.OrgNodeIDs
 	}
 	// 3. 调用“time.Parse”遍历并处理“bi.buildResponse”的业务数据
@@ -391,6 +392,30 @@ func (a *sqlArgs) storeScope(actor *authdomain.ActorScope, column string) string
 	}
 	// 5. 调用“fmt.Sprintf”生成并返回“bi.storeScope”的业务处理结果
 	return fmt.Sprintf("AND %s IN (%s)", column, strings.Join(placeholders, ", "))
+}
+
+func (a *sqlArgs) locationScope(actor *authdomain.ActorScope, warehouseColumn string, storeColumn string) string {
+	// 1. 在“bi.locationScope”中校验业务分支条件
+	if actor == nil || actor.Mode == authdomain.ScopeModeGlobal {
+		return ""
+	}
+	// 2. 调用“len”按业务条件选择处理分支
+	if len(actor.WarehouseIDs) > 0 {
+		placeholders := make([]string, 0, len(actor.WarehouseIDs))
+		for _, id := range actor.WarehouseIDs {
+			id = strings.TrimSpace(id)
+			if id == "" {
+				continue
+			}
+			placeholders = append(placeholders, a.add(id))
+		}
+		if len(placeholders) == 0 {
+			return "AND 1 = 0"
+		}
+		return fmt.Sprintf("AND %s IN (%s)", warehouseColumn, strings.Join(placeholders, ", "))
+	}
+	// 3. 返回“bi.storeScope”的业务处理结果
+	return a.storeScope(actor, storeColumn)
 }
 
 func domainAlias(domain string) string {

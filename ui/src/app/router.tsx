@@ -69,6 +69,7 @@ const ProductsPage = lazy(() => import('@/features/master-data/products'))
 const SuppliersPage = lazy(() => import('@/features/master-data/suppliers'))
 const CustomersPage = lazy(() => import('@/features/master-data/customers'))
 const WarehousesPage = lazy(() => import('@/features/master-data/warehouses'))
+const StoresPage = lazy(() => import('@/features/master-data/stores'))
 
 const PurchaseInboundPage = lazy(() => import('@/features/documents/pages/document-list-page').then(m => ({ default: m.PurchaseInboundPage })))
 const PurchaseInboundDetailPage = lazy(() => import('@/features/documents/pages/document-list-page').then(m => ({ default: m.PurchaseInboundDetailPage })))
@@ -224,6 +225,7 @@ const productsRoute = createRoute({ getParentRoute: () => masterDataRoute, path:
 const suppliersRoute = createRoute({ getParentRoute: () => masterDataRoute, path: 'suppliers', component: SuppliersPage })
 const customersRoute = createRoute({ getParentRoute: () => masterDataRoute, path: 'customers', component: CustomersPage })
 const warehousesRoute = createRoute({ getParentRoute: () => masterDataRoute, path: 'warehouses', component: WarehousesPage })
+const storesRoute = createRoute({ getParentRoute: () => masterDataRoute, path: 'stores', component: StoresPage })
 
 const settlementRoute = createRoute({ getParentRoute: () => protectedRoute, path: 'settlement', component: Outlet })
 const settlementIndexRoute = createRoute({ getParentRoute: () => settlementRoute, path: '/', component: () => <Navigate to="/settlement/receivables" replace /> })
@@ -345,6 +347,7 @@ const routeTree = rootRoute.addChildren([
       suppliersRoute,
       customersRoute,
       warehousesRoute,
+      storesRoute,
     ]),
     settlementRoute.addChildren([
       settlementIndexRoute,

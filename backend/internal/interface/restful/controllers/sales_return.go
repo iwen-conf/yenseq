@@ -29,7 +29,9 @@ func (c *Controllers) CreateSalesReturn(ctx *gin.Context) {
 	for _, item := range b.Lines {
 		lines = append(lines, srService.LineParam{SourceLineID: item.SourceLineID, Qty: item.Qty})
 	}
-	doc, err := c.salesReturnService.CreateDraft(shared.WithActorRole(ctx.Request.Context(), currentUserRole(ctx)), srService.CreateDraftParams{
+	requestCtx := shared.WithActorRole(ctx.Request.Context(), currentUserRole(ctx))
+	requestCtx = shared.WithActorScope(requestCtx, actorScopeFromGin(ctx))
+	doc, err := c.salesReturnService.CreateDraft(requestCtx, srService.CreateDraftParams{
 		CreatedBy:   currentUserID(ctx),
 		SourceDocID: b.SourceDocID,
 		Remark:      b.Remark,
@@ -49,7 +51,8 @@ func (c *Controllers) CreateSalesReturn(ctx *gin.Context) {
 }
 
 func (c *Controllers) ListSalesReturns(ctx *gin.Context) {
-	items, err := c.salesReturnService.List(ctx, ctx.Query("status"), 100)
+	requestCtx := shared.WithActorScope(ctx.Request.Context(), actorScopeFromGin(ctx))
+	items, err := c.salesReturnService.List(requestCtx, ctx.Query("status"), 100)
 	if err != nil {
 		responses.InternalServerError(ctx, "INTERNAL_SERVER_ERROR", "服务器内部错误")
 		return
@@ -58,7 +61,8 @@ func (c *Controllers) ListSalesReturns(ctx *gin.Context) {
 }
 
 func (c *Controllers) GetSalesReturn(ctx *gin.Context) {
-	doc, err := c.salesReturnService.Get(ctx, ctx.Param("id"))
+	requestCtx := shared.WithActorScope(ctx.Request.Context(), actorScopeFromGin(ctx))
+	doc, err := c.salesReturnService.Get(requestCtx, ctx.Param("id"))
 	if err != nil {
 		responses.InternalServerError(ctx, "INTERNAL_SERVER_ERROR", "服务器内部错误")
 		return
@@ -71,7 +75,9 @@ func (c *Controllers) GetSalesReturn(ctx *gin.Context) {
 }
 
 func (c *Controllers) SubmitSalesReturn(ctx *gin.Context) {
-	doc, err := c.salesReturnService.Submit(shared.WithActorRole(ctx.Request.Context(), currentUserRole(ctx)), ctx.Param("id"), currentUserID(ctx))
+	requestCtx := shared.WithActorRole(ctx.Request.Context(), currentUserRole(ctx))
+	requestCtx = shared.WithActorScope(requestCtx, actorScopeFromGin(ctx))
+	doc, err := c.salesReturnService.Submit(requestCtx, ctx.Param("id"), currentUserID(ctx))
 	if err != nil {
 		handleDocumentActionError(ctx, err)
 		return
@@ -81,7 +87,8 @@ func (c *Controllers) SubmitSalesReturn(ctx *gin.Context) {
 }
 
 func (c *Controllers) ApproveSalesReturn(ctx *gin.Context) {
-	doc, err := c.salesReturnService.Approve(ctx, ctx.Param("id"), currentUserID(ctx), currentUserRole(ctx))
+	requestCtx := shared.WithActorScope(ctx.Request.Context(), actorScopeFromGin(ctx))
+	doc, err := c.salesReturnService.Approve(requestCtx, ctx.Param("id"), currentUserID(ctx), currentUserRole(ctx))
 	if err != nil {
 		handleDocumentActionError(ctx, err)
 		return
@@ -91,7 +98,8 @@ func (c *Controllers) ApproveSalesReturn(ctx *gin.Context) {
 }
 
 func (c *Controllers) CancelSalesReturn(ctx *gin.Context) {
-	doc, err := c.salesReturnService.Cancel(ctx, ctx.Param("id"), currentUserID(ctx), currentUserRole(ctx))
+	requestCtx := shared.WithActorScope(ctx.Request.Context(), actorScopeFromGin(ctx))
+	doc, err := c.salesReturnService.Cancel(requestCtx, ctx.Param("id"), currentUserID(ctx), currentUserRole(ctx))
 	if err != nil {
 		handleDocumentActionError(ctx, err)
 		return

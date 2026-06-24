@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"cloudpsi-backend/internal/interface/restful/dto/responses"
+	"cloudpsi-backend/internal/usecase/shared"
 	"github.com/gin-gonic/gin"
 )
 
@@ -22,7 +23,8 @@ type exportLineItem struct {
 }
 
 func (c *Controllers) ExportPurchaseInbound(ctx *gin.Context) {
-	doc, err := c.purchaseInboundService.Get(ctx, ctx.Param("id"))
+	requestCtx := shared.WithActorScope(ctx.Request.Context(), actorScopeFromGin(ctx))
+	doc, err := c.purchaseInboundService.Get(requestCtx, ctx.Param("id"))
 	if err != nil {
 		responses.InternalServerError(ctx, "INTERNAL_SERVER_ERROR", "服务器内部错误")
 		return
@@ -64,7 +66,8 @@ func (c *Controllers) ExportPurchaseInbound(ctx *gin.Context) {
 }
 
 func (c *Controllers) ExportPurchaseReturn(ctx *gin.Context) {
-	doc, err := c.purchaseReturnService.Get(ctx, ctx.Param("id"))
+	requestCtx := shared.WithActorScope(ctx.Request.Context(), actorScopeFromGin(ctx))
+	doc, err := c.purchaseReturnService.Get(requestCtx, ctx.Param("id"))
 	if err != nil {
 		responses.InternalServerError(ctx, "INTERNAL_SERVER_ERROR", "服务器内部错误")
 		return
@@ -106,7 +109,8 @@ func (c *Controllers) ExportPurchaseReturn(ctx *gin.Context) {
 }
 
 func (c *Controllers) ExportSalesOutbound(ctx *gin.Context) {
-	doc, err := c.salesOutboundService.Get(ctx, ctx.Param("id"))
+	requestCtx := shared.WithActorScope(ctx.Request.Context(), actorScopeFromGin(ctx))
+	doc, err := c.salesOutboundService.Get(requestCtx, ctx.Param("id"))
 	if err != nil {
 		responses.InternalServerError(ctx, "INTERNAL_SERVER_ERROR", "服务器内部错误")
 		return
@@ -148,7 +152,8 @@ func (c *Controllers) ExportSalesOutbound(ctx *gin.Context) {
 }
 
 func (c *Controllers) ExportSalesReturn(ctx *gin.Context) {
-	doc, err := c.salesReturnService.Get(ctx, ctx.Param("id"))
+	requestCtx := shared.WithActorScope(ctx.Request.Context(), actorScopeFromGin(ctx))
+	doc, err := c.salesReturnService.Get(requestCtx, ctx.Param("id"))
 	if err != nil {
 		responses.InternalServerError(ctx, "INTERNAL_SERVER_ERROR", "服务器内部错误")
 		return
@@ -190,7 +195,8 @@ func (c *Controllers) ExportSalesReturn(ctx *gin.Context) {
 }
 
 func (c *Controllers) ExportStockCount(ctx *gin.Context) {
-	doc, err := c.stockCountService.Get(ctx, ctx.Param("id"))
+	requestCtx := shared.WithActorScope(ctx.Request.Context(), actorScopeFromGin(ctx))
+	doc, err := c.stockCountService.Get(requestCtx, ctx.Param("id"))
 	if err != nil {
 		responses.InternalServerError(ctx, "INTERNAL_SERVER_ERROR", "服务器内部错误")
 		return
@@ -230,7 +236,8 @@ func (c *Controllers) ExportStockCount(ctx *gin.Context) {
 }
 
 func (c *Controllers) ExportStockAdjust(ctx *gin.Context) {
-	doc, err := c.stockAdjustService.Get(ctx, ctx.Param("id"))
+	requestCtx := shared.WithActorScope(ctx.Request.Context(), actorScopeFromGin(ctx))
+	doc, err := c.stockAdjustService.Get(requestCtx, ctx.Param("id"))
 	if err != nil {
 		responses.InternalServerError(ctx, "INTERNAL_SERVER_ERROR", "服务器内部错误")
 		return

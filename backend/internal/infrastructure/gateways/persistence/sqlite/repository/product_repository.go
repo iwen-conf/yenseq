@@ -116,6 +116,34 @@ func (r *Product) CountByCategoryID(ctx context.Context, categoryID string) (int
 	return count, nil
 }
 
+func (r *Product) CountReferences(ctx context.Context, id string) (int64, error) {
+	id = strings.TrimSpace(id)
+	if id == "" {
+		return 0, nil
+	}
+	var count int64
+	err := r.db.WithContext(ctx).Raw(`
+		SELECT SUM(cnt) FROM (
+			SELECT COUNT(*) AS cnt FROM purchase_inbound_lines WHERE product_id = ?
+			UNION ALL SELECT COUNT(*) FROM purchase_return_lines WHERE product_id = ?
+			UNION ALL SELECT COUNT(*) FROM sales_outbound_lines WHERE product_id = ?
+			UNION ALL SELECT COUNT(*) FROM sales_return_lines WHERE product_id = ?
+			UNION ALL SELECT COUNT(*) FROM stock_count_lines WHERE product_id = ?
+			UNION ALL SELECT COUNT(*) FROM stock_adjust_lines WHERE product_id = ?
+			UNION ALL SELECT COUNT(*) FROM stock_movements WHERE product_id = ?
+			UNION ALL SELECT COUNT(*) FROM order_request_items WHERE product_id = ?
+			UNION ALL SELECT COUNT(*) FROM store_transfer_items WHERE product_id = ?
+			UNION ALL SELECT COUNT(*) FROM stock_damage_items WHERE product_id = ?
+			UNION ALL SELECT COUNT(*) FROM ad_hoc_purchase_items WHERE product_id = ?
+			UNION ALL SELECT COUNT(*) FROM supplier_products WHERE product_id = ?
+		)
+	`, id, id, id, id, id, id, id, id, id, id, id, id).Scan(&count).Error
+	if err != nil {
+		return 0, err
+	}
+	return count, nil
+}
+
 func (r *Product) Create(ctx context.Context, p *entities.Product) error {
 	if p == nil {
 		return errors.New("nil product")
@@ -145,6 +173,18 @@ func (r *Product) Update(ctx context.Context, p *entities.Product) error {
 			return tx.Save(p).Error
 		})
 	})
+}
+
+func (r *Product) Delete(ctx context.Context, id string) (bool, error) {
+	id = strings.TrimSpace(id)
+	if id == "" {
+		return false, nil
+	}
+	result := r.db.WithContext(ctx).Delete(&entities.Product{}, "id = ?", id)
+	if result.Error != nil {
+		return false, result.Error
+	}
+	return result.RowsAffected > 0, nil
 }
 
 func runWithSQLiteRetry(fn func() error) error {

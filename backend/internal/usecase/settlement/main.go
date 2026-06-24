@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 
+	authdomain "cloudpsi-backend/internal/domain/auth"
 	"cloudpsi-backend/internal/domain/entities"
 	"cloudpsi-backend/internal/domain/repositories"
 	"cloudpsi-backend/internal/usecase/shared"
@@ -35,6 +36,7 @@ func (s *Service) ListLedgers(ctx context.Context, p ListLedgersParams) ([]entit
 	}
 	// 2. 调用“s.settlements.ListLedgers”生成并返回“settlement.ListLedgers”的业务处理结果
 	return s.settlements.ListLedgers(ctx, repositories.SettlementLedgerFilter{
+		Actor:            p.Actor,
 		Direction:        p.Direction,
 		CounterpartyType: p.CounterpartyType,
 		Status:           p.Status,
@@ -43,13 +45,13 @@ func (s *Service) ListLedgers(ctx context.Context, p ListLedgersParams) ([]entit
 	})
 }
 
-func (s *Service) GetLedger(ctx context.Context, id string) (*entities.SettlementLedger, error) {
+func (s *Service) GetLedger(ctx context.Context, actor *authdomain.ActorScope, id string) (*entities.SettlementLedger, error) {
 	// 1. 调用“s.ensureReady”校验“settlement.GetLedger”的业务前置条件或分支条件
 	if err := s.ensureReady(); err != nil {
 		return nil, err
 	}
 	// 2. 调用“s.settlements.GetLedger”生成并返回“settlement.GetLedger”的业务处理结果
-	return s.settlements.GetLedger(ctx, id)
+	return s.settlements.GetLedger(ctx, actor, id)
 }
 
 func (s *Service) ListTransactions(ctx context.Context, p ListTransactionsParams) ([]entities.SettlementTransaction, error) {
@@ -59,6 +61,7 @@ func (s *Service) ListTransactions(ctx context.Context, p ListTransactionsParams
 	}
 	// 2. 调用“s.settlements.ListTransactions”生成并返回“settlement.ListTransactions”的业务处理结果
 	return s.settlements.ListTransactions(ctx, repositories.SettlementTransactionFilter{
+		Actor:    p.Actor,
 		LedgerID: p.LedgerID,
 		Limit:    p.Limit,
 	})
@@ -82,6 +85,11 @@ func (s *Service) registerTx(ctx context.Context, direction, auditAction string,
 	// 2. 调用“shared.EnsureAdminConsolePermission”校验“settlement.registerTx”的业务前置条件或分支条件
 	if err := shared.EnsureAdminConsolePermission(ctx, s.q, p.ActorRole, shared.PermissionManageSettlement, "owner", "admin"); err != nil {
 		return nil, err
+	}
+	if scopedLedger, err := s.GetLedger(ctx, p.Actor, p.LedgerID); err != nil {
+		return nil, err
+	} else if scopedLedger == nil {
+		return nil, errors.New("NOT_FOUND")
 	}
 	// 3. 在“settlement.registerTx”中声明业务处理所需数据
 	var ledger *entities.SettlementLedger
@@ -129,6 +137,7 @@ func (s *Service) ListCounterpartySummary(ctx context.Context, p ListSummaryPara
 	}
 	// 2. 调用“s.settlements.ListCounterpartySummary”获取或更新“settlement.ListCounterpartySummary”的业务数据
 	rows, err := s.settlements.ListCounterpartySummary(ctx, repositories.SettlementSummaryFilter{
+		Actor:            p.Actor,
 		CounterpartyType: p.CounterpartyType,
 		Keyword:          p.Keyword,
 		Limit:            p.Limit,

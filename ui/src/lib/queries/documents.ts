@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient, type UseQueryOptions } from '@tanstack/react-query'
 
 import {
   documentsApi,
@@ -16,10 +16,15 @@ export const documentQueryKeys = {
   detail: (kind: DocumentKind, id: string) => ['documents', 'detail', kind, id] as const,
 }
 
-export function useDocumentsQuery(kind: DocumentKind, query?: DocumentListQuery) {
+export function useDocumentsQuery(
+  kind: DocumentKind,
+  query?: DocumentListQuery,
+  options?: Omit<UseQueryOptions<BusinessDocument[], Error, BusinessDocument[], readonly unknown[]>, 'queryKey' | 'queryFn'>,
+) {
   return useQuery({
     queryKey: documentQueryKeys.list(kind, query),
     queryFn: ({ signal }) => documentsApi.list(kind, query, signal),
+    ...options,
   })
 }
 

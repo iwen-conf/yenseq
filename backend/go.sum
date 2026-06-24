@@ -75,6 +75,8 @@ github.com/google/pprof v0.0.0-20240409012703-83162a5b38cd h1:gbpYu9NMq8jhDVbvlG
 github.com/google/pprof v0.0.0-20240409012703-83162a5b38cd/go.mod h1:kf6iHlnVGwgKolg33glAes7Yg/8iWP8ukqeldJSO7jw=
 github.com/google/uuid v1.6.0 h1:NIvaJDMOsjHA8n1jAhLSgzrAzy1Hgr+hNrb57e+94F0=
 github.com/google/uuid v1.6.0/go.mod h1:TIyPZe4MgqvfeYDBFedMoGGpEw/LqOeaOT+nhxU+yHo=
+github.com/iwen-conf/BanyanHub-SDK v0.0.2-0.20260606032521-76f5fb64f2fb h1:KxV/4v9DeRnntPj9OnfcdUzq0sdgGZNPWN91/VjNztg=
+github.com/iwen-conf/BanyanHub-SDK v0.0.2-0.20260606032521-76f5fb64f2fb/go.mod h1:djpJ7Oml0yj4vMKhIwni0R83yJwiajaf5Nq8QVti64s=
 github.com/iwen-conf/utils-pkg v0.2.1 h1:1U5khyL93bTOofMMsd7AGhlrl9//IKKjPNKa/D4vH0I=
 github.com/iwen-conf/utils-pkg v0.2.1/go.mod h1:MApHvvRk5/NgiQ6IvY474yzL7V9AuLm8xQpRZ0CuvtI=
 github.com/jackc/pgpassfile v1.0.0 h1:/6Hmqy13Ss2zCq62VdNG8tM1wchn8zjSGOBJ6icpsIM=

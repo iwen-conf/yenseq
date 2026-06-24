@@ -185,6 +185,11 @@ func (r *StockCountDocument) List(ctx context.Context, actor *authdomain.ActorSc
 		if err := scanStockCount(rows, &doc); err != nil {
 			return nil, err
 		}
+		lines, err := loadStockCountLines(ctx, q, doc.ID)
+		if err != nil {
+			return nil, err
+		}
+		doc.Lines = lines
 		items = append(items, doc)
 	}
 	return items, rows.Err()
@@ -342,6 +347,11 @@ func (r *StockAdjustDocument) List(ctx context.Context, actor *authdomain.ActorS
 		if err := scanStockAdjust(rows, &doc); err != nil {
 			return nil, err
 		}
+		lines, err := loadStockAdjustLines(ctx, q, doc.ID)
+		if err != nil {
+			return nil, err
+		}
+		doc.Lines = lines
 		items = append(items, doc)
 	}
 	return items, rows.Err()

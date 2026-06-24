@@ -13,6 +13,8 @@ type Product interface {
 	GetBySKUCode(ctx context.Context, skuCode string) (*entities.Product, error)
 	GetByBarcode(ctx context.Context, barcode string) (*entities.Product, error)
 	CountByCategoryID(ctx context.Context, categoryID string) (int64, error)
+	CountReferences(ctx context.Context, id string) (int64, error)
 	Create(ctx context.Context, p *entities.Product) error
 	Update(ctx context.Context, p *entities.Product) error
+	Delete(ctx context.Context, id string) (bool, error)
 }

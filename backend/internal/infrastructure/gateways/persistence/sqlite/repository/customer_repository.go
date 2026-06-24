@@ -80,3 +80,30 @@ func (r *Customer) Update(ctx context.Context, c *entities.Customer) error {
 	}
 	return r.db.WithContext(ctx).Save(c).Error
 }
+
+func (r *Customer) Delete(ctx context.Context, id string) (bool, error) {
+	id = strings.TrimSpace(id)
+	if id == "" {
+		return false, nil
+	}
+	result := r.db.WithContext(ctx).Delete(&entities.Customer{}, "id = ?", id)
+	if result.Error != nil {
+		return false, result.Error
+	}
+	return result.RowsAffected > 0, nil
+}
+
+func (r *Customer) CountReferences(ctx context.Context, id string) (int64, error) {
+	id = strings.TrimSpace(id)
+	if id == "" {
+		return 0, nil
+	}
+	var count int64
+	err := r.db.WithContext(ctx).Raw(`
+		SELECT
+			(SELECT COUNT(*) FROM sales_outbounds WHERE customer_id = ?) +
+			(SELECT COUNT(*) FROM sales_returns WHERE customer_id = ?) +
+			(SELECT COUNT(*) FROM settlement_ledgers WHERE counterparty_type = 'CUSTOMER' AND counterparty_id = ?)
+	`, id, id, id).Scan(&count).Error
+	return count, err
+}

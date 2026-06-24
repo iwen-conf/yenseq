@@ -10,6 +10,7 @@ import (
 	authdomain "cloudpsi-backend/internal/domain/auth"
 	"cloudpsi-backend/internal/domain/entities"
 	"cloudpsi-backend/internal/domain/repositories"
+	"github.com/google/uuid"
 )
 
 type Service struct {
@@ -167,10 +168,17 @@ func (s *Service) MovementExportRows(ctx context.Context, actor *authdomain.Acto
 	return items, nil
 }
 
-func (s *Service) ListWarehouses(ctx context.Context, limit int, keyword string) ([]entities.Warehouse, error) {
+func (s *Service) ListWarehouses(ctx context.Context, actor *authdomain.ActorScope, limit int, keyword string) ([]entities.Warehouse, error) {
 	// 1. 调用“errors.New”校验“inventory.ListWarehouses”的业务前置条件或分支条件
 	if s == nil || s.warehouses == nil {
 		return nil, errors.New("warehouses repo disabled")
+	}
+	if actor != nil && actor.Mode != authdomain.ScopeModeGlobal {
+		ids := trimmedStrings(actor.WarehouseIDs)
+		if len(ids) == 0 {
+			return []entities.Warehouse{}, nil
+		}
+		return s.warehouses.ListByIDs(ctx, ids, limit, strings.TrimSpace(keyword))
 	}
 	// 2. 调用“s.warehouses.List”获取或更新“inventory.ListWarehouses”的业务数据
 	items, err := s.warehouses.List(ctx, limit, strings.TrimSpace(keyword))
@@ -190,6 +198,109 @@ func (s *Service) ListWarehouses(ctx context.Context, limit int, keyword string)
 	}
 	// 7. 返回“inventory.ListWarehouses”的业务处理结果
 	return []entities.Warehouse{*wh}, nil
+}
+
+func (s *Service) CreateWarehouse(ctx context.Context, actor *authdomain.ActorScope, p WarehouseParams) (*entities.Warehouse, error) {
+	if s == nil || s.warehouses == nil {
+		return nil, errors.New("warehouses repo disabled")
+	}
+	if actor != nil && actor.Mode != authdomain.ScopeModeGlobal {
+		return nil, errors.New("FORBIDDEN")
+	}
+	name, remark, status, err := normalizeWarehouseParams(p)
+	if err != nil {
+		return nil, err
+	}
+	existing, err := s.warehouses.GetByName(ctx, name)
+	if err != nil {
+		return nil, err
+	}
+	if existing != nil {
+		return nil, errors.New("WAREHOUSE_NAME_EXISTS")
+	}
+	now := time.Now().UTC()
+	item := &entities.Warehouse{
+		ID:        uuid.NewString(),
+		Status:    status,
+		Name:      name,
+		Remark:    remark,
+		CreatedAt: now,
+		UpdatedAt: now,
+	}
+	if err := s.warehouses.Create(ctx, item); err != nil {
+		return nil, err
+	}
+	return item, nil
+}
+
+func (s *Service) UpdateWarehouse(ctx context.Context, actor *authdomain.ActorScope, id string, p WarehouseParams) (*entities.Warehouse, error) {
+	if s == nil || s.warehouses == nil {
+		return nil, errors.New("warehouses repo disabled")
+	}
+	id = strings.TrimSpace(id)
+	if id == "" {
+		return nil, errors.New("NOT_FOUND")
+	}
+	if err := ensureWarehouseWritable(actor, id); err != nil {
+		return nil, err
+	}
+	item, err := s.warehouses.GetByID(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	if item == nil {
+		return nil, errors.New("NOT_FOUND")
+	}
+	name, remark, status, err := normalizeWarehouseParams(p)
+	if err != nil {
+		return nil, err
+	}
+	existing, err := s.warehouses.GetByName(ctx, name)
+	if err != nil {
+		return nil, err
+	}
+	if existing != nil && existing.ID != item.ID {
+		return nil, errors.New("WAREHOUSE_NAME_EXISTS")
+	}
+	item.Name = name
+	item.Remark = remark
+	item.Status = status
+	item.UpdatedAt = time.Now().UTC()
+	if err := s.warehouses.Update(ctx, item); err != nil {
+		return nil, err
+	}
+	return item, nil
+}
+
+func (s *Service) DeleteWarehouse(ctx context.Context, actor *authdomain.ActorScope, id string) (bool, error) {
+	if s == nil || s.warehouses == nil {
+		return false, errors.New("warehouses repo disabled")
+	}
+	id = strings.TrimSpace(id)
+	if id == "" {
+		return false, nil
+	}
+	if err := ensureWarehouseWritable(actor, id); err != nil {
+		return false, err
+	}
+	item, err := s.warehouses.GetByID(ctx, id)
+	if err != nil {
+		return false, err
+	}
+	if item == nil {
+		return false, nil
+	}
+	refs, err := s.warehouses.CountReferences(ctx, id)
+	if err != nil {
+		return false, err
+	}
+	if refs > 0 {
+		return false, errors.New("WAREHOUSE_IN_USE")
+	}
+	if err := s.warehouses.Delete(ctx, id); err != nil {
+		return false, err
+	}
+	return true, nil
 }
 
 func (s *Service) ResolveWarehouse(ctx context.Context, actor *authdomain.ActorScope) (*entities.Warehouse, error) {
@@ -253,4 +364,48 @@ func (s *Service) EnsureDefaultWarehouse(ctx context.Context) (*entities.Warehou
 	}
 	// 8. 返回“inventory.EnsureDefaultWarehouse”的业务处理结果
 	return wh, nil
+}
+
+func trimmedStrings(values []string) []string {
+	result := make([]string, 0, len(values))
+	seen := make(map[string]struct{}, len(values))
+	for _, value := range values {
+		value = strings.TrimSpace(value)
+		if value == "" {
+			continue
+		}
+		if _, ok := seen[value]; ok {
+			continue
+		}
+		seen[value] = struct{}{}
+		result = append(result, value)
+	}
+	return result
+}
+
+func normalizeWarehouseParams(p WarehouseParams) (string, string, string, error) {
+	name := strings.TrimSpace(p.Name)
+	if name == "" {
+		return "", "", "", errors.New("WAREHOUSE_NAME_REQUIRED")
+	}
+	status := strings.TrimSpace(p.Status)
+	if status == "" {
+		status = "active"
+	}
+	if status != "active" && status != "inactive" {
+		return "", "", "", errors.New("INVALID_WAREHOUSE_STATUS")
+	}
+	return name, strings.TrimSpace(p.Remark), status, nil
+}
+
+func ensureWarehouseWritable(actor *authdomain.ActorScope, warehouseID string) error {
+	if actor == nil || actor.Mode == authdomain.ScopeModeGlobal {
+		return nil
+	}
+	for _, allowed := range actor.WarehouseIDs {
+		if strings.TrimSpace(allowed) == warehouseID {
+			return nil
+		}
+	}
+	return errors.New("FORBIDDEN")
 }

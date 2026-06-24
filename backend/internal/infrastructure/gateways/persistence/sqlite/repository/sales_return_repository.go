@@ -5,6 +5,7 @@ import (
 	"errors"
 	"strings"
 
+	authdomain "cloudpsi-backend/internal/domain/auth"
 	"cloudpsi-backend/internal/domain/entities"
 	"cloudpsi-backend/internal/domain/repositories"
 	sqlitepersist "cloudpsi-backend/internal/infrastructure/gateways/persistence/sqlite"
@@ -85,7 +86,7 @@ func (r *SalesReturn) Update(ctx context.Context, q repositories.Querier, doc *e
 	return nil
 }
 
-func (r *SalesReturn) GetByID(ctx context.Context, id string) (*entities.SalesReturn, error) {
+func (r *SalesReturn) GetByID(ctx context.Context, actor *authdomain.ActorScope, id string) (*entities.SalesReturn, error) {
 	id = strings.TrimSpace(id)
 	if id == "" {
 		return nil, nil
@@ -94,10 +95,17 @@ func (r *SalesReturn) GetByID(ctx context.Context, id string) (*entities.SalesRe
 	if q == nil {
 		return nil, errors.New("nil querier")
 	}
-	var doc entities.SalesReturn
-	if err := scanSalesReturn(q.QueryRow(ctx, salesReturnSelectSQL()+`
+	query := salesReturnSelectSQL() + `
 		WHERE id = $1
-	`, id), &doc); err != nil {
+	`
+	args := []any{id}
+	var blocked bool
+	query, args, blocked = appendWarehouseScopeSQL(query, args, actor, "warehouse_id")
+	if blocked {
+		return nil, nil
+	}
+	var doc entities.SalesReturn
+	if err := scanSalesReturn(q.QueryRow(ctx, query, args...), &doc); err != nil {
 		if isNoRows(err) {
 			return nil, nil
 		}
@@ -111,7 +119,7 @@ func (r *SalesReturn) GetByID(ctx context.Context, id string) (*entities.SalesRe
 	return &doc, nil
 }
 
-func (r *SalesReturn) List(ctx context.Context, status string, limit int) ([]entities.SalesReturn, error) {
+func (r *SalesReturn) List(ctx context.Context, actor *authdomain.ActorScope, status string, limit int) ([]entities.SalesReturn, error) {
 	if limit <= 0 {
 		limit = 100
 	}
@@ -122,7 +130,12 @@ func (r *SalesReturn) List(ctx context.Context, status string, limit int) ([]ent
 	query := salesReturnSelectSQL() + `
 		WHERE 1 = 1
 	`
-	args := make([]any, 0, 2)
+	args := make([]any, 0, 3)
+	var blocked bool
+	query, args, blocked = appendWarehouseScopeSQL(query, args, actor, "warehouse_id")
+	if blocked {
+		return []entities.SalesReturn{}, nil
+	}
 	if status = strings.TrimSpace(status); status != "" {
 		args = append(args, status)
 		query += " AND status = $" + itoa(len(args))
@@ -137,14 +150,26 @@ func (r *SalesReturn) List(ctx context.Context, status string, limit int) ([]ent
 	defer rows.Close()
 
 	docs := make([]entities.SalesReturn, 0)
+	docIDs := make([]string, 0)
 	for rows.Next() {
 		var doc entities.SalesReturn
 		if err := scanSalesReturn(rows, &doc); err != nil {
 			return nil, err
 		}
 		docs = append(docs, doc)
+		docIDs = append(docIDs, doc.ID)
 	}
-	return docs, rows.Err()
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	linesByDoc, err := loadSalesReturnLines(ctx, q, docIDs)
+	if err != nil {
+		return nil, err
+	}
+	for i := range docs {
+		docs[i].Lines = linesByDoc[docs[i].ID]
+	}
+	return docs, nil
 }
 
 func (r *SalesReturn) ReturnedQtyForSourceLine(ctx context.Context, q repositories.Querier, sourceDocID, sourceLineID string) (int64, error) {

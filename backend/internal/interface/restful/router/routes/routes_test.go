@@ -3,6 +3,7 @@ package routes
 import (
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 
 	"cloudpsi-backend/internal/interface/restful/controllers"
@@ -35,7 +36,7 @@ func TestRegisterAllRegistersConfiguredAPIPrefixes(t *testing.T) {
 	assertRouteStatus(t, engine, http.MethodGet, "/api/v1/admin/backups/manifest", http.StatusNonAuthoritativeInfo)
 	assertRouteStatus(t, engine, http.MethodPost, "/v1/ai-query", http.StatusAccepted)
 	assertRouteStatus(t, engine, http.MethodPost, "/api/v1/ai-query", http.StatusAccepted)
-	assertRouteStatus(t, engine, http.MethodPost, "/api/v1/mcp", http.StatusAccepted)
+	assertRouteStatus(t, engine, http.MethodPost, "/api/v1/mcp", http.StatusTeapot)
 	assertRouteStatus(t, engine, http.MethodGet, "/api/v1/settlements/receivables", http.StatusAccepted)
 	assertRouteStatus(t, engine, http.MethodGet, "/api/v1/settlements/payables", http.StatusAccepted)
 }
@@ -54,6 +55,41 @@ func TestRegisterAllDefaultsToAPIV1Prefix(t *testing.T) {
 
 	assertRouteStatus(t, engine, http.MethodPost, "/api/v1/auth/login", http.StatusTeapot)
 	assertRouteStatus(t, engine, http.MethodPost, "/v1/auth/login", http.StatusNotFound)
+}
+
+func TestRegisterAllExposesMCPBeforeAuthMiddleware(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+
+	engine := gin.New()
+	RegisterAll(&Config{
+		Engine:      engine,
+		Prefixes:    []string{"/api/v1"},
+		Controllers: &controllers.Controllers{},
+		PublicMiddlewares: []gin.HandlerFunc{func(ctx *gin.Context) {
+			ctx.Next()
+		}},
+		AuthOnlyMiddlewares: []gin.HandlerFunc{func(ctx *gin.Context) {
+			ctx.AbortWithStatusJSON(http.StatusUnauthorized, gin.H{"code": "MISSING_TOKEN"})
+		}},
+		AuthzMiddlewares: []gin.HandlerFunc{func(ctx *gin.Context) {
+			ctx.AbortWithStatus(http.StatusForbidden)
+		}},
+	})
+
+	req := httptest.NewRequest(http.MethodPost, "/api/v1/mcp?view=default", strings.NewReader(`{"jsonrpc":"2.0","id":1,"method":"tools/list"}`))
+	req.Header.Set("Content-Type", "application/json")
+	w := httptest.NewRecorder()
+	engine.ServeHTTP(w, req)
+
+	if w.Code != http.StatusOK {
+		t.Fatalf("expected public MCP 200, got %d body=%s", w.Code, w.Body.String())
+	}
+	if strings.Contains(w.Body.String(), "MISSING_TOKEN") || !strings.Contains(w.Body.String(), "cloudpsi_login") {
+		t.Fatalf("expected MCP tools without auth middleware, got %s", w.Body.String())
+	}
+
+	assertRouteStatus(t, engine, http.MethodGet, "/api/v1/mcp?view=default", http.StatusOK)
+	assertRouteStatus(t, engine, http.MethodOptions, "/api/v1/mcp?view=default", http.StatusNoContent)
 }
 
 func TestRegisterAllScopesUploadMiddlewareToSettlementAttachments(t *testing.T) {

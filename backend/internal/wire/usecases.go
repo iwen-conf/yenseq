@@ -9,6 +9,7 @@ import (
 	llmclient "cloudpsi-backend/internal/infrastructure/gateways/llm"
 	storagegateway "cloudpsi-backend/internal/infrastructure/gateways/storage"
 	cacheinfra "cloudpsi-backend/internal/infrastructure/support/cache"
+	mcpsessionmemory "cloudpsi-backend/internal/infrastructure/support/mcpsession/memory"
 	"cloudpsi-backend/internal/infrastructure/support/security"
 	activationService "cloudpsi-backend/internal/usecase/activation"
 	ahpService "cloudpsi-backend/internal/usecase/adhocpurchase"
@@ -24,7 +25,9 @@ import (
 	fnService "cloudpsi-backend/internal/usecase/freightnotification"
 	inventoryService "cloudpsi-backend/internal/usecase/inventory"
 	masterdataService "cloudpsi-backend/internal/usecase/masterdata"
+	mcpsessionService "cloudpsi-backend/internal/usecase/mcpsession"
 	orService "cloudpsi-backend/internal/usecase/orderrequest"
+	orgmanagementService "cloudpsi-backend/internal/usecase/orgmanagement"
 	piService "cloudpsi-backend/internal/usecase/purchaseinbound"
 	prService "cloudpsi-backend/internal/usecase/purchasereturn"
 	soService "cloudpsi-backend/internal/usecase/salesoutbound"
@@ -62,6 +65,7 @@ type usecaseSet struct {
 	asset                assetService.Contract
 	freight              fnService.Contract
 	orderRequest         orService.Contract
+	orgManagement        orgmanagementService.Contract
 	storeTransfer        stService.Contract
 	stockDamage          sdService.Contract
 	adHocPurchase        ahpService.Contract
@@ -73,6 +77,7 @@ type usecaseSet struct {
 	settlementAttachment setattachmentService.Contract
 	userAdmin            useradminService.Contract
 	wechatNotify         wechatnotifyService.Contract
+	mcpSession           mcpsessionService.Contract
 }
 
 func newUsecaseSet(cfg *configs.Config, db *gorm.DB, repos repositorySet, jwtService *security.JWTService, wechatMiniProgram authService.WechatCodeExchanger, cache cacheinfra.Contract, settlementAttachmentStorage storagegateway.Contract) (usecaseSet, error) {
@@ -119,6 +124,7 @@ func newUsecaseSet(cfg *configs.Config, db *gorm.DB, repos repositorySet, jwtSer
 	stockAdjust := saService.New(repos.querier, repos.txManager, repos.stockAdjusts, repos.stockMovements)
 	asset := assetService.New(repos.querier, repos.txManager, repos.assetCategories, repos.assets, repos.assetEvents, repos.assetClaims, repos.assetRepairs, repos.assetScraps, repos.stores, repos.orgNodes, repos.users, repos.suppliers)
 	orderRequest := orService.New(repos.querier, repos.orderRequests, repos.stores, repos.products, purchaseInbound)
+	orgManagement := orgmanagementService.New(repos.querier, repos.txManager)
 	storeTransfer := stService.New(repos.querier, repos.storeTransfers, repos.stores, repos.products, repos.stockMovements)
 	stockDamage := sdService.New(repos.querier, repos.stockDamages, repos.stores, repos.products, repos.stockMovements)
 	adHocPurchase := ahpService.New(repos.querier, repos.adHocPurchases, repos.stores, repos.products, repos.stockMovements, purchaseInbound)
@@ -173,6 +179,7 @@ func newUsecaseSet(cfg *configs.Config, db *gorm.DB, repos repositorySet, jwtSer
 		ActivationTimeout: cfg.Nexus.ActivationTimeout,
 		HeartbeatInterval: cfg.Nexus.HeartbeatInterval,
 	})
+	mcpSession := mcpsessionService.New(auth, mcpTokenManager{jwt: jwtService}, mcpsessionmemory.NewStore())
 
 	return usecaseSet{
 		auth:                 auth,
@@ -193,6 +200,7 @@ func newUsecaseSet(cfg *configs.Config, db *gorm.DB, repos repositorySet, jwtSer
 		asset:                asset,
 		freight:              freight,
 		orderRequest:         orderRequest,
+		orgManagement:        orgManagement,
 		storeTransfer:        storeTransfer,
 		stockDamage:          stockDamage,
 		adHocPurchase:        adHocPurchase,
@@ -204,5 +212,6 @@ func newUsecaseSet(cfg *configs.Config, db *gorm.DB, repos repositorySet, jwtSer
 		settlementAttachment: settlementAttachment,
 		userAdmin:            userAdmin,
 		wechatNotify:         wechatNotify,
+		mcpSession:           mcpSession,
 	}, nil
 }

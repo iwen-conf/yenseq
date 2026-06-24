@@ -1,5 +1,5 @@
 import { useState, type FormEvent, type ReactNode } from 'react'
-import { DownloadIcon, RefreshCwIcon, SearchIcon, WalletCardsIcon } from 'lucide-react'
+import { DownloadIcon, RefreshCwIcon, SaveIcon, SearchIcon, WalletCardsIcon } from 'lucide-react'
 import { toast } from 'sonner'
 
 import { AmountDisplay } from '@/components/display/amount-display'
@@ -90,14 +90,14 @@ function ReconciliationPage({ mode }: { mode: 'customer' | 'supplier' }) {
     setQueryParams({ keyword: keywordInput.trim(), limit: 300 })
   }
 
-  const handleExport = async () => {
+  const handleExport = async (target: 'download' | 'cloud') => {
     try {
       if (mode === 'customer') {
-        await settlementApi.exportCustomerReconciliation(queryParams)
+        await settlementApi.exportCustomerReconciliation(queryParams, { target })
       } else {
-        await settlementApi.exportSupplierReconciliation(queryParams)
+        await settlementApi.exportSupplierReconciliation(queryParams, { target })
       }
-      toast.success('对账表已开始下载')
+      toast.success(target === 'cloud' ? '对账表已保存到云盘' : '对账表已开始下载')
     } catch (err) {
       toast.error(err instanceof Error ? err.message : '导出失败')
     }
@@ -118,9 +118,13 @@ function ReconciliationPage({ mode }: { mode: 'customer' | 'supplier' }) {
               <RefreshCwIcon className="size-4" aria-hidden="true" />
               刷新
             </Button>
-            <Button variant="outline" onClick={handleExport} disabled={query.isLoading}>
+            <Button variant="outline" onClick={() => handleExport('download')} disabled={query.isLoading}>
               <DownloadIcon className="size-4" aria-hidden="true" />
               导出
+            </Button>
+            <Button variant="outline" onClick={() => handleExport('cloud')} disabled={query.isLoading}>
+              <SaveIcon className="size-4" aria-hidden="true" />
+              保存到云盘
             </Button>
           </>
         }

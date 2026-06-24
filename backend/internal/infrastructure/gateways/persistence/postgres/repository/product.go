@@ -158,6 +158,31 @@ func (r *ProductRepository) CountByCategoryID(ctx context.Context, categoryID st
 	return count, err
 }
 
+func (r *ProductRepository) CountReferences(ctx context.Context, id string) (int64, error) {
+	id = strings.TrimSpace(id)
+	if id == "" {
+		return 0, nil
+	}
+	var count int64
+	err := r.pool.QueryRow(ctx, `
+		SELECT SUM(cnt) FROM (
+			SELECT COUNT(*) AS cnt FROM purchase_inbound_lines WHERE product_id = $1
+			UNION ALL SELECT COUNT(*) FROM purchase_return_lines WHERE product_id = $1
+			UNION ALL SELECT COUNT(*) FROM sales_outbound_lines WHERE product_id = $1
+			UNION ALL SELECT COUNT(*) FROM sales_return_lines WHERE product_id = $1
+			UNION ALL SELECT COUNT(*) FROM stock_count_lines WHERE product_id = $1
+			UNION ALL SELECT COUNT(*) FROM stock_adjust_lines WHERE product_id = $1
+			UNION ALL SELECT COUNT(*) FROM stock_movements WHERE product_id = $1
+			UNION ALL SELECT COUNT(*) FROM order_request_items WHERE product_id = $1
+			UNION ALL SELECT COUNT(*) FROM store_transfer_items WHERE product_id = $1
+			UNION ALL SELECT COUNT(*) FROM stock_damage_items WHERE product_id = $1
+			UNION ALL SELECT COUNT(*) FROM ad_hoc_purchase_items WHERE product_id = $1
+			UNION ALL SELECT COUNT(*) FROM supplier_products WHERE product_id = $1
+		) refs
+	`, id).Scan(&count)
+	return count, err
+}
+
 func (r *ProductRepository) Create(ctx context.Context, p *entities.Product) error {
 	if p == nil {
 		return errors.New("nil product")
@@ -218,6 +243,18 @@ func (r *ProductRepository) Update(ctx context.Context, p *entities.Product) err
 		return err
 	}
 	return tx.Commit(ctx)
+}
+
+func (r *ProductRepository) Delete(ctx context.Context, id string) (bool, error) {
+	id = strings.TrimSpace(id)
+	if id == "" {
+		return false, nil
+	}
+	tag, err := r.pool.Exec(ctx, `DELETE FROM products WHERE id = $1`, id)
+	if err != nil {
+		return false, err
+	}
+	return tag.RowsAffected() > 0, nil
 }
 
 func assignSKUIfNeeded(ctx context.Context, tx pgx.Tx, p *entities.Product) error {

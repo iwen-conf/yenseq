@@ -19,7 +19,9 @@ import { useDebouncedValue } from '@/lib/hooks/use-debounced-value'
 import { queryKeys } from '@/lib/queries/keys'
 import {
   useCustomersQuery,
+  useCustomerDeleteMutation,
   useProductsQuery,
+  useSupplierDeleteMutation,
   useSupplierProductDeleteMutation,
   useSupplierProductsQuery,
   useSupplierProductSaveMutation,
@@ -78,6 +80,8 @@ export function PartyListPage({ kind }: PartyListPageProps) {
   const [importOpen, setImportOpen] = useState(false)
   const [editing, setEditing] = useState<Party | null>(null)
   const [selectedSupplierId, setSelectedSupplierId] = useState<string | null>(null)
+  const supplierDeleteMutation = useSupplierDeleteMutation()
+  const customerDeleteMutation = useCustomerDeleteMutation()
 
   const supplierList = useSuppliersQuery(debounced ? { keyword: debounced } : {}, {
     enabled: kind === 'supplier',
@@ -174,21 +178,49 @@ export function PartyListPage({ kind }: PartyListPageProps) {
         header: '操作',
         align: 'right',
         cell: (row) => (
-          <Button
-            size="sm"
-            variant="ghost"
-            onClick={(event) => {
-              event.stopPropagation()
-              setEditing(row)
-              setFormOpen(true)
-            }}
-          >
-            编辑
-          </Button>
+          <div className="flex justify-end gap-1">
+            <Button
+              size="sm"
+              variant="ghost"
+              onClick={(event) => {
+                event.stopPropagation()
+                setEditing(row)
+                setFormOpen(true)
+              }}
+            >
+              <PencilIcon className="size-4" aria-hidden="true" />
+              编辑
+            </Button>
+            <Button
+              size="sm"
+              variant="ghost"
+              disabled={supplierDeleteMutation.isPending || customerDeleteMutation.isPending}
+              onClick={async (event) => {
+                event.stopPropagation()
+                if (!window.confirm(`确认删除${copy.entity}「${row.name}」？已被业务引用的数据会被系统拒绝删除。`)) {
+                  return
+                }
+                try {
+                  if (kind === 'supplier') {
+                    await supplierDeleteMutation.mutateAsync(row.id)
+                    if (selectedSupplierId === row.id) setSelectedSupplierId(null)
+                  } else {
+                    await customerDeleteMutation.mutateAsync(row.id)
+                  }
+                  toast.success(`${copy.entity}已删除`)
+                } catch (err) {
+                  toast.error(getErrorMessage(err, '删除失败'))
+                }
+              }}
+            >
+              <Trash2Icon className="size-4" aria-hidden="true" />
+              删除
+            </Button>
+          </div>
         ),
       },
     ],
-    [copy.nameLabel],
+    [copy.entity, copy.nameLabel, customerDeleteMutation, kind, selectedSupplierId, supplierDeleteMutation],
   )
 
   const errorMessage = list.isError ? getErrorMessage(list.error, `${copy.entity}列表加载失败`) : null

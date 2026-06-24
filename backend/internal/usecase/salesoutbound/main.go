@@ -205,7 +205,7 @@ func (s *Service) Approve(ctx context.Context, documentID, actorID, actorRole st
 		return nil, err
 	}
 	// 3. 调用“s.docs.GetByID”获取或更新“salesoutbound.Approve”的业务数据
-	doc, err := s.docs.GetByID(ctx, documentID)
+	doc, err := s.docs.GetByID(ctx, shared.ActorScopeFromContext(ctx), documentID)
 	// 4. 在“salesoutbound.Approve”中校验业务分支条件
 	if err != nil {
 		return nil, err
@@ -313,7 +313,7 @@ func (s *Service) Cancel(ctx context.Context, documentID, actorID, actorRole str
 		return nil, err
 	}
 	// 3. 调用“s.docs.GetByID”获取或更新“salesoutbound.Cancel”的业务数据
-	doc, err := s.docs.GetByID(ctx, documentID)
+	doc, err := s.docs.GetByID(ctx, shared.ActorScopeFromContext(ctx), documentID)
 	// 4. 在“salesoutbound.Cancel”中校验业务分支条件
 	if err != nil {
 		return nil, err
@@ -356,7 +356,7 @@ func (s *Service) Get(ctx context.Context, id string) (*entities.SalesOutbound, 
 		return nil, err
 	}
 	// 2. 调用“s.docs.GetByID”生成并返回“salesoutbound.Get”的业务处理结果
-	return s.docs.GetByID(ctx, id)
+	return s.docs.GetByID(ctx, shared.ActorScopeFromContext(ctx), id)
 }
 
 func (s *Service) List(ctx context.Context, status string, limit int) ([]entities.SalesOutbound, error) {
@@ -365,7 +365,7 @@ func (s *Service) List(ctx context.Context, status string, limit int) ([]entitie
 		return nil, err
 	}
 	// 2. 调用“s.docs.List”生成并返回“salesoutbound.List”的业务处理结果
-	return s.docs.List(ctx, status, limit)
+	return s.docs.List(ctx, shared.ActorScopeFromContext(ctx), status, limit)
 }
 
 func (s *Service) transition(
@@ -378,7 +378,7 @@ func (s *Service) transition(
 	mutate func(doc *entities.SalesOutbound),
 ) (*entities.SalesOutbound, error) {
 	// 1. 调用“s.docs.GetByID”获取或更新“salesoutbound.transition”的业务数据
-	doc, err := s.docs.GetByID(ctx, documentID)
+	doc, err := s.docs.GetByID(ctx, shared.ActorScopeFromContext(ctx), documentID)
 	// 2. 在“salesoutbound.transition”中校验业务分支条件
 	if err != nil {
 		return nil, err

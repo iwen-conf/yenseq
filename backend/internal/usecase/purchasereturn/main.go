@@ -70,6 +70,9 @@ func (s *Service) CreateDraft(ctx context.Context, p CreateDraftParams) (*entiti
 	if source == nil {
 		return nil, errors.New("SOURCE_DOC_NOT_FOUND")
 	}
+	if err := shared.EnsureWarehouseAllowed(shared.ActorScopeFromContext(ctx), source.WarehouseID); err != nil {
+		return nil, err
+	}
 	// 9. 调用“errors.New”校验“purchasereturn.CreateDraft”的业务前置条件或分支条件
 	if source.Status != shared.DocStatusCompleted {
 		return nil, errors.New("SOURCE_DOC_STATUS_INVALID")
@@ -190,7 +193,7 @@ func (s *Service) Approve(ctx context.Context, documentID, actorID, actorRole st
 		return nil, err
 	}
 	// 3. 调用“s.docs.GetByID”获取或更新“purchasereturn.Approve”的业务数据
-	doc, err := s.docs.GetByID(ctx, documentID)
+	doc, err := s.docs.GetByID(ctx, shared.ActorScopeFromContext(ctx), documentID)
 	// 4. 在“purchasereturn.Approve”中校验业务分支条件
 	if err != nil {
 		return nil, err
@@ -292,7 +295,7 @@ func (s *Service) Cancel(ctx context.Context, documentID, actorID, actorRole str
 		return nil, err
 	}
 	// 3. 调用“s.docs.GetByID”获取或更新“purchasereturn.Cancel”的业务数据
-	doc, err := s.docs.GetByID(ctx, documentID)
+	doc, err := s.docs.GetByID(ctx, shared.ActorScopeFromContext(ctx), documentID)
 	// 4. 在“purchasereturn.Cancel”中校验业务分支条件
 	if err != nil {
 		return nil, err
@@ -336,7 +339,7 @@ func (s *Service) Get(ctx context.Context, id string) (*entities.PurchaseReturn,
 		return nil, err
 	}
 	// 2. 调用“s.docs.GetByID”生成并返回“purchasereturn.Get”的业务处理结果
-	return s.docs.GetByID(ctx, id)
+	return s.docs.GetByID(ctx, shared.ActorScopeFromContext(ctx), id)
 }
 
 func (s *Service) List(ctx context.Context, status string, limit int) ([]entities.PurchaseReturn, error) {
@@ -345,12 +348,12 @@ func (s *Service) List(ctx context.Context, status string, limit int) ([]entitie
 		return nil, err
 	}
 	// 2. 调用“s.docs.List”生成并返回“purchasereturn.List”的业务处理结果
-	return s.docs.List(ctx, status, limit)
+	return s.docs.List(ctx, shared.ActorScopeFromContext(ctx), status, limit)
 }
 
 func (s *Service) transition(ctx context.Context, documentID, actorID, fromStatus, toStatus, action string, mutator func(*entities.PurchaseReturn)) (*entities.PurchaseReturn, error) {
 	// 1. 调用“s.docs.GetByID”获取或更新“purchasereturn.transition”的业务数据
-	doc, err := s.docs.GetByID(ctx, documentID)
+	doc, err := s.docs.GetByID(ctx, shared.ActorScopeFromContext(ctx), documentID)
 	// 2. 在“purchasereturn.transition”中校验业务分支条件
 	if err != nil {
 		return nil, err

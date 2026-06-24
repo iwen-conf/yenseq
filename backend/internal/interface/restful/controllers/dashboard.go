@@ -5,6 +5,7 @@ import (
 
 	"cloudpsi-backend/internal/interface/restful/dto/responses"
 	dashboardService "cloudpsi-backend/internal/usecase/dashboard"
+	"cloudpsi-backend/internal/usecase/shared"
 	"github.com/gin-gonic/gin"
 )
 
@@ -15,7 +16,8 @@ type dashboardTrendPoint = dashboardService.TrendPoint
 type dashboardAlert = dashboardService.Alert
 
 func (c *Controllers) GetDashboardOverview(ctx *gin.Context) {
-	overview, err := c.loadDashboardOverview(ctx.Request.Context())
+	requestCtx := shared.WithActorScope(ctx.Request.Context(), actorScopeFromGin(ctx))
+	overview, err := c.loadDashboardOverview(requestCtx)
 	if err != nil {
 		responses.InternalServerError(ctx, "INTERNAL_SERVER_ERROR", "服务器内部错误")
 		return
@@ -29,7 +31,8 @@ func (c *Controllers) GetDashboardOverview(ctx *gin.Context) {
 
 func (c *Controllers) GetDashboardTrends(ctx *gin.Context) {
 	days := parsePositiveInt(ctx.Query("days"), 14, 90)
-	result, err := c.loadDashboardTrendsContext(ctx.Request.Context(), days)
+	requestCtx := shared.WithActorScope(ctx.Request.Context(), actorScopeFromGin(ctx))
+	result, err := c.loadDashboardTrendsContext(requestCtx, days)
 	if err != nil {
 		responses.InternalServerError(ctx, "INTERNAL_SERVER_ERROR", "服务器内部错误")
 		return
@@ -38,7 +41,8 @@ func (c *Controllers) GetDashboardTrends(ctx *gin.Context) {
 }
 
 func (c *Controllers) GetDashboardAlerts(ctx *gin.Context) {
-	alerts, err := c.loadDashboardAlertsContext(ctx.Request.Context(), parsePositiveInt(ctx.Query("limit"), 12, 50))
+	requestCtx := shared.WithActorScope(ctx.Request.Context(), actorScopeFromGin(ctx))
+	alerts, err := c.loadDashboardAlertsContext(requestCtx, parsePositiveInt(ctx.Query("limit"), 12, 50))
 	if err != nil {
 		responses.InternalServerError(ctx, "INTERNAL_SERVER_ERROR", "服务器内部错误")
 		return

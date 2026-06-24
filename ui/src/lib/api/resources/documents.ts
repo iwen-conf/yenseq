@@ -1,7 +1,7 @@
 import type { AxiosRequestConfig } from 'axios'
 
 import { api } from '../client'
-import { downloadWorkbook } from '../download'
+import { downloadWorkbook, type WorkbookSaveOptions } from '../download'
 import { unwrap, type Envelope } from '../envelope'
 import type {
   BusinessDocument,
@@ -145,10 +145,11 @@ export const documentsApi = {
     return unwrap(res.data)
   },
 
-  export: (kind: DocumentKind, id: string) =>
+  export: (kind: DocumentKind, id: string, options?: WorkbookSaveOptions) =>
     downloadWorkbook(
       `${endpoint(kind).path}/${encodeURIComponent(id)}/export`,
       undefined,
       endpoint(kind).filename,
+      options,
     ),
 }

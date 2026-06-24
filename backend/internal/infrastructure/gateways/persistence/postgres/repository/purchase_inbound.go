@@ -144,14 +144,26 @@ func (r *PurchaseInboundRepository) List(ctx context.Context, actor *authdomain.
 	defer rows.Close()
 
 	docs := make([]entities.PurchaseInbound, 0)
+	docIDs := make([]string, 0)
 	for rows.Next() {
 		var doc entities.PurchaseInbound
 		if err := scanPurchaseInbound(rows, &doc); err != nil {
 			return nil, err
 		}
 		docs = append(docs, doc)
+		docIDs = append(docIDs, doc.ID)
 	}
-	return docs, rows.Err()
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	linesByDoc, err := loadPurchaseInboundLines(ctx, q, docIDs)
+	if err != nil {
+		return nil, err
+	}
+	for i := range docs {
+		docs[i].Lines = linesByDoc[docs[i].ID]
+	}
+	return docs, nil
 }
 
 func (r *PurchaseInboundRepository) ListRecent(ctx context.Context, limit int) ([]entities.PurchaseInbound, error) {

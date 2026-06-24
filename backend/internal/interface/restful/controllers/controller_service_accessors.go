@@ -11,6 +11,7 @@ import (
 	dashboardService "cloudpsi-backend/internal/usecase/dashboard"
 	inventoryService "cloudpsi-backend/internal/usecase/inventory"
 	masterdataService "cloudpsi-backend/internal/usecase/masterdata"
+	orgmanagementService "cloudpsi-backend/internal/usecase/orgmanagement"
 	setattachmentService "cloudpsi-backend/internal/usecase/settlementattachment"
 	useradminService "cloudpsi-backend/internal/usecase/useradmin"
 )
@@ -69,6 +70,13 @@ func (c *Controllers) masterDataServiceOrError() (masterdataService.Contract, er
 		return nil, errors.New("missing master data service")
 	}
 	return c.masterDataService, nil
+}
+
+func (c *Controllers) orgManagementServiceOrError() (orgmanagementService.Contract, error) {
+	if c.orgManagementService == nil {
+		return nil, errors.New("missing organization management service")
+	}
+	return c.orgManagementService, nil
 }
 
 func (c *Controllers) settlementAttachmentServiceOrError() (setattachmentService.Contract, error) {

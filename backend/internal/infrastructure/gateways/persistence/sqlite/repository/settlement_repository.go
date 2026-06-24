@@ -5,6 +5,7 @@ import (
 	"errors"
 	"strings"
 
+	authdomain "cloudpsi-backend/internal/domain/auth"
 	"cloudpsi-backend/internal/domain/entities"
 	"cloudpsi-backend/internal/domain/repositories"
 	sqlitepersist "cloudpsi-backend/internal/infrastructure/gateways/persistence/sqlite"
@@ -53,6 +54,11 @@ func (r *Settlement) ListLedgers(ctx context.Context, filter repositories.Settle
 		args = append(args, "%"+v+"%")
 		query += " AND counterparty_name LIKE $" + itoa(len(args))
 	}
+	var blocked bool
+	query, args, blocked = appendSettlementScopeSQL(query, args, filter.Actor, "settlement_ledgers")
+	if blocked {
+		return []entities.SettlementLedger{}, nil
+	}
 	args = append(args, limit)
 	query += " ORDER BY occurred_at DESC LIMIT $" + itoa(len(args))
 
@@ -73,7 +79,7 @@ func (r *Settlement) ListLedgers(ctx context.Context, filter repositories.Settle
 	return items, rows.Err()
 }
 
-func (r *Settlement) GetLedger(ctx context.Context, id string) (*entities.SettlementLedger, error) {
+func (r *Settlement) GetLedger(ctx context.Context, actor *authdomain.ActorScope, id string) (*entities.SettlementLedger, error) {
 	id = strings.TrimSpace(id)
 	if id == "" {
 		return nil, nil
@@ -82,10 +88,17 @@ func (r *Settlement) GetLedger(ctx context.Context, id string) (*entities.Settle
 	if q == nil {
 		return nil, errors.New("nil querier")
 	}
-	var item entities.SettlementLedger
-	if err := scanSettlementLedger(q.QueryRow(ctx, settlementLedgerSelectSQL()+`
+	query := settlementLedgerSelectSQL() + `
 		WHERE id = $1
-	`, id), &item); err != nil {
+	`
+	args := []any{id}
+	var blocked bool
+	query, args, blocked = appendSettlementScopeSQL(query, args, actor, "settlement_ledgers")
+	if blocked {
+		return nil, nil
+	}
+	var item entities.SettlementLedger
+	if err := scanSettlementLedger(q.QueryRow(ctx, query, args...), &item); err != nil {
 		if isNoRows(err) {
 			return nil, nil
 		}
@@ -110,6 +123,11 @@ func (r *Settlement) ListTransactions(ctx context.Context, filter repositories.S
 	if v := strings.TrimSpace(filter.LedgerID); v != "" {
 		args = append(args, v)
 		query += " AND ledger_id = $" + itoa(len(args))
+	}
+	var blocked bool
+	query, args, blocked = appendSettlementTransactionScopeSQL(query, args, filter.Actor)
+	if blocked {
+		return []entities.SettlementTransaction{}, nil
 	}
 	args = append(args, limit)
 	query += " ORDER BY occurred_at DESC LIMIT $" + itoa(len(args))
@@ -168,6 +186,11 @@ func (r *Settlement) ListCounterpartySummary(ctx context.Context, filter reposit
 	if v := strings.TrimSpace(filter.Keyword); v != "" {
 		args = append(args, "%"+v+"%")
 		query += " AND counterparty_name LIKE $" + itoa(len(args))
+	}
+	var blocked bool
+	query, args, blocked = appendSettlementScopeSQL(query, args, filter.Actor, "settlement_ledgers")
+	if blocked {
+		return []repositories.SettlementCounterpartySummary{}, nil
 	}
 	args = append(args, limit)
 	query += `
@@ -231,6 +254,48 @@ func settlementTransactionSelectSQL() string {
 		       remark, attachments, created_by, created_at
 		FROM settlement_transactions
 	`
+}
+
+func appendSettlementTransactionScopeSQL(query string, args []any, actor *authdomain.ActorScope) (string, []any, bool) {
+	if actor == nil || actor.Mode == authdomain.ScopeModeGlobal {
+		return query, args, false
+	}
+	query += ` AND EXISTS (
+		SELECT 1
+		FROM settlement_ledgers
+		WHERE settlement_ledgers.id = settlement_transactions.ledger_id
+	`
+	var blocked bool
+	query, args, blocked = appendSettlementScopeSQL(query, args, actor, "settlement_ledgers")
+	query += ")"
+	return query, args, blocked
+}
+
+func appendSettlementScopeSQL(query string, args []any, actor *authdomain.ActorScope, ledgerRef string) (string, []any, bool) {
+	if actor == nil || actor.Mode == authdomain.ScopeModeGlobal {
+		return query, args, false
+	}
+	ids := trimmedStrings(actor.WarehouseIDs)
+	if len(ids) == 0 {
+		return query, args, true
+	}
+	ledgerRef = strings.TrimSpace(ledgerRef)
+	if ledgerRef == "" {
+		ledgerRef = "settlement_ledgers"
+	}
+	placeholders := make([]string, 0, len(ids))
+	for _, id := range ids {
+		args = append(args, id)
+		placeholders = append(placeholders, "$"+itoa(len(args)))
+	}
+	warehousePredicate := "(" + strings.Join(placeholders, ", ") + ")"
+	query += " AND ("
+	query += " (" + ledgerRef + ".source_doc_type = 'PurchaseInbound' AND EXISTS (SELECT 1 FROM purchase_inbounds d WHERE d.id = " + ledgerRef + ".source_doc_id AND d.warehouse_id IN " + warehousePredicate + "))"
+	query += " OR (" + ledgerRef + ".source_doc_type = 'PurchaseReturn' AND EXISTS (SELECT 1 FROM purchase_returns d WHERE d.id = " + ledgerRef + ".source_doc_id AND d.warehouse_id IN " + warehousePredicate + "))"
+	query += " OR (" + ledgerRef + ".source_doc_type = 'SalesOutbound' AND EXISTS (SELECT 1 FROM sales_outbounds d WHERE d.id = " + ledgerRef + ".source_doc_id AND d.warehouse_id IN " + warehousePredicate + "))"
+	query += " OR (" + ledgerRef + ".source_doc_type = 'SalesReturn' AND EXISTS (SELECT 1 FROM sales_returns d WHERE d.id = " + ledgerRef + ".source_doc_id AND d.warehouse_id IN " + warehousePredicate + "))"
+	query += ")"
+	return query, args, false
 }
 
 func scanSettlementLedger(row repositories.Row, item *entities.SettlementLedger) error {

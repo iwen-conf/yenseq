@@ -3,17 +3,19 @@ package repositories
 import (
 	"context"
 
+	authdomain "cloudpsi-backend/internal/domain/auth"
 	"cloudpsi-backend/internal/domain/entities"
 )
 
 type Settlement interface {
 	ListLedgers(ctx context.Context, filter SettlementLedgerFilter) ([]entities.SettlementLedger, error)
-	GetLedger(ctx context.Context, id string) (*entities.SettlementLedger, error)
+	GetLedger(ctx context.Context, actor *authdomain.ActorScope, id string) (*entities.SettlementLedger, error)
 	ListTransactions(ctx context.Context, filter SettlementTransactionFilter) ([]entities.SettlementTransaction, error)
 	ListCounterpartySummary(ctx context.Context, filter SettlementSummaryFilter) ([]SettlementCounterpartySummary, error)
 }
 
 type SettlementLedgerFilter struct {
+	Actor            *authdomain.ActorScope
 	Direction        string
 	CounterpartyType string
 	Status           string
@@ -22,11 +24,13 @@ type SettlementLedgerFilter struct {
 }
 
 type SettlementTransactionFilter struct {
+	Actor    *authdomain.ActorScope
 	LedgerID string
 	Limit    int
 }
 
 type SettlementSummaryFilter struct {
+	Actor            *authdomain.ActorScope
 	CounterpartyType string
 	Keyword          string
 	Limit            int

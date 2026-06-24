@@ -8,6 +8,7 @@ import {
 import {
   customersApi,
   productsApi,
+  storesApi,
   suppliersApi,
   warehousesApi,
 } from '@/lib/api/resources/master-data'
@@ -18,10 +19,13 @@ import type {
   PartyWritePayload,
   Product,
   ProductWritePayload,
+  Store,
+  StoreWritePayload,
   Supplier,
   SupplierProduct,
   SupplierProductWritePayload,
   Warehouse,
+  WarehouseWritePayload,
 } from '@/types/api'
 
 interface MasterDataListQuery {
@@ -77,6 +81,18 @@ export function useProductSaveMutation() {
   })
 }
 
+export function useProductDeleteMutation() {
+  const qc = useQueryClient()
+  return useMutation<{ deleted: boolean }, Error, string>({
+    mutationFn: (id) => productsApi.delete(id),
+    onSuccess: (_result, id) => {
+      qc.invalidateQueries({ queryKey: queryKeys.products.all })
+      qc.invalidateQueries({ queryKey: queryKeys.inventory.all })
+      qc.removeQueries({ queryKey: queryKeys.products.detail(id) })
+    },
+  })
+}
+
 export function useProductImportMutation() {
   const qc = useQueryClient()
   return useMutation<ImportSummary, Error, File>({
@@ -107,6 +123,17 @@ export function useSupplierSaveMutation() {
       id ? suppliersApi.update(id, payload) : suppliersApi.create(payload),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: queryKeys.suppliers.all })
+    },
+  })
+}
+
+export function useSupplierDeleteMutation() {
+  const qc = useQueryClient()
+  return useMutation<{ deleted: boolean }, Error, string>({
+    mutationFn: (id) => suppliersApi.delete(id),
+    onSuccess: (_result, id) => {
+      qc.invalidateQueries({ queryKey: queryKeys.suppliers.all })
+      qc.removeQueries({ queryKey: queryKeys.suppliers.products(id) })
     },
   })
 }
@@ -192,6 +219,16 @@ export function useCustomerSaveMutation() {
   })
 }
 
+export function useCustomerDeleteMutation() {
+  const qc = useQueryClient()
+  return useMutation<{ deleted: boolean }, Error, string>({
+    mutationFn: (id) => customersApi.delete(id),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: queryKeys.customers.all })
+    },
+  })
+}
+
 export function useCustomerImportMutation() {
   const qc = useQueryClient()
   return useMutation<ImportSummary, Error, File>({
@@ -210,5 +247,71 @@ export function useWarehousesQuery(options?: ListQueryOptions<Warehouse>) {
     queryFn: ({ signal }) => warehousesApi.list(undefined, signal),
     staleTime: 5 * 60_000,
     ...options,
+  })
+}
+
+export function useWarehouseSaveMutation() {
+  const qc = useQueryClient()
+  return useMutation<Warehouse, Error, { id?: string; payload: WarehouseWritePayload }>({
+    mutationFn: ({ id, payload }) =>
+      id ? warehousesApi.update(id, payload) : warehousesApi.create(payload),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: queryKeys.warehouses.all })
+      qc.invalidateQueries({ queryKey: queryKeys.stores.all })
+      qc.invalidateQueries({ queryKey: queryKeys.inventory.all })
+      qc.invalidateQueries({ queryKey: queryKeys.dashboard.overview })
+    },
+  })
+}
+
+export function useWarehouseDeleteMutation() {
+  const qc = useQueryClient()
+  return useMutation<{ deleted: boolean }, Error, string>({
+    mutationFn: (id) => warehousesApi.delete(id),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: queryKeys.warehouses.all })
+      qc.invalidateQueries({ queryKey: queryKeys.stores.all })
+      qc.invalidateQueries({ queryKey: queryKeys.inventory.all })
+      qc.invalidateQueries({ queryKey: queryKeys.dashboard.overview })
+    },
+  })
+}
+
+/* ------------------------------- stores ------------------------------ */
+
+export function useStoresQuery(query: MasterDataListQuery = {}, options?: ListQueryOptions<Store>) {
+  const keyword = query.keyword?.trim() ?? ''
+  return useQuery<Store[], Error, Store[], readonly unknown[]>({
+    queryKey: queryKeys.stores.list(keyword),
+    queryFn: ({ signal }) => storesApi.list(buildListQuery({ keyword, limit: query.limit }), signal),
+    staleTime: 5 * 60_000,
+    ...options,
+  })
+}
+
+export function useStoreSaveMutation() {
+  const qc = useQueryClient()
+  return useMutation<Store, Error, { id?: string; payload: StoreWritePayload }>({
+    mutationFn: ({ id, payload }) =>
+      id ? storesApi.update(id, payload) : storesApi.create(payload),
+    onSuccess: (store) => {
+      qc.invalidateQueries({ queryKey: queryKeys.stores.all })
+      qc.invalidateQueries({ queryKey: queryKeys.inventory.all })
+      qc.invalidateQueries({ queryKey: queryKeys.dashboard.overview })
+      qc.setQueryData(queryKeys.stores.detail(store.id), store)
+    },
+  })
+}
+
+export function useStoreDeleteMutation() {
+  const qc = useQueryClient()
+  return useMutation<{ deleted: boolean }, Error, string>({
+    mutationFn: (id) => storesApi.delete(id),
+    onSuccess: (_result, id) => {
+      qc.invalidateQueries({ queryKey: queryKeys.stores.all })
+      qc.invalidateQueries({ queryKey: queryKeys.inventory.all })
+      qc.invalidateQueries({ queryKey: queryKeys.dashboard.overview })
+      qc.removeQueries({ queryKey: queryKeys.stores.detail(id) })
+    },
   })
 }

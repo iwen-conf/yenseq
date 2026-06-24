@@ -10,7 +10,9 @@ import (
 	"sort"
 	"sync"
 	"testing"
+	"time"
 
+	authdomain "cloudpsi-backend/internal/domain/auth"
 	"cloudpsi-backend/internal/domain/entities"
 	llmclient "cloudpsi-backend/internal/infrastructure/gateways/llm"
 	sqlite "cloudpsi-backend/internal/infrastructure/gateways/persistence/sqlite"
@@ -20,6 +22,7 @@ import (
 	dashboardService "cloudpsi-backend/internal/usecase/dashboard"
 	inventoryService "cloudpsi-backend/internal/usecase/inventory"
 	masterdataService "cloudpsi-backend/internal/usecase/masterdata"
+	orgmanagementService "cloudpsi-backend/internal/usecase/orgmanagement"
 	piService "cloudpsi-backend/internal/usecase/purchaseinbound"
 	soService "cloudpsi-backend/internal/usecase/salesoutbound"
 	"cloudpsi-backend/internal/usecase/shared"
@@ -65,6 +68,10 @@ func newDataController(db *gorm.DB) *Controllers {
 		biService:           biService.New(sqlite.NewGormQuerier(db)),
 		inventoryService:    inventoryService.New(sqlite.NewGormQuerier(db), warehouses, stockMovements),
 		masterDataService:   masterdataService.New(products, productCategories, suppliers, supplierProducts, customers),
+		orgManagementService: orgmanagementService.New(
+			sqlite.NewGormQuerier(db),
+			sqlite.NewGormTxManager(db),
+		),
 	}
 }
 
@@ -117,6 +124,416 @@ func TestCreateAndUpdateProduct(t *testing.T) {
 	}
 	if !bytes.Contains(listResp.Body.Bytes(), []byte("经典可乐升级款")) {
 		t.Fatalf("list response missing updated product: %s", listResp.Body.String())
+	}
+}
+
+func TestDeleteProductRejectsBusinessReferences(t *testing.T) {
+	t.Parallel()
+
+	gin.SetMode(gin.TestMode)
+	db := openControllerTestDB(t)
+	ctrl := newDataController(db)
+	router := gin.New()
+	router.POST("/products", ctrl.CreateProduct)
+	router.DELETE("/products/:id", ctrl.DeleteProduct)
+	router.POST("/suppliers", ctrl.CreateSupplier)
+	router.POST("/suppliers/:id/products", ctrl.SaveSupplierProduct)
+
+	unusedResp := httptest.NewRecorder()
+	unusedReq := httptest.NewRequest(http.MethodPost, "/products", bytes.NewBufferString(`{"name":"可删除商品","sku_code":"DEL-001"}`))
+	unusedReq.Header.Set("Content-Type", "application/json")
+	router.ServeHTTP(unusedResp, unusedReq)
+	if unusedResp.Code != http.StatusCreated {
+		t.Fatalf("create unused product: status=%d body=%s", unusedResp.Code, unusedResp.Body.String())
+	}
+	var unused struct {
+		Data entities.Product `json:"data"`
+	}
+	if err := json.Unmarshal(unusedResp.Body.Bytes(), &unused); err != nil {
+		t.Fatalf("decode unused product: %v", err)
+	}
+	deleteUnusedReq := httptest.NewRequest(http.MethodDelete, "/products/"+unused.Data.ID, nil)
+	deleteUnusedResp := httptest.NewRecorder()
+	router.ServeHTTP(deleteUnusedResp, deleteUnusedReq)
+	if deleteUnusedResp.Code != http.StatusOK {
+		t.Fatalf("delete unused product: status=%d body=%s", deleteUnusedResp.Code, deleteUnusedResp.Body.String())
+	}
+
+	productResp := httptest.NewRecorder()
+	productReq := httptest.NewRequest(http.MethodPost, "/products", bytes.NewBufferString(`{"name":"协议商品","sku_code":"LOCK-001"}`))
+	productReq.Header.Set("Content-Type", "application/json")
+	router.ServeHTTP(productResp, productReq)
+	if productResp.Code != http.StatusCreated {
+		t.Fatalf("create referenced product: status=%d body=%s", productResp.Code, productResp.Body.String())
+	}
+	var product struct {
+		Data entities.Product `json:"data"`
+	}
+	if err := json.Unmarshal(productResp.Body.Bytes(), &product); err != nil {
+		t.Fatalf("decode product: %v", err)
+	}
+
+	supplierResp := httptest.NewRecorder()
+	supplierReq := httptest.NewRequest(http.MethodPost, "/suppliers", bytes.NewBufferString(`{"name":"协议供应商"}`))
+	supplierReq.Header.Set("Content-Type", "application/json")
+	router.ServeHTTP(supplierResp, supplierReq)
+	if supplierResp.Code != http.StatusCreated {
+		t.Fatalf("create supplier: status=%d body=%s", supplierResp.Code, supplierResp.Body.String())
+	}
+	var supplier struct {
+		Data entities.Supplier `json:"data"`
+	}
+	if err := json.Unmarshal(supplierResp.Body.Bytes(), &supplier); err != nil {
+		t.Fatalf("decode supplier: %v", err)
+	}
+
+	relationBody := fmt.Sprintf(`{"product_id":%q,"price_cents":500,"status":"active"}`, product.Data.ID)
+	relationReq := httptest.NewRequest(http.MethodPost, "/suppliers/"+supplier.Data.ID+"/products", bytes.NewBufferString(relationBody))
+	relationReq.Header.Set("Content-Type", "application/json")
+	relationResp := httptest.NewRecorder()
+	router.ServeHTTP(relationResp, relationReq)
+	if relationResp.Code != http.StatusOK {
+		t.Fatalf("create supplier product: status=%d body=%s", relationResp.Code, relationResp.Body.String())
+	}
+
+	deleteReferencedReq := httptest.NewRequest(http.MethodDelete, "/products/"+product.Data.ID, nil)
+	deleteReferencedResp := httptest.NewRecorder()
+	router.ServeHTTP(deleteReferencedResp, deleteReferencedReq)
+	if deleteReferencedResp.Code != http.StatusConflict {
+		t.Fatalf("expected conflict for referenced product, got %d body=%s", deleteReferencedResp.Code, deleteReferencedResp.Body.String())
+	}
+}
+
+func TestDeleteSupplierRejectsBusinessReferences(t *testing.T) {
+	t.Parallel()
+
+	gin.SetMode(gin.TestMode)
+	db := openControllerTestDB(t)
+	ctrl := newDataController(db)
+	router := gin.New()
+	router.POST("/suppliers", ctrl.CreateSupplier)
+	router.DELETE("/suppliers/:id", ctrl.DeleteSupplier)
+
+	unusedReq := httptest.NewRequest(http.MethodPost, "/suppliers", bytes.NewBufferString(`{"name":"可删除供应商"}`))
+	unusedReq.Header.Set("Content-Type", "application/json")
+	unusedResp := httptest.NewRecorder()
+	router.ServeHTTP(unusedResp, unusedReq)
+	if unusedResp.Code != http.StatusCreated {
+		t.Fatalf("create unused supplier: status=%d body=%s", unusedResp.Code, unusedResp.Body.String())
+	}
+	var unused struct {
+		Data entities.Supplier `json:"data"`
+	}
+	if err := json.Unmarshal(unusedResp.Body.Bytes(), &unused); err != nil {
+		t.Fatalf("decode unused supplier: %v", err)
+	}
+	deleteUnusedResp := httptest.NewRecorder()
+	router.ServeHTTP(deleteUnusedResp, httptest.NewRequest(http.MethodDelete, "/suppliers/"+unused.Data.ID, nil))
+	if deleteUnusedResp.Code != http.StatusOK {
+		t.Fatalf("delete unused supplier: status=%d body=%s", deleteUnusedResp.Code, deleteUnusedResp.Body.String())
+	}
+
+	referencedReq := httptest.NewRequest(http.MethodPost, "/suppliers", bytes.NewBufferString(`{"name":"已引用供应商"}`))
+	referencedReq.Header.Set("Content-Type", "application/json")
+	referencedResp := httptest.NewRecorder()
+	router.ServeHTTP(referencedResp, referencedReq)
+	if referencedResp.Code != http.StatusCreated {
+		t.Fatalf("create referenced supplier: status=%d body=%s", referencedResp.Code, referencedResp.Body.String())
+	}
+	var referenced struct {
+		Data entities.Supplier `json:"data"`
+	}
+	if err := json.Unmarshal(referencedResp.Body.Bytes(), &referenced); err != nil {
+		t.Fatalf("decode referenced supplier: %v", err)
+	}
+	now := time.Now().UTC()
+	if err := db.Create(&entities.PurchaseInbound{
+		ID:               "pi_supplier_ref",
+		No:               "PI-SUP-REF",
+		Status:           shared.DocStatusDraft,
+		SupplierID:       referenced.Data.ID,
+		SupplierName:     referenced.Data.Name,
+		WarehouseID:      "wh_ref",
+		WarehouseName:    "引用仓",
+		AmountTotalCents: 100,
+		DueAt:            now,
+		OccurredAt:       now,
+		CreatedBy:        "owner-1",
+		CreatedAt:        now,
+	}).Error; err != nil {
+		t.Fatalf("seed supplier reference: %v", err)
+	}
+	deleteReferencedResp := httptest.NewRecorder()
+	router.ServeHTTP(deleteReferencedResp, httptest.NewRequest(http.MethodDelete, "/suppliers/"+referenced.Data.ID, nil))
+	if deleteReferencedResp.Code != http.StatusConflict {
+		t.Fatalf("expected supplier conflict, got %d body=%s", deleteReferencedResp.Code, deleteReferencedResp.Body.String())
+	}
+}
+
+func TestDeleteCustomerRejectsBusinessReferences(t *testing.T) {
+	t.Parallel()
+
+	gin.SetMode(gin.TestMode)
+	db := openControllerTestDB(t)
+	ctrl := newDataController(db)
+	router := gin.New()
+	router.POST("/customers", ctrl.CreateCustomer)
+	router.DELETE("/customers/:id", ctrl.DeleteCustomer)
+
+	unusedReq := httptest.NewRequest(http.MethodPost, "/customers", bytes.NewBufferString(`{"name":"可删除客户"}`))
+	unusedReq.Header.Set("Content-Type", "application/json")
+	unusedResp := httptest.NewRecorder()
+	router.ServeHTTP(unusedResp, unusedReq)
+	if unusedResp.Code != http.StatusCreated {
+		t.Fatalf("create unused customer: status=%d body=%s", unusedResp.Code, unusedResp.Body.String())
+	}
+	var unused struct {
+		Data entities.Customer `json:"data"`
+	}
+	if err := json.Unmarshal(unusedResp.Body.Bytes(), &unused); err != nil {
+		t.Fatalf("decode unused customer: %v", err)
+	}
+	deleteUnusedResp := httptest.NewRecorder()
+	router.ServeHTTP(deleteUnusedResp, httptest.NewRequest(http.MethodDelete, "/customers/"+unused.Data.ID, nil))
+	if deleteUnusedResp.Code != http.StatusOK {
+		t.Fatalf("delete unused customer: status=%d body=%s", deleteUnusedResp.Code, deleteUnusedResp.Body.String())
+	}
+
+	referencedReq := httptest.NewRequest(http.MethodPost, "/customers", bytes.NewBufferString(`{"name":"已引用客户"}`))
+	referencedReq.Header.Set("Content-Type", "application/json")
+	referencedResp := httptest.NewRecorder()
+	router.ServeHTTP(referencedResp, referencedReq)
+	if referencedResp.Code != http.StatusCreated {
+		t.Fatalf("create referenced customer: status=%d body=%s", referencedResp.Code, referencedResp.Body.String())
+	}
+	var referenced struct {
+		Data entities.Customer `json:"data"`
+	}
+	if err := json.Unmarshal(referencedResp.Body.Bytes(), &referenced); err != nil {
+		t.Fatalf("decode referenced customer: %v", err)
+	}
+	now := time.Now().UTC()
+	if err := db.Create(&entities.SalesOutbound{
+		ID:               "so_customer_ref",
+		No:               "SO-CUS-REF",
+		Status:           shared.DocStatusDraft,
+		CustomerID:       referenced.Data.ID,
+		CustomerName:     referenced.Data.Name,
+		WarehouseID:      "wh_ref",
+		WarehouseName:    "引用仓",
+		AmountTotalCents: 100,
+		DueAt:            now,
+		OccurredAt:       now,
+		CreatedBy:        "owner-1",
+		CreatedAt:        now,
+	}).Error; err != nil {
+		t.Fatalf("seed customer reference: %v", err)
+	}
+	deleteReferencedResp := httptest.NewRecorder()
+	router.ServeHTTP(deleteReferencedResp, httptest.NewRequest(http.MethodDelete, "/customers/"+referenced.Data.ID, nil))
+	if deleteReferencedResp.Code != http.StatusConflict {
+		t.Fatalf("expected customer conflict, got %d body=%s", deleteReferencedResp.Code, deleteReferencedResp.Body.String())
+	}
+}
+
+func TestStoreCRUDAndReferenceGuard(t *testing.T) {
+	t.Parallel()
+
+	gin.SetMode(gin.TestMode)
+	db := openControllerTestDB(t)
+	ctrl := newDataController(db)
+	seedStoreOrgBase(t, db)
+	router := gin.New()
+	router.Use(func(c *gin.Context) {
+		c.Set(authdomain.CtxKeyActorScope, &authdomain.ActorScope{
+			UserID:   "owner-1",
+			BaseRole: "owner",
+			Mode:     authdomain.ScopeModeGlobal,
+		})
+		c.Next()
+	})
+	router.POST("/stores", ctrl.CreateStore)
+	router.GET("/stores", ctrl.ListStores)
+	router.PATCH("/stores/:id", ctrl.UpdateStore)
+	router.DELETE("/stores/:id", ctrl.DeleteStore)
+
+	createBody := `{"code":"S001","name":"一号门店","parent_org_node_id":"org_company","warehouse_id":"wh_store_a","contact":"张三","address":"一号街"}`
+	createReq := httptest.NewRequest(http.MethodPost, "/stores", bytes.NewBufferString(createBody))
+	createReq.Header.Set("Content-Type", "application/json")
+	createResp := httptest.NewRecorder()
+	router.ServeHTTP(createResp, createReq)
+	if createResp.Code != http.StatusCreated {
+		t.Fatalf("create store: status=%d body=%s", createResp.Code, createResp.Body.String())
+	}
+	var created struct {
+		Data struct {
+			ID          string `json:"id"`
+			OrgNodeID   string `json:"org_node_id"`
+			WarehouseID string `json:"warehouse_id"`
+			Code        string `json:"code"`
+			Name        string `json:"name"`
+			Contact     string `json:"contact"`
+		} `json:"data"`
+	}
+	if err := json.Unmarshal(createResp.Body.Bytes(), &created); err != nil {
+		t.Fatalf("decode created store: %v", err)
+	}
+	if created.Data.ID == "" || created.Data.OrgNodeID == "" || created.Data.Code != "S001" || created.Data.WarehouseID != "wh_store_a" {
+		t.Fatalf("unexpected created store: %+v", created.Data)
+	}
+
+	updateBody := `{"code":"S001A","name":"一号门店升级","parent_org_node_id":"org_company","warehouse_id":"wh_store_b","contact":"李四","address":"二号街","status":"inactive"}`
+	updateReq := httptest.NewRequest(http.MethodPatch, "/stores/"+created.Data.ID, bytes.NewBufferString(updateBody))
+	updateReq.Header.Set("Content-Type", "application/json")
+	updateResp := httptest.NewRecorder()
+	router.ServeHTTP(updateResp, updateReq)
+	if updateResp.Code != http.StatusOK {
+		t.Fatalf("update store: status=%d body=%s", updateResp.Code, updateResp.Body.String())
+	}
+	if !bytes.Contains(updateResp.Body.Bytes(), []byte(`"code":"S001A"`)) || !bytes.Contains(updateResp.Body.Bytes(), []byte(`"warehouse_id":"wh_store_b"`)) {
+		t.Fatalf("update response missing changed fields: %s", updateResp.Body.String())
+	}
+
+	deleteReq := httptest.NewRequest(http.MethodDelete, "/stores/"+created.Data.ID, nil)
+	deleteResp := httptest.NewRecorder()
+	router.ServeHTTP(deleteResp, deleteReq)
+	if deleteResp.Code != http.StatusOK {
+		t.Fatalf("delete unused store: status=%d body=%s", deleteResp.Code, deleteResp.Body.String())
+	}
+
+	referencedBody := `{"code":"S002","name":"二号门店","parent_org_node_id":"org_company","warehouse_id":"wh_store_a"}`
+	referencedReq := httptest.NewRequest(http.MethodPost, "/stores", bytes.NewBufferString(referencedBody))
+	referencedReq.Header.Set("Content-Type", "application/json")
+	referencedResp := httptest.NewRecorder()
+	router.ServeHTTP(referencedResp, referencedReq)
+	if referencedResp.Code != http.StatusCreated {
+		t.Fatalf("create referenced store: status=%d body=%s", referencedResp.Code, referencedResp.Body.String())
+	}
+	var referenced struct {
+		Data struct {
+			ID        string `json:"id"`
+			OrgNodeID string `json:"org_node_id"`
+		} `json:"data"`
+	}
+	if err := json.Unmarshal(referencedResp.Body.Bytes(), &referenced); err != nil {
+		t.Fatalf("decode referenced store: %v", err)
+	}
+	if err := db.Create(&entities.UserStoreMembership{
+		ID:        "membership_store_ref",
+		UserID:    "manager-1",
+		OrgNodeID: referenced.Data.OrgNodeID,
+		Role:      "store_manager",
+		IsPrimary: true,
+		CreatedAt: time.Now().UTC(),
+	}).Error; err != nil {
+		t.Fatalf("seed store reference: %v", err)
+	}
+	deleteReferencedReq := httptest.NewRequest(http.MethodDelete, "/stores/"+referenced.Data.ID, nil)
+	deleteReferencedResp := httptest.NewRecorder()
+	router.ServeHTTP(deleteReferencedResp, deleteReferencedReq)
+	if deleteReferencedResp.Code != http.StatusConflict {
+		t.Fatalf("expected conflict for referenced store, got %d body=%s", deleteReferencedResp.Code, deleteReferencedResp.Body.String())
+	}
+}
+
+func TestListStoresRespectsActorStoreScope(t *testing.T) {
+	t.Parallel()
+
+	gin.SetMode(gin.TestMode)
+	db := openControllerTestDB(t)
+	ctrl := newDataController(db)
+	seedStoreOrgBase(t, db)
+	seedStoreNode(t, db, "store_a", "org_store_a", "wh_store_a", "SA", "A门店")
+	seedStoreNode(t, db, "store_b", "org_store_b", "wh_store_b", "SB", "B门店")
+
+	router := gin.New()
+	router.Use(func(c *gin.Context) {
+		c.Set(authdomain.CtxKeyActorScope, &authdomain.ActorScope{
+			UserID:   "manager-a",
+			BaseRole: "store_manager",
+			Mode:     authdomain.ScopeModeOrg,
+			StoreIDs: []string{"store_a"},
+		})
+		c.Next()
+	})
+	router.GET("/stores", ctrl.ListStores)
+	router.GET("/stores/:id", ctrl.GetStore)
+
+	listResp := httptest.NewRecorder()
+	router.ServeHTTP(listResp, httptest.NewRequest(http.MethodGet, "/stores", nil))
+	if listResp.Code != http.StatusOK {
+		t.Fatalf("list stores: status=%d body=%s", listResp.Code, listResp.Body.String())
+	}
+	if !bytes.Contains(listResp.Body.Bytes(), []byte(`"id":"store_a"`)) {
+		t.Fatalf("list response missing scoped store: %s", listResp.Body.String())
+	}
+	if bytes.Contains(listResp.Body.Bytes(), []byte(`"id":"store_b"`)) {
+		t.Fatalf("list response leaked foreign store: %s", listResp.Body.String())
+	}
+
+	getForeignResp := httptest.NewRecorder()
+	router.ServeHTTP(getForeignResp, httptest.NewRequest(http.MethodGet, "/stores/store_b", nil))
+	if getForeignResp.Code != http.StatusNotFound {
+		t.Fatalf("expected hidden foreign store to return 404, got %d body=%s", getForeignResp.Code, getForeignResp.Body.String())
+	}
+}
+
+func seedStoreOrgBase(t *testing.T, db *gorm.DB) {
+	t.Helper()
+	now := time.Now().UTC()
+	if err := db.Create(&entities.OrgNode{
+		ID:        "org_company",
+		Kind:      "company",
+		Code:      "COMP",
+		Name:      "测试公司",
+		Path:      "/COMP",
+		Depth:     0,
+		Status:    "active",
+		CreatedAt: now,
+		UpdatedAt: now,
+	}).Error; err != nil {
+		t.Fatalf("seed company org: %v", err)
+	}
+	for _, wh := range []entities.Warehouse{
+		{ID: "wh_store_a", Status: "active", Name: "A门店仓", CreatedAt: now, UpdatedAt: now},
+		{ID: "wh_store_b", Status: "active", Name: "B门店仓", CreatedAt: now, UpdatedAt: now},
+	} {
+		if err := db.Create(&wh).Error; err != nil {
+			t.Fatalf("seed warehouse %s: %v", wh.ID, err)
+		}
+	}
+}
+
+func seedStoreNode(t *testing.T, db *gorm.DB, storeID, orgNodeID, warehouseID, code, name string) {
+	t.Helper()
+	now := time.Now().UTC()
+	parentID := "org_company"
+	if err := db.Create(&entities.OrgNode{
+		ID:        orgNodeID,
+		ParentID:  &parentID,
+		Kind:      "store",
+		Code:      code,
+		Name:      name,
+		Path:      "/COMP/" + code,
+		Depth:     1,
+		Status:    "active",
+		CreatedAt: now,
+		UpdatedAt: now,
+	}).Error; err != nil {
+		t.Fatalf("seed org node %s: %v", orgNodeID, err)
+	}
+	if err := db.Create(&entities.Store{
+		ID:          storeID,
+		OrgNodeID:   orgNodeID,
+		WarehouseID: warehouseID,
+		Contact:     name,
+		Address:     name + "地址",
+		Timezone:    "Asia/Shanghai",
+		Status:      "active",
+		CreatedAt:   now,
+		UpdatedAt:   now,
+	}).Error; err != nil {
+		t.Fatalf("seed store %s: %v", storeID, err)
 	}
 }
 

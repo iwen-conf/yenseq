@@ -127,3 +127,30 @@ func (r *CustomerRepository) Update(ctx context.Context, c *entities.Customer) e
 	`, c.ID, c.Status, c.Name, c.ContactName, c.Phone, c.Email, c.Address, c.TaxNo, c.PaymentTermDays, c.UpdatedAt)
 	return err
 }
+
+func (r *CustomerRepository) Delete(ctx context.Context, id string) (bool, error) {
+	id = strings.TrimSpace(id)
+	if id == "" {
+		return false, nil
+	}
+	tag, err := r.pool.Exec(ctx, `DELETE FROM customers WHERE id = $1`, id)
+	if err != nil {
+		return false, err
+	}
+	return tag.RowsAffected() > 0, nil
+}
+
+func (r *CustomerRepository) CountReferences(ctx context.Context, id string) (int64, error) {
+	id = strings.TrimSpace(id)
+	if id == "" {
+		return 0, nil
+	}
+	var count int64
+	err := r.pool.QueryRow(ctx, `
+		SELECT
+			(SELECT COUNT(*) FROM sales_outbounds WHERE customer_id = $1) +
+			(SELECT COUNT(*) FROM sales_returns WHERE customer_id = $1) +
+			(SELECT COUNT(*) FROM settlement_ledgers WHERE counterparty_type = 'CUSTOMER' AND counterparty_id = $1)
+	`, id).Scan(&count)
+	return count, err
+}

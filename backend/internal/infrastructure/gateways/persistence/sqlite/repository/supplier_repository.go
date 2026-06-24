@@ -80,3 +80,32 @@ func (r *Supplier) Update(ctx context.Context, s *entities.Supplier) error {
 	}
 	return r.db.WithContext(ctx).Save(s).Error
 }
+
+func (r *Supplier) Delete(ctx context.Context, id string) (bool, error) {
+	id = strings.TrimSpace(id)
+	if id == "" {
+		return false, nil
+	}
+	result := r.db.WithContext(ctx).Delete(&entities.Supplier{}, "id = ?", id)
+	if result.Error != nil {
+		return false, result.Error
+	}
+	return result.RowsAffected > 0, nil
+}
+
+func (r *Supplier) CountReferences(ctx context.Context, id string) (int64, error) {
+	id = strings.TrimSpace(id)
+	if id == "" {
+		return 0, nil
+	}
+	var count int64
+	err := r.db.WithContext(ctx).Raw(`
+		SELECT
+			(SELECT COUNT(*) FROM purchase_inbounds WHERE supplier_id = ?) +
+			(SELECT COUNT(*) FROM purchase_returns WHERE supplier_id = ?) +
+			(SELECT COUNT(*) FROM supplier_products WHERE supplier_id = ?) +
+			(SELECT COUNT(*) FROM settlement_ledgers WHERE counterparty_type = 'SUPPLIER' AND counterparty_id = ?) +
+			(SELECT COUNT(*) FROM assets WHERE supplier_id = ?)
+	`, id, id, id, id, id).Scan(&count).Error
+	return count, err
+}

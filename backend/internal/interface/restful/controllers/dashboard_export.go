@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"cloudpsi-backend/internal/interface/restful/dto/responses"
+	"cloudpsi-backend/internal/usecase/shared"
 	"github.com/gin-gonic/gin"
 	"github.com/xuri/excelize/v2"
 )
@@ -14,28 +15,29 @@ const operationsReportContentType = "application/vnd.openxmlformats-officedocume
 
 func (c *Controllers) ExportDashboardOperationsReport(ctx *gin.Context) {
 	days := parsePositiveInt(ctx.Query("days"), 30, 90)
+	requestCtx := shared.WithActorScope(ctx.Request.Context(), actorScopeFromGin(ctx))
 
-	metrics, err := c.loadDashboardMetrics()
+	metrics, err := c.loadDashboardMetricsContext(requestCtx)
 	if err != nil {
 		responses.InternalServerError(ctx, "INTERNAL_SERVER_ERROR", "服务器内部错误")
 		return
 	}
-	trends, err := c.loadDashboardTrends(days)
+	trends, err := c.loadDashboardTrendsContext(requestCtx, days)
 	if err != nil {
 		responses.InternalServerError(ctx, "INTERNAL_SERVER_ERROR", "服务器内部错误")
 		return
 	}
-	hotProducts, err := c.loadDashboardHotProducts()
+	hotProducts, err := c.loadDashboardHotProductsContext(requestCtx)
 	if err != nil {
 		responses.InternalServerError(ctx, "INTERNAL_SERVER_ERROR", "服务器内部错误")
 		return
 	}
-	recentDocuments, err := c.loadDashboardRecentDocuments()
+	recentDocuments, err := c.loadDashboardRecentDocumentsContext(requestCtx)
 	if err != nil {
 		responses.InternalServerError(ctx, "INTERNAL_SERVER_ERROR", "服务器内部错误")
 		return
 	}
-	alerts, err := c.loadDashboardAlerts(20)
+	alerts, err := c.loadDashboardAlertsContext(requestCtx, 20)
 	if err != nil {
 		responses.InternalServerError(ctx, "INTERNAL_SERVER_ERROR", "服务器内部错误")
 		return

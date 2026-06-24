@@ -44,12 +44,13 @@ type SeriesPoint struct {
 }
 
 type SeriesResponse struct {
-	GroupBy    string        `json:"group_by"`
-	Bucket     string        `json:"bucket,omitempty"`
-	From       time.Time     `json:"from"`
-	To         time.Time     `json:"to"`
-	Series     []SeriesPoint `json:"series"`
-	ScopeMode  string        `json:"scope_mode"`
-	StoreIDs   []string      `json:"store_ids,omitempty"`
-	OrgNodeIDs []string      `json:"org_node_ids,omitempty"`
+	GroupBy      string        `json:"group_by"`
+	Bucket       string        `json:"bucket,omitempty"`
+	From         time.Time     `json:"from"`
+	To           time.Time     `json:"to"`
+	Series       []SeriesPoint `json:"series"`
+	ScopeMode    string        `json:"scope_mode"`
+	StoreIDs     []string      `json:"store_ids,omitempty"`
+	WarehouseIDs []string      `json:"warehouse_ids,omitempty"`
+	OrgNodeIDs   []string      `json:"org_node_ids,omitempty"`
 }

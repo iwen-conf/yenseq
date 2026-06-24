@@ -126,3 +126,32 @@ func (r *SupplierRepository) Update(ctx context.Context, s *entities.Supplier) e
 	`, s.ID, s.Status, s.Name, s.ContactName, s.Phone, s.Email, s.Address, s.TaxNo, s.PaymentTermDays, s.UpdatedAt)
 	return err
 }
+
+func (r *SupplierRepository) Delete(ctx context.Context, id string) (bool, error) {
+	id = strings.TrimSpace(id)
+	if id == "" {
+		return false, nil
+	}
+	tag, err := r.pool.Exec(ctx, `DELETE FROM suppliers WHERE id = $1`, id)
+	if err != nil {
+		return false, err
+	}
+	return tag.RowsAffected() > 0, nil
+}
+
+func (r *SupplierRepository) CountReferences(ctx context.Context, id string) (int64, error) {
+	id = strings.TrimSpace(id)
+	if id == "" {
+		return 0, nil
+	}
+	var count int64
+	err := r.pool.QueryRow(ctx, `
+		SELECT
+			(SELECT COUNT(*) FROM purchase_inbounds WHERE supplier_id = $1) +
+			(SELECT COUNT(*) FROM purchase_returns WHERE supplier_id = $1) +
+			(SELECT COUNT(*) FROM supplier_products WHERE supplier_id = $1) +
+			(SELECT COUNT(*) FROM settlement_ledgers WHERE counterparty_type = 'SUPPLIER' AND counterparty_id = $1) +
+			(SELECT COUNT(*) FROM assets WHERE supplier_id = $1)
+	`, id).Scan(&count)
+	return count, err
+}

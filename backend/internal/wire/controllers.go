@@ -32,6 +32,7 @@ func newControllers(
 		services.asset,
 		services.freight,
 		services.orderRequest,
+		services.orgManagement,
 		services.storeTransfer,
 		services.stockDamage,
 		services.adHocPurchase,
@@ -54,5 +55,6 @@ func newControllers(
 		services.settlementAttachment,
 		scopeResolver,
 		cfg.Miniapp,
+		services.mcpSession,
 	)
 }

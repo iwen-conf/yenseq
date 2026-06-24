@@ -12,4 +12,6 @@ type Customer interface {
 	GetByName(ctx context.Context, name string) (*entities.Customer, error)
 	Create(ctx context.Context, c *entities.Customer) error
 	Update(ctx context.Context, c *entities.Customer) error
+	Delete(ctx context.Context, id string) (bool, error)
+	CountReferences(ctx context.Context, id string) (int64, error)
 }

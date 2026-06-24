@@ -21,6 +21,11 @@ export const queryKeys = {
     list: (keyword = '') => ['customers', 'list', keyword] as const,
   },
   warehouses: { all: ['warehouses'] as const },
+  stores: {
+    all: ['stores'] as const,
+    list: (keyword = '') => ['stores', 'list', keyword] as const,
+    detail: (id: string) => ['stores', 'detail', id] as const,
+  },
 
   inventory: {
     all: ['inventory'] as const,

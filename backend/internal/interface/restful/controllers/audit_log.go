@@ -20,6 +20,7 @@ func (c *Controllers) ListAuditLogs(ctx *gin.Context) {
 		DocID:   ctx.Query("doc_id"),
 		ActorID: ctx.Query("actor_id"),
 		Limit:   limit,
+		Actor:   actorScopeFromGin(ctx),
 	})
 	if err != nil {
 		responses.InternalServerError(ctx, "INTERNAL_SERVER_ERROR", "服务器内部错误")

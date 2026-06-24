@@ -1,9 +1,10 @@
-import { useQuery } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 
 import {
   settlementApi,
   type SettlementLedgerQuery,
   type SettlementReconciliationQuery,
+  type SettlementRegisterTxPayload,
 } from '@/lib/api/resources/settlement'
 
 export function useReceivablesQuery(query?: SettlementLedgerQuery, enabled = true) {
@@ -27,6 +28,21 @@ export function useSettlementTransactionsQuery(ledgerId: string | null) {
     queryKey: ['settlement', 'transactions', ledgerId],
     queryFn: ({ signal }) => (ledgerId ? settlementApi.listTransactions(ledgerId, signal) : Promise.resolve([])),
     enabled: !!ledgerId,
+  })
+}
+
+export function useRegisterSettlementTxMutation(mode: 'receivable' | 'payable') {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: ({ ledgerId, payload }: { ledgerId: string; payload: SettlementRegisterTxPayload }) =>
+      mode === 'receivable'
+        ? settlementApi.registerReceipt(ledgerId, payload)
+        : settlementApi.registerPayment(ledgerId, payload),
+    onSuccess: (_data, variables) => {
+      void queryClient.invalidateQueries({ queryKey: ['settlement', mode === 'receivable' ? 'receivables' : 'payables'] })
+      void queryClient.invalidateQueries({ queryKey: ['settlement', 'transactions', variables.ledgerId] })
+      void queryClient.invalidateQueries({ queryKey: ['settlement', 'reconciliation'] })
+    },
   })
 }
 

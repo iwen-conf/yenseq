@@ -115,6 +115,7 @@ export const navItems: readonly NavItem[] = [
       { label: '供应商', to: '/master-data/suppliers' },
       { label: '客户', to: '/master-data/customers' },
       { label: '仓库', to: '/master-data/warehouses' },
+      { label: '门店', to: '/master-data/stores' },
     ],
   },
   {

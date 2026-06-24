@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient, type UseQueryOptions } from '@tanstack/react-query'
 
 import { inventoryApi, stockMovementsApi } from '@/lib/api/resources/inventory'
+import type { WorkbookSaveOptions } from '@/lib/api/download'
 import { queryKeys } from '@/lib/queries/keys'
 import type { InventoryQuery, StockMovement } from '@/types/api'
 
@@ -46,14 +47,14 @@ export function useStockMovementsQuery(
 }
 
 export function useInventoryExportMutation() {
-  return useMutation<void, Error, void>({
-    mutationFn: () => inventoryApi.export(),
+  return useMutation<void, Error, WorkbookSaveOptions | undefined>({
+    mutationFn: (options) => inventoryApi.export(options),
   })
 }
 
 export function useStockMovementsExportMutation() {
-  return useMutation<void, Error, StockMovementsListQuery | undefined>({
-    mutationFn: (query) => stockMovementsApi.export(query),
+  return useMutation<void, Error, { query?: StockMovementsListQuery; options?: WorkbookSaveOptions } | undefined>({
+    mutationFn: (payload) => stockMovementsApi.export(payload?.query, payload?.options),
   })
 }
 

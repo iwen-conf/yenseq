@@ -1,5 +1,6 @@
 import { useState, type FormEvent, type ReactNode } from 'react'
-import { RefreshCwIcon, SearchIcon, WalletCardsIcon } from 'lucide-react'
+import { CheckCircle2Icon, RefreshCwIcon, SearchIcon, WalletCardsIcon } from 'lucide-react'
+import { toast } from 'sonner'
 
 import { AmountDisplay } from '@/components/display/amount-display'
 import { DateTimeDisplay } from '@/components/display/datetime-display'
@@ -9,21 +10,28 @@ import { ErrorState } from '@/components/feedback/error-state'
 import { PageHeader } from '@/components/layout/page-header'
 import { DataTable, type DataTableColumn } from '@/components/data-table/data-table'
 import { Button } from '@/components/ui/button'
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+import { Textarea } from '@/components/ui/textarea'
 import { formatDocumentType } from '@/lib/format'
 import {
   usePayablesQuery,
   useReceivablesQuery,
+  useRegisterSettlementTxMutation,
   useSettlementTransactionsQuery,
 } from '@/lib/queries/settlement'
 import type { SettlementLedger, SettlementTransaction } from '@/types/api'
 
 const LEDGER_STATUS_MAP = {
   open: { label: '未结', tone: 'warning' as const },
+  OPEN: { label: '未结', tone: 'warning' as const },
   partial: { label: '部分结算', tone: 'info' as const },
+  PARTIAL: { label: '部分结算', tone: 'info' as const },
   closed: { label: '已结清', tone: 'success' as const },
+  settled: { label: '已结清', tone: 'success' as const },
+  SETTLED: { label: '已结清', tone: 'success' as const },
 }
 
 export function ReceivablesPage() {
@@ -39,14 +47,20 @@ function SettlementLedgerListPage({ mode }: { mode: 'receivable' | 'payable' }) 
   const [counterpartyInput, setCounterpartyInput] = useState('')
   const [filters, setFilters] = useState({ status: '', counterparty_name: '', limit: 300 })
   const [selectedId, setSelectedId] = useState<string | null>(null)
+  const [txDialogOpen, setTxDialogOpen] = useState(false)
+  const [txAmountInput, setTxAmountInput] = useState('')
+  const [txDateInput, setTxDateInput] = useState(todayInputValue())
+  const [txRemarkInput, setTxRemarkInput] = useState('')
 
   const receivablesQuery = useReceivablesQuery(filters, mode === 'receivable')
   const payablesQuery = usePayablesQuery(filters, mode === 'payable')
   const query = mode === 'receivable' ? receivablesQuery : payablesQuery
   const transactionsQuery = useSettlementTransactionsQuery(selectedId)
+  const registerTxMutation = useRegisterSettlementTxMutation(mode)
   const ledgers = query.data ?? []
   const selectedLedger = ledgers.find((item) => item.id === selectedId) ?? null
   const stats = summarizeLedgers(ledgers)
+  const txLabel = mode === 'receivable' ? '登记收款' : '登记付款'
 
   const handleSubmit = (event: FormEvent) => {
     event.preventDefault()
@@ -55,6 +69,40 @@ function SettlementLedgerListPage({ mode }: { mode: 'receivable' | 'payable' }) 
       counterparty_name: counterpartyInput.trim(),
       limit: 300,
     })
+  }
+
+  const openTxDialog = () => {
+    if (!selectedLedger) return
+    setTxAmountInput(formatCentsInput(selectedLedger.amount_outstanding_cents))
+    setTxDateInput(todayInputValue())
+    setTxRemarkInput('')
+    setTxDialogOpen(true)
+  }
+
+  const handleRegisterTx = async (event: FormEvent) => {
+    event.preventDefault()
+    if (!selectedLedger) return
+    const amountCents = parseCentsInput(txAmountInput)
+    if (amountCents <= 0) {
+      toast.error('登记金额必须大于 0')
+      return
+    }
+    try {
+      const payload = {
+        amount_cents: amountCents,
+        remark: txRemarkInput.trim(),
+        attachments: [],
+        ...(txDateInput ? { occurred_at: new Date(`${txDateInput}T00:00:00`).toISOString() } : {}),
+      }
+      await registerTxMutation.mutateAsync({
+        ledgerId: selectedLedger.id,
+        payload,
+      })
+      toast.success(`${txLabel}成功`)
+      setTxDialogOpen(false)
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : `${txLabel}失败`)
+    }
   }
 
   const columns: DataTableColumn<SettlementLedger>[] = [
@@ -171,7 +219,7 @@ function SettlementLedgerListPage({ mode }: { mode: 'receivable' | 'payable' }) 
               <SelectItem value="all">全部</SelectItem>
               <SelectItem value="OPEN">未结</SelectItem>
               <SelectItem value="PARTIAL">部分结算</SelectItem>
-              <SelectItem value="CLOSED">已结清</SelectItem>
+              <SelectItem value="SETTLED">已结清</SelectItem>
             </SelectContent>
           </Select>
         </div>
@@ -224,7 +272,17 @@ function SettlementLedgerListPage({ mode }: { mode: 'receivable' | 'payable' }) 
                 {formatDocumentType(selectedLedger.source_doc_type)} · {selectedLedger.source_doc_no}
               </p>
             </div>
-            <StatusPill status={selectedLedger.status} map={LEDGER_STATUS_MAP} />
+            <div className="flex flex-wrap items-center gap-2">
+              <StatusPill status={selectedLedger.status} map={LEDGER_STATUS_MAP} />
+              <Button
+                size="sm"
+                onClick={openTxDialog}
+                disabled={selectedLedger.amount_outstanding_cents <= 0 || normalizeLedgerStatus(selectedLedger.status) === 'closed'}
+              >
+                <CheckCircle2Icon className="size-4" aria-hidden="true" />
+                {txLabel}
+              </Button>
+            </div>
           </div>
           <div className="mb-4 grid gap-2 md:grid-cols-3">
             <DetailMetric label={mode === 'receivable' ? '应收金额' : '应付金额'} value={selectedLedger.amount_due_cents} />
@@ -238,6 +296,59 @@ function SettlementLedgerListPage({ mode }: { mode: 'receivable' | 'payable' }) 
           <TransactionsList items={transactionsQuery.data ?? []} loading={transactionsQuery.isLoading} />
         </section>
       ) : null}
+
+      <Dialog open={txDialogOpen} onOpenChange={setTxDialogOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>{txLabel}</DialogTitle>
+            <DialogDescription>
+              {selectedLedger
+                ? `${selectedLedger.counterparty_name} · ${formatDocumentType(selectedLedger.source_doc_type)} ${selectedLedger.source_doc_no}`
+                : ''}
+            </DialogDescription>
+          </DialogHeader>
+          <form className="space-y-4" onSubmit={handleRegisterTx}>
+            <div className="grid gap-3 md:grid-cols-2">
+              <div className="space-y-1.5">
+                <Label htmlFor="settlement-tx-amount">金额（元）</Label>
+                <Input
+                  id="settlement-tx-amount"
+                  inputMode="decimal"
+                  value={txAmountInput}
+                  onChange={(event) => setTxAmountInput(event.target.value)}
+                  placeholder="0.00"
+                />
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="settlement-tx-date">发生日期</Label>
+                <Input
+                  id="settlement-tx-date"
+                  type="date"
+                  value={txDateInput}
+                  onChange={(event) => setTxDateInput(event.target.value)}
+                />
+              </div>
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="settlement-tx-remark">备注</Label>
+              <Textarea
+                id="settlement-tx-remark"
+                value={txRemarkInput}
+                onChange={(event) => setTxRemarkInput(event.target.value)}
+                placeholder={mode === 'receivable' ? '收款凭证、转账备注等' : '付款凭证、转账备注等'}
+              />
+            </div>
+            <DialogFooter>
+              <Button type="button" variant="outline" onClick={() => setTxDialogOpen(false)}>
+                取消
+              </Button>
+              <Button type="submit" disabled={registerTxMutation.isPending}>
+                {registerTxMutation.isPending ? '登记中...' : txLabel}
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
     </div>
   )
 }
@@ -349,13 +460,30 @@ function formatStatusBreakdown(stats: LedgerStats): string {
 }
 
 function normalizeLedgerStatus(value: string): 'open' | 'partial' | 'closed' {
-  const normalized = value.toLowerCase()
-  if (normalized === 'closed') return 'closed'
+  const normalized = value.toUpperCase()
+  if (normalized === 'CLOSED' || normalized === 'SETTLED') return 'closed'
   if (normalized === 'partial') return 'partial'
+  if (normalized === 'PARTIAL') return 'partial'
   return 'open'
 }
 
 function percent(value: number, total: number): number {
   if (total <= 0) return 0
   return Math.round((value / total) * 100)
+}
+
+function formatCentsInput(value: number): string {
+  return (value / 100).toFixed(2)
+}
+
+function parseCentsInput(value: string): number {
+  const normalized = value.trim().replace(',', '.')
+  if (!normalized) return 0
+  const parsed = Number(normalized)
+  if (!Number.isFinite(parsed)) return 0
+  return Math.round(parsed * 100)
+}
+
+function todayInputValue(): string {
+  return new Date().toISOString().slice(0, 10)
 }

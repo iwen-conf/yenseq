@@ -1,5 +1,5 @@
 import { useVirtualizer } from '@tanstack/react-virtual'
-import { DownloadIcon, RefreshCwIcon } from 'lucide-react'
+import { DownloadIcon, RefreshCwIcon, SaveIcon } from 'lucide-react'
 import { useMemo, useRef, useState } from 'react'
 import { toast } from 'sonner'
 
@@ -64,12 +64,15 @@ export function InventoryMovementsPage() {
     [warehouses.data],
   )
 
-  const onExport = async () => {
+  const onExport = async (target: 'download' | 'cloud') => {
     try {
-      await exportMutation.mutateAsync(productId === ALL_PRODUCT ? undefined : { product_id: productId, limit })
-      toast.success('库存流水已开始下载')
+      await exportMutation.mutateAsync({
+        query: productId === ALL_PRODUCT ? { limit } : { product_id: productId, limit },
+        options: { target },
+      })
+      toast.success(target === 'cloud' ? '库存流水已保存到云盘' : '库存流水已开始下载')
     } catch (err) {
-      toast.error(getErrorMessage(err, '流水导出失败'))
+      toast.error(getErrorMessage(err, target === 'cloud' ? '保存到云盘失败' : '流水导出失败'))
     }
   }
 
@@ -92,9 +95,13 @@ export function InventoryMovementsPage() {
               />
               刷新
             </Button>
-            <Button onClick={onExport} disabled={exportMutation.isPending}>
+            <Button onClick={() => onExport('download')} disabled={exportMutation.isPending}>
               <DownloadIcon className="size-4" aria-hidden="true" />
               导出 Excel
+            </Button>
+            <Button variant="outline" onClick={() => onExport('cloud')} disabled={exportMutation.isPending}>
+              <SaveIcon className="size-4" aria-hidden="true" />
+              保存到云盘
             </Button>
           </>
         }

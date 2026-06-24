@@ -20,7 +20,9 @@ import (
 	fnService "cloudpsi-backend/internal/usecase/freightnotification"
 	inventoryService "cloudpsi-backend/internal/usecase/inventory"
 	masterdataService "cloudpsi-backend/internal/usecase/masterdata"
+	mcpsessionService "cloudpsi-backend/internal/usecase/mcpsession"
 	orService "cloudpsi-backend/internal/usecase/orderrequest"
+	orgmanagementService "cloudpsi-backend/internal/usecase/orgmanagement"
 	piService "cloudpsi-backend/internal/usecase/purchaseinbound"
 	prService "cloudpsi-backend/internal/usecase/purchasereturn"
 	soService "cloudpsi-backend/internal/usecase/salesoutbound"
@@ -50,6 +52,7 @@ type Controllers struct {
 	assetService                assetService.Contract
 	freightService              fnService.Contract
 	orderRequestService         orService.Contract
+	orgManagementService        orgmanagementService.Contract
 	storeTransferService        stService.Contract
 	stockDamageService          sdService.Contract
 	adHocPurchaseService        ahpService.Contract
@@ -72,6 +75,7 @@ type Controllers struct {
 	settlementAttachmentService setattachmentService.Contract
 	scopeResolver               authdomain.ScopeResolver
 	miniappConfig               configs.MiniappConfig
+	mcpSessionService           mcpsessionService.Contract
 }
 
 func New(
@@ -88,6 +92,7 @@ func New(
 	assetServiceContract assetService.Contract,
 	freightService fnService.Contract,
 	orderRequestService orService.Contract,
+	orgManagementService orgmanagementService.Contract,
 	storeTransferService stService.Contract,
 	stockDamageService sdService.Contract,
 	adHocPurchaseService ahpService.Contract,
@@ -110,6 +115,7 @@ func New(
 	settlementAttachmentService setattachmentService.Contract,
 	scopeResolver authdomain.ScopeResolver,
 	miniappConfig configs.MiniappConfig,
+	mcpSessionService mcpsessionService.Contract,
 ) *Controllers {
 	return &Controllers{
 		authService:                 authServiceContract,
@@ -125,6 +131,7 @@ func New(
 		assetService:                assetServiceContract,
 		freightService:              freightService,
 		orderRequestService:         orderRequestService,
+		orgManagementService:        orgManagementService,
 		storeTransferService:        storeTransferService,
 		stockDamageService:          stockDamageService,
 		adHocPurchaseService:        adHocPurchaseService,
@@ -147,5 +154,6 @@ func New(
 		settlementAttachmentService: settlementAttachmentService,
 		scopeResolver:               scopeResolver,
 		miniappConfig:               miniappConfig,
+		mcpSessionService:           mcpSessionService,
 	}
 }

@@ -8,7 +8,7 @@ require (
 	github.com/gin-gonic/gin v1.11.0
 	github.com/glebarez/sqlite v1.11.0
 	github.com/google/uuid v1.6.0
-	github.com/iwen-conf/BanyanHub-SDK v0.0.0
+	github.com/iwen-conf/BanyanHub-SDK v0.0.2-0.20260606032521-76f5fb64f2fb
 	github.com/iwen-conf/utils-pkg v0.2.1
 	github.com/jackc/pgx/v5 v5.6.0
 	github.com/redis/go-redis/v9 v9.20.0
@@ -21,8 +21,6 @@ require (
 	gorm.io/gorm v1.31.0
 	vitess.io/vitess v0.21.6
 )
-
-replace github.com/iwen-conf/BanyanHub-SDK => ../../../../BanyanStudio/Nexus/sdk/go
 
 require (
 	github.com/Masterminds/semver/v3 v3.4.0 // indirect

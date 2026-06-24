@@ -12,6 +12,7 @@ type Contract interface {
 	GetProduct(ctx context.Context, id string) (*entities.Product, error)
 	CreateProduct(ctx context.Context, params ProductParams) (*entities.Product, error)
 	UpdateProduct(ctx context.Context, id string, params ProductParams) (*entities.Product, error)
+	DeleteProduct(ctx context.Context, id string) (bool, error)
 
 	ListProductCategories(ctx context.Context) ([]entities.ProductCategory, error)
 	CreateProductCategory(ctx context.Context, params ProductCategoryParams) (*entities.ProductCategory, error)
@@ -23,6 +24,7 @@ type Contract interface {
 	GetSupplier(ctx context.Context, id string) (*entities.Supplier, error)
 	CreateSupplier(ctx context.Context, params PartyParams) (*entities.Supplier, error)
 	UpdateSupplier(ctx context.Context, id string, params PartyParams) (*entities.Supplier, error)
+	DeleteSupplier(ctx context.Context, id string) (bool, error)
 	ListSupplierProducts(ctx context.Context, supplierID string, limit int) ([]entities.SupplierProduct, error)
 	SaveSupplierProduct(ctx context.Context, supplierID string, params SupplierProductParams) (*entities.SupplierProduct, error)
 	DeleteSupplierProduct(ctx context.Context, supplierID, id string) (bool, error)
@@ -32,6 +34,7 @@ type Contract interface {
 	GetCustomer(ctx context.Context, id string) (*entities.Customer, error)
 	CreateCustomer(ctx context.Context, params PartyParams) (*entities.Customer, error)
 	UpdateCustomer(ctx context.Context, id string, params PartyParams) (*entities.Customer, error)
+	DeleteCustomer(ctx context.Context, id string) (bool, error)
 
 	ImportProducts(ctx context.Context, rows []ProductImportRow) (*ImportSummary, error)
 	ImportSuppliers(ctx context.Context, rows []PartyImportRow) (*ImportSummary, error)

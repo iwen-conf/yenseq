@@ -1,6 +1,7 @@
-import { PlusIcon, RefreshCwIcon, SearchIcon, UploadIcon } from 'lucide-react'
+import { PlusIcon, RefreshCwIcon, SearchIcon, Trash2Icon, UploadIcon } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
+import { toast } from 'sonner'
 
 import { AmountDisplay } from '@/components/display/amount-display'
 import { DateTimeDisplay } from '@/components/display/datetime-display'
@@ -8,11 +9,21 @@ import { StatusPill } from '@/components/display/status-pill'
 import { DataTable, type DataTableColumn } from '@/components/data-table/data-table'
 import { ErrorState } from '@/components/feedback/error-state'
 import { PageHeader } from '@/components/layout/page-header'
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { getErrorMessage } from '@/lib/api/envelope'
 import { queryKeys } from '@/lib/queries/keys'
-import { useProductsQuery } from '@/lib/queries/master-data'
+import { useProductDeleteMutation, useProductsQuery } from '@/lib/queries/master-data'
 import { useDebouncedValue } from '@/lib/hooks/use-debounced-value'
 import type { Product } from '@/types/api'
 
@@ -31,8 +42,10 @@ export function ProductsPage() {
   const [formOpen, setFormOpen] = useState(false)
   const [importOpen, setImportOpen] = useState(false)
   const [editing, setEditing] = useState<Product | null>(null)
+  const [deleting, setDeleting] = useState<Product | null>(null)
 
   const list = useProductsQuery(debouncedKeyword ? { keyword: debouncedKeyword } : {})
+  const deleteMutation = useProductDeleteMutation()
 
   const columns = useMemo<DataTableColumn<Product>[]>(
     () => [
@@ -109,17 +122,31 @@ export function ProductsPage() {
         header: '操作',
         align: 'right',
         cell: (row) => (
-          <Button
-            size="sm"
-            variant="ghost"
-            onClick={(event) => {
-              event.stopPropagation()
-              setEditing(row)
-              setFormOpen(true)
-            }}
-          >
-            编辑
-          </Button>
+          <div className="flex justify-end gap-1">
+            <Button
+              size="sm"
+              variant="ghost"
+              onClick={(event) => {
+                event.stopPropagation()
+                setEditing(row)
+                setFormOpen(true)
+              }}
+            >
+              编辑
+            </Button>
+            <Button
+              size="icon"
+              variant="ghost"
+              className="text-danger-600"
+              onClick={(event) => {
+                event.stopPropagation()
+                setDeleting(row)
+              }}
+              aria-label={`删除商品 ${row.name}`}
+            >
+              <Trash2Icon className="size-4" aria-hidden="true" />
+            </Button>
+          </div>
         ),
       },
     ],
@@ -213,6 +240,34 @@ export function ProductsPage() {
         }}
       />
       <ProductImportDialog open={importOpen} onOpenChange={setImportOpen} />
+      <AlertDialog open={Boolean(deleting)} onOpenChange={(open) => !open && setDeleting(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>删除商品</AlertDialogTitle>
+            <AlertDialogDescription>
+              商品「{deleting?.name}」删除后不再出现在商品档案中。已被单据、库存流水或供应商协议价引用的商品会被系统拒绝删除。
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>取消</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={() => {
+                if (!deleting) return
+                deleteMutation.mutate(deleting.id, {
+                  onSuccess: () => {
+                    toast.success('商品已删除')
+                    setDeleting(null)
+                  },
+                  onError: (err) => toast.error(getErrorMessage(err, '删除商品失败')),
+                })
+              }}
+              disabled={deleteMutation.isPending}
+            >
+              删除
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   )
 }

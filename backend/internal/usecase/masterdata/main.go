@@ -95,6 +95,25 @@ func (s *Service) UpdateProduct(ctx context.Context, id string, params ProductPa
 	return item, nil
 }
 
+func (s *Service) DeleteProduct(ctx context.Context, id string) (bool, error) {
+	id = strings.TrimSpace(id)
+	current, err := s.products.GetByID(ctx, id)
+	if err != nil {
+		return false, err
+	}
+	if current == nil {
+		return false, nil
+	}
+	usageCount, err := s.products.CountReferences(ctx, current.ID)
+	if err != nil {
+		return false, err
+	}
+	if usageCount > 0 {
+		return false, fieldError("PRODUCT_IN_USE")
+	}
+	return s.products.Delete(ctx, current.ID)
+}
+
 func (s *Service) ListProductCategories(ctx context.Context) ([]entities.ProductCategory, error) {
 	// 1. 调用“s.productCategories.List”生成并返回“masterdata.ListProductCategories”的业务处理结果
 	return s.productCategories.List(ctx)
@@ -256,6 +275,25 @@ func (s *Service) UpdateSupplier(ctx context.Context, id string, params PartyPar
 	return item, nil
 }
 
+func (s *Service) DeleteSupplier(ctx context.Context, id string) (bool, error) {
+	id = strings.TrimSpace(id)
+	current, err := s.suppliers.GetByID(ctx, id)
+	if err != nil {
+		return false, err
+	}
+	if current == nil {
+		return false, nil
+	}
+	usageCount, err := s.suppliers.CountReferences(ctx, current.ID)
+	if err != nil {
+		return false, err
+	}
+	if usageCount > 0 {
+		return false, fieldError("SUPPLIER_IN_USE")
+	}
+	return s.suppliers.Delete(ctx, current.ID)
+}
+
 func (s *Service) ListSupplierProducts(ctx context.Context, supplierID string, limit int) ([]entities.SupplierProduct, error) {
 	// 1. 调用“s.supplierProducts.ListBySupplier”生成并返回“masterdata.ListSupplierProducts”的业务处理结果
 	return s.supplierProducts.ListBySupplier(ctx, strings.TrimSpace(supplierID), limit)
@@ -412,6 +450,25 @@ func (s *Service) UpdateCustomer(ctx context.Context, id string, params PartyPar
 	}
 	// 8. 返回“masterdata.UpdateCustomer”的业务处理结果
 	return item, nil
+}
+
+func (s *Service) DeleteCustomer(ctx context.Context, id string) (bool, error) {
+	id = strings.TrimSpace(id)
+	current, err := s.customers.GetByID(ctx, id)
+	if err != nil {
+		return false, err
+	}
+	if current == nil {
+		return false, nil
+	}
+	usageCount, err := s.customers.CountReferences(ctx, current.ID)
+	if err != nil {
+		return false, err
+	}
+	if usageCount > 0 {
+		return false, fieldError("CUSTOMER_IN_USE")
+	}
+	return s.customers.Delete(ctx, current.ID)
 }
 
 func (s *Service) ImportProducts(ctx context.Context, rows []ProductImportRow) (*ImportSummary, error) {
