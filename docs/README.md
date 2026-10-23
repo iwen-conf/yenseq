@@ -10,6 +10,7 @@
 4. [现有功能证据、缺失点、质量与体验差距审计](brand/03-capability-gap-audit.md)
 5. [按风险与用户价值排序的 P0/P1/P2 任务清单](brand/04-delivery-backlog.md)
 6. [更名兼容、应用包升级和发布准入](brand/05-rename-migration.md)
+7. [第二轮升级审计与安全发布阻断](brand/06-second-round-product-audit.md)
 
 ## 工程契约与历史需求（仍需保留）
 
