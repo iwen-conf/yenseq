@@ -20,6 +20,7 @@
 3. [03 · 现状证据、能力差距与风险](03-capability-gap-audit.md)：区分已有代码、历史验收、未验证、确实缺失与明确非目标。
 4. [04 · 任务优先级与验收路线](04-delivery-backlog.md)：P0/P1/P2、验收脚本与决策门。
 5. [05 · 品牌更名、兼容与发布计划](05-rename-migration.md)：展示名、工程名、数据/认证/包名边界及回滚。
+6. [06 · 第二轮升级审计](06-second-round-product-audit.md)：新增 P0 账号安全风险与 P1 高价值产品化机会；[P0 安全 Issue #1](https://github.com/iwen-conf/cloudpsi/issues/1)。
 
 ## 使用规则
 
