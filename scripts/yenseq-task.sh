@@ -59,7 +59,7 @@ case "$action" in
         make verify ;;
       YS-EX-007|YS-EX-024)
         run_be ./internal/usecase/inventory ./internal/usecase/stockcount ./internal/usecase/stockadjust
-        [[ "$task" == "YS-EX-024" ]] && run_web || true ;;
+        if [[ "$task" == "YS-EX-024" ]]; then run_web; fi ;;
       YS-EX-008) run_be ./internal/usecase/purchaseinbound ;;
       YS-EX-009) run_be ./internal/usecase/salesoutbound ;;
       YS-EX-010) run_be ./internal/usecase/settlement ./internal/usecase/shared ;;
