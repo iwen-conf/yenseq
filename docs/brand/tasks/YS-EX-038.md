@@ -1,5 +1,27 @@
 # YS-EX-038 · 多数据库、多实例与托管 SaaS 的可行性裁决
 
+## 0. 按此施工：无须追问常规决策
+
+先执行 [统一手册](../17-no-questions-execution-handbook.md) 的环境自检，在独立 `task/YS-EX-038` 分支处理。本任务属于条件性工作：前置 Gate 不满足时，自动完成离线内容，外部事项保持 BLOCKED。
+
+1. 检查当前是否真的有客户提出多节点/托管服务需求，且单实例 R3 已通过；没有需求时默认停在研究计划态，不建设分布式架构。
+2. 运行 `rg -n 'sessions|liveSync|SSE|Database|Postgres' backend/internal/usecase/conversation backend/internal/interface/restful/router/routes/live_sync.go backend/internal/infrastructure/gateways/persistence`，列出进程内和持久状态。
+3. 以真实/隔离基线统计 10k/100k 商品、并发请求数、资源/备份开销，给出 A 单机扩容、B PG 单实例、C 多节点、D SaaS 的成本与复杂度对照。
+4. 选择默认 A 或 B 直到证据证明不可行；租户隔离、附件、会话、消息和灾备必须单独测试。只产出 ADR 与 PoC，不重写当前线上代码。
+
+**可以立即运行的检查命令：**
+```bash
+(cd backend && go test ./internal/usecase/conversation ./internal/infrastructure/gateways/persistence/postgres -count=1)
+```
+
+**通过标准：** 有可复核的容量拐点、成本与安全裁决；如果未获真实需求/规模证据，明确决定暂不扩展并保留现有单实例模式。
+
+**兜底规则：** 禁止借用其他版本的测试证明，禁止未经批准安装生产制品、签署对客合同或制造客户/平台审批数据；不能真实执行的内容写 NOT_RUN 或 BLOCKED_EXTERNAL。
+
+**应交付：** 任务编号、版本与 commit、源代码或 ADR、测试数据/日志、环境及成本证据、签字/批准人和回滚策略。完成文档本身不构成 DONE。
+
+---
+
 > 阶段：R4/R5 条件性研究 · 优先级：P2 / 条件性任务 · 建议负责人：架构+数据库+安全+运维 · 规模初估：L（研究）/XL（实施需另立案） · 状态：**PLANNED，启动条件未证明达标**
 > 前置：真实规模与客户采购需求；现有单实例通过 R3 · [总台账](../16-execution-task-register.md) · [版本路线](../08-product-roadmap.md) · [客户试点](../15-pilot-and-commercial-plan.md)。
 
