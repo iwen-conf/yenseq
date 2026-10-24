@@ -2,6 +2,8 @@
 
 > 全部任务默认 PLANNED / NOT_RUN，文档提交不代表代码改动、测试通过或产品完成。详见 [研发总台账](../16-execution-task-register.md)、[16周执行计划](../11-execution-master-plan-2026Q4-2027Q1.md)、[测试发布标准](../14-quality-operations-release-plan.md)。
 
+**直接交给 Coding Agent 的完整指令：**[18 · 一次性执行提示词](../18-autonomous-agent-task-prompt.md)。只改任务编号即可按施工单执行；实际代码、测试与提交必须由有对应工具权限的 Agent 完成。
+
 ## 一条命令开工（适合初次接手）
 
 在仓库根目录，先看 [统一无询问执行手册](../17-no-questions-execution-handbook.md)，再使用 [任务脚本](../../../scripts/yenseq-task.sh)：
