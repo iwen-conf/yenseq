@@ -1,5 +1,28 @@
 # YS-EX-017 · SKU、条码、名称、规格与单位身份规则 ADR
 
+## 0. 直接执行（不要再提常规确认问题）
+
+> 按 [执行手册](../17-no-questions-execution-handbook.md) 用独立 `task/YS-EX-017` 分支和隔离样本。源码已有功能就补最小缺口，不重复实现。
+
+1. 在根目录运行 `rg -n 'uniqueIndex|SKUCode|Barcode|Name|Unit' backend/internal/domain/entities/product.go backend/internal/usecase/masterdata`，记录当前数据库约束和商品 DTO。
+2. 先写隔离商品 fixtures：同名不同规格、同条码、空 SKU、条码前导0、同 ProductID 改名称、已有历史单据引用。
+3. 默认**保留旧 ProductID、历史引用及 Name 唯一约束**，先提交可重算冲突扫描/业务矩阵和 ADR；没有真实商品规则签字不得直接删索引。
+4. 为已确定的无歧义错误补服务端校验和测试；涉及字段变更另立 migration PR 并写兼容与回滚。
+
+**执行回归：**
+```bash
+(cd backend && go test ./internal/usecase/masterdata -count=1)
+(cd backend && go test ./... -count=1)
+```
+
+**通过时必须看见：** 历史单据不漂移，重复 SKU/条码冲突可定位，未确定业务规则显式 BLOCKED 而非暗改表。
+
+**异常流程：** 文件改名 `git ls-files | rg '关键方法名'`；发现线上业务规则与默认值冲突，先保留现状并以 ADR+负例交付可做部分，规则签收阻断保持 BLOCKED，不擅自破坏数据。测试未实际运行标 NOT_RUN。
+
+**提交材料：** PR、现状/RED 和 GREEN 日志、DTO/数据迁移/回滚、前端提示（适用时）、真实 DB 断言与独立复验人。
+
+---
+
 > 版本/阶段：R2/W6 · 优先级：P1 · 建议负责岗位：产品+主数据后端 · 粗估：M · 状态：**PLANNED（未编码/未验）**
 > 依赖：YS-EX-007。索引：[任务台账](../16-execution-task-register.md) / [体验方案](../13-onboarding-and-experience-plan.md)。
 
