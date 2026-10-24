@@ -3,6 +3,8 @@
 > 版本：v1.0 · 2026-10-24 · 状态：规划提案/待资源确认，不是承诺发布日、不是任务已完成声明。
 > 与 [07 产品战略](07-product-strategy-and-gap-decisions.md) 一起替代旧 [2026-03 历史 Roadmap](../roadmap.md) 作为**产品规划讨论基线**；不改已有部署/应用版本/代码。此文不取代 [04 质量任务](04-delivery-backlog.md)、[06 第二轮审计](06-second-round-product-audit.md) 和 [安全 Issue #1](https://github.com/iwen-conf/cloudpsi/issues/1) 的事实与责任跟踪。
 
+**执行落地（2026-10-24）**：本页定义 R0～R5 的阶段门；具体周次、岗位、任务依赖与验收请读 [11 执行总计划](11-execution-master-plan-2026Q4-2027Q1.md) 和 [16 任务台账](16-execution-task-register.md)，专项方案见 [12](12-security-data-integrity-plan.md)、[13](13-onboarding-and-experience-plan.md)、[14](14-quality-operations-release-plan.md)、[15](15-pilot-and-commercial-plan.md)。16 周是资源假设下的目标窗口，未承诺 1.0 正式上市。
+
 ## 0. 产品北极星：真实活跃经营，而不是注册数/页面数
 
 **北极星指标候选：每周完成“有效经营闭环”的活跃团队数。**
