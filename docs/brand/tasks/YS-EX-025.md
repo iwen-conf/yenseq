@@ -1,5 +1,28 @@
 # YS-EX-025 · 老板工作台从统计图到可行动经营待办
 
+## 0. 不提问、直接按顺序实施
+
+读 [执行手册](../17-no-questions-execution-handbook.md)，从仓库根目录开始；使用独立 `task/YS-EX-025` 分支及隔离样本。
+
+**步骤一：定位** `rg -n 'Dashboard|Summary|Outstanding|Ledger' backend/internal/usecase/dashboard backend/internal/usecase/settlement ui/src/features/dashboard`。
+
+2. 建测试数据：应收10000分已登记收款4000分，工作台显示待收6000分及来源销售单；另造待审批与库存阈值样本。
+3. 默认首屏只突出三类待办：逾期应收、缺货、待审批。每个卡片含时间范围、数据更新时点、详情深链和无数据状态。
+4. 每项数字从已有账本/库存/审批 usecase 计算并有独立 SQL/业务测试；不把“收款登记”称银行已到账。
+5. Web 可显示加载失败/无权限/数值延迟，不能用 0 伪装异常。
+
+**执行回归：**
+```bash
+(cd backend && go test ./internal/usecase/dashboard ./internal/usecase/settlement -count=1)
+(cd ui && npm run typecheck && npm test && npm run build)
+```
+
+**必须得到的验收结果：** 老板可进入金额6000分的来源单据、看到合法下一步；其他门店无权限时不展示其经营数字。
+
+**默认处置：** 缺客户/正式渠道授权先完成离线样本、脚本和设计，外部项标 BLOCKED_EXTERNAL；找不到代码先用 `git ls-files | rg '模块名'` 查真实入口，不擅自造空文件；未跑测试标 NOT_RUN。PR 附 commit、实测证据、迁移/回滚和复验人。
+
+---
+
 > 版本/阶段：R2/W9–W10 · 优先级：P1 · 建议负责岗位：Web+Dashboard BE+产品 · 粗估：L · 状态：**PLANNED（未编码/未验）**
 > 依赖：YS-EX-010、014。索引：[任务台账](../16-execution-task-register.md) / [体验方案](../13-onboarding-and-experience-plan.md)。
 
