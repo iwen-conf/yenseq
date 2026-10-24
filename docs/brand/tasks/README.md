@@ -2,6 +2,19 @@
 
 > 全部任务默认 PLANNED / NOT_RUN，文档提交不代表代码改动、测试通过或产品完成。详见 [研发总台账](../16-execution-task-register.md)、[16周执行计划](../11-execution-master-plan-2026Q4-2027Q1.md)、[测试发布标准](../14-quality-operations-release-plan.md)。
 
+## 一条命令开工（适合初次接手）
+
+在仓库根目录，先看 [统一无询问执行手册](../17-no-questions-execution-handbook.md)，再使用 [任务脚本](../../../scripts/yenseq-task.sh)：
+
+```bash
+bash scripts/yenseq-task.sh show YS-EX-001
+bash scripts/yenseq-task.sh start YS-EX-001
+bash scripts/yenseq-task.sh check YS-EX-001
+bash scripts/yenseq-task.sh record YS-EX-001
+```
+
+`show` 显示卡片，`start` 安全建立任务分支，`check` 运行此类任务的基础现有测试，`record` 建未完成状态的证据模板。**这不等于完成业务验收**；仍需按任务卡第 0 节写负例/实现/真库或客户证据。脚本没有运行生产部署命令。不存在第三方授权或客户时按手册自动标 `BLOCKED_EXTERNAL`，不编造结果。
+
 ## 如何领取并完成
 
 1. 优先领取无前置阻断的 P0，安全 Issue #1 对应 YS-EX-001/002，不重复建漏洞工单。
