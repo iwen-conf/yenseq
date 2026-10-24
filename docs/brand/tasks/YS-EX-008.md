@@ -1,5 +1,32 @@
 # YS-EX-008 · 采购创建、审核、入库、应付的端到端幂等闭环
 
+## 0. 直接照做：执行指令
+
+先读 [统一执行手册](../17-no-questions-execution-handbook.md)，使用独立 `task/YS-EX-008` 分支和隔离数据库。**不要询问常规工程细节、不要触碰生产。**
+
+**① 定位代码，仓库根目录：**
+```bash
+rg -n 'Create|Approve|txManager|ApplyTransaction|Audit' backend/internal/usecase/purchaseinbound backend/internal/usecase/shared
+```
+
+**② 先写测试（RED）：** 准备 W1 期初10，采购5件/5000分。写重复请求20次、审核驳回和业务提交后响应丢失的失败测试。确认合法采购状态机实际名称。
+
+**③ 最小修改：** 如果 RED 证明重复入库或应付，复用现有 TxManager、状态版本检查、来源唯一约束、服务端幂等；要能查询原单号。不要创建第二套采购账本。
+
+**④ 运行（每条记录实际结果）：**
+```bash
+(cd backend && go test ./internal/usecase/purchaseinbound -count=1)
+(cd backend && go test ./... -count=1)
+```
+
+**⑤ 验收期望：** 库存最终15，仅一笔对应5000分应付和有效来源；异常重试不二次入账，审核未生效时不改账。
+
+**⑥ 意外/阻断默认处理：** 若没有单独 Approve 状态，按已有状态机转换，不编造额外流程。 文件改名用 `git ls-files | rg '关键词'` 找现有入口。缺真实数据库或客户授权时完成离线部分，将剩余标为 BLOCKED，不报 PASS。
+
+**⑦ PR 必填：** 改动文件、RED/GREEN、DB 版本、HTTP/SQL 断言、兼容迁移与回滚、独立复验人。未执行测试一律 NOT_RUN，不能标 DONE。
+
+---
+
 > 阶段：R1/W2；优先级：P0；建议责任：采购后端+QA；初估：L；**状态：PLANNED / NOT_RUN**。
 > 依赖：YS-EX-007；[总台账](../16-execution-task-register.md) · [正确性实施设计](../12-security-data-integrity-plan.md) · [发布质量门](../14-quality-operations-release-plan.md)。
 
