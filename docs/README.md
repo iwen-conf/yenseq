@@ -22,6 +22,7 @@
 16. **[客户试点、定位验证、定价与售后](brand/15-pilot-and-commercial-plan.md)**
 17. **[39 张详细任务台账及 ADR](brand/16-execution-task-register.md)**
 18. **[39 张可直接领取的完整任务卡](brand/tasks/README.md)**
+19. **[不需反复询问的执行规则](brand/17-no-questions-execution-handbook.md)** · [任务命令工具](../scripts/yenseq-task.sh)
 
 ## 工程契约与历史需求（仍需保留）
 
