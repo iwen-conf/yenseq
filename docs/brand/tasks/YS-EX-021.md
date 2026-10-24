@@ -1,5 +1,28 @@
 # YS-EX-021 · 表格、扫码、对话录单统一草稿和提交合同
 
+## 0. 直接执行的施工步骤
+
+> 先照 [执行手册](../17-no-questions-execution-handbook.md) 在独立 `task/YS-EX-021` 分支和隔离样本操作；不要先问常规工程选型。
+
+1. 运行 `rg -n 'Draft|Preview|Commit|Submit|Validate|Idempotency' backend/internal/usecase/conversation backend/internal/usecase/purchaseinbound backend/internal/usecase/salesoutbound ui/src/features/chat`。
+2. 默认先只统一 Web 表格与对话两种入口，扫码在另一个可追踪子 PR 适配；草稿必须明确有 doc_type、scope、revision、schema_version、draft_id。
+3. 先写差分测试：同一 2 行商品、相同单价仓库，表格和对话进入同一合法 Usecase 校验/金额/权限规则。
+4. 最小适配前端 Preview→明确确认→Submit；响应未知时查 draft/doc_id，重复确认不得产生第二笔库存与应收。
+
+**照原样运行可用的现有校验命令：**
+```bash
+(cd backend && go test ./internal/usecase/conversation ./internal/usecase/purchaseinbound ./internal/usecase/salesoutbound -count=1)
+(cd ui && npm run typecheck && npm test && npm run build)
+```
+
+**明确验收：** 两种 Web 入口数据与错误码等价，扫码若未适配必须保留待验子项而非标整卡 DONE。
+
+**失败时默认选择**：沿当前 Router→Usecase→Repo 查缺失路径，优先复用现有接口。遇真实客户业务规则歧义，保持旧数据/协议并提交兼容 ADR；没有真机/授权环境时做离线用例并将对应环节标 BLOCKED，不能猜测已通过。
+
+**PR 最小交付**：变更文件、RED/GREEN、页面错误状态、数据/权限/幂等校验、回滚、测试环境、复验人；缺证明一律 NOT_RUN。
+
+---
+
 > 版本/阶段：R2/W8 · 优先级：P1 · 建议负责岗位：领域 BE+Web+小程序 · 粗估：XL，先 Web 表格+对话，扫码后续 PR · 状态：**PLANNED（未编码/未验）**
 > 依赖：YS-EX-011。索引：[任务台账](../16-execution-task-register.md) / [体验方案](../13-onboarding-and-experience-plan.md)。
 
