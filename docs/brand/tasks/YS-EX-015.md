@@ -1,5 +1,28 @@
 # YS-EX-015 · SQLite/PostgreSQL 实际支持矩阵与迁移兼容验证
 
+## 0. 照此执行：零询问施工步骤
+
+执行前读 [统一手册](../17-no-questions-execution-handbook.md)，在独立 `task/YS-EX-015` 分支及隔离环境工作。
+
+1. 在根目录运行 `find backend/internal/infrastructure/gateways/persistence -maxdepth 3 -type f | head -80`，记录 SQLite、PostgreSQL、MySQL 的实际 Repo/迁移入口。
+2. 建立仅测试数据的采购→销售→收款 fixture；SQLite 使用临时数据库；PostgreSQL 使用经授权的隔离库，不能直接使用线上 DSN。
+3. 先逐库跑 migration up/重复 up/迁移失败中断，再执行相同的金额、库存、并发和权限测试；生成驱动×场景 PASS/FAIL/NOT_RUN 表。
+4. 数据库差异如果影响余额和幂等，优先按当前已支持驱动修复；没有 PG 环境则记录 BLOCKED_EXTERNAL，不把 SQLite 通过写成 PostgreSQL PASS。
+
+**立即执行的既有命令**：
+```bash
+(cd backend && go test ./internal/infrastructure/gateways/persistence/sqlite ./internal/infrastructure/gateways/persistence/postgres -count=1)
+(cd backend && go test ./... -count=1)
+```
+
+**PASS**：每个正式支持数据库的事务/唯一性/迁移/恢复测试具真实通过记录；未测驱动明确非正式支持。
+
+**失败/阻断**：记录命令、错误、运行环境和恢复动作；需要外部凭证/真实客户或平台操作时只完成离线部分，标 BLOCKED_EXTERNAL。禁止用文档或历史测试代替实际成功。
+
+**提交**：PR、变更文件、迁移/回滚、RED/GREEN、DB 断言、独立复验人；未运行项目为 NOT_RUN，不能直接 DONE。
+
+---
+
 > 阶段：R1/W5；优先级：P0；建议责任：数据后端+运维；初估：XL（按驱动拆票）；**状态：PLANNED / NOT_RUN**。
 > 依赖：YS-EX-008～014；[总台账](../16-execution-task-register.md) · [正确性实施设计](../12-security-data-integrity-plan.md) · [发布质量门](../14-quality-operations-release-plan.md)。
 
