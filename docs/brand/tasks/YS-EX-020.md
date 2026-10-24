@@ -1,5 +1,27 @@
 # YS-EX-020 · 新企业四步开通与首单引导
 
+## 0. 直接执行的施工步骤
+
+> 先照 [执行手册](../17-no-questions-execution-handbook.md) 在独立 `task/YS-EX-020` 分支和隔离样本操作；不要先问常规工程选型。
+
+1. 运行 `rg -n 'onboard|setup|Dashboard|empty|first' ui/src/features/dashboard ui/src/lib/router.tsx backend/internal/usecase/masterdata` 找首次进入与空态逻辑。
+2. 默认首发单企业/主仓模式：企业→商品客户导入→期初确认→首单，默认**不创建真实经营演示单据**，演示数据必须隔离并标记。
+3. 给前端增加进度状态和恢复入口，旧客户已有单据时不能再次初始化；期初确认仅管理角色可点。
+4. 编写 UI/E2E：空库完成首单、半途关闭后恢复、旧客户登录不重置、低权限无法确认期初。
+
+**照原样运行可用的现有校验命令：**
+```bash
+(cd ui && npm run typecheck && npm test && npm run build && npm run test:e2e)
+```
+
+**明确验收：** 非开发者在测试样本完成首单，旧客户数据不动；浏览器刷新后能继续上次向导。
+
+**失败时默认选择**：沿当前 Router→Usecase→Repo 查缺失路径，优先复用现有接口。遇真实客户业务规则歧义，保持旧数据/协议并提交兼容 ADR；没有真机/授权环境时做离线用例并将对应环节标 BLOCKED，不能猜测已通过。
+
+**PR 最小交付**：变更文件、RED/GREEN、页面错误状态、数据/权限/幂等校验、回滚、测试环境、复验人；缺证明一律 NOT_RUN。
+
+---
+
 > 版本/阶段：R2/W7–W8 · 优先级：P1 · 建议负责岗位：Web+产品+UX · 粗估：L · 状态：**PLANNED（未编码/未验）**
 > 依赖：YS-EX-018、019。索引：[任务台账](../16-execution-task-register.md) / [体验方案](../13-onboarding-and-experience-plan.md)。
 
