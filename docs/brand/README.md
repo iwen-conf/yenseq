@@ -25,10 +25,16 @@
 8. **[08 · 产品路线图（R0–R5）](08-product-roadmap.md)**：安全、可信经营、易用、试点、多门店、正式商用的阶段与验收门。
 9. **[09 · 用户旅程与 UX 规格](09-core-experience-and-release-gates.md)**：首屏导航、业务体验、异常状态和用户验收脚本。
 10. **[10 · 工程改造任务映射](10-engineering-work-packages.md)**：按现有 Go/React/小程序模块逐项改造与回归。
+11. **[11 · 16 周详细执行总计划](11-execution-master-plan-2026Q4-2027Q1.md)**：时间窗、资源假设、依赖、交付门和首批 PR。
+12. **[12 · R0/R1 身份与账实一致性](12-security-data-integrity-plan.md)**：账户安全、刷新撤销、并发幂等、库存与往来不变量、工作流故障注入。
+13. **[13 · R2 主数据、开通与业务体验](13-onboarding-and-experience-plan.md)**：商品单位/条码、数据导入、草稿、扫码/对话、可行动工作台。
+14. **[14 · 测试、发布、部署与恢复](14-quality-operations-release-plan.md)**：31 项最低测试清单、数据库支持矩阵、制品和回滚门禁。
+15. **[15 · 客户试点与商业化](15-pilot-and-commercial-plan.md)**：访谈、ICP 选择、试点、价值指标、报价与支持实验。
+16. **[16 · 39 张执行任务与 ADR 决策](16-execution-task-register.md)**：研发依赖、负责人岗位、完成定义及需拍板的架构/产品问题。
 
 ## 产品路线图权威入口（2026-10-24）
 
-**产品决策优先阅读 07–10**，旧 [docs/roadmap.md](../roadmap.md) 是 2026-03 历史规划，关于“BI 视觉冲击力”和“增加配置项密度”的导向不再作为当前研发排序标准。原 [04 任务清单](04-delivery-backlog.md) 与 [06 审计](06-second-round-product-audit.md) 保留为来源证据与既有优先级，不重复宣称风险已关闭。
+**产品决策优先阅读 07–10；实际研发排期、验收和任务领取优先阅读 11–16**，旧 [docs/roadmap.md](../roadmap.md) 是 2026-03 历史规划，关于“BI 视觉冲击力”和“增加配置项密度”的导向不再作为当前研发排序标准。原 [04 任务清单](04-delivery-backlog.md) 与 [06 审计](06-second-round-product-audit.md) 保留为来源证据与既有优先级，不重复宣称风险已关闭。
 
 ## 使用规则
 
