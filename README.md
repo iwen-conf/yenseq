@@ -10,6 +10,8 @@
 
 **研发领取入口**：[39 张详细任务卡](docs/brand/tasks/README.md)（每张独立文件，含具体修改步骤、异常测试及验收）。**初始均为计划态，不代表修复或发布已完成。**
 
+**让 Coding Agent 一次性开始执行：**[复制这份任务提示词](docs/brand/18-autonomous-agent-task-prompt.md)，把其中 `TASK_ID` 换成要做的任务编号；有仓库和终端权限的 Agent 才能真正编译、测试和提交代码。
+
 **给开发人员/Coding Agent 的施工入口：** [39 张逐步执行任务卡](docs/brand/tasks/README.md) · [统一无询问执行手册](docs/brand/17-no-questions-execution-handbook.md) · [开工脚本](scripts/yenseq-task.sh)。先 `bash scripts/yenseq-task.sh show YS-EX-001`，然后 `start`、按任务卡第 0 节逐项改和测，再 `check`、`record` 留痕。运行测试通过不等于真实客户或发布验收通过。
 
 ## 工程及历史能力说明
