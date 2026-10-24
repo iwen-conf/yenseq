@@ -1,5 +1,33 @@
 # YS-EX-003 · Session/Refresh/Logout 威胁模型与安全 ADR
 
+## 0. 直接执行施工单（优先按本节做，无须再问常规问题）
+
+**把本节和 [统一执行手册](../17-no-questions-execution-handbook.md) 直接交给 Coding Agent。** 起始假设：已在仓库根目录、独立任务分支、测试环境；任何真实生产数据/外部审批一律不自动触碰。
+
+**第一步：定位当前代码**
+
+```bash
+rg -n 'func .*Refresh|func .*Logout|Get.*Token|Generate.*Token|Query\("token"\)' backend/internal/interface/restful ui/src/lib/stores
+```
+
+**第二步：先做什么**：列出 Access/Refresh 的签发、刷新、退出、停用账号、Cookie、SSE 和小程序持有者；用表格列出每条现存合法流程。
+
+**第三步：具体怎么改**：本卡**只提交 ADR**，默认使用服务端按设备存储哈希 refresh family，刷新原子轮换、登出撤销；Web 长期 refresh 倾向 HttpOnly Secure SameSite Cookie（以实际同源和 CSRF 验证为前提），小程序保留适配的短票据；写旧版过渡。
+
+**第四步：执行这些命令并记录真实结果**
+
+```bash
+(cd backend && go test ./internal/usecase/auth ./internal/interface/restful/middlewares -count=1)
+```
+
+**第五步：判断是否完成**：ADR 必须有表结构字段、旋转事务伪代码、旧票据迁移、双设备/丢响应/重放/账号停用 8 类测试、明确失败码/回滚；未评审标 READY 不标 DONE。
+
+**找不到文件/外部条件不足时如何继续**：若当前部署限制 HttpOnly Cookie，同样默认存服务端 session + 可撤销 refresh，Web 具体存储作为独立替代方案写清，不碰现有用户凭证。
+
+**交付动作**：在任务分支保存实际 diff、最小复现或新测试、测试日志、对旧部署的兼容与回滚说明；开 PR 关联 YS-EX-003（001/002 复用现有 Issue #1）。不能运行的项写 `NOT_RUN`，需要第三方凭证的写 `BLOCKED_EXTERNAL`，**不允许把任务卡写完当 DONE**。
+
+---
+
 > 阶段：R0/W0–W1 · 优先级：P0 · 建议负责人：BE 安全+架构+Web · 规模初估：M（3–5 人日） · 状态：**PLANNED / NOT_RUN**（未实施、未验收）
 > 前置依赖：无。对应：[执行总计划](../11-execution-master-plan-2026Q4-2027Q1.md) · [总任务台账](../16-execution-task-register.md)。
 
