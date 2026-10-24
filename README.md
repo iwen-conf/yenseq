@@ -4,6 +4,8 @@
 
 **产品定义**：面向中小商贸团队的轻量化经营管理平台，以快捷录单、单据与库存可追溯、往来账款和经营洞察建立真实价值。首发客群、门店供应链扩展边界及功能现状正在按 [产品定义](docs/brand/01-positioning-and-brand.md) 与 [差距审计](docs/brand/03-capability-gap-audit.md) 复核。
 
+**现行产品化路线（2026-10-24，规划提案）：**先读 [产品战略与缺口](docs/brand/07-product-strategy-and-gap-decisions.md) → [阶段路线图](docs/brand/08-product-roadmap.md) → [用户体验规格](docs/brand/09-core-experience-and-release-gates.md) → [工程实施清单](docs/brand/10-engineering-work-packages.md)。这些是升级规划，**不代表相应安全问题已修复、功能已验收或发布已获授权**。
+
 ## 工程及历史能力说明
 
 以下为现有 cloudpsi 工程的功能与运行说明；**不代表所有功能已完成商业化验收**。
