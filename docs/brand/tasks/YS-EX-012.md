@@ -1,5 +1,32 @@
 # YS-EX-012 · 调拨单创建→工作流启动的故障注入与原子性 ADR
 
+## 0. 直接照做：零询问施工单
+
+> 执行前读 [手册](../17-no-questions-execution-handbook.md)，使用隔离数据与分支 `task/YS-EX-012`；不对生产跑故障注入。
+
+**① 查当前实现：**
+```bash
+rg -n 'workflow.Start|docs.Create|func .*Start|txManager' backend/internal/usecase/storetransfer/main.go backend/internal/usecase/workflow/main.go
+```
+
+**② 先写失败测试：** 调拨单 A仓→B仓 5件，故障注入 `workflow.Start` 失败与写任务中途失败，记录业务单与工作流是否一致。
+
+**③ 做最小修复：** 先测试证明是否已有共同事务；真实存在孤儿时，优先复用同 DB 事务，不能同事务时设计 durable intent/outbox+幂等重试和人工可见的修复状态。
+
+**④ 依次执行并记录真实退出码：**
+```bash
+(cd backend && go test ./internal/usecase/storetransfer ./internal/usecase/workflow -count=1)
+(cd backend && go test ./... -count=1)
+```
+
+**⑤ 正确结果：** 事务失败可回滚或有持久恢复任务；同意图不会产生第二条有效审批流，审批审计不丢。
+
+**⑥ 异常默认处理：** 若当前已有事务保护，保留实现并提交可靠故障注入证明，不为追求架构新奇新建队列。 文件改名用 `git ls-files | rg 关键词` 查当前调用链，环境缺失记录 NOT_RUN/BLOCKED，不反复追问。
+
+**⑦ 提交**：PR 必须包含当前 SHA、失败及修复前后日志、DB版本、独立 SQL/HTTP 断言、回滚和审阅人；仅修复了代码不标 DONE。
+
+---
+
 > 阶段：R1/W4；优先级：P0；建议责任：工作流/持久化后端；初估：M（先诊断再实现）；**状态：PLANNED / NOT_RUN**。
 > 依赖：YS-EX-007；[总台账](../16-execution-task-register.md) · [正确性实施设计](../12-security-data-integrity-plan.md) · [发布质量门](../14-quality-operations-release-plan.md)。
 
