@@ -1,5 +1,33 @@
 # YS-EX-001 · 公开注册旧身份冒用风险的失败先行回归
 
+## 0. 直接执行施工单（优先按本节做，无须再问常规问题）
+
+**把本节和 [统一执行手册](../17-no-questions-execution-handbook.md) 直接交给 Coding Agent。** 起始假设：已在仓库根目录、独立任务分支、测试环境；任何真实生产数据/外部审批一律不自动触碰。
+
+**第一步：定位当前代码**
+
+```bash
+rg -n 'TestRegisterBindsLocalPasswordForOIDCUser|hasOIDCBinding|func \(s \*Service\) Register' backend/internal/usecase/auth
+```
+
+**第二步：先做什么**：保留现有 `TestRegisterBindsLocalPasswordForOIDCUser` 作为受影响历史证据，新增 `TestRegisterRejectsExistingOIDCAccountWithoutVerifiedOwnership`；fixture 设 OIDCSubject 非空、PasswordHash 为空、已有邮箱和昵称。
+
+**第三步：具体怎么改**：本卡**只添加测试，不修改生产逻辑**。先确认旧正向测试通过，然后新负例应该 RED（当前漏洞分支会改 PasswordHash）；把原用户全部字段的前后快照及是否返回 Token 写入断言。
+
+**第四步：执行这些命令并记录真实结果**
+
+```bash
+(cd backend && go test ./internal/usecase/auth -run 'TestRegisterBindsLocalPasswordForOIDCUser|TestRegisterRejectsExistingOIDCAccountWithoutVerifiedOwnership' -count=1)
+```
+
+**第五步：判断是否完成**：新负例在修复前稳定 RED、旧测试现状记录完整；只有收敛到 YS-EX-002 才能要求 GREEN。
+
+**找不到文件/外部条件不足时如何继续**：如果源码与卡片不一致，先输出新旧两种结果及调用链；不要为了制造 RED 改坏实现。
+
+**交付动作**：在任务分支保存实际 diff、最小复现或新测试、测试日志、对旧部署的兼容与回滚说明；开 PR 关联 YS-EX-001（001/002 复用现有 Issue #1）。不能运行的项写 `NOT_RUN`，需要第三方凭证的写 `BLOCKED_EXTERNAL`，**不允许把任务卡写完当 DONE**。
+
+---
+
 > 阶段：R0/W0 · 优先级：P0 · 建议负责人：BE 安全+QA · 规模初估：M（3–5 人日，待评估） · 状态：**PLANNED / NOT_RUN**（未实施、未验收）
 > 前置依赖：无。对应：[执行总计划](../11-execution-master-plan-2026Q4-2027Q1.md) · [总任务台账](../16-execution-task-register.md) · [既有安全 Issue #1](https://github.com/iwen-conf/cloudpsi/issues/1)。
 
