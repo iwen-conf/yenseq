@@ -1,5 +1,25 @@
 # YS-EX-014 · 两组织/门店/仓库及 AI 查询/附件导出的权限负例
 
+## 0. 直接执行指令（从这里开始）
+
+先按 [通用手册](../17-no-questions-execution-handbook.md) 创建独立 `task/YS-EX-014` 分支，严禁针对客户生产数据进行越权试探。
+
+1. 运行 `rg -n 'ActorScope|StoreID|WarehouseID|OrgNodeID|permission' backend/internal/interface/restful/middlewares backend/internal/usecase/aiquery`，逐路径找 Scope 的实际执行点。
+2. 在**隔离库**创建 Org-A/W1 与 Org-B/W2 和两类角色，写一个 A 有权限、B 无权限的同一单据 ID 访问测试；先用 path ID 替换触发 RED。
+3. 扫描列表、详情、导出、附件、AI 查询和通知流，核实服务端 Resource Scope，而不仅是 UI 隐藏按钮。按发现的实际缺口在 Repo 查询与 Controller 授权链补过滤/拒绝。
+4. 执行：
+
+```bash
+(cd backend && go test ./internal/interface/restful/middlewares ./internal/usecase/aiquery -count=1)
+(cd backend && go test ./... -count=1)
+```
+
+5. PASS：B 用户无法看到 A 的单据、附件、经营数字或 SQL 结果；A 自己的合法请求正常；错误信息不泄露 A 的敏感详情。
+6. 如系统根本没有跨企业多租户模型，保留已实现的企业内门店/仓库权限边界并在支持矩阵写明“跨企业不支持”，不能为凑 PASS 伪造 Scope。
+7. 输出角色×资源权限表、每个负例断言、接口清单、代码修复、回归和签收人；缺目标环境标 BLOCKED。
+
+---
+
 > 阶段：R1/W4；优先级：P0；建议责任：安全+后端+QA；初估：L；**状态：PLANNED / NOT_RUN**。
 > 依赖：YS-EX-005；[总台账](../16-execution-task-register.md) · [正确性实施设计](../12-security-data-integrity-plan.md) · [发布质量门](../14-quality-operations-release-plan.md)。
 
