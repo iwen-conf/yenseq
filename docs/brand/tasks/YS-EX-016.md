@@ -1,5 +1,29 @@
 # YS-EX-016 · 数据库及附件完整恢复、旧版升级与候选制品发布门
 
+## 0. 照此执行：零询问施工步骤
+
+执行前读 [统一手册](../17-no-questions-execution-handbook.md)，在独立 `task/YS-EX-016` 分支及隔离环境工作。
+
+1. 运行 `rg -n 'backup|restore|Database|Attachment' backend/internal/usecase/backup backend/internal/interface/restful/router/routes/backup.go` 定位真实备份链路；`backend/internal/usecase/backup/main.go` 若不存在不要新建空文件。
+2. 用隔离 fixture：SKU-001×W1 库存10、应收10000分、附件1份，记录附件 SHA256、原始版本、账号权限和源数据目录。
+3. 完整备份数据库+附件+必要配置依赖；在**全新目录和独立进程**恢复，不得把原实例目录继续挂过去。
+4. 恢复后核对库存10件、应收10000分、附件哈希一致、角色权限不变；用合法旧版脱敏副本演练升级/回滚。
+5. 记录当前 package.yml 版本、commit、制品 SHA256、审核/测试环境及 Go/No-Go；未获渠道批准不得宣称发布。
+
+**立即执行的既有命令**：
+```bash
+make verify
+# 提示：make install 会安装包，未获授权不要执行
+```
+
+**PASS**：恢复实例数据、附件、身份和来源单据一致；升级/回滚真实通过；候选包 hash 与所测 commit 一致。
+
+**失败/阻断**：记录命令、错误、运行环境和恢复动作；需要外部凭证/真实客户或平台操作时只完成离线部分，标 BLOCKED_EXTERNAL。禁止用文档或历史测试代替实际成功。
+
+**提交**：PR、变更文件、迁移/回滚、RED/GREEN、DB 断言、独立复验人；未运行项目为 NOT_RUN，不能直接 DONE。
+
+---
+
 > 阶段：R1/W5；优先级：P0；建议责任：运维+QA+领域后端；初估：L；**状态：PLANNED / NOT_RUN**。
 > 依赖：YS-EX-015；[总台账](../16-execution-task-register.md) · [正确性实施设计](../12-security-data-integrity-plan.md) · [发布质量门](../14-quality-operations-release-plan.md)。
 
