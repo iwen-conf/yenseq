@@ -1,5 +1,27 @@
 # YS-EX-027 · 客户可独立使用的部署、升级、备份恢复及支持手册
 
+## 0. 不提问、直接按顺序实施
+
+读 [执行手册](../17-no-questions-execution-handbook.md)，从仓库根目录开始；使用独立 `task/YS-EX-027` 分支及隔离样本。
+
+**步骤一：定位** `rg -n 'backup|restore|release|migrate' docs/release-prep docs/brand/14-quality-operations-release-plan.md Makefile`。
+
+2. 按已验证支持范围制作一份非开发者操作手册：安装→配置管理员→导商品→建首单→备份→升级→恢复。
+3. 准备全新隔离环境，使用 SKU-001 库存10、应收10000分及1个附件样本，按手册让没有参与开发的人操作。
+4. 遇任何错误只允许走手册的恢复/回滚路径，不许直接 UPDATE 数据库来制造成功；补常见问题和错误代码。
+5. 记录每一步截图/日志、包版本、备份文件散列、耗时和需要人工帮助的原因，迭代 Runbook。
+
+**执行回归：**
+```bash
+make verify
+```
+
+**必须得到的验收结果：** 非作者独立完成安装/首单/恢复，并且业务余额、附件、权限与原样本一致；真实运行环境缺失明确 BLOCKED。
+
+**默认处置：** 缺客户/正式渠道授权先完成离线样本、脚本和设计，外部项标 BLOCKED_EXTERNAL；找不到代码先用 `git ls-files | rg '模块名'` 查真实入口，不擅自造空文件；未跑测试标 NOT_RUN。PR 附 commit、实测证据、迁移/回滚和复验人。
+
+---
+
 > 阶段：R3/W11；优先级：P1；建议岗位：运维+产品+客户实施；工作量初估：L；状态：**PLANNED / 未执行**。
 > 前置依赖：YS-EX-016、020 · [任务索引](../16-execution-task-register.md) · [试点运营计划](../15-pilot-and-commercial-plan.md) · [质量发布门](../14-quality-operations-release-plan.md)。
 
