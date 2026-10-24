@@ -1,3 +1,5 @@
+> **历史路线图 / 非现行优先级（原制定于 2026-03，标记于 2026-10-24）**：此页记录 CloudPSI 早期版本、商业化假设与视觉导向。后续 0.5.0/0.5.1 和多门店相关能力已经演进；这里的“功能堆叠、视觉冲击力、高配置密度”**不再作为营序 YENSEQ 的产品路线或宣传事实**。请改读 [07 · 产品战略与缺口](brand/07-product-strategy-and-gap-decisions.md)、[08 · R0–R5 路线图](brand/08-product-roadmap.md)、[09 · 旅程验收](brand/09-core-experience-and-release-gates.md) 和 [10 · 工程改造落点](brand/10-engineering-work-packages.md)。本页保留历史，不删除当时决策记录。
+
 # 里程碑（Roadmap）- cloudpsi
 
 目标不是继续单纯堆砌“会录单”的演示能力，而是把 `cloudpsi` 从“采购入库 + 库存台账 MVP”推进到“可经营、可展示、可卖钱”的商业化进销存产品。
