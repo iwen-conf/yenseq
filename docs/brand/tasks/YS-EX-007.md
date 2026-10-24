@@ -1,5 +1,32 @@
 # YS-EX-007 · 库存流水/余额/来源不变量与可重算测试夹具
 
+## 0. 直接照做：执行指令
+
+先读 [统一执行手册](../17-no-questions-execution-handbook.md)，使用独立 `task/YS-EX-007` 分支和隔离数据库。**不要询问常规工程细节、不要触碰生产。**
+
+**① 定位代码，仓库根目录：**
+```bash
+rg -n 'StockMovement|QtyDelta|WarehouseID|ProductID' backend/internal/usecase/inventory backend/internal/domain/entities
+```
+
+**② 先写测试（RED）：** 在隔离测试库建立 SKU-001×W1 期初10、采购+5、销售-6、销售退货+2、盘亏-1，期望最终10；W2 初始7且不受影响。先写库存来源流水的独立重算测试。
+
+**③ 最小修改：** 在现有 inventory/stockcount/stockadjust 测试补来源状态过滤、重复来源拒绝、跨仓隔离、历史可追溯断言。仅在可复现失效时修事务/来源唯一约束，不重写全部库存。
+
+**④ 运行（每条记录实际结果）：**
+```bash
+(cd backend && go test ./internal/usecase/inventory ./internal/usecase/stockcount ./internal/usecase/stockadjust -count=1)
+(cd backend && go test ./... -count=1)
+```
+
+**⑤ 验收期望：** W1 最终10，W2仍7；一个有效业务动作只能影响库存一次，金额和数量来源可重算。
+
+**⑥ 意外/阻断默认处理：** 若已有库存计算与预期口径不同，先保留现有规则与真实结果，补 ADR，不允许直接改生产历史流水。 文件改名用 `git ls-files | rg '关键词'` 找现有入口。缺真实数据库或客户授权时完成离线部分，将剩余标为 BLOCKED，不报 PASS。
+
+**⑦ PR 必填：** 改动文件、RED/GREEN、DB 版本、HTTP/SQL 断言、兼容迁移与回滚、独立复验人。未执行测试一律 NOT_RUN，不能标 DONE。
+
+---
+
 > 阶段：R1/W2；优先级：P0；建议责任：领域后端+QA；初估：M；**状态：PLANNED / NOT_RUN**。
 > 依赖：无；与 YS-EX-028 用户研究并行；[总台账](../16-execution-task-register.md) · [正确性实施设计](../12-security-data-integrity-plan.md) · [发布质量门](../14-quality-operations-release-plan.md)。
 
