@@ -1,5 +1,25 @@
 # YS-EX-013 · 审批并发与发运/部分签收/调拨的可靠恢复
 
+## 0. 一步一步执行（无须再问）
+
+阅读 [统一手册](../17-no-questions-execution-handbook.md)，在独立 `task/YS-EX-013` 分支和隔离库操作。
+
+1. 根目录运行 `rg -n 'func .*Act|func .*Ship|func .*Receive|status' backend/internal/usecase/workflow backend/internal/usecase/shipment backend/internal/usecase/storetransfer`，找到当前真实状态机。
+2. 准备发货 10 件、门店实际签收 8 件、差异 2 件的测试数据；再构造两名审批人同时批准/拒绝同一任务。先写负例，记录 RED。
+3. 只在测试发现缺口时修复：状态版本 CAS、有效库存腿、审批副作用幂等、签收差异持久记录以及重复通知时不重新入账。
+4. 运行以下命令：
+
+```bash
+(cd backend && go test ./internal/usecase/workflow ./internal/usecase/shipment ./internal/usecase/storetransfer -count=1)
+(cd backend && go test ./... -count=1)
+```
+
+5. 通过标准：并发审批只产生一个合法终态；收货 8 件，差异 2 件不会作为已收商品入账；重试不会多生成库存流水。
+6. 若当前签收 API 不支持部分数量，先提交当前接口的错误场景与最小兼容扩展 PR，门店正式发布保持 BLOCKED，不能擅自按 10 件处理。
+7. PR 必填 RED/GREEN、状态流转表、SQL 对账、权限测试、回滚和独立验收；所有未运行测试标 NOT_RUN。
+
+---
+
 > 阶段：R1/W4；优先级：P0；建议责任：供应链后端+QA；初估：XL（拆审批/发运/签收三 PR）；**状态：PLANNED / NOT_RUN**。
 > 依赖：YS-EX-012；[总台账](../16-execution-task-register.md) · [正确性实施设计](../12-security-data-integrity-plan.md) · [发布质量门](../14-quality-operations-release-plan.md)。
 
