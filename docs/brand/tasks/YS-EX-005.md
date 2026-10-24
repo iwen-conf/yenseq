@@ -1,5 +1,34 @@
 # YS-EX-005 · URL Token/持久化凭证/跨域授权的最小风险整改
 
+## 0. 直接执行施工单（优先按本节做，无须再问常规问题）
+
+**把本节和 [统一执行手册](../17-no-questions-execution-handbook.md) 直接交给 Coding Agent。** 起始假设：已在仓库根目录、独立任务分支、测试环境；任何真实生产数据/外部审批一律不自动触碰。
+
+**第一步：定位当前代码**
+
+```bash
+rg -n 'Query\(|access_token|token|Authorization' backend/internal/interface/restful/middlewares/auth.go ui/src/lib/stores/auth-store.ts; rg -n 'QueryToken|EventSource|SSE|Stream' ui/src backend/internal/interface/restful
+```
+
+**第二步：先做什么**：列出支持 URL Query Token 的实际路由、SSE 调用者、浏览器本地存储和敏感导出/AI 查询路径，形成高风险接口清单。
+
+**第三步：具体怎么改**：按 003 ADR 为 SSE 改成已有 Cookie 鉴权或短时单用途流票据，普通 REST 不接受长期 query token；为两个组织/门店测试跨域 ID 替换和 AI SQL 的 read scope。
+
+**第四步：执行这些命令并记录真实结果**
+
+```bash
+(cd backend && go test ./internal/interface/restful/middlewares ./internal/usecase/aiquery -count=1 && go test ./... -count=1)
+(cd ui && npm run typecheck && npm test)
+```
+
+**第五步：判断是否完成**：长期访问凭证不在 URL 传递/日志记录，合法 SSE 正常，非法 scope 的 AI/导出/附件和普通路由不能泄数据。
+
+**找不到文件/外部条件不足时如何继续**：未查到 SSE 实际调用前先仅阻断普通路由的危险暴露；不能生硬删路由造成消息流断链。
+
+**交付动作**：在任务分支保存实际 diff、最小复现或新测试、测试日志、对旧部署的兼容与回滚说明；开 PR 关联 YS-EX-005（001/002 复用现有 Issue #1）。不能运行的项写 `NOT_RUN`，需要第三方凭证的写 `BLOCKED_EXTERNAL`，**不允许把任务卡写完当 DONE**。
+
+---
+
 > 阶段：R0/W1 · 优先级：P0 · 建议负责人：安全+Web+BE · 规模初估：L（建议拆为凭证与数据域两 PR） · 状态：**PLANNED / NOT_RUN**（未实施、未验收）
 > 前置依赖：YS-EX-003。对应：[执行总计划](../11-execution-master-plan-2026Q4-2027Q1.md) · [总任务台账](../16-execution-task-register.md)。
 
