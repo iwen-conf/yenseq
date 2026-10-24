@@ -1,5 +1,28 @@
 # YS-EX-028 · 目标商贸客户研究与首发 ICP 定稿
 
+## 0. 直接执行清单（不用反复向负责人确认）
+
+先按 [统一手册](../17-no-questions-execution-handbook.md) 建 `task/YS-EX-028` 独立分支；本任务需要真实客户授权的部分属于外部验证，不能由模型编造。
+
+1. 依据 [15 客户试点](../15-pilot-and-commercial-plan.md) 固定 ICP-A 小商贸为首轮假设，备好 10 道访谈问题和 3 个真实操作脚本，不再询问开发人员“目标是谁”。
+2. 建样本表：访谈ID、老板/仓管/采购销售/财务角色、旧工具、SKU量、日单量、痛点频率、当前替代方案、是否愿试用；用户数据脱敏。
+3. 按既定招募目标做 8–12 次获得授权的客户访谈（优先 Excel 商家和在用竞品商家），观察真实首单/对账而非只问功能愿望。
+4. 至少比较3个客户的实际重复痛点与可付费动机，生成默认 ICP 决策：足以证明则继续 ICP-A；否则明确 STOP/PIVOT，不默认选择泛 ERP。
+
+**立即可跑的定位命令：**
+```bash
+git rev-parse --short HEAD
+rg -n 'ICP|首发|客户|试点' docs/brand/{07-product-strategy-and-gap-decisions,15-pilot-and-commercial-plan}.md
+```
+
+**PASS 的结果：** 访谈记录、招募偏差、用户执行任务和 ICP 取舍完整；若目前无人提供客户或研究许可，完成问卷/数据表并将真实访谈标 BLOCKED_EXTERNAL。
+
+**若缺客户、数据或授权**：马上完成现有资料内能做的样本、表格、分析、用例与流程模板，留下唯一 `BLOCKED_EXTERNAL` 清单，不反复追问；**绝不虚构访谈、签字、实际营业数据**。
+
+**交付：** 产品/实施报告、脱敏证据、任务 ID、版本、实际客户授权范围和负责人确认。业务代码测试按 [执行手册](../17-no-questions-execution-handbook.md) 运行；未运行标 NOT_RUN。
+
+---
+
 > 阶段：R0–R3 并行；W0 起；优先级：P1；建议岗位：产品负责人+UX；工作量初估：L（含招募）；状态：**PLANNED / 未执行**。
 > 前置依赖：无，可从 W0 并行 · [任务索引](../16-execution-task-register.md) · [试点运营计划](../15-pilot-and-commercial-plan.md) · [质量发布门](../14-quality-operations-release-plan.md)。
 
