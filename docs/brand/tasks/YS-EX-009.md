@@ -1,5 +1,32 @@
 # YS-EX-009 · 销售并发缺货保护与重复扣库存治理
 
+## 0. 直接照做：零询问施工单
+
+> 执行前读 [手册](../17-no-questions-execution-handbook.md)，使用隔离数据与分支 `task/YS-EX-009`；不对生产跑故障注入。
+
+**① 查当前实现：**
+```bash
+rg -n 'Create|Approve|stock|QtyDelta|available' backend/internal/usecase/salesoutbound backend/internal/usecase/inventory
+```
+
+**② 先写失败测试：** W1 SKU-001 库存=1，两个独立销售各要1件；并发 fixture 先测合法成功数和最终库存，再测相同业务键重试20次。
+
+**③ 做最小修复：** 定位唯一出库生效点；不一致时在现有 DB 事务内加入条件扣减/行级并发保护、来源唯一键与状态 CAS，并保留冲突后用户改量或换仓的恢复路径。
+
+**④ 依次执行并记录真实退出码：**
+```bash
+(cd backend && go test ./internal/usecase/salesoutbound -count=1)
+(cd backend && go test ./internal/usecase/salesoutbound -race -count=1)
+```
+
+**⑤ 正确结果：** 两个独立单最多一个成功，最终库存0；同一单重放不二次扣库存/应收。
+
+**⑥ 异常默认处理：** 若已有明确允许负库存的业务规则，先出默认“不更改现有规则”的 ADR，测试已声明策略而非私改生产配置。 文件改名用 `git ls-files | rg 关键词` 查当前调用链，环境缺失记录 NOT_RUN/BLOCKED，不反复追问。
+
+**⑦ 提交**：PR 必须包含当前 SHA、失败及修复前后日志、DB版本、独立 SQL/HTTP 断言、回滚和审阅人；仅修复了代码不标 DONE。
+
+---
+
 > 阶段：R1/W3；优先级：P0；建议责任：销售/库存后端+QA；初估：L；**状态：PLANNED / NOT_RUN**。
 > 依赖：YS-EX-007；[总台账](../16-execution-task-register.md) · [正确性实施设计](../12-security-data-integrity-plan.md) · [发布质量门](../14-quality-operations-release-plan.md)。
 
