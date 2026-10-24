@@ -33,6 +33,7 @@
 16. **[16 · 39 张执行任务与 ADR 决策](16-execution-task-register.md)**：研发依赖、负责人岗位、完成定义及需拍板的架构/产品问题。
 17. **[39 张详细任务卡（每项独立文件）](tasks/README.md)**：逐项用户场景、当前代码入口、修改步骤、异常测试、验收条件、风险与交付物。
 18. **[17 · 直接执行手册](17-no-questions-execution-handbook.md)**：环境准备、默认实现、回滚、验收证据；提供 [任务开工工具](../../scripts/yenseq-task.sh)。
+19. **[18 · Coding Agent 一次性任务指令](18-autonomous-agent-task-prompt.md)**：直接把任务 ID 交给有终端权限的 Agent，按 RED/GREEN、故障、回滚和 PR 顺序执行。
 
 ## 产品路线图权威入口（2026-10-24）
 
