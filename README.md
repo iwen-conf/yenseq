@@ -6,6 +6,8 @@
 
 **现行产品化路线（2026-10-24，规划提案）：**先读 [产品战略与缺口](docs/brand/07-product-strategy-and-gap-decisions.md) → [阶段路线图](docs/brand/08-product-roadmap.md) → [用户体验规格](docs/brand/09-core-experience-and-release-gates.md) → [工程实施清单](docs/brand/10-engineering-work-packages.md)。这些是升级规划，**不代表相应安全问题已修复、功能已验收或发布已获授权**。
 
+**详细落地计划（2026-10-24）**：[16 周执行表](docs/brand/11-execution-master-plan-2026Q4-2027Q1.md) · [身份与账实正确性](docs/brand/12-security-data-integrity-plan.md) · [主数据与体验](docs/brand/13-onboarding-and-experience-plan.md) · [发布与恢复](docs/brand/14-quality-operations-release-plan.md) · [客户试点](docs/brand/15-pilot-and-commercial-plan.md) · [39 项执行任务](docs/brand/16-execution-task-register.md)。均为待实施方案，不代表通过验收。
+
 ## 工程及历史能力说明
 
 以下为现有 cloudpsi 工程的功能与运行说明；**不代表所有功能已完成商业化验收**。
