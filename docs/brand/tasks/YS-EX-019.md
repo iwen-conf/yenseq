@@ -1,5 +1,27 @@
 # YS-EX-019 · 期初库存/往来凭证与合法更正
 
+## 0. 直接执行（不要再提常规确认问题）
+
+> 按 [执行手册](../17-no-questions-execution-handbook.md) 用独立 `task/YS-EX-019` 分支和隔离样本。源码已有功能就补最小缺口，不重复实现。
+
+1. 运行 `rg -n 'Opening|StockAdjust|Ledger|Outstanding|CreateLedger' backend/internal/usecase/stockadjust backend/internal/usecase/settlement backend/internal/usecase/shared` 查现有期初/调整能力。
+2. 使用 SKU×W1 期初100件、采购20件、销售5件测试，期望库存115；另建客户期初应收20000分，收款6000分后未结14000。
+3. 默认期初是一条独立有来源的受控凭证，不伪装采购/销售；先复用现有合法调整与来源类型，只有不能表达时再提最小迁移。
+4. 实现试算→明确确认→入账→合法冲正（创建新记录）和权限审计，禁止直接 UPDATE 余额覆盖历史。
+
+**执行回归：**
+```bash
+(cd backend && go test ./internal/usecase/stockadjust ./internal/usecase/stockcount ./internal/usecase/settlement -count=1)
+```
+
+**通过时必须看见：** 库存115件/应收未结14000分，期初没有虚增销售收入，旧历史可追溯。
+
+**异常流程：** 文件改名 `git ls-files | rg '关键方法名'`；发现线上业务规则与默认值冲突，先保留现状并以 ADR+负例交付可做部分，规则签收阻断保持 BLOCKED，不擅自破坏数据。测试未实际运行标 NOT_RUN。
+
+**提交材料：** PR、现状/RED 和 GREEN 日志、DTO/数据迁移/回滚、前端提示（适用时）、真实 DB 断言与独立复验人。
+
+---
+
 > 版本/阶段：R2/W7 · 优先级：P1 · 建议负责岗位：领域 BE+QA+财务产品 · 粗估：L · 状态：**PLANNED（未编码/未验）**
 > 依赖：YS-EX-017、YS-EX-007。索引：[任务台账](../16-execution-task-register.md) / [体验方案](../13-onboarding-and-experience-plan.md)。
 
