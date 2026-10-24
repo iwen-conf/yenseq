@@ -1,5 +1,29 @@
 # YS-EX-036 · 微信小程序真实资质、登录、弱网与官方审核
 
+## 0. 条件满足后直接执行，不另问工程细节
+
+根据 [执行手册](../17-no-questions-execution-handbook.md) 先检验本卡前置 Gate；未满足就只完成安全的离线准备，不擅自批准 R4。
+
+1. 先看 `miniapp/project.config.json`，若 appid 仍为 touristappid，直接标“生产发布条件未满足”；不能跳过微信实名主体/合法域名/平台审核。
+2. 执行 `cd miniapp && npm ci && npm run verify`；补弱网、扫码、登录/绑定、跨仓权限及签收重复请求的自动测试。
+3. 只有获得有效微信 AppID、正式 HTTPS/API 域名和隐私授权配置后，才执行 `npm run verify:release` 与 `npm run build:release:mp-weixin`。
+4. 用 iOS 和 Android 的微信真机做一遍登录、扫码/收货、订货、上传、断网重试，并保存平台提审编号与通过结果。
+
+**运行：**
+```bash
+(cd miniapp && npm run verify)
+# 下列仅在拥有授权正式配置后执行：
+# (cd miniapp && npm run verify:release && npm run build:release:mp-weixin)
+```
+
+**正确的结果：** 常规 verify 真实成功；正式配置/微信审核/真机验证缺一不可，缺授权时仅完成可运行的开发项并保持 BLOCKED_EXTERNAL。
+
+**故障默认规则**：保留原功能和数据，记录失败与未完成的唯一外部条件，不执行生产数据迁移或虚构官方批准；相关材料经独立复验后才可能转 DONE。
+
+**交付 PR/材料**：源码/接口与任务编号、测试数据、实测日志、迁移/回滚、外部审批证据（仅在实际取得时）、任务负责人及签收者。
+
+---
+
 > 阶段：R4，独立发布门 · 优先级：P2 / 条件性任务 · 建议负责人：移动开发+运维+QA · 规模初估：L/XL（受外部平台影响） · 状态：**PLANNED，启动条件未证明达标**
 > 前置：R0 安全通过；R1 数据域通过；真实微信 AppID/域名已获授权 · [总台账](../16-execution-task-register.md) · [版本路线](../08-product-roadmap.md) · [客户试点](../15-pilot-and-commercial-plan.md)。
 
