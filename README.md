@@ -8,6 +8,8 @@
 
 **详细落地计划（2026-10-24）**：[16 周执行表](docs/brand/11-execution-master-plan-2026Q4-2027Q1.md) · [身份与账实正确性](docs/brand/12-security-data-integrity-plan.md) · [主数据与体验](docs/brand/13-onboarding-and-experience-plan.md) · [发布与恢复](docs/brand/14-quality-operations-release-plan.md) · [客户试点](docs/brand/15-pilot-and-commercial-plan.md) · [39 项执行任务](docs/brand/16-execution-task-register.md)。均为待实施方案，不代表通过验收。
 
+**研发领取入口**：[39 张详细任务卡](docs/brand/tasks/README.md)（每张独立文件，含具体修改步骤、异常测试及验收）。**初始均为计划态，不代表修复或发布已完成。**
+
 ## 工程及历史能力说明
 
 以下为现有 cloudpsi 工程的功能与运行说明；**不代表所有功能已完成商业化验收**。
