@@ -1,5 +1,29 @@
 # YS-EX-018 · 批量导入预检、字段映射、重复修复和可恢复导入
 
+## 0. 直接执行（不要再提常规确认问题）
+
+> 按 [执行手册](../17-no-questions-execution-handbook.md) 用独立 `task/YS-EX-018` 分支和隔离样本。源码已有功能就补最小缺口，不重复实现。
+
+1. 执行 `rg -n 'Import|Preview|Product|Supplier|Customer' backend/internal/usecase/masterdata backend/internal/interface/restful/router/routes/master_data.go ui/src/features/master-data` 查现有导入入口。
+2. 制作可提交的 30 商品+10 客户样本（含同名不同规格、重复条码、空 SKU、前导0码、非法单价）作为固定 fixture。
+3. 先实现/补齐 preview 返回行号、字段、错误码、重复候选、批次哈希；用户明确选择跳过/修正/合法更新后才 commit。
+4. commit 失败不能出现无说明的半导入；按 batch_id 查原批次状态，重复提交不新建重复商品。
+5. Web 在页面显示成功/失败行统计，可下载错误行，并追加单元/E2E。
+
+**执行回归：**
+```bash
+(cd backend && go test ./internal/usecase/masterdata -count=1)
+(cd ui && npm run typecheck && npm test && npm run build)
+```
+
+**通过时必须看见：** 用户看到每行失败原因并可修复重导，重复提交安全，不能静默合并不同商品。
+
+**异常流程：** 文件改名 `git ls-files | rg '关键方法名'`；发现线上业务规则与默认值冲突，先保留现状并以 ADR+负例交付可做部分，规则签收阻断保持 BLOCKED，不擅自破坏数据。测试未实际运行标 NOT_RUN。
+
+**提交材料：** PR、现状/RED 和 GREEN 日志、DTO/数据迁移/回滚、前端提示（适用时）、真实 DB 断言与独立复验人。
+
+---
+
 > 版本/阶段：R2/W6–W7 · 优先级：P1 · 建议负责岗位：主数据 BE+Web · 粗估：L · 状态：**PLANNED（未编码/未验）**
 > 依赖：YS-EX-017。索引：[任务台账](../16-execution-task-register.md) / [体验方案](../13-onboarding-and-experience-plan.md)。
 
