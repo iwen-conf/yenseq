@@ -1,5 +1,16 @@
 # YS-EX-024 · 库存余额、流水、来源单据和合法纠错链路
 
+## 0. 照着执行
+
+1. 先读 [统一手册](../17-no-questions-execution-handbook.md)，建立任务分支并使用临时数据库。
+2. 查库存与盘点来源：`rg -n 'StockMovement|StockCount|Adjust' backend/internal/usecase/inventory backend/internal/usecase/stockcount backend/internal/usecase/stockadjust`。
+3. 编写样本：账面100件、实物97件，应有差异-3。追加并发出库2件场景。
+4. 补后端差异来源查询及合法更正，前端按库存→流水→来源单据展示，并记录权限与错误提示。
+5. 执行 `cd backend && go test ./internal/usecase/inventory ./internal/usecase/stockcount ./internal/usecase/stockadjust -count=1`，然后回根目录执行 `cd ui && npm run typecheck && npm test`。
+6. 只有余额和来源正确、异常可恢复、测试有实际日志才能提交。未执行的部分标 NOT_RUN。
+
+---
+
 > 版本/阶段：R2/W9 · 优先级：P1 · 建议负责岗位：库存 BE+Web · 粗估：L · 状态：**PLANNED（未编码/未验）**
 > 依赖：YS-EX-007、009。索引：[任务台账](../16-execution-task-register.md) / [体验方案](../13-onboarding-and-experience-plan.md)。
 
