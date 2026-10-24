@@ -1,5 +1,28 @@
 # YS-EX-023 · 多行录单、中文输入法稳定性与扫码失败兜底
 
+## 0. 直接执行的施工步骤
+
+> 先照 [执行手册](../17-no-questions-execution-handbook.md) 在独立 `task/YS-EX-023` 分支和隔离样本操作；不要先问常规工程选型。
+
+1. 运行 `rg -n 'onComposition|onKeyDown|key=|Index|onInput|barcode|scan' ui/src/features/documents ui/src/features/chat miniapp/src` 找可编辑明细行和扫码行为。
+2. 准备 1/5/20 行的相同真实模拟业务数据及中文输入法脚本；先记录当前焦点丢失、金额合计及操作耗时基线。
+3. 最小修改 React 稳定行 key、IME 组合输入和 Tab/Enter 行导航，保留手动选品；扫码失败/无权限/重复码明确提示、不自动乱选 SKU。
+4. 回归 20 行粘贴/删除最后行、中文拼音最后一行、浏览器刷新和弱网；小程序正式真机属单独发布门。
+
+**照原样运行可用的现有校验命令：**
+```bash
+(cd ui && npm run typecheck && npm test && npm run test:e2e)
+(cd miniapp && npm run verify)
+```
+
+**明确验收：** 中文输入不丢焦点；20 行金额/数量未被 UI 重排改变；扫码无结果能改用手动输入。
+
+**失败时默认选择**：沿当前 Router→Usecase→Repo 查缺失路径，优先复用现有接口。遇真实客户业务规则歧义，保持旧数据/协议并提交兼容 ADR；没有真机/授权环境时做离线用例并将对应环节标 BLOCKED，不能猜测已通过。
+
+**PR 最小交付**：变更文件、RED/GREEN、页面错误状态、数据/权限/幂等校验、回滚、测试环境、复验人；缺证明一律 NOT_RUN。
+
+---
+
 > 版本/阶段：R2/W8–W9 · 优先级：P1 · 建议负责岗位：Web+小程序+UX · 粗估：L · 状态：**PLANNED（未编码/未验）**
 > 依赖：YS-EX-021。索引：[任务台账](../16-execution-task-register.md) / [体验方案](../13-onboarding-and-experience-plan.md)。
 
