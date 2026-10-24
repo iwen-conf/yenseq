@@ -3,6 +3,8 @@
 > 2026-10-24 · 提案。这里是产品任务到代码的**建议落点**，不等于源码已修复、测试已执行或接口已经更改。先读取当前 Contract / Repository / Controller / API，若与下述建议不同，以真实代码为准并回写 ADR。
 > 源： [07 产品裁决](07-product-strategy-and-gap-decisions.md)、[08 路线图](08-product-roadmap.md)、[09 体验规格](09-core-experience-and-release-gates.md)。
 
+**详细任务入口**：可领的工作包及优先依赖见 [16 · 执行台账](16-execution-task-register.md)；[11 · 16 周计划](11-execution-master-plan-2026Q4-2027Q1.md) 对应优先批次。技术、体验和运营的验收方案分别在 [12](12-security-data-integrity-plan.md)、[13](13-onboarding-and-experience-plan.md)、[14](14-quality-operations-release-plan.md)、[15](15-pilot-and-commercial-plan.md)。本文继续保留代码入口地图，不重复另起任务编号。
+
 ## 任务实施规约
 
 每个工作包在实现前必须填好：**需求编号、当前行为、涉及数据的业务不变量、影响文件、外部契约与兼容策略、失败/并发测试、发布/回滚方法、真实验收结果**。不可一口气重写多个业务域，也不可直接拿 PRD 充当当前源码证据。
