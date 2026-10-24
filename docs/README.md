@@ -15,6 +15,12 @@
 9. **[营序产品路线图：安全→可信→好用→试点→扩展](brand/08-product-roadmap.md)**
 10. **[核心用户旅程和发布门](brand/09-core-experience-and-release-gates.md)**
 11. **[研发改造代码落点与测试清单](brand/10-engineering-work-packages.md)**
+12. **[16 周详细执行总计划](brand/11-execution-master-plan-2026Q4-2027Q1.md)**
+13. **[身份安全、库存与往来一致性专项](brand/12-security-data-integrity-plan.md)**
+14. **[主数据导入、录单、老板工作台体验](brand/13-onboarding-and-experience-plan.md)**
+15. **[测试矩阵、部署、备份恢复和发布](brand/14-quality-operations-release-plan.md)**
+16. **[客户试点、定位验证、定价与售后](brand/15-pilot-and-commercial-plan.md)**
+17. **[39 张详细任务台账及 ADR](brand/16-execution-task-register.md)**
 
 ## 工程契约与历史需求（仍需保留）
 
