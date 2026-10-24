@@ -1,5 +1,28 @@
 # YS-EX-026 · 岗位导航精简和 8–12 人真实任务可用性验收
 
+## 0. 不提问、直接按顺序实施
+
+读 [执行手册](../17-no-questions-execution-handbook.md)，从仓库根目录开始；使用独立 `task/YS-EX-026` 分支及隔离样本。
+
+**步骤一：定位** `rg -n 'route|role|permission|dashboard|inventory' ui/src/lib/router.tsx ui/src/features/dashboard ui/src/features/settings`。
+
+2. 定义老板、录单员、仓管、财务四套首页任务顺序，默认沿用现有服务端权限，不靠菜单隐藏控制权限。
+3. 用固定脚本录首次建单、查询库存差异、找一笔应收来源、处理网络中断；对 8–12 位真实目标岗位用户测试，记录成功/求助/时长。
+4. 没有被授权招募时先用 4 个模拟角色做内部预演，正式用户研究保留 BLOCKED_EXTERNAL，不能编造完成率。
+5. 依观察结果只改导航层级、术语和快捷入口，保留旧深链/角色授权兼容。
+
+**执行回归：**
+```bash
+(cd ui && npm run typecheck && npm test && npm run test:e2e)
+(cd miniapp && npm run verify)
+```
+
+**必须得到的验收结果：** 四个岗位的操作路径与服务端权限对应；真实任务样本达标或有明确失败修订，未招募客户不能标 DONE。
+
+**默认处置：** 缺客户/正式渠道授权先完成离线样本、脚本和设计，外部项标 BLOCKED_EXTERNAL；找不到代码先用 `git ls-files | rg '模块名'` 查真实入口，不擅自造空文件；未跑测试标 NOT_RUN。PR 附 commit、实测证据、迁移/回滚和复验人。
+
+---
+
 > 版本/阶段：R2/W10 · 优先级：P1 · 建议负责岗位：产品+UX+QA · 粗估：M · 状态：**PLANNED（未编码/未验）**
 > 依赖：YS-EX-020～025。索引：[任务台账](../16-execution-task-register.md) / [体验方案](../13-onboarding-and-experience-plan.md)。
 
