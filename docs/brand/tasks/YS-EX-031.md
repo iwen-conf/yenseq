@@ -1,5 +1,28 @@
 # YS-EX-031 · 帮助中心、版本说明和客户工单响应闭环
 
+## 0. 直接领取后的固定施工步骤
+
+> 执行人先读 [无询问手册](../17-no-questions-execution-handbook.md)，建立隔离分支 `task/YS-EX-031`；按顺序操作、每步留下文件证据。
+
+1. 从已有错误码、帮助文本和产品发布文档抽 8 个首发主题：登录/过期、导入、第一笔采购、出库、盘点、往来、备份、升级。
+2. 默认先用仓库 Markdown 建最简帮助中心+故障分级 SOP，不先开发专用 CRM；每个错误卡明确【看到什么】【为什么】【第1步】【第2步】【何时联系支持】。
+3. 在 Web 设置页增加帮助/错误诊断链接及可复制 Request-ID（不可复制 Token 或客户明细）；添加错误态测试。
+4. 由非开发人员按帮助文档独立处理一个导入或断网场景；无试点用户时先内部演练，真实用户验证标 BLOCKED_EXTERNAL。
+
+**执行这些定位/现有检查命令：**
+```bash
+rg -n 'error|RequestID|FAQ|Help' ui/src/features/settings ui/src/lib backend/internal/interface/restful
+(cd ui && npm run typecheck && npm test && npm run build)
+```
+
+**只有这样才通过：** 帮助覆盖核心流程，错误无敏感资料泄漏，客户工单可追溯至版本、错误 ID、负责人员。
+
+**遇到外部阻断默认动作：** 先把本地/离线范围的文档、代码、测试和表格做完，无法获得合法客户数据、名称注册结论或正式签署时明确 `BLOCKED_EXTERNAL`、列出仅剩的必需外部输入，不反复问老板。绝不伪造签收、用户评价或平台批准。
+
+**交付要求：** 当前 commit、任务 ID、对照表/脚本、验证结果、费用/数据边界、负责人、Review 和阻断结论。未真实执行的测试标 NOT_RUN。
+
+---
+
 > 阶段：R3/W11–W14；优先级：P1；建议岗位：产品运营+Web+QA；工作量初估：M；状态：**PLANNED / 未执行**。
 > 前置依赖：YS-EX-027 · [任务索引](../16-execution-task-register.md) · [试点运营计划](../15-pilot-and-commercial-plan.md) · [质量发布门](../14-quality-operations-release-plan.md)。
 
