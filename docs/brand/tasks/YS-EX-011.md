@@ -1,5 +1,32 @@
 # YS-EX-011 · 所有有副作用 REST/小程序接口的幂等覆盖矩阵
 
+## 0. 直接照做：零询问施工单
+
+> 执行前读 [手册](../17-no-questions-execution-handbook.md)，使用隔离数据与分支 `task/YS-EX-011`；不对生产跑故障注入。
+
+**① 查当前实现：**
+```bash
+rg -n 'Idempotency-Key|IdempotencyKey|idempotency' ui/src/lib/api/idempotency.ts backend/internal/usecase backend/internal/interface/restful/router/routes
+```
+
+**② 先写失败测试：** 先生成副作用接口表：采购/销售/退货/盘点/结算/审批/发运/签收各写出 API、业务键、当前服务端去重依据与响应未知恢复路径。
+
+**③ 做最小修复：** 逐接口补缺失的服务端业务意图唯一性与原响应恢复；同 key 同 body 复用结果、同 key 不同 body 冲突；按业务域拆 PR，不能只在前端加按钮锁。
+
+**④ 依次执行并记录真实退出码：**
+```bash
+(cd backend && go test ./internal/usecase/purchaseinbound ./internal/usecase/salesoutbound ./internal/usecase/settlement ./internal/usecase/workflow ./internal/usecase/shipment -count=1)
+(cd ui && npm run typecheck && npm test)
+```
+
+**⑤ 正确结果：** 全部 P0 写端点在矩阵中可核对，每条有对应重复/并发测试；HTTP 丢响应后同 key 可查询原操作。
+
+**⑥ 异常默认处理：** 不支持幂等头时先检查自然唯一键与状态机，不凭前端白名单断言后端有漏洞；没有证据的标 NOT_RUN。 文件改名用 `git ls-files | rg 关键词` 查当前调用链，环境缺失记录 NOT_RUN/BLOCKED，不反复追问。
+
+**⑦ 提交**：PR 必须包含当前 SHA、失败及修复前后日志、DB版本、独立 SQL/HTTP 断言、回滚和审阅人；仅修复了代码不标 DONE。
+
+---
+
 > 阶段：R1/W3–W4；优先级：P0；建议责任：接口后端+QA；初估：XL（必须拆为单据/供应链/结算小票）；**状态：PLANNED / NOT_RUN**。
 > 依赖：YS-EX-008、009、010；[总台账](../16-execution-task-register.md) · [正确性实施设计](../12-security-data-integrity-plan.md) · [发布质量门](../14-quality-operations-release-plan.md)。
 
