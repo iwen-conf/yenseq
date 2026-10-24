@@ -1,5 +1,17 @@
 # YS-EX-034 · R3 受控扩量 Go/No-Go 四方发布裁决
 
+## 0. 零询问发布裁决执行清单
+
+1. 阅读 [通用执行手册](../17-no-questions-execution-handbook.md) 与 [发布门](../14-quality-operations-release-plan.md)，冻结候选版本、commit、部署环境与正式承诺能力。
+2. 运行 `git rev-parse HEAD`、`cat package.yml`；确认该版本与安全、账实、备份恢复测试证据一致。证据不匹配直接记 FAIL，不使用其他版本的测试冒充。
+3. 检查 YS-EX-001～033 适用任务、P0 Issue #1、权限负例、并发错账与回滚是否实际 VERIFIED；NOT_RUN/BLOCKED 不计 PASS。
+4. 填发布清单：安全、数据、产品体验、交付恢复、品牌/商务五个维度，各标 PASS/FAIL/BLOCKED 和证据链接。
+5. 如果任一严重认证漏洞、越权、重复入账或不可恢复的数据故障存在，直接裁决 **NO-GO**，写入必须完成的唯一阻断清单。
+6. 只有独立产品/安全/技术/运维与适用商务审批实际齐全，才允许受控扩量；审批不可代签，缺失时标 BLOCKED_EXTERNAL。
+7. 交付裁决纪要、候选制品 hash、上线影响范围、回滚与事故处理人；不能仅以文档完成将任务标 DONE。
+
+---
+
 > 阶段：R3/W15；优先级：P0；建议岗位：产品+安全+技术+运维/商务；工作量初估：M；状态：**PLANNED / 未执行**。
 > 前置依赖：YS-EX-027～033 及全部适用 P0 · [任务索引](../16-execution-task-register.md) · [试点运营计划](../15-pilot-and-commercial-plan.md) · [质量发布门](../14-quality-operations-release-plan.md)。
 
