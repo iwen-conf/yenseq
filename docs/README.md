@@ -11,6 +11,10 @@
 5. [按风险与用户价值排序的 P0/P1/P2 任务清单](brand/04-delivery-backlog.md)
 6. [更名兼容、应用包升级和发布准入](brand/05-rename-migration.md)
 7. [第二轮升级审计与安全发布阻断](brand/06-second-round-product-audit.md)
+8. **[营序产品战略与缺口裁决](brand/07-product-strategy-and-gap-decisions.md)**
+9. **[营序产品路线图：安全→可信→好用→试点→扩展](brand/08-product-roadmap.md)**
+10. **[核心用户旅程和发布门](brand/09-core-experience-and-release-gates.md)**
+11. **[研发改造代码落点与测试清单](brand/10-engineering-work-packages.md)**
 
 ## 工程契约与历史需求（仍需保留）
 
