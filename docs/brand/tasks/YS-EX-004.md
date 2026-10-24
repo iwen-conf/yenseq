@@ -1,5 +1,34 @@
 # YS-EX-004 · 可撤销 Refresh 轮换与真实登出闭环
 
+## 0. 直接执行施工单（优先按本节做，无须再问常规问题）
+
+**把本节和 [统一执行手册](../17-no-questions-execution-handbook.md) 直接交给 Coding Agent。** 起始假设：已在仓库根目录、独立任务分支、测试环境；任何真实生产数据/外部审批一律不自动触碰。
+
+**第一步：定位当前代码**
+
+```bash
+rg -n 'Refresh|Logout|Issue|Verify|Bearer' backend/internal/interface/restful/controllers/auth.go backend/internal/infrastructure/support/security/jwt_service.go
+```
+
+**第二步：先做什么**：依据 003 已批准的会话字段建独立迁移与 Repo，先写 refresh 重放、登出后续签、停用账号三种负例。
+
+**第三步：具体怎么改**：分三个 PR：A 持久 session/refresh token hash 与迁移；B Controller 原子轮换、logout revocation；C Web 存储刷新及小程序迁移。旧 refresh 处理窗口必须短时明确且可停止，不能无期限兼容。
+
+**第四步：执行这些命令并记录真实结果**
+
+```bash
+(cd backend && go test ./internal/usecase/auth ./internal/interface/restful/controllers/... -count=1 && go test ./... -count=1)
+(cd ui && npm run typecheck && npm test && npm run build)
+```
+
+**第五步：判断是否完成**：一次 refresh 生成的新票据可用而旧票据重放不可续签；两设备/重启/响应丢失行为符合 ADR，Logout 真正写入撤销记录，Web 回归绿。
+
+**找不到文件/外部条件不足时如何继续**：数据库迁移不可兼容时先交兼容桥接/强制重新登录方案，在隔离库验证前停止部署；不直接编辑生产会话记录。
+
+**交付动作**：在任务分支保存实际 diff、最小复现或新测试、测试日志、对旧部署的兼容与回滚说明；开 PR 关联 YS-EX-004（001/002 复用现有 Issue #1）。不能运行的项写 `NOT_RUN`，需要第三方凭证的写 `BLOCKED_EXTERNAL`，**不允许把任务卡写完当 DONE**。
+
+---
+
 > 阶段：R0/W1 · 优先级：P0 · 建议负责人：BE 安全+Web · 规模初估：L（6–10 人日，可能拆分） · 状态：**PLANNED / NOT_RUN**（未实施、未验收）
 > 前置依赖：YS-EX-003。对应：[执行总计划](../11-execution-master-plan-2026Q4-2027Q1.md) · [总任务台账](../16-execution-task-register.md)。
 
