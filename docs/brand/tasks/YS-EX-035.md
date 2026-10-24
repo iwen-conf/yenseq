@@ -1,5 +1,27 @@
 # YS-EX-035 · 多门店库存归属、在途数量、部分签收的正式业务合同
 
+## 0. 条件满足后直接执行，不另问工程细节
+
+根据 [执行手册](../17-no-questions-execution-handbook.md) 先检验本卡前置 Gate；未满足就只完成安全的离线准备，不擅自批准 R4。
+
+1. 先检查 R1 与实际轻连锁试点是否完成；没有真实门店场景时本卡默认保持 PLANNED，仅做离线状态模型与测试 fixture。
+2. 运行 `rg -n 'Ship|Receive|Workflow|StoreTransfer|StockMovement' backend/internal/usecase/shipment backend/internal/usecase/storetransfer backend/internal/usecase/workflow` 定位现有逻辑。
+3. 构造总部→门店发出10件、只签收8件、差异2件的固定场景，明确出库、在途、实收入库三个时点及仓/门店权限。
+4. 新增并发重复签收、错误门店 ID、拒收/缺货、发运后重启的用例。仅在现有逻辑失败时增加状态 CAS/来源唯一约束/异常恢复。
+
+**运行：**
+```bash
+(cd backend && go test ./internal/usecase/storetransfer ./internal/usecase/shipment ./internal/usecase/workflow -count=1)
+```
+
+**正确的结果：** 发运10、实收8、差异2的库存腿可重算；重放和并发不重复入账，未验真实门店客户前不对外承诺。
+
+**故障默认规则**：保留原功能和数据，记录失败与未完成的唯一外部条件，不执行生产数据迁移或虚构官方批准；相关材料经独立复验后才可能转 DONE。
+
+**交付 PR/材料**：源码/接口与任务编号、测试数据、实测日志、迁移/回滚、外部审批证据（仅在实际取得时）、任务负责人及签收者。
+
+---
+
 > 阶段：R4（R3 之后） · 优先级：P2 / 条件性任务 · 建议负责人：供应链 BE+产品+QA · 规模初估：XL / 必须拆分 · 状态：**PLANNED，启动条件未证明达标**
 > 前置：R1 可信经营通过；真实轻连锁客户验证 · [总台账](../16-execution-task-register.md) · [版本路线](../08-product-roadmap.md) · [客户试点](../15-pilot-and-commercial-plan.md)。
 
