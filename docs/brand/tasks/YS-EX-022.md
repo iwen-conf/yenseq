@@ -1,5 +1,28 @@
 # YS-EX-022 · 对话录单的持久草稿和崩溃恢复
 
+## 0. 直接执行的施工步骤
+
+> 先照 [执行手册](../17-no-questions-execution-handbook.md) 在独立 `task/YS-EX-022` 分支和隔离样本操作；不要先问常规工程选型。
+
+1. 运行 `rg -n 'sessions|map\[string\]|Draft|Expires|sync.Mutex' backend/internal/usecase/conversation/main.go` 观察内存状态和现有清理规则。
+2. 先建已授权用户草稿：SKU-001 2 行；写重启后草稿丢失的 RED 场景，以及同 draft_id 两次提交与越权读取负例。
+3. 默认采用当前首发数据库持久化 Draft Repo（非 Redis/NATS），字段包含 owner/scope、version、expires_at、last_result_doc_id；事务 CAS 防并发覆盖。
+4. 前端提供刷新后恢复/丢弃，已提交返回原单据引用；清理只删除过期且不影响已过账业务。
+
+**照原样运行可用的现有校验命令：**
+```bash
+(cd backend && go test ./internal/usecase/conversation -count=1)
+(cd ui && npm run typecheck && npm test)
+```
+
+**明确验收：** 刷新、单实例后端重启后草稿可按期限恢复；旧版本/越权/重复提交不丢数据和不重入账。
+
+**失败时默认选择**：沿当前 Router→Usecase→Repo 查缺失路径，优先复用现有接口。遇真实客户业务规则歧义，保持旧数据/协议并提交兼容 ADR；没有真机/授权环境时做离线用例并将对应环节标 BLOCKED，不能猜测已通过。
+
+**PR 最小交付**：变更文件、RED/GREEN、页面错误状态、数据/权限/幂等校验、回滚、测试环境、复验人；缺证明一律 NOT_RUN。
+
+---
+
 > 版本/阶段：R2/W8 · 优先级：P1 · 建议负责岗位：BE+Web · 粗估：L · 状态：**PLANNED（未编码/未验）**
 > 依赖：YS-EX-021。索引：[任务台账](../16-execution-task-register.md) / [体验方案](../13-onboarding-and-experience-plan.md)。
 
