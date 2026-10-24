@@ -21,6 +21,14 @@
 4. [04 · 任务优先级与验收路线](04-delivery-backlog.md)：P0/P1/P2、验收脚本与决策门。
 5. [05 · 品牌更名、兼容与发布计划](05-rename-migration.md)：展示名、工程名、数据/认证/包名边界及回滚。
 6. [06 · 第二轮升级审计](06-second-round-product-audit.md)：新增 P0 账号安全风险与 P1 高价值产品化机会；[P0 安全 Issue #1](https://github.com/iwen-conf/cloudpsi/issues/1)。
+7. **[07 · 当前缺什么与产品战略](07-product-strategy-and-gap-decisions.md)**：首发客户、功能边界、已有资产、事实与缺口裁决。
+8. **[08 · 产品路线图（R0–R5）](08-product-roadmap.md)**：安全、可信经营、易用、试点、多门店、正式商用的阶段与验收门。
+9. **[09 · 用户旅程与 UX 规格](09-core-experience-and-release-gates.md)**：首屏导航、业务体验、异常状态和用户验收脚本。
+10. **[10 · 工程改造任务映射](10-engineering-work-packages.md)**：按现有 Go/React/小程序模块逐项改造与回归。
+
+## 产品路线图权威入口（2026-10-24）
+
+**产品决策优先阅读 07–10**，旧 [docs/roadmap.md](../roadmap.md) 是 2026-03 历史规划，关于“BI 视觉冲击力”和“增加配置项密度”的导向不再作为当前研发排序标准。原 [04 任务清单](04-delivery-backlog.md) 与 [06 审计](06-second-round-product-audit.md) 保留为来源证据与既有优先级，不重复宣称风险已关闭。
 
 ## 使用规则
 
