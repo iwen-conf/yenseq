@@ -1,5 +1,32 @@
 # YS-EX-010 · 往来登记：部分收付、超额、并发与幂等审计
 
+## 0. 直接照做：零询问施工单
+
+> 执行前读 [手册](../17-no-questions-execution-handbook.md)，使用隔离数据与分支 `task/YS-EX-010`；不对生产跑故障注入。
+
+**① 查当前实现：**
+```bash
+rg -n 'registerTx|TxManager|ApplyTransaction|AmountOutstanding|IdempotencyKey' backend/internal/usecase/settlement/main.go backend/internal/usecase/shared/settlement.go
+```
+
+**② 先写失败测试：** 应收10000分，先收4000分得到未结6000；模拟两笔不同收款各6000分并发，另测相同 key 不同 body。
+
+**③ 做最小修复：** 现有 `TxManager.Exec` 已包住收付与审计：优先复用。若并发使余额负数，补事务内原子余额条件更新/唯一约束，其他模块不用新建结算事务管理器。
+
+**④ 依次执行并记录真实退出码：**
+```bash
+(cd backend && go test ./internal/usecase/settlement ./internal/usecase/shared -count=1)
+(cd backend && go test ./... -count=1)
+```
+
+**⑤ 正确结果：** 并发两笔6000只能按现有预收规则合法处理，否则只成功一笔，未结0；同 key 重试不重复生成账务。
+
+**⑥ 异常默认处理：** 预收/折让/冲销已有业务模型不同则先记录事实并验证，拒绝用隐藏负余额表示预收。 文件改名用 `git ls-files | rg 关键词` 查当前调用链，环境缺失记录 NOT_RUN/BLOCKED，不反复追问。
+
+**⑦ 提交**：PR 必须包含当前 SHA、失败及修复前后日志、DB版本、独立 SQL/HTTP 断言、回滚和审阅人；仅修复了代码不标 DONE。
+
+---
+
 > 阶段：R1/W3；优先级：P0；建议责任：结算后端+QA；初估：L；**状态：PLANNED / NOT_RUN**。
 > 依赖：YS-EX-007；[总台账](../16-execution-task-register.md) · [正确性实施设计](../12-security-data-integrity-plan.md) · [发布质量门](../14-quality-operations-release-plan.md)。
 
