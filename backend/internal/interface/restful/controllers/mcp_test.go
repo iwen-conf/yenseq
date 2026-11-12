@@ -234,10 +234,6 @@ func (fakeMCPAuthService) BindOIDCProfile(context.Context, string, authService.O
 	return nil, nil
 }
 
-func (fakeMCPAuthService) SyncOnePassKeyUser(context.Context, authService.OnePassKeyIdentity) (*authService.AuthResult, error) {
-	return nil, nil
-}
-
 func ioReadAllString(r interface{ Read([]byte) (int, error) }) (string, error) {
 	var buf bytes.Buffer
 	if _, err := buf.ReadFrom(r); err != nil {

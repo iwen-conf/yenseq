@@ -14,13 +14,13 @@
 | R8 | 表单 `cnyAmount` 的 `.transform` 导致 `input`/`output` 类型不一致 | P2 | `useForm` 报类型错误 | Schema 导出 `z.input` / `z.output` 两套类型；表单用 `input`，提交用 `output` |
 | R9 | 虚拟滚动导致某些表格测试选择器不稳定 | P2 | E2E 随机失败 | testid 永远在 DOM 里；滚动定位后再断言 |
 | R10 | Vite 7 + `@tailwindcss/vite` 最新版组合偶发 HMR 失效 | P2 | 开发效率下降 | 需要时回退到 Vite 6；issue tracker 监控 |
-| R11 | 懒猫微服 lpk 静态资源路径变化 | P0 | 上线后 404 | 产物路径保持 `dist/web/`；`index.html` 中 Vite 生成相对 base；在懒猫预览环境先装一次验证 |
+| R11 | 静态资源路径变化 | P0 | 上线后 404 | 产物路径保持 `dist/web/`；`index.html` 中 Vite 生成相对 base；部署后先打开登录页验证静态资源 |
 | R12 | 非技术用户无法理解 "幂等 key 冲突" 之类技术英文 | P1 | 老板投诉 | 错误码 → 文案全表映射（[09](./09-ux-non-technical.md) §4）；MVP 不出现英文错误 |
 | R13 | 全局 `prefers-reduced-motion` 忽略 | P2 | 动效部分无法关闭 | 封装 `<FadeIn>`、`<CountUp>` 等统一读 `useReducedMotion` |
 | R14 | Sonner toast 与 shadcn 内置 toast 重复 | P2 | UI 不一致 | 只保留 Sonner；shadcn `toaster.tsx` 内部改为 re-export Sonner |
 | R15 | RBAC 矩阵字段新增 / 后端先行 | P1 | 前端矩阵展示不全 | PermissionProfile 用 `Record<string, boolean>` 动态渲染，未知 key 附加在"其他"组 |
 | R16 | 看板 KPI 数据 `cents`/百分比误用 | P1 | 展示 100 倍偏差 | 单测覆盖所有 `formatCNY` / `fromBps`；代码审查时强制双人看 |
-| R17 | Lazycat 平台 OIDC issuer 变更 | P1 | OIDC 登录失败 | 后端 `LAZYCAT_AUTH_OIDC_*` 环境变量由平台注入；前端只消费 hash，不影响 |
+| R17 | OIDC issuer 配置变更 | P1 | OIDC 登录失败 | 后端只读 `OIDC_ISSUER_URL` / `OIDC_CLIENT_ID` / `OIDC_CLIENT_SECRET`；前端只消费 hash |
 | R18 | 对话 commit 成功但 UI 超时显示失败 | P1 | 用户二次提交 | commit mutation `onMutate` 锁按钮；同幂等 key retry；收到结果就清 draft 并跳详情 |
 | R19 | 大量 RBAC Switch 导致首次渲染慢 | P2 | 管理控制台卡顿 | 分组折叠；虚拟化；useDeferredValue |
 | R20 | i18n 折叠点实现不干净，后续接 i18next 困难 | P2 | 双语迁移成本高 | 所有文案必须走 `useText('key')` 或 `t('key')`，禁止组件内硬编码中文（MVP 内部 `useText` 直接查 `zh-CN.ts`） |
@@ -39,7 +39,7 @@
 
 ### 2.3 M5 上线后发现严重问题
 
-- 回滚：安装历史 `cloudpsi-0.4.0.lpk`（仓库内备份版本）
+- 回滚：换回历史 `dist/` 产物归档
 - 数据：无迁移，DB schema 未变；立即退回不丢数据
 
 ## 3. 监控与诊断
@@ -49,14 +49,14 @@ MVP 不引入前端监控 SDK，但预留接入面：
 - `src/app/error-boundary.tsx` 有 `onError(err, info)` hook
 - `window.addEventListener('unhandledrejection', ...)` 全局捕获
 - 开发期：React Query Devtools 可以看缓存、失效时间线
-- 生产期：`console.error` 输出统一前缀 `[cloudpsi]`，便于懒猫微服日志检索
+- 生产期：`console.error` 输出统一前缀 `[cloudpsi]`，便于部署日志检索
 
 ## 4. 性能预警阈值
 
 | 指标 | 阈值 | 超过后动作 |
 |------|------|-----------|
 | 首屏 JS 压缩大小 | > 400KB | 分析 chunk，调整 lazy 切分 |
-| 首屏 FCP（本地懒猫微服） | > 2s | 看 provider/路由层是否阻塞 |
+| 首屏 FCP（本地部署） | > 2s | 看 provider/路由层是否阻塞 |
 | 单据列表首次渲染 | > 500ms | 降低列数 / 虚拟滚动 |
 | 看板首屏 API 等待 | > 1.5s | 拆成多个并发 query |
 
@@ -72,7 +72,7 @@ MVP 不引入前端监控 SDK，但预留接入面：
 
 ## 6. 已知限制
 
-- 不做 PWA / Service Worker（懒猫微服环境不需要）
+- 不做 PWA / Service Worker（单实例部署不需要）
 - 不做多语言切换按钮（仅中文）
 - 不做多租户切换（单组织）
 - 不做个人设置中心的完整形态（只做主题/语言两项）

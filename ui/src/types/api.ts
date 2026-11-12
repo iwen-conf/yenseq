@@ -51,8 +51,6 @@ export interface UserPasswordPayload {
 
 export interface AuthOptions {
   oidc_enabled: boolean
-  onepasskey_enabled?: boolean
-  onepasskey_available?: boolean
   wechat_login_enabled?: boolean
 }
 
@@ -189,28 +187,6 @@ export interface AIModel {
 
 export interface AIModelList {
   models: AIModel[]
-}
-
-export interface OnePassKeyHeaderSettings {
-  user_id: string
-  user_role: string
-  device_id: string
-}
-
-export interface OnePassKeyRoleMapping {
-  admin: UserRole | string
-  normal: UserRole | string
-  first_user: UserRole | string
-}
-
-export interface OnePassKeySettings {
-  enabled: boolean
-  headers: OnePassKeyHeaderSettings
-  role_mapping: OnePassKeyRoleMapping
-  subject_prefix: string
-  email_domain: string
-  updated_by: string
-  updated_at: string
 }
 
 export interface NexusActivationStatus {
@@ -582,13 +558,7 @@ export interface StockAdjust extends BusinessDocumentBase {
   lines?: StockAdjustLine[]
 }
 
-export type BusinessDocument =
-  | PurchaseInbound
-  | PurchaseReturn
-  | SalesOutbound
-  | SalesReturn
-  | StockCount
-  | StockAdjust
+export type BusinessDocument = PurchaseInbound | PurchaseReturn | SalesOutbound | SalesReturn | StockCount | StockAdjust
 
 export type BusinessDocumentLine =
   | PurchaseInboundLine

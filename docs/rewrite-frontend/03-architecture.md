@@ -90,7 +90,7 @@
 
 ## 5. 边界与取舍
 
-- **SSR**：无。懒猫微服是反代到 Nginx 静态资源 + Go 后端 API，CSR 足够。
+- **SSR**：无。部署形态是反代到静态资源 + Go 后端 API，CSR 足够。
 - **离线**：无。MVP 不做 Service Worker / PWA。
 - **多 tab 协作**：无强需求。若后端 `live-sync` 启用，看板与对话做被动订阅即可。
 - **SSO 深度集成**：只对 `/v1/auth/oidc/start|callback` 做客户端重定向消费，不做静默 renew。

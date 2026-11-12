@@ -4,24 +4,11 @@ import { getErrorMessage } from './envelope'
 const OBJECT_URL_REVOKE_DELAY_MS = 60_000
 const EXCEL_MIME_TYPE = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
 
-export type WorkbookSaveTarget = 'download' | 'cloud'
+export type WorkbookSaveTarget = 'download'
 
 export interface WorkbookSaveOptions {
   target?: WorkbookSaveTarget
 }
-
-type LazyCatSavePicker = (options?: {
-  suggestedName?: string
-  types?: Array<{
-    description?: string
-    accept: Record<string, string[]>
-  }>
-}) => Promise<{
-  createWritable: () => Promise<{
-    write: (data: Blob) => Promise<void> | void
-    close: () => Promise<void> | void
-  }>
-}>
 
 /**
  * 从 `Content-Disposition` 解析文件名。
@@ -52,33 +39,11 @@ function triggerFileDownload(blob: Blob, filename: string): void {
   setTimeout(() => URL.revokeObjectURL(url), OBJECT_URL_REVOKE_DELAY_MS)
 }
 
-export async function saveBlobToCloudDisk(blob: Blob, filename: string): Promise<void> {
-  const picker = (window as Window & { showSaveFilePicker?: LazyCatSavePicker }).showSaveFilePicker
-  if (!picker) {
-    throw new Error('当前环境不支持保存到懒猫云盘，请在懒猫微服中使用')
-  }
-
-  const handle = await picker({
-    suggestedName: filename,
-    types: [
-      {
-        description: 'Excel 工作簿',
-        accept: {
-          [EXCEL_MIME_TYPE]: ['.xlsx'],
-        },
-      },
-    ],
-  })
-  const writable = await handle.createWritable()
-  await writable.write(blob)
-  await writable.close()
-}
-
 export async function downloadWorkbook(
   path: string,
   params: Record<string, unknown> | undefined,
   fallbackFilename: string,
-  options: WorkbookSaveOptions = {},
+  _options: WorkbookSaveOptions = {},
 ): Promise<void> {
   try {
     const res = await api.get<Blob>(path, {
@@ -93,16 +58,8 @@ export async function downloadWorkbook(
         : new Blob([res.data as BlobPart], {
             type: EXCEL_MIME_TYPE,
           })
-    if (options.target === 'cloud') {
-      await saveBlobToCloudDisk(blob, filename)
-    } else {
-      triggerFileDownload(blob, filename)
-    }
+    triggerFileDownload(blob, filename)
   } catch (err) {
-    const fallbackMessage =
-      options.target === 'cloud'
-        ? '保存到云盘失败，请稍后重试'
-        : '下载失败，请稍后重试'
-    throw new Error(getErrorMessage(err, fallbackMessage))
+    throw new Error(getErrorMessage(err, '下载失败，请稍后重试'))
   }
 }

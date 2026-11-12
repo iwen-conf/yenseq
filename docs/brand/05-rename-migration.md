@@ -11,8 +11,6 @@
 | 展示组合 | **营序 YENSEQ** | Logo / icon / 字标需设计与 16px/32px/小程序尺寸测试 |
 | 品牌主张 | **让经营，井然有序。** | 不在任何广告中声称未经验证的速度/增效 |
 | 仓库/工程代号 | 暂维持 **cloudpsi** | 不同时改 GitHub 仓库、Go module、TS package 与环境变量 |
-| 懒猫包名 | 暂维持 **cloud.lazycat.app.cloudpsi** | 旧用户升级、包关联与本地数据迁移有风险，须先做兼容方案 |
-| 懒猫子域名 | 暂维持 **cloudpsi** | 与 OIDC redirect、合法回调关联，不可直接重命名 |
 | 小程序 AppID | 等待真实申请和审核 | 当前 [project.config](../../miniapp/project.config.json) 为 touristappid，不能用于正式上线 |
 
 ## 按风险由低到高的更名顺序
@@ -27,7 +25,7 @@
 **阶段 B：展示层可控变更**
 
 - 统一官网、帮助中心、登录欢迎语、导航页眉、聊天助手显示名、邮件/通知模板、演示数据与发布说明。
-- 针对国内微信、懒猫应用商店分别提交**展示名称变更**的审核材料。不能仅改本地 JSON 就宣布商店已更名。
+- 针对国内微信应用商店分别提交**展示名称变更**的审核材料。不能仅改本地 JSON 就宣布商店已更名。
 - 为旧品牌提供过渡说明：**“营序 YENSEQ（原 CloudPSI / 懒猫进销存）”**；限定过渡窗口并提供重定向/搜索别名。
 
 **阶段 C：必要时迁移内部标识（独立 ADR 和发布）**
@@ -39,9 +37,8 @@
 
 ## 当前仓库直接能看到的阻断项
 
-- [package.yml](../../package.yml) 的 **0.5.1** 静态元数据仍使用 CloudPSI/懒猫进销存，包 ID 为 cloud.lazycat.app.cloudpsi。
-- [lzc-manifest.yml](../../lzc-manifest.yml) 子域名依旧为 cloudpsi，存在 OIDC redirect 和注入器标识。
-- [0.5.0 历史提交文档](../release-prep/submit-now-v0.5.0.md) 与当前 package 版本不同，必须分别核实真实审核状态。
+- 懒猫微服打包入口（`package.yml`、`lzc-manifest.yml`、`lzc-cli`）已从本仓库移除；历史提审材料见 [release-prep](../release-prep/README.md)。
+- [0.5.0 历史提交文档](../release-prep/submit-now-v0.5.0.md) 与当前工程版本可能不同，必须分别核实真实审核状态。
 - [miniapp/README](../../miniapp/README.md) 中现有构建环境变量带 CLOUDPSI 前缀；[miniapp/project.config](../../miniapp/project.config.json) 的 touristappid/关闭 urlCheck 属开发态。
 - 代码/UI 内可能有旧品牌字串（如 [chat-page](../../ui/src/features/chat/pages/chat-page.tsx) 的助手称呼）。正式更名 PR 要做全仓 grep、i18n 文案表与截图回归。
 
@@ -50,7 +47,7 @@
 营销侧内容必须引用版本与验收记录：
 
 - **可说**：“提供单据、库存与经营工作台；支持对话式辅助录单；有门店与供应链场景的实现入口（以所选版本为准）。”
-- **未取得证据前不可说**：“全 AI 自动经营”“比传统系统快 3 倍”“多实例无故障运行”“所有中小企业通用”“所有门店流程已商用成熟”“已获微信/懒猫应用商店批准”。
+- **未取得证据前不可说**：“全 AI 自动经营”“比传统系统快 3 倍”“多实例无故障运行”“所有中小企业通用”“所有门店流程已商用成熟”“已获微信应用商店批准”。
 - 一切功能页面须明确：**可正式使用 / 邀请试点 / 开发预览 / 规划中**，并附可核实的发布时间。
 
 ## 最终更名验收

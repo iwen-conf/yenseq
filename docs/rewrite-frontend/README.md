@@ -24,7 +24,7 @@
 | 14 | [14-settlement-audit-admin.md](./14-settlement-audit-admin.md) | 结算 / 审计 / 管理控制台 / RBAC 矩阵 |
 | 15 | [15-animations.md](./15-animations.md) | Framer Motion 使用策略 |
 | 16 | [16-testing.md](./16-testing.md) | 单测 / 组件测试 / E2E / MSW |
-| 17 | [17-build-deploy.md](./17-build-deploy.md) | Vite 构建、环境变量、懒猫打包、CI |
+| 17 | [17-build-deploy.md](./17-build-deploy.md) | Vite 构建、环境变量、dist 打包、CI |
 | 18 | [18-migration-old-removal.md](./18-migration-old-removal.md) | 当前前端基线检查与清理验收 |
 | 19 | [19-task-breakdown.md](./19-task-breakdown.md) | 任务拆分、里程碑、依赖、验收标准 |
 | 20 | [20-risks.md](./20-risks.md) | 风险清单、严重度、缓解 |
@@ -65,7 +65,7 @@
 3. **M2 · 单据闭环**：采购入库/退货、销售出库/退货、盘点、调整全生命周期（创建 → 提交 → 审核 → 作废 → 导出）。
 4. **M3 · 对话式录单 + 看板**：会话 UI + 草稿面板、老板大屏（KPI/趋势/热销/预警）。
 5. **M4 · 结算 / 审计 / 管理控制台**：应收应付、对账、附件、审计日志、RBAC 矩阵、高级参数。
-6. **M5 · 打磨**：E2E 对照、性能/可访问性/动效润色、懒猫 lpk 打包验证、上线回滚。
+6. **M5 · 打磨**：E2E 对照、性能/可访问性/动效润色、产物打包验证、上线回滚。
 
 详见 [19-task-breakdown.md](./19-task-breakdown.md)。
 
@@ -74,8 +74,7 @@
 - 金额统一 `*_cents`；时间统一 RFC3339 UTC。
 - 所有落账接口必须携带 `Idempotency-Key`。
 - OIDC 统一登录优先，本地登录兜底；`401` 自动 refresh；refresh 失败清 token 跳登录。
-- 懒猫云 `lzc-manifest.yml` 打包入口仍为 `dist/`，构建产物路径不变。
-- Lazycat / 懒猫平台规范与现有流程不变。
+- 构建产物路径仍为 `dist/`。
 
 ---
 

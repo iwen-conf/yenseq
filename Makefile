@@ -1,10 +1,6 @@
-# 定义文件名变量，方便修改
-LPK_FILE = cloudpsi.lpk
+.PHONY: all dist backend-test ui-test ui-build ui-e2e capture-screenshots verify release-prep
 
-.PHONY: all build install backend-test ui-test ui-build ui-e2e capture-screenshots verify release-prep
-
-# 默认执行 install
-all: install
+all: verify
 
 backend-test:
 	@echo "运行后端测试..."
@@ -32,13 +28,6 @@ verify: backend-test ui-test ui-build ui-e2e
 release-prep: verify capture-screenshots
 	@echo "提审素材已生成"
 
-# 1. 构建任务
-build:
-	@echo "构建中..."
-	lzc-cli project release -o $(LPK_FILE)
-
-# 2. 安装任务 (依赖于 build，所以 build 会先执行)
-install: build
-	@echo "安装中..."
-	lzc-cli app install $(LPK_FILE)
-	@echo "构建完成已经安装"
+dist:
+	@echo "构建 Linux amd64 产物到 dist/..."
+	sh build.sh

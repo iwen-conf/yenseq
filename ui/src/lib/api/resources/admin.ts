@@ -11,7 +11,6 @@ import type {
   NexusActivationPayload,
   NexusActivationSettings,
   NexusActivationStatus,
-  OnePassKeySettings,
   User,
   UserCreatePayload,
   UserPasswordPayload,
@@ -35,9 +34,7 @@ function config(params?: object, signal?: AbortSignal): AxiosRequestConfig {
   const cfg: AxiosRequestConfig = {}
   if (signal) cfg.signal = signal
   if (params) {
-    const filtered = Object.fromEntries(
-      Object.entries(params).filter(([, value]) => value !== undefined && value !== ''),
-    )
+    const filtered = Object.fromEntries(Object.entries(params).filter(([, value]) => value !== undefined && value !== ''))
     if (Object.keys(filtered).length > 0) cfg.params = filtered
   }
   return cfg
@@ -85,17 +82,6 @@ export const adminConsoleApi = {
   },
   listAIModels: async (payload: Pick<AISettings, 'protocol' | 'base_url' | 'api_key' | 'model'>) => {
     const res = await api.post<Envelope<AIModelList>>('/admin-console/ai-settings/models', payload)
-    return unwrap(res.data)
-  },
-  getOnePassKeySettings: async (signal?: AbortSignal) => {
-    const res = await api.get<Envelope<OnePassKeySettings>>(
-      '/admin-console/onepasskey-settings',
-      config(undefined, signal),
-    )
-    return unwrap(res.data)
-  },
-  updateOnePassKeySettings: async (payload: OnePassKeySettings) => {
-    const res = await api.patch<Envelope<OnePassKeySettings>>('/admin-console/onepasskey-settings', payload)
     return unwrap(res.data)
   },
   getActivation: async (signal?: AbortSignal) => {

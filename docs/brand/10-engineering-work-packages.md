@@ -46,7 +46,7 @@
 | 工作项 / 优先级 | 代码/文档入口 | 交付物 | 验收 |
 | --- | --- | --- | --- |
 | D-01 / P0 | [备份用例](../../backend/internal/usecase/backup/)、[对象/本地存储](../../backend/internal/infrastructure/gateways/storage/) | 数据库/附件/配置备份一致性与密钥恢复说明，异常重试、灾备新实例恢复流程 | 全新隔离实例恢复后库存、往来、附件与用户访问权限一致 |
-| D-02 / P0 | [发布包](../../package.yml)、[构建与历史提审](../release-prep/README.md)、[更名方案](05-rename-migration.md) | commit↔版本↔hash↔环境↔审核证据，升级兼容和旧品牌检索别名 | 能用旧包在保留数据情况下升级及回滚，无凭空宣称商店已批准 |
+| D-02 / P0 | [构建脚本](../../Makefile)、[build.sh](../../build.sh)、[构建与历史提审](../release-prep/README.md)、[更名方案](05-rename-migration.md) | commit↔版本↔hash↔环境↔审核证据，升级兼容和旧品牌检索别名 | 能用历史 `dist/` 产物在保留数据情况下升级及回滚，无凭空宣称渠道已批准 |
 | D-03 / P1 | [品牌首页](../../README.md)、[文档导航](../README.md)、[产品定位](01-positioning-and-brand.md) | 产品截图来源、售前演示数据许可、客户支持流程、常见问题、试点反馈模板 | 非研发人员按手册完成一次真实交付、升级与客户培训 |
 | D-04 / 条件项 | [小程序说明](../../miniapp/README.md) 和 [项目配置](../../miniapp/project.config.json) | 真实 AppID/合法域名/真机、工作台按角色的到货签收或库存移动链路 | 微信上线证据、真机权限/弱网/上传测试全部通过后才宣传为正式产品 |
 

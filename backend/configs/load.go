@@ -155,19 +155,19 @@ func loadWith(fs *flag.FlagSet, args []string, lookup envLookup, configPath stri
 	cfg.OIDC.IssuerURL = chooseString(
 		visited["oidc-issuer-url"],
 		*oidcIssuerFlag,
-		firstEnv(lookup, "OIDC_ISSUER_URL", "LAZYCAT_AUTH_OIDC_ISSUER_URI", "LAZYCAT_AUTH_OIDC_ENDPOINT"),
+		firstEnv(lookup, "OIDC_ISSUER_URL"),
 		"",
 	)
 	cfg.OIDC.ClientID = chooseString(
 		visited["oidc-client-id"],
 		*oidcClientIDFlag,
-		firstEnv(lookup, "OIDC_CLIENT_ID", "LAZYCAT_AUTH_OIDC_CLIENT_ID"),
+		firstEnv(lookup, "OIDC_CLIENT_ID"),
 		"",
 	)
 	cfg.OIDC.ClientSecret = chooseString(
 		visited["oidc-client-secret"],
 		*oidcClientSecretFlag,
-		firstEnv(lookup, "OIDC_CLIENT_SECRET", "LAZYCAT_AUTH_OIDC_CLIENT_SECRET"),
+		firstEnv(lookup, "OIDC_CLIENT_SECRET"),
 		"",
 	)
 	cfg.OIDC.RedirectURL = chooseString(visited["oidc-redirect-url"], *oidcRedirectFlag, firstEnv(lookup, "OIDC_REDIRECT_URL"), "")

@@ -21,7 +21,7 @@
 | 门店、订货、调货、报损、工作流/发运 | [v4 需求](../requirements-v4-full.md)、[最新项目介绍](../project-intro.md)、[storetransfer usecase](../../backend/internal/usecase/storetransfer/main.go)、[Web router](../../ui/src/app/router.tsx) | A+C | 多门店跨岗、部分签收、回退、作用域隔离、状态一致性和账实联动 E2E 未独立复验；**不得把全部功能标记为不存在** |
 | 固定资产、运费、门店 AI 快录 | [项目介绍](../project-intro.md)、[小程序入口说明](../../miniapp/README.md) | A+C | 信息架构、真实岗位联调与数据权限测试，判断是否应在首发导航中可见 |
 | 门店小程序 | [小程序 README](../../miniapp/README.md) 列角色工作台、扫码、订货、盘点、审批等；[project.config](../../miniapp/project.config.json) 当前仍为 touristappid、urlCheck=false | A+D | 真实 AppID、合法域名、隐私/订阅模板、上传域名、真机录屏及实际微信身份绑定验收 |
-| 版本/包名/品牌呈现 | [package.yml](../../package.yml) 当前是 0.5.1，但 [历史发布材料](../release-prep/submit-now-v0.5.0.md) 为 0.5.0，产品名仍为 CloudPSI/懒猫进销存 | D | 统一可发布版本证据链；品牌只改展示名时需评估是否影响商店审核与升级；旧应用包名不可直接覆盖 |
+| 版本/包名/品牌呈现 | 工程代号仍为 CloudPSI；[历史发布材料](../release-prep/submit-now-v0.5.0.md) 为 0.5.0 | D | 统一可发布版本证据链；品牌只改展示名时需评估是否影响商店审核与升级 |
 | 数据与附件备份 | [backup usecase](../../backend/internal/usecase/backup/main.go) 有备份与附件引用收集路径 | A+C | 需要实际执行「备份→新实例恢复→附件核对→余额对账」演练，不可简单宣称不存在备份或已完成灾备 |
 | 同步与多实例 | [根 README](../../README.md) 说明同实例进程内 liveSync+SSE；[conversation](../../backend/internal/usecase/conversation/main.go) 会话内存保存 | D | 多实例事件一致性/跨节点会话恢复未经保障；单实例部署可先明确约束，不应承诺云 SaaS 多活 |
 | 安全、权限与审计 | [v4 需求](../requirements-v4-full.md) 描述 Data Scope；[Manager](../../backend/internal/interface/restful/router/manager.go) 配置 Auth、AuthorizationContext、ScopeMiddleware | A+C | 所有 REST/AI/导出/附件路径跨角色权限反例、关联对象间数据泄漏、会话撤销、审计不可绕过需要当前验收 |

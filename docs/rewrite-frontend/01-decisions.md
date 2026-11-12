@@ -52,7 +52,7 @@ Redux、Jotai、MobX、XState 都明确不用。
 | 库 | **React Router v7** data router（`createBrowserRouter`） |
 | 鉴权守卫 | 自写 `<RequireAuth>` / `<RequireRole>` wrapper（不依赖 loader 重定向） |
 | 懒加载 | 每个业务模块路由使用 `lazy:` 或 `React.lazy`；首屏只含 Shell + Dashboard |
-| 基础路径 | 相对部署，`basename="/"`（懒猫微服反代到 `/`） |
+| 基础路径 | 相对部署，`basename="/"`（反代到 `/`） |
 
 ## F. 动效
 

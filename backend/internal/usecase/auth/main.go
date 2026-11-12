@@ -422,34 +422,6 @@ func (s *Service) BindOIDCProfile(ctx context.Context, userID string, profile OI
 	return s.issueAuthResult(ctx, current)
 }
 
-func (s *Service) SyncOnePassKeyUser(ctx context.Context, identity OnePassKeyIdentity) (*AuthResult, error) {
-	// 1. 调用“strings.TrimSpace”获取或更新“auth.SyncOnePassKeyUser”的业务数据
-	userID := strings.TrimSpace(identity.UserID)
-	// 2. 调用“errors.New”校验“auth.SyncOnePassKeyUser”的业务前置条件或分支条件
-	if userID == "" {
-		return nil, errors.New("INVALID_ONEPASSKEY_IDENTITY")
-	}
-
-	// 3. 调用“normalizeOnePassKeyConfig”获取或更新“auth.SyncOnePassKeyUser”的业务数据
-	cfg := normalizeOnePassKeyConfig(identity.Config)
-	// 4. 在“auth.SyncOnePassKeyUser”中计算并保存业务中间结果
-	roleHint := cfg.NormalRole
-	// 5. 调用“isOnePassKeyAdmin”校验“auth.SyncOnePassKeyUser”的业务前置条件或分支条件
-	if isOnePassKeyAdmin(identity.UserRole) {
-		roleHint = cfg.AdminRole
-	}
-
-	// 6. 调用“s.syncExternalUser”生成并返回“auth.SyncOnePassKeyUser”的业务处理结果
-	return s.syncExternalUser(ctx, externalUserProfile{
-		Subject:      cfg.SubjectPrefix + userID,
-		Email:        generatedOnePassKeyEmail(userID, cfg.EmailDomain),
-		Nickname:     userID,
-		AuthProvider: "onepasskey",
-		RoleHint:     roleHint,
-		FirstRole:    cfg.FirstUserRole,
-	})
-}
-
 type externalUserProfile struct {
 	Subject      string
 	Email        string
@@ -807,91 +779,6 @@ func localNickname(email string) string {
 	}
 	// 3. 返回“auth.localNickname”的业务处理结果
 	return "user"
-}
-
-func generatedOnePassKeyEmail(userID, domain string) string {
-	// 1. 调用“strings.TrimSpace”获取或更新“auth.generatedOnePassKeyEmail”的业务数据
-	userID = strings.TrimSpace(userID)
-	// 2. 调用“strings.TrimSpace”获取或更新“auth.generatedOnePassKeyEmail”的业务数据
-	domain = strings.TrimSpace(domain)
-	// 3. 在“auth.generatedOnePassKeyEmail”中校验业务分支条件
-	if domain == "" {
-		domain = "onepasskey.local"
-	}
-	// 4. 在“auth.generatedOnePassKeyEmail”中校验业务分支条件
-	if userID == "" {
-		return "user@" + domain
-	}
-	// 5. 调用“onePassKeyEmailLocalPart”生成并返回“auth.generatedOnePassKeyEmail”的业务处理结果
-	return onePassKeyEmailLocalPart(userID) + "@" + domain
-}
-
-func isOnePassKeyAdmin(role string) bool {
-	// 1. 调用“strings.EqualFold”生成并返回“auth.isOnePassKeyAdmin”的业务处理结果
-	return strings.EqualFold(strings.TrimSpace(role), "ADMIN")
-}
-
-func normalizeOnePassKeyConfig(cfg OnePassKeyConfig) OnePassKeyConfig {
-	// 1. 调用“strings.TrimSpace”获取或更新“auth.normalizeOnePassKeyConfig”的业务数据
-	cfg.SubjectPrefix = strings.TrimSpace(cfg.SubjectPrefix)
-	// 2. 调用“strings.ToLower”获取或更新“auth.normalizeOnePassKeyConfig”的业务数据
-	cfg.EmailDomain = strings.ToLower(strings.TrimSpace(cfg.EmailDomain))
-	// 3. 调用“strings.TrimSpace”获取或更新“auth.normalizeOnePassKeyConfig”的业务数据
-	cfg.AdminRole = strings.TrimSpace(cfg.AdminRole)
-	// 4. 调用“strings.TrimSpace”获取或更新“auth.normalizeOnePassKeyConfig”的业务数据
-	cfg.NormalRole = strings.TrimSpace(cfg.NormalRole)
-	// 5. 调用“strings.TrimSpace”获取或更新“auth.normalizeOnePassKeyConfig”的业务数据
-	cfg.FirstUserRole = strings.TrimSpace(cfg.FirstUserRole)
-	// 6. 在“auth.normalizeOnePassKeyConfig”中校验业务分支条件
-	if cfg.SubjectPrefix == "" {
-		cfg.SubjectPrefix = "onepasskey:"
-	}
-	// 7. 在“auth.normalizeOnePassKeyConfig”中校验业务分支条件
-	if cfg.EmailDomain == "" {
-		cfg.EmailDomain = "onepasskey.local"
-	}
-	// 8. 在“auth.normalizeOnePassKeyConfig”中校验业务分支条件
-	if cfg.AdminRole == "" {
-		cfg.AdminRole = "admin"
-	}
-	// 9. 在“auth.normalizeOnePassKeyConfig”中校验业务分支条件
-	if cfg.NormalRole == "" {
-		cfg.NormalRole = roleWarehouseClerk
-	}
-	// 10. 在“auth.normalizeOnePassKeyConfig”中校验业务分支条件
-	if cfg.FirstUserRole == "" {
-		cfg.FirstUserRole = roleOwner
-	}
-	// 11. 返回“auth.normalizeOnePassKeyConfig”的业务处理结果
-	return cfg
-}
-
-func onePassKeyEmailLocalPart(userID string) string {
-	// 1. 调用“strings.ToLower”获取或更新“auth.onePassKeyEmailLocalPart”的业务数据
-	userID = strings.ToLower(strings.TrimSpace(userID))
-	// 2. 在“auth.onePassKeyEmailLocalPart”中声明业务处理所需数据
-	var b strings.Builder
-	// 3. 调用“b.WriteRune”遍历并处理“auth.onePassKeyEmailLocalPart”的业务数据
-	for _, r := range userID {
-		switch {
-		case r >= 'a' && r <= 'z':
-			b.WriteRune(r)
-		case r >= '0' && r <= '9':
-			b.WriteRune(r)
-		case r == '.', r == '_', r == '-':
-			b.WriteRune(r)
-		default:
-			b.WriteByte('-')
-		}
-	}
-	// 4. 调用“strings.Trim”获取或更新“auth.onePassKeyEmailLocalPart”的业务数据
-	value := strings.Trim(b.String(), ".-_")
-	// 5. 在“auth.onePassKeyEmailLocalPart”中校验业务分支条件
-	if value == "" {
-		return "user"
-	}
-	// 6. 返回“auth.onePassKeyEmailLocalPart”的业务处理结果
-	return value
 }
 
 func generatedWechatEmail(openID string) string {

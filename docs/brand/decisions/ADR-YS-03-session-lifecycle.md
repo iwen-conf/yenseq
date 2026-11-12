@@ -12,7 +12,7 @@
 
 | 流程 | 当前行为与证据 | 设计必须触达的位置 |
 | --- | --- | --- |
-| 密码注册 / 登录、微信、OIDC、OnePassKey | 认证服务通过 `issueTokens` 签发两类 JWT；[auth/main.go](../../../backend/internal/usecase/auth/main.go):972、[装配](../../../backend/internal/wire/usecases.go):84；JWT TTL 目前在[dependencies.go](../../../backend/internal/wire/dependencies.go):170 固定为 1 小时 / 30 天 | 所有签发入口统一创建内部设备会话；外部身份验证通过后也要检查当前用户状态 |
+| 密码注册 / 登录、微信、OIDC | 认证服务通过 `issueTokens` 签发两类 JWT；[auth/main.go](../../../backend/internal/usecase/auth/main.go):972、[装配](../../../backend/internal/wire/usecases.go):84；JWT TTL 目前在[dependencies.go](../../../backend/internal/wire/dependencies.go):170 固定为 1 小时 / 30 天 | 所有签发入口统一创建内部设备会话；外部身份验证通过后也要检查当前用户状态 |
 | 已登录的身份绑定 | [auth/main.go](../../../backend/internal/usecase/auth/main.go) 的 `BindWechatCode` / `BindOIDCProfile` 也返回 AuthResult | 绑定返回保留原 family 和原认证时间；只更新用户 / 短效 access，不冒充一次原身份重新验证，不重置 refresh。客户端不能因响应未带 refresh 就清空当前凭据 |
 | HTTP refresh / logout | [auth.go](../../../backend/internal/interface/restful/controllers/auth.go):139–174：refresh 解析 JWT 后直接签 access，不查账号或数据库会话；logout 只返回成功 | 应用服务负责事务、轮换和撤销；Controller 只做传输映射 |
 | 受保护请求 | [Auth](../../../backend/internal/interface/restful/middlewares/auth.go):23 验 access 类型；[LoadCurrentUser](../../../backend/internal/interface/restful/middlewares/current_user.go):20 检查账号存在及 active；[manager.go](../../../backend/internal/interface/restful/router/manager.go):69 组合到认证与授权组 | 保留现有角色 / scope 链，增加内部会话存活检查；公开 refresh 不能依赖此组补足状态检查 |
@@ -40,7 +40,7 @@
 
 以下是评审输入，不是默认已经成立的事实：
 
-1. **生产 Web 同源及 TLS / 代理**：配置有同源意图（[lzc-manifest.yml](../../../lzc-manifest.yml):13–15；[vite.config.ts](../../../ui/vite.config.ts):14–21），没有真实 HTTPS、Host、Cookie 路径与代理信任证据。生产 Cookie 模式要求运维确认受控的公共 Origin；优先复用已有 `--frontend-base-url` 作为显式基准，不能信任任意请求的 Host / X-Forwarded-*。当前 CORS 仅放行 localhost / 127.0.0.1（[cors.go](../../../backend/internal/interface/restful/middlewares/cors.go):30）。
+1. **生产 Web 同源及 TLS / 代理**：配置有同源意图（[vite.config.ts](../../../ui/vite.config.ts):14–21），没有真实 HTTPS、Host、Cookie 路径与代理信任证据。生产 Cookie 模式要求运维确认受控的公共 Origin；优先复用已有 `--frontend-base-url` 作为显式基准，不能信任任意请求的 Host / X-Forwarded-*。当前 CORS 仅放行 localhost / 127.0.0.1（[cors.go](../../../backend/internal/interface/restful/middlewares/cors.go):30）。
 2. **安全 owner 接受零宽限 / 强制重新登录**：本提案优先拒绝重放，丢响应及并发 loser 需重新认证；客户端跨标签协调与用户提示必须联合验收，不以通用重试隐藏结果未知。
 3. **Web SSE 传输选型**：005 原施工单列 Cookie 或短流票据；本提案优先评审更小的 `fetch + Authorization` 流读取，复用现有 access，避免新增票据发行与存储。它是待评审的替代方案，尚未覆盖 005 的原指令；未批准前不能按此改实现。短时单用途流票据仍是保留原生 EventSource 时的替代方案，不能直接拿长期 refresh Cookie 当业务访问凭证。
 
@@ -76,7 +76,7 @@ flowchart LR
   X[停用 / 改密 / 全设备退出] --> DB
 ```
 
-外部 OIDC provider session、微信 code / session_key、OnePassKey 网关身份与内部 family 分属不同信任边界。内部退出不承诺退出外部 provider；再次走外部登录是新认证，可创建新 family。OIDC state 除随机、短时、一次性外，须与发起浏览器的 HttpOnly / Secure / SameSite=Lax 关联 Cookie 做服务端哈希匹配，防止攻击者把自己的合法 state / code 交给另一个浏览器完成登录；仅有 state 在服务端存在并不证明浏览器关联。OIDC 绑定 state 还绑定发起的内部 sid，在回调再次检查用户与该会话，不仅信任历史 BindUserID；重启丢 state 明确要求重试，不自动认定认证成功。OnePassKey 头的来源仍须由受控网关保证，直接外来同名头不能作为已验证身份；该信任边界需要运维确认。
+外部 OIDC provider session、微信 code / session_key 与内部 family 分属不同信任边界。内部退出不承诺退出外部 provider；再次走外部登录是新认证，可创建新 family。OIDC state 除随机、短时、一次性外，须与发起浏览器的 HttpOnly / Secure / SameSite=Lax 关联 Cookie 做服务端哈希匹配，防止攻击者把自己的合法 state / code 交给另一个浏览器完成登录；仅有 state 在服务端存在并不证明浏览器关联。OIDC 绑定 state 还绑定发起的内部 sid，在回调再次检查用户与该会话，不仅信任历史 BindUserID；重启丢 state 明确要求重试，不自动认定认证成功。
 
 ## 4. 候选存储合同（尚无迁移）
 
@@ -91,7 +91,7 @@ flowchart LR
 | `client_type` | 非空白名单：`web` / `miniapp` / `mcp`，源于本仓三个调用者；只影响令牌交付，不影响身份权限 |
 | `current_generation` | 非负整数、创建为 0；轮换用比较并更新，不能倒退 |
 | `created_at`, `expires_at` | UTC；推荐绝对 family 生命周期 30 天，轮换不延长。新 access 推荐 5 分钟且不得超过 family 到期；均为待批准常量，不声称当前已有配置键 |
-| `authenticated_at` | 近期**原身份**验证的持久证据，可空且不可由刷新 / 绑定 / token iat 延长。密码登录取服务端验证成功时间；外部身份只有能验证 provider auth_time 及近期重新验证要求时才填；仅收到 SSO code 或 OnePassKey 头不填，不能假设刚发生人工验证 |
+| `authenticated_at` | 近期**原身份**验证的持久证据，可空且不可由刷新 / 绑定 / token iat 延长。密码登录取服务端验证成功时间；外部身份只有能验证 provider auth_time 及近期重新验证要求时才填；仅收到 SSO code 不填，不能假设刚发生人工验证 |
 | `revoked_at`, `revocation_reason` | 未撤销为空；仅从未撤销变为撤销，禁止重新激活。原因集合由 004 的强类型定义落实，至少区分退出、全退出、重放、停用、改密 |
 | `last_seen`, `device_alias` | last_seen 在成功续签更新，不在每次业务读写；别名可空、至多 128 字符，无设备指纹 / 授权含义 |
 
@@ -160,7 +160,7 @@ COMMIT 失败/结果未知 => 500，无凭据；客户端重新认证，不盲�
 | 入口 | v2 提案与可观察结果 |
 | --- | --- |
 | `GET /auth/options` | 增加可用的 session 协议 / 传输能力声明；旧客户端必须先升级协商，不把缺字段视为支持 v2 |
-| 本地登录 / 注册、微信、OnePassKey | v2 客户端显式请求协议版本和传输。服务端只校验白名单；client_type 不提供更高权限。签发设备 session；bearer 模式保留现有两类 token 字段；Web Cookie 模式不在 JSON 返回 refresh |
+| 本地登录 / 注册、微信 | v2 客户端显式请求协议版本和传输。服务端只校验白名单；client_type 不提供更高权限。签发设备 session；bearer 模式保留现有两类 token 字段；Web Cookie 模式不在 JSON 返回 refresh |
 | OIDC start / callback / complete | start 绑定版本、固定同源回跳及浏览器关联；callback 验证 state / code，只产生浏览器绑定、30 秒、一次性的随机完成码，服务端只存其哈希与验证结果，不设置登录 Cookie。前端清除完成码 fragment 后在 Web Lock 内调用拟新增 `POST /auth/oidc/complete`，再次核验浏览器关联并原子认领完成码，仅一请求可胜出；登录才建立 family / 首代并写 Cookie；绑定在事务内重验原 sid，写身份绑定并保留原 family / authenticated_at / refresh，只返回用户及短效 access，不覆盖登录 Cookie。认领后即永久消费，后续签名 / DB / COMMIT 失败均不恢复完成码，不发凭据，要求重新发起 OIDC；重启丢码同样重新登录。完成码存储的跨实例 CAS 或单实例原子删除必须实测，不能先读后删；回跳不含长期凭据，不支持任意外部 redirect |
 | `POST /auth/refresh` | Web 用 Cookie；小程序 / MCP 用 body 的 `refresh_token`，不要求有效 access。拒绝 Cookie 与 body 混用、拒绝传输与 family 类型不符；成功原子轮换并给新 access / 新 refresh 或 Cookie；不得只更新 access |
 | `POST /auth/logout` | 撤销当前 family；已知票据重复退出幂等。成功 `data.revoked=true`；存储失败返回 500、结果未知不能写 true；Cookie 清除与服务器撤销结果分别呈现 |
@@ -175,7 +175,7 @@ COMMIT 失败/结果未知 => 500，无凭据；客户端重新认证，不盲�
 
 非浏览器 bearer 客户端可无 Origin，但不得带 Web refresh Cookie，且仍需持有正确的 refresh；伪造 client_type 不能让浏览器携 Cookie 绕过 CSRF。HTTP 开发环境采用内存 bearer 或受控 HTTPS，不能为了测试自动取消生产 Secure。Cookie 对 XSS 的长期令牌窃取面有帮助，但不能阻止同源 XSS 在会话有效时发起操作，不能宣称已解决 XSS。
 
-Web 清除 `cloudpsi:auth` 中旧 access / refresh，不保留双存储。页面重载后在同源发 Cookie refresh 恢复；JS 模块单飞与浏览器 Web Locks 按 origin 串行化**所有会改变登录 Cookie 的操作**：刷新、退出、账号切换、密码 / OnePassKey 登录及 OIDC complete，持锁到响应 / 中止处理完成才释放，不能只给 refresh 加锁。切换账号先确认撤销当前 family；不在存在未知在途认证结果时另起登录。OIDC callback 本身不写登录 Cookie，消除绕开 JS 锁的回调覆盖；完成码失败 / 重启丢失时重新登录，不自动交换为旧 JWT。
+Web 清除 `cloudpsi:auth` 中旧 access / refresh，不保留双存储。页面重载后在同源发 Cookie refresh 恢复；JS 模块单飞与浏览器 Web Locks 按 origin 串行化**所有会改变登录 Cookie 的操作**：刷新、退出、账号切换、密码登录及 OIDC complete，持锁到响应 / 中止处理完成才释放，不能只给 refresh 加锁。切换账号先确认撤销当前 family；不在存在未知在途认证结果时另起登录。OIDC callback 本身不写登录 Cookie，消除绕开 JS 锁的回调覆盖；完成码失败 / 重启丢失时重新登录，不自动交换为旧 JWT。
 
 BroadcastChannel 只广播“失效 / 重新获取”和非秘密的会话选择版本，不广播 refresh；每个请求的身份响应绑定发起版本，账号切换后丢弃旧版本的迟到 access / 用户结果。若 Cookie 意外属于已撤销的旧 family，必须拒绝并重新认证，不能静默切回旧账号；客户端也不能把不匹配当前用户 / sid 的 refresh 结果安装为新身份。超时 / 页面关闭后是否还会应用迟到 Set-Cookie 需真实浏览器验证，不以 JS 锁推理当已验证。
 
@@ -212,7 +212,7 @@ MCP 将续签与业务调用分开：API / AI 工具在业务执行前验证 han
 | SC-08 `TestRefreshStorageAndCommitFaults` | 签名、插入、CAS、审计、COMMIT 逐点失败 → 无未提交凭据、无半会话；提交结果未知明确 500；logout 失败不返回 revoked=true |
 | SC-09 `TestCookieCSRFAndOrigin` | 合法同源 HTTPS 与恶意站点 / 子域 / null Origin / 混用 body-cookie / 缺头 → 仅合法请求成功；实际 Set-Cookie、清除属性、双前缀 / 反代下核对，不能只查响应字符串 |
 | SC-10 `TestWebCrossTabRefreshAndLogout` | 两真实标签共享 Cookie → 刷新与退出 / 账号切换 / OIDC callback-complete / 页面关闭强制交错并延迟响应头 → 所有 Cookie 设置经同一锁、旧身份结果丢弃，不能读回旧账号数据；Cookie 错配只能明确重新认证。检查网络顺序、最终 Cookie 与实际 API 用户，不能只断言页面跳转 |
-| SC-11 `TestExternalIdentitySessionDelivery` | 正常 OIDC / OnePassKey / 微信 code 与绑定 → 统一 family；OIDC 无长期 token fragment，完成码一次性 / 30 秒 / 浏览器绑定；攻击者合法 state 转交另一浏览器、旧 state、已撤销绑定 sid、停用账号拒绝。并发 complete 仅一次认领 / 至多一个新 family；认领后签名 / DB / COMMIT 故障无凭据、码不可再用，DB oracle 不存在半会话，提交未知不假称回滚。验证有 / 无可信 auth_time 时的全退出，绑定 / refresh 不延长 authenticated_at |
+| SC-11 `TestExternalIdentitySessionDelivery` | 正常 OIDC / 微信 code 与绑定 → 统一 family；OIDC 无长期 token fragment，完成码一次性 / 30 秒 / 浏览器绑定；攻击者合法 state 转交另一浏览器、旧 state、已撤销绑定 sid、停用账号拒绝。并发 complete 仅一次认领 / 至多一个新 family；认领后签名 / DB / COMMIT 故障无凭据、码不可再用，DB oracle 不存在半会话，提交未知不假称回滚。验证有 / 无可信 auth_time 时的全退出，绑定 / refresh 不延长 authenticated_at |
 | SC-12 `TestMCPUsesRevocableSession` | MCP 登录 / AI / API → 统一检查；短效到期先报 MCP_REFRESH_REQUIRED、业务调用次数为 0；显式 refresh 工具轮换并更新客户端 handle，再执行业务。HTTP / 管理端撤销后 handle 不能取 access，内存删除失败不假成功；业务错误不偷偷消费刷新凭据，重启恢复与协议一致 |
 | SC-13 `TestStreamClosesAfterRevocation` | 已连 SSE → 退出、停用、access 到期、DB 故障 → 事件前不发越权事件、最长 25 秒关闭；新建和重连不用长期 query token，正确刷新后恢复 |
 | SC-14 `TestLegacyTokensAndBackupRestore` | v1 access / refresh、旧 localStorage、旧数据库快照 → 升级 / 回滚 / 恢复 → 旧凭据不复活；客户端清理并引导登录；安全制品回滚和新实例恢复可重放 |

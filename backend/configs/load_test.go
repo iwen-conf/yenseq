@@ -94,9 +94,7 @@ session_ttl_seconds = 1800
 	})
 
 	t.Run("file_over_default_and_fallbacks", func(t *testing.T) {
-		cfg := mustLoadForTest(t, nil, map[string]string{
-			"LAZYCAT_AUTH_OIDC_CLIENT_ID": "lazycat-client",
-		}, configPath)
+		cfg := mustLoadForTest(t, nil, map[string]string{}, configPath)
 
 		if cfg.Server.Addr != ":7001" {
 			t.Fatalf("expected file addr, got %q", cfg.Server.Addr)
@@ -128,8 +126,8 @@ session_ttl_seconds = 1800
 		if cfg.Cache.Host != "file-redis" || cfg.Cache.Port != 6380 || cfg.Cache.Password != "file-cache-secret" || cfg.Cache.DB != 2 {
 			t.Fatalf("expected file cache connection config, got %#v", cfg.Cache)
 		}
-		if cfg.OIDC.ClientID != "lazycat-client" {
-			t.Fatalf("expected lazycat fallback client id, got %q", cfg.OIDC.ClientID)
+		if cfg.OIDC.ClientID != "" {
+			t.Fatalf("expected empty oidc client id from file defaults, got %q", cfg.OIDC.ClientID)
 		}
 		if len(cfg.OIDC.Scopes) != 3 || cfg.OIDC.Scopes[0] != "openid" {
 			t.Fatalf("unexpected default scopes: %#v", cfg.OIDC.Scopes)

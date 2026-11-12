@@ -90,24 +90,6 @@ func (s *Service) ListAIModels(ctx context.Context, settings shared.AISettings) 
 	return &shared.AIModelList{Models: models}, nil
 }
 
-func (s *Service) GetOnePassKeySettings(ctx context.Context) (*shared.OnePassKeySettings, error) {
-	// 1. 调用“shared.LoadOnePassKeySettings”生成并返回“adminconsole.GetOnePassKeySettings”的业务处理结果
-	return shared.LoadOnePassKeySettings(ctx, s.q)
-}
-
-func (s *Service) UpdateOnePassKeySettings(ctx context.Context, settings shared.OnePassKeySettings) (*shared.OnePassKeySettings, error) {
-	// 1. 调用“shared.ValidateOnePassKeySettings”校验“adminconsole.UpdateOnePassKeySettings”的业务前置条件或分支条件
-	if err := shared.ValidateOnePassKeySettings(settings); err != nil {
-		return nil, err
-	}
-	// 2. 调用“shared.SaveOnePassKeySettings”校验“adminconsole.UpdateOnePassKeySettings”的业务前置条件或分支条件
-	if err := shared.SaveOnePassKeySettings(ctx, s.q, settings); err != nil {
-		return nil, err
-	}
-	// 3. 调用“shared.LoadOnePassKeySettings”生成并返回“adminconsole.UpdateOnePassKeySettings”的业务处理结果
-	return shared.LoadOnePassKeySettings(ctx, s.q)
-}
-
 func (s *Service) defaultAISettings() shared.AISettings {
 	// 1. 调用“shared.DefaultAISettings”生成并返回“adminconsole.defaultAISettings”的业务处理结果
 	return shared.DefaultAISettings()

@@ -1,15 +1,7 @@
 import { api } from '../client'
 import { unwrap, type Envelope } from '../envelope'
 import type { AxiosRequestConfig } from 'axios'
-import type {
-  AdminConsoleSettings,
-  AuthOptions,
-  AuthTokens,
-  LoginPayload,
-  RefreshedAccess,
-  RegisterPayload,
-  User,
-} from '@/types/api'
+import type { AdminConsoleSettings, AuthOptions, AuthTokens, LoginPayload, RefreshedAccess, RegisterPayload, User } from '@/types/api'
 
 function buildConfig(signal: AbortSignal | undefined, params?: Record<string, unknown>): AxiosRequestConfig {
   const cfg: AxiosRequestConfig = {}
@@ -25,10 +17,6 @@ export const authApi = {
   },
   login: async (payload: LoginPayload) => {
     const res = await api.post<Envelope<AuthTokens>>('/auth/login', payload)
-    return unwrap(res.data)
-  },
-  onepasskeyLogin: async () => {
-    const res = await api.post<Envelope<AuthTokens>>('/auth/onepasskey/login')
     return unwrap(res.data)
   },
   register: async (payload: RegisterPayload) => {

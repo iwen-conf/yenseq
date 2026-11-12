@@ -35,7 +35,7 @@ export function SettingsPage() {
   useEffect(() => {
     const params = new URLSearchParams(window.location.search)
     if (params.get('oidc_bind') === 'success') {
-      toast.success('懒猫统一登录已绑定')
+      toast.success('统一登录已绑定')
       window.history.replaceState(null, '', window.location.pathname)
     }
   }, [])
@@ -56,7 +56,7 @@ export function SettingsPage() {
       await startOIDCBinding()
     } catch {
       setBindingOIDC(false)
-      toast.error('暂时无法发起懒猫统一登录绑定')
+      toast.error('暂时无法发起统一登录绑定')
     }
   }
 
@@ -83,26 +83,20 @@ export function SettingsPage() {
             <InfoRow label="昵称" value={me?.nickname || '-'} />
             <InfoRow label="邮箱" value={me?.email || '-'} />
             <InfoRow
-              label="懒猫登录"
+              label="统一登录"
               value={
                 <span className="flex min-h-8 flex-wrap items-center gap-2">
                   <Badge className="h-6" variant={oidcBound ? 'default' : 'outline'}>
                     {oidcBound ? '已绑定' : '未绑定'}
                   </Badge>
                   {optionsQuery.data?.oidc_enabled && !oidcBound ? (
-                    <Button
-                      className="h-7 px-2.5 text-xs"
-                      size="sm"
-                      variant="outline"
-                      onClick={handleBindOIDC}
-                      disabled={bindingOIDC}
-                    >
+                    <Button className="h-7 px-2.5 text-xs" size="sm" variant="outline" onClick={handleBindOIDC} disabled={bindingOIDC}>
                       {bindingOIDC ? (
                         <Loader2Icon className="size-3.5 animate-spin" aria-hidden="true" />
                       ) : (
                         <LinkIcon className="size-3.5" aria-hidden="true" />
                       )}
-                      绑定懒猫统一登录
+                      绑定统一登录
                     </Button>
                   ) : null}
                 </span>
@@ -159,12 +153,7 @@ export function SettingsPage() {
                 <Label htmlFor="sidebar-collapsed">默认收起侧栏</Label>
                 <p className="mt-1 text-xs text-muted-foreground">适合小屏幕或需要更多表格空间的场景。</p>
               </div>
-              <Switch
-                id="sidebar-collapsed"
-                checked={sidebarCollapsed}
-                onCheckedChange={handleSidebarChange}
-                aria-label="默认收起侧栏"
-              />
+              <Switch id="sidebar-collapsed" checked={sidebarCollapsed} onCheckedChange={handleSidebarChange} aria-label="默认收起侧栏" />
             </div>
           </div>
         </div>

@@ -1,13 +1,13 @@
 # 14 · 营序：质量门禁、数据库兼容、部署运维和发布计划
 
 > 2026-10-24 · 目标版本 R0/R1/R2/R3 的提案。没有在本轮运行编译、真库、目标平台或真机，不将历史 0.5.0 的“41 E2E passed”转为新候选 PASS。
-> 现有：[Makefile](../../Makefile) 的 verify 为 Go tests + UI tests/build/E2E；[SQLite TxManager](../../backend/internal/infrastructure/gateways/persistence/sqlite/transaction.go)、[Postgres migrations](../../backend/internal/infrastructure/gateways/persistence/postgres/migrate.go)、[package.yml](../../package.yml) 当前显示 0.5.1，[历史提审](../release-prep/submission-log.md) 存在 0.5.0 不同时点的状态。发布资格必须重新校准。
+> 现有：[Makefile](../../Makefile) 的 verify 为 Go tests + UI tests/build/E2E；[SQLite TxManager](../../backend/internal/infrastructure/gateways/persistence/sqlite/transaction.go)、[Postgres migrations](../../backend/internal/infrastructure/gateways/persistence/postgres/migrate.go)、[build.sh](../../build.sh) 产出 `dist/`；[历史提审](../release-prep/submission-log.md) 存在 0.5.0 不同时点的状态。发布资格必须重新校准。
 
 ## 一、明确定义支持的部署/数据库组合
 
 | 组合 | 当前可见依据 | 产品准入建议 | 禁止宣传的能力 |
 | --- | --- | --- | --- |
-| 懒猫单实例 + SQLite + 本地受控文件区 | 现有主要安装/发布路径、单实例 liveSync、SQLite Repository | **首发支持候选**，需验证实际平台依赖、升级、附件与数据一致性 | 多进程/多节点实时共享、无损跨机迁移 |
+| 自托管单实例 + SQLite + 本地受控文件区 | 现有主要安装/发布路径、单实例 liveSync、SQLite Repository | **首发支持候选**，需验证实际部署依赖、升级、附件与数据一致性 | 多进程/多节点实时共享、无损跨机迁移 |
 | 独立部署 + PostgreSQL | 后端存在 PG gateway/migration 目录 | **独立认证候选**，仅在迁移、所有仓储 SQL、并发、权限、恢复通过后可列“正式支持” | “有 migrate 目录”≠ 正式生产通过 |
 | MySQL 等其他驱动 | persistence 下有对应目录或历史代码 | **实验/范围待裁决**；先评估覆盖率、SQL 差异、成本，否则从支持矩阵移除公开承诺 | 宣称“多数据库完全等价” |
 | 微信小程序 + HTTPS API | Taro/verify:release 与项目配置 | 真实 AppID/合法域名/真机/隐私/审核过关后列“正式可用” | 未审核即标正式上线 |
@@ -71,7 +71,7 @@
 
 ## 四、发布制品与部署 runbook 最少应包含什么
 
-1. **安装前**：服务器/懒猫规格、备份空间、挂载目录与权限、证书/反向代理、数据库版本、配置/密钥来源、真实访问域名。
+1. **安装前**：服务器规格、备份空间、挂载目录与权限、证书/反向代理、数据库版本、配置/密钥来源、真实访问域名。
 2. **预检**：版本与迁移的兼容范围，确认是否已有旧数据、必要存储空间和健康检查接口；失败 fail closed。
 3. **备份**：数据库快照的一致性保证、附件清单及校验、关键配置/密钥依赖、恢复目录写入权限；加密与权限受限，备份不能夹在公开构建产物中。
 4. **部署**：按明确顺序迁移→服务启动/ready→浏览器/移动 smoke，记录每一步结果；失败时停止扩量。
@@ -109,4 +109,4 @@
 - Sev2：影响日常操作但有安全恢复路径，如部分 UI 输入/导入问题，按用户损害排序。
 - Sev3：视觉/文案/次要能力，不能挤占 P0。
 
-**历史对齐提醒**：0.5.0 的构建与提审记录和 package.yml 当前 0.5.1 不是一件事。新发布需从当前候选重新出签名/哈希/截图/真机证据，且保持原包标识的兼容迁移评估。
+**历史对齐提醒**：0.5.0 的构建与提审记录和当时 0.5.1 包不是一件事。新发布需从当前候选重新出哈希/截图/真机证据。

@@ -21,9 +21,7 @@ export function OIDCCallbackPage() {
       return
     }
     const expiresIn = Number.parseInt(fragment.expiresIn ?? '0', 10)
-    useAuthStore
-      .getState()
-      .setTokens(fragment.accessToken, fragment.refreshToken, Number.isFinite(expiresIn) ? expiresIn : 0)
+    useAuthStore.getState().setTokens(fragment.accessToken, fragment.refreshToken, Number.isFinite(expiresIn) ? expiresIn : 0)
     setDone(true)
     const next = fragment.next && fragment.next.startsWith('/') ? fragment.next : '/dashboard'
     // 把 hash 清掉以防后退按钮重放
@@ -52,7 +50,7 @@ export function OIDCCallbackPage() {
   return (
     <div className="flex flex-col items-center gap-3 py-10 text-center text-muted-foreground">
       <Loader2Icon className="size-6 animate-spin" aria-hidden="true" />
-      <p className="text-sm">{done ? '懒猫统一登录已连接，正在跳转…' : '正在连接懒猫账号…'}</p>
+      <p className="text-sm">{done ? '统一登录已连接，正在跳转…' : '正在连接统一登录…'}</p>
     </div>
   )
 }

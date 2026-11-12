@@ -42,7 +42,7 @@ ui/
 - [ ] `ui/package-lock.json` 不包含旧框架包。
 - [ ] `ui/vite.config.ts` 不包含旧框架插件、define 或 alias。
 - [ ] `ui/src/` 只包含当前 React 源码。
-- [ ] `lzc-manifest.yml` 不包含前端注入脚本配置。
+- [ ] 仓库不含 `lzc-manifest.yml`、`package.yml`、`lazycat-injects/`。
 - [ ] `build.sh` 不复制前端注入脚本。
 - [ ] 仓库不包含文件选择器运行时脚本。
 - [ ] `npm run typecheck` 无 error。

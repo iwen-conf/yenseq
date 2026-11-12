@@ -234,7 +234,7 @@ func TestRegisterDoesNotBindLocalPasswordForOIDCUser(t *testing.T) {
 		Nickname:     "reviewer",
 		Role:         roleOwner,
 		AuthProvider: "oidc",
-		OIDCSubject:  stringPtr("lazycat-reviewer"),
+		OIDCSubject:  stringPtr("oidc-reviewer"),
 	}
 	if err := repo.Create(context.Background(), seed); err != nil {
 		t.Fatalf("seed user: %v", err)
@@ -310,7 +310,7 @@ func TestSyncOIDCUserBindsExistingLocalAccount(t *testing.T) {
 	}
 
 	result, err := service.SyncOIDCUser(context.Background(), OIDCProfile{
-		Subject: "lazycat-buyer",
+		Subject: "oidc-buyer",
 		Email:   "buyer@example.com",
 		Name:    "采购主管",
 	})
@@ -323,8 +323,8 @@ func TestSyncOIDCUserBindsExistingLocalAccount(t *testing.T) {
 	if result.User.AuthProvider != "oidc" {
 		t.Fatalf("expected auth provider oidc, got %q", result.User.AuthProvider)
 	}
-	if result.User.OIDCSubject != "lazycat-buyer" {
-		t.Fatalf("expected oidc subject lazycat-buyer, got %q", result.User.OIDCSubject)
+	if result.User.OIDCSubject != "oidc-buyer" {
+		t.Fatalf("expected oidc subject oidc-buyer, got %q", result.User.OIDCSubject)
 	}
 }
 
@@ -348,9 +348,9 @@ func TestBindOIDCProfileBindsExistingAccount(t *testing.T) {
 	service.WithUserIdentityBindings(identities)
 
 	result, err := service.BindOIDCProfile(context.Background(), local.ID, OIDCProfile{
-		Subject: "lazycat-local",
-		Email:   "lazycat@example.com",
-		Name:    "懒猫用户",
+		Subject: "oidc-local",
+		Email:   "oidc@example.com",
+		Name:    "OIDC 用户",
 	})
 	if err != nil {
 		t.Fatalf("bind oidc profile: %v", err)
@@ -358,10 +358,10 @@ func TestBindOIDCProfileBindsExistingAccount(t *testing.T) {
 	if result.User.ID != local.ID {
 		t.Fatalf("expected local user %q, got %q", local.ID, result.User.ID)
 	}
-	if result.User.OIDCSubject != "lazycat-local" {
-		t.Fatalf("expected oidc subject lazycat-local, got %q", result.User.OIDCSubject)
+	if result.User.OIDCSubject != "oidc-local" {
+		t.Fatalf("expected oidc subject oidc-local, got %q", result.User.OIDCSubject)
 	}
-	if got := identities.byUserProvider[local.ID+":oidc"]; got == nil || got.Subject != "lazycat-local" {
+	if got := identities.byUserProvider[local.ID+":oidc"]; got == nil || got.Subject != "oidc-local" {
 		t.Fatalf("expected oidc identity binding, got %#v", got)
 	}
 }
@@ -376,7 +376,7 @@ func TestBindOIDCProfileRejectsOIDCBoundToAnotherAccount(t *testing.T) {
 		Email:        "a@example.com",
 		Role:         roleOwner,
 		AuthProvider: "oidc",
-		OIDCSubject:  stringPtr("lazycat-a"),
+		OIDCSubject:  stringPtr("oidc-a"),
 	}); err != nil {
 		t.Fatalf("seed user a: %v", err)
 	}
@@ -385,7 +385,7 @@ func TestBindOIDCProfileRejectsOIDCBoundToAnotherAccount(t *testing.T) {
 	}
 	service := New(repo)
 
-	_, err := service.BindOIDCProfile(context.Background(), "user-b", OIDCProfile{Subject: "lazycat-a"})
+	_, err := service.BindOIDCProfile(context.Background(), "user-b", OIDCProfile{Subject: "oidc-a"})
 	if err == nil || err.Error() != "OIDC_ALREADY_BOUND" {
 		t.Fatalf("expected OIDC_ALREADY_BOUND, got %v", err)
 	}
@@ -402,7 +402,7 @@ func TestBindOIDCProfileRejectsAccountBoundToAnotherOIDC(t *testing.T) {
 		Email:        "a@example.com",
 		Role:         roleOwner,
 		AuthProvider: "oidc",
-		OIDCSubject:  stringPtr("lazycat-old"),
+		OIDCSubject:  stringPtr("oidc-old"),
 	}); err != nil {
 		t.Fatalf("seed user: %v", err)
 	}
@@ -410,68 +410,16 @@ func TestBindOIDCProfileRejectsAccountBoundToAnotherOIDC(t *testing.T) {
 		ID:       "binding-a",
 		UserID:   "user-a",
 		Provider: "oidc",
-		Subject:  "lazycat-old",
+		Subject:  "oidc-old",
 	}); err != nil {
 		t.Fatalf("seed binding: %v", err)
 	}
 	service := New(repo).(*Service)
 	service.WithUserIdentityBindings(identities)
 
-	_, err := service.BindOIDCProfile(context.Background(), "user-a", OIDCProfile{Subject: "lazycat-new"})
+	_, err := service.BindOIDCProfile(context.Background(), "user-a", OIDCProfile{Subject: "oidc-new"})
 	if err == nil || err.Error() != "OIDC_ACCOUNT_HAS_BINDING" {
 		t.Fatalf("expected OIDC_ACCOUNT_HAS_BINDING, got %v", err)
-	}
-}
-
-func TestSyncOnePassKeyUserCreatesOwnerForFirstUser(t *testing.T) {
-	t.Parallel()
-
-	repo := newFakeUserRepo()
-	service := New(repo)
-
-	result, err := service.SyncOnePassKeyUser(context.Background(), OnePassKeyIdentity{
-		UserID:   "lazycat-owner",
-		UserRole: "NORMAL",
-	})
-	if err != nil {
-		t.Fatalf("sync onepasskey user: %v", err)
-	}
-	if result.User.Role != roleOwner {
-		t.Fatalf("expected first onepasskey user to become owner, got %q", result.User.Role)
-	}
-	if result.User.AuthProvider != "onepasskey" {
-		t.Fatalf("expected auth provider onepasskey, got %q", result.User.AuthProvider)
-	}
-	if result.User.OIDCSubject != "onepasskey:lazycat-owner" {
-		t.Fatalf("expected onepasskey subject onepasskey:lazycat-owner, got %q", result.User.OIDCSubject)
-	}
-}
-
-func TestSyncOnePassKeyUserCreatesAdminForLazycatAdmin(t *testing.T) {
-	t.Parallel()
-
-	repo := newFakeUserRepo()
-	if err := repo.Create(context.Background(), &entities.User{
-		ID:           "owner-1",
-		Status:       "active",
-		Email:        "owner@example.com",
-		Nickname:     "owner",
-		Role:         roleOwner,
-		AuthProvider: "local",
-	}); err != nil {
-		t.Fatalf("seed owner: %v", err)
-	}
-	service := New(repo)
-
-	result, err := service.SyncOnePassKeyUser(context.Background(), OnePassKeyIdentity{
-		UserID:   "lazycat-admin",
-		UserRole: "ADMIN",
-	})
-	if err != nil {
-		t.Fatalf("sync onepasskey admin: %v", err)
-	}
-	if result.User.Role != "admin" {
-		t.Fatalf("expected lazycat admin to become app admin, got %q", result.User.Role)
 	}
 }
 
@@ -641,41 +589,5 @@ func TestLoginWithWechatCodeRequiresConfiguredExchanger(t *testing.T) {
 	_, err := service.LoginWithWechatCode(context.Background(), WechatLoginParams{Code: "wx-code"})
 	if err == nil || err.Error() != "WECHAT_LOGIN_DISABLED" {
 		t.Fatalf("expected WECHAT_LOGIN_DISABLED, got %v", err)
-	}
-}
-
-func TestSyncOnePassKeyUserKeepsExistingLocalRole(t *testing.T) {
-	t.Parallel()
-
-	repo := newFakeUserRepo()
-	service := New(repo)
-
-	registered, err := service.Register(context.Background(), RegisterParams{
-		Email:    "lazycat-user@onepasskey.local",
-		Password: "password123",
-		Nickname: "本地成员",
-	})
-	if err != nil {
-		t.Fatalf("seed local user: %v", err)
-	}
-
-	result, err := service.SyncOnePassKeyUser(context.Background(), OnePassKeyIdentity{
-		UserID:   "lazycat-user",
-		UserRole: "ADMIN",
-		Config: OnePassKeyConfig{
-			SubjectPrefix: "",
-		},
-	})
-	if err != nil {
-		t.Fatalf("sync onepasskey existing user: %v", err)
-	}
-	if result.User.ID != registered.User.ID {
-		t.Fatalf("expected onepasskey sync to reuse local user, got %q want %q", result.User.ID, registered.User.ID)
-	}
-	if result.User.Role != registered.User.Role {
-		t.Fatalf("expected existing local role to stay %q, got %q", registered.User.Role, result.User.Role)
-	}
-	if result.User.AuthProvider != "onepasskey" {
-		t.Fatalf("expected auth provider onepasskey, got %q", result.User.AuthProvider)
 	}
 }

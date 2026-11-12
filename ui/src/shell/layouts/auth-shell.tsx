@@ -18,12 +18,8 @@ export function AuthShell() {
             </div>
           </div>
           <div className="space-y-5">
-            <p className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
-              面向小团队的进销库存平台
-            </p>
-            <h2 className="text-3xl font-semibold tracking-tight">
-              把录单和盘货，变成一句话或表单就能完成的小事。
-            </h2>
+            <p className="text-xs font-medium uppercase tracking-wider text-muted-foreground">面向小团队的进销库存平台</p>
+            <h2 className="text-3xl font-semibold tracking-tight">把录单和盘货，变成一句话或表单就能完成的小事。</h2>
             <p className="max-w-md text-sm text-muted-foreground">
               登录后支持自然语言快速录单，也可通过结构化表单操作，像老板一样看完整看板——从采购入库到结算对账全覆盖。
             </p>
@@ -42,7 +38,7 @@ export function AuthShell() {
               </li>
             </ul>
           </div>
-          <p className="text-xs text-muted-foreground">© {new Date().getFullYear()} CloudPSI · Lazycat 微服</p>
+          <p className="text-xs text-muted-foreground">© {new Date().getFullYear()} CloudPSI</p>
         </aside>
         <section className="w-full">
           <div className="mx-auto flex w-full max-w-md flex-col gap-6">

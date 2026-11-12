@@ -88,36 +88,6 @@ func (c *Controllers) ListAIModels(ctx *gin.Context) {
 	responses.Success(ctx, models)
 }
 
-func (c *Controllers) GetOnePassKeySettings(ctx *gin.Context) {
-	settings, err := c.loadOnePassKeySettings(ctx.Request.Context())
-	if err != nil {
-		responses.InternalServerError(ctx, "INTERNAL_SERVER_ERROR", "服务器内部错误")
-		return
-	}
-	responses.Success(ctx, settings)
-}
-
-func (c *Controllers) UpdateOnePassKeySettings(ctx *gin.Context) {
-	var payload shared.OnePassKeySettings
-	if err := ctx.ShouldBindJSON(&payload); err != nil {
-		responses.BadRequest(ctx, "INVALID_REQUEST_BODY", "请求体格式错误")
-		return
-	}
-	payload.UpdatedBy = strings.TrimSpace(currentUserID(ctx))
-	payload.UpdatedAt = time.Now().UTC()
-	updated, err := c.updateOnePassKeySettings(ctx.Request.Context(), payload)
-	if err != nil {
-		if isOnePassKeySettingsValidationError(err) {
-			responses.BadRequest(ctx, err.Error(), validationMessageForOnePassKeySettings(err))
-			return
-		}
-		responses.InternalServerError(ctx, "INTERNAL_SERVER_ERROR", "服务器内部错误")
-		return
-	}
-	c.publishLiveSync(scopeConsole)
-	responses.Success(ctx, updated)
-}
-
 func (c *Controllers) loadAdminConsoleSettings(ctx context.Context) (*shared.AdminConsoleSettings, error) {
 	service, err := c.adminConsoleServiceOrError()
 	if err != nil {
@@ -158,23 +128,6 @@ func (c *Controllers) listAIModels(ctx context.Context, settings shared.AISettin
 	return service.ListAIModels(ctx, settings)
 }
 
-func (c *Controllers) loadOnePassKeySettings(ctx context.Context) (*shared.OnePassKeySettings, error) {
-	service, err := c.adminConsoleServiceOrError()
-	if err != nil {
-		defaults := shared.DefaultOnePassKeySettings()
-		return &defaults, nil
-	}
-	return service.GetOnePassKeySettings(ctx)
-}
-
-func (c *Controllers) updateOnePassKeySettings(ctx context.Context, settings shared.OnePassKeySettings) (*shared.OnePassKeySettings, error) {
-	service, err := c.adminConsoleServiceOrError()
-	if err != nil {
-		return nil, err
-	}
-	return service.UpdateOnePassKeySettings(ctx, settings)
-}
-
 func isAdminConsoleValidationError(err error) bool {
 	if err == nil {
 		return false
@@ -203,22 +156,6 @@ func isAISettingsValidationCode(code string) bool {
 	}
 }
 
-func isOnePassKeySettingsValidationError(err error) bool {
-	if err == nil {
-		return false
-	}
-	switch err.Error() {
-	case "ONEPASSKEY_USER_ID_HEADER_REQUIRED",
-		"ONEPASSKEY_USER_ROLE_HEADER_REQUIRED",
-		"ONEPASSKEY_DEVICE_ID_HEADER_REQUIRED",
-		"INVALID_ONEPASSKEY_ROLE_MAPPING",
-		"INVALID_ONEPASSKEY_EMAIL_DOMAIN":
-		return true
-	default:
-		return false
-	}
-}
-
 func validationMessageForAISettings(err error) string {
 	switch err.Error() {
 	case "INVALID_AI_PROTOCOL":
@@ -240,22 +177,5 @@ func validationMessageForAdminConsole(err error) string {
 		return "超期宽限天数必须在 0 到 60 之间"
 	default:
 		return "控制台配置不合法"
-	}
-}
-
-func validationMessageForOnePassKeySettings(err error) string {
-	switch err.Error() {
-	case "ONEPASSKEY_USER_ID_HEADER_REQUIRED":
-		return "请填写 OnePassKey 用户 ID Header"
-	case "ONEPASSKEY_USER_ROLE_HEADER_REQUIRED":
-		return "请填写 OnePassKey 用户角色 Header"
-	case "ONEPASSKEY_DEVICE_ID_HEADER_REQUIRED":
-		return "请填写 OnePassKey 设备 Header"
-	case "INVALID_ONEPASSKEY_ROLE_MAPPING":
-		return "请选择有效的 OnePassKey 角色映射"
-	case "INVALID_ONEPASSKEY_EMAIL_DOMAIN":
-		return "请输入有效的 OnePassKey 邮箱域"
-	default:
-		return "OnePassKey 配置不合法"
 	}
 }

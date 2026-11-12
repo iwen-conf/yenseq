@@ -1,5 +1,5 @@
 import { useVirtualizer } from '@tanstack/react-virtual'
-import { DownloadIcon, RefreshCwIcon, SaveIcon } from 'lucide-react'
+import { DownloadIcon, RefreshCwIcon } from 'lucide-react'
 import { useMemo, useRef, useState } from 'react'
 import { toast } from 'sonner'
 
@@ -10,25 +10,12 @@ import { EmptyState } from '@/components/feedback/empty-state'
 import { ErrorState } from '@/components/feedback/error-state'
 import { PageHeader } from '@/components/layout/page-header'
 import { Button } from '@/components/ui/button'
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Skeleton } from '@/components/ui/skeleton'
 import { getErrorMessage } from '@/lib/api/envelope'
-import {
-  formatDocumentType,
-  formatStockMovementType,
-  STOCK_MOVEMENT_TYPE_PILL_MAP,
-} from '@/lib/format'
+import { formatDocumentType, formatStockMovementType, STOCK_MOVEMENT_TYPE_PILL_MAP } from '@/lib/format'
 import { useProductsQuery, useWarehousesQuery } from '@/lib/queries/master-data'
-import {
-  useStockMovementsExportMutation,
-  useStockMovementsQuery,
-} from '@/lib/queries/inventory'
+import { useStockMovementsExportMutation, useStockMovementsQuery } from '@/lib/queries/inventory'
 import { cn } from '@/lib/utils/cn'
 
 const ALL_PRODUCT = 'all'
@@ -40,9 +27,7 @@ export function InventoryMovementsPage() {
   const [limit, setLimit] = useState<number>(200)
 
   const products = useProductsQuery({ limit: 500 })
-  const movements = useStockMovementsQuery(
-    productId === ALL_PRODUCT ? { limit } : { product_id: productId, limit },
-  )
+  const movements = useStockMovementsQuery(productId === ALL_PRODUCT ? { limit } : { product_id: productId, limit })
   const exportMutation = useStockMovementsExportMutation()
   const warehouses = useWarehousesQuery()
 
@@ -55,24 +40,20 @@ export function InventoryMovementsPage() {
   })
 
   const productOptions = useMemo(() => products.data ?? [], [products.data])
-  const productNameById = useMemo(
-    () => new Map(productOptions.map((product) => [product.id, product.name])),
-    [productOptions],
-  )
+  const productNameById = useMemo(() => new Map(productOptions.map((product) => [product.id, product.name])), [productOptions])
   const warehouseNameById = useMemo(
     () => new Map((warehouses.data ?? []).map((warehouse) => [warehouse.id, warehouse.name])),
     [warehouses.data],
   )
 
-  const onExport = async (target: 'download' | 'cloud') => {
+  const onExport = async () => {
     try {
       await exportMutation.mutateAsync({
         query: productId === ALL_PRODUCT ? { limit } : { product_id: productId, limit },
-        options: { target },
       })
-      toast.success(target === 'cloud' ? '库存流水已保存到云盘' : '库存流水已开始下载')
+      toast.success('库存流水已开始下载')
     } catch (err) {
-      toast.error(getErrorMessage(err, target === 'cloud' ? '保存到云盘失败' : '流水导出失败'))
+      toast.error(getErrorMessage(err, '流水导出失败'))
     }
   }
 
@@ -83,25 +64,13 @@ export function InventoryMovementsPage() {
         description="按时间倒序展示所有出入库、调整与盘点产生的库存变化。"
         actions={
           <>
-            <Button
-              variant="outline"
-              onClick={() => movements.refetch()}
-              disabled={movements.isFetching}
-              aria-label="刷新流水"
-            >
-              <RefreshCwIcon
-                className={movements.isFetching ? 'size-4 animate-spin' : 'size-4'}
-                aria-hidden="true"
-              />
+            <Button variant="outline" onClick={() => movements.refetch()} disabled={movements.isFetching} aria-label="刷新流水">
+              <RefreshCwIcon className={movements.isFetching ? 'size-4 animate-spin' : 'size-4'} aria-hidden="true" />
               刷新
             </Button>
-            <Button onClick={() => onExport('download')} disabled={exportMutation.isPending}>
+            <Button onClick={() => onExport()} disabled={exportMutation.isPending}>
               <DownloadIcon className="size-4" aria-hidden="true" />
               导出 Excel
-            </Button>
-            <Button variant="outline" onClick={() => onExport('cloud')} disabled={exportMutation.isPending}>
-              <SaveIcon className="size-4" aria-hidden="true" />
-              保存到云盘
             </Button>
           </>
         }
@@ -162,19 +131,10 @@ export function InventoryMovementsPage() {
             ))}
           </div>
         ) : rows.length === 0 ? (
-          <EmptyState
-            title="还没有流水"
-            description="完成首笔采购入库或销售出库后，流水会即时出现在这里。"
-          />
+          <EmptyState title="还没有流水" description="完成首笔采购入库或销售出库后，流水会即时出现在这里。" />
         ) : (
-          <div
-            ref={containerRef}
-            className="relative overflow-auto"
-            style={{ height: 'min(640px, calc(100vh - 320px))' }}
-          >
-            <div
-              style={{ height: `${virtualizer.getTotalSize()}px`, position: 'relative' }}
-            >
+          <div ref={containerRef} className="relative overflow-auto" style={{ height: 'min(640px, calc(100vh - 320px))' }}>
+            <div style={{ height: `${virtualizer.getTotalSize()}px`, position: 'relative' }}>
               {virtualizer.getVirtualItems().map((virtualRow) => {
                 const row = rows[virtualRow.index]
                 if (!row) return null
@@ -211,21 +171,14 @@ export function InventoryMovementsPage() {
                         {row.doc_type ? `${formatDocumentType(row.doc_type)} · ${docRef}` : '—'}
                       </div>
                     </div>
-                    <div
-                      className={cn(
-                        'col-span-2 text-right tabular-nums',
-                        isOutbound ? 'text-destructive' : 'text-emerald-600',
-                      )}
-                    >
+                    <div className={cn('col-span-2 text-right tabular-nums', isOutbound ? 'text-destructive' : 'text-emerald-600')}>
                       {isOutbound ? '' : '+'}
                       {row.qty_delta}
                     </div>
                     <div className="col-span-2 text-right">
                       <AmountDisplay value={row.unit_cost_cents} />
                     </div>
-                    <div className="col-span-1 text-right text-xs text-muted-foreground">
-                      {warehouseLabel}
-                    </div>
+                    <div className="col-span-1 text-right text-xs text-muted-foreground">{warehouseLabel}</div>
                   </div>
                 )
               })}

@@ -1,6 +1,6 @@
 # 营序 YENSEQ（工程代号 cloudpsi）
 
-> 品牌升级方向：中文 **营序**、英文 **YENSEQ**，主张「让经营，井然有序。」。**商标/域名/应用商店改名和发布尚未完成**；历史项目与部署仍为 CloudPSI / 懒猫进销存。查看 [品牌和产品化文档](docs/brand/README.md)。
+> 品牌升级方向：中文 **营序**、英文 **YENSEQ**，主张「让经营，井然有序。」。**商标/域名/应用商店改名和发布尚未完成**；工程代号仍为 CloudPSI。查看 [品牌和产品化文档](docs/brand/README.md)。
 
 **产品定义**：面向中小商贸团队的轻量化经营管理平台，以快捷录单、单据与库存可追溯、往来账款和经营洞察建立真实价值。首发客群、门店供应链扩展边界及功能现状正在按 [产品定义](docs/brand/01-positioning-and-brand.md) 与 [差距审计](docs/brand/03-capability-gap-audit.md) 复核。
 
@@ -25,7 +25,7 @@
 - 基础审核流、审计日志、应收应付与收付款台账
 - 交互式问答录单、查库存、查单据、聊天建档
 - 老板视角工作台：经营趋势、预警、热销商品和最近单据
-- Lazycat 微服 `OIDC` 统一登录 + 本地账号兜底
+- 可选 OIDC 统一登录 + 本地账号兜底，并支持微信登录
 
 ## 快速开始（本地开发）
 
@@ -81,13 +81,13 @@ npm run test:e2e
 npm run capture:screenshots
 ```
 
-## 构建打包（懒猫云）
+## 构建产物
 
 ```bash
-sh build.sh
+make dist
 ```
 
-构建产物输出到 `dist/`：
+产物输出到 `dist/`：
 
 - `dist/backend`：Linux amd64 后端二进制
 - `dist/web/`：前端静态文件

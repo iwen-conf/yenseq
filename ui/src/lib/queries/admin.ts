@@ -1,18 +1,11 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 
-import {
-  adminConsoleApi,
-  auditLogsApi,
-  usersAdminApi,
-  type AuditLogListQuery,
-  type UserListQuery,
-} from '@/lib/api/resources/admin'
+import { adminConsoleApi, auditLogsApi, usersAdminApi, type AuditLogListQuery, type UserListQuery } from '@/lib/api/resources/admin'
 import type {
   AISettings,
   AdminConsoleSettings,
   NexusActivationPayload,
   NexusActivationSettings,
-  OnePassKeySettings,
   UserCreatePayload,
   UserPasswordPayload,
   UserRolePayload,
@@ -40,8 +33,7 @@ export function useCreateAdminUser() {
 export function useUpdateAdminUserRole() {
   const qc = useQueryClient()
   return useMutation({
-    mutationFn: ({ id, payload }: { id: string; payload: UserRolePayload }) =>
-      usersAdminApi.updateRole(id, payload),
+    mutationFn: ({ id, payload }: { id: string; payload: UserRolePayload }) => usersAdminApi.updateRole(id, payload),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['admin', 'users'] })
       qc.invalidateQueries({ queryKey: ['admin', 'audit-logs'] })
@@ -52,8 +44,7 @@ export function useUpdateAdminUserRole() {
 export function useUpdateAdminUserStatus() {
   const qc = useQueryClient()
   return useMutation({
-    mutationFn: ({ id, payload }: { id: string; payload: UserStatusPayload }) =>
-      usersAdminApi.updateStatus(id, payload),
+    mutationFn: ({ id, payload }: { id: string; payload: UserStatusPayload }) => usersAdminApi.updateStatus(id, payload),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['admin', 'users'] })
       qc.invalidateQueries({ queryKey: ['admin', 'audit-logs'] })
@@ -64,8 +55,7 @@ export function useUpdateAdminUserStatus() {
 export function useResetAdminUserPassword() {
   const qc = useQueryClient()
   return useMutation({
-    mutationFn: ({ id, payload }: { id: string; payload: UserPasswordPayload }) =>
-      usersAdminApi.resetPassword(id, payload),
+    mutationFn: ({ id, payload }: { id: string; payload: UserPasswordPayload }) => usersAdminApi.resetPassword(id, payload),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['admin', 'users'] })
       qc.invalidateQueries({ queryKey: ['admin', 'audit-logs'] })
@@ -111,26 +101,7 @@ export function useUpdateAISettings() {
 
 export function useListAIModels() {
   return useMutation({
-    mutationFn: (payload: Pick<AISettings, 'protocol' | 'base_url' | 'api_key' | 'model'>) =>
-      adminConsoleApi.listAIModels(payload),
-  })
-}
-
-export function useOnePassKeySettingsQuery() {
-  return useQuery({
-    queryKey: ['admin', 'onepasskey-settings'],
-    queryFn: ({ signal }) => adminConsoleApi.getOnePassKeySettings(signal),
-  })
-}
-
-export function useUpdateOnePassKeySettings() {
-  const qc = useQueryClient()
-  return useMutation({
-    mutationFn: (payload: OnePassKeySettings) => adminConsoleApi.updateOnePassKeySettings(payload),
-    onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ['admin', 'onepasskey-settings'] })
-      qc.invalidateQueries({ queryKey: ['auth', 'options'] })
-    },
+    mutationFn: (payload: Pick<AISettings, 'protocol' | 'base_url' | 'api_key' | 'model'>) => adminConsoleApi.listAIModels(payload),
   })
 }
 

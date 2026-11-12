@@ -7,7 +7,6 @@ import {
   FilePlusIcon,
   PlusIcon,
   RefreshCwIcon,
-  SaveIcon,
   SearchIcon,
   SendIcon,
   Trash2Icon,
@@ -24,14 +23,7 @@ import { EmptyState } from '@/components/feedback/empty-state'
 import { ErrorState } from '@/components/feedback/error-state'
 import { PageHeader } from '@/components/layout/page-header'
 import { Button } from '@/components/ui/button'
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/dialog'
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
@@ -40,17 +32,8 @@ import { documentsApi, type DocumentKind } from '@/lib/api/resources/documents'
 import { getErrorMessage } from '@/lib/api/envelope'
 import { useLiveSyncInvalidation } from '@/lib/hooks/use-live-sync'
 import { useNavigate, useParams } from '@/lib/router'
-import {
-  useCreateDocumentMutation,
-  useDocumentActionMutation,
-  useDocumentQuery,
-  useDocumentsQuery,
-} from '@/lib/queries/documents'
-import {
-  useProductsQuery,
-  useSupplierProductQuoteQuery,
-  useSuppliersQuery,
-} from '@/lib/queries/master-data'
+import { useCreateDocumentMutation, useDocumentActionMutation, useDocumentQuery, useDocumentsQuery } from '@/lib/queries/documents'
+import { useProductsQuery, useSupplierProductQuoteQuery, useSuppliersQuery } from '@/lib/queries/master-data'
 import type {
   BusinessDocument,
   BusinessDocumentCreatePayload,
@@ -183,19 +166,19 @@ function DocumentListPage({ config }: { config: DocumentPageConfig }) {
   })
 
   const documents = useMemo(() => query.data ?? [], [query.data])
-  const filtered = useMemo(
-    () => documents.filter((item) => matchesKeyword(item, keyword)),
-    [documents, keyword],
-  )
+  const filtered = useMemo(() => documents.filter((item) => matchesKeyword(item, keyword)), [documents, keyword])
   const selectedFromList = documents.find((item) => item.id === selectedId) ?? null
   const selected = detailQuery.data ?? selectedFromList
-  const openDocument = useCallback((id: string) => {
-    if (config.detailPath) {
-      navigate(`${config.detailPath}/${encodeURIComponent(id)}`)
-      return
-    }
-    setSelectedId(id)
-  }, [config.detailPath, navigate])
+  const openDocument = useCallback(
+    (id: string) => {
+      if (config.detailPath) {
+        navigate(`${config.detailPath}/${encodeURIComponent(id)}`)
+        return
+      }
+      setSelectedId(id)
+    },
+    [config.detailPath, navigate],
+  )
 
   const columns = useMemo<DataTableColumn<BusinessDocument>[]>(
     () => [
@@ -266,12 +249,7 @@ function DocumentListPage({ config }: { config: DocumentPageConfig }) {
       cancel: '作废',
     }
     try {
-      const mutation =
-        action === 'submit'
-          ? submitMutation
-          : action === 'approve'
-            ? approveMutation
-            : cancelMutation
+      const mutation = action === 'submit' ? submitMutation : action === 'approve' ? approveMutation : cancelMutation
       await mutation.mutateAsync(id)
       toast.success(`${labels[action]}已完成`)
       detailQuery.refetch()
@@ -280,23 +258,19 @@ function DocumentListPage({ config }: { config: DocumentPageConfig }) {
     }
   }
 
-  const handleExport = async (document: BusinessDocument, target: 'download' | 'cloud') => {
+  const handleExport = async (document: BusinessDocument) => {
     setExporting(true)
     try {
-      await documentsApi.export(config.kind, document.id, { target })
-      toast.success(target === 'cloud' ? '单据已保存到云盘' : '导出已开始')
+      await documentsApi.export(config.kind, document.id)
+      toast.success('导出已开始')
     } catch (err) {
-      toast.error(getErrorMessage(err, target === 'cloud' ? '保存到云盘失败' : '导出失败'))
+      toast.error(getErrorMessage(err, '导出失败'))
     } finally {
       setExporting(false)
     }
   }
 
-  const busy =
-    submitMutation.isPending ||
-    approveMutation.isPending ||
-    cancelMutation.isPending ||
-    exporting
+  const busy = submitMutation.isPending || approveMutation.isPending || cancelMutation.isPending || exporting
 
   return (
     <div className="mx-auto flex w-full max-w-screen-2xl flex-col gap-6">
@@ -366,7 +340,7 @@ function DocumentListPage({ config }: { config: DocumentPageConfig }) {
           paginated
           pageSize={20}
           density="compact"
-          selectedKey={config.detailPath ? '' : selectedId ?? ''}
+          selectedKey={config.detailPath ? '' : (selectedId ?? '')}
           onRowClick={(row) => openDocument(row.id)}
           empty={
             <EmptyState
@@ -386,8 +360,7 @@ function DocumentListPage({ config }: { config: DocumentPageConfig }) {
           onSubmit={() => handleAction('submit', selected.id)}
           onApprove={() => handleAction('approve', selected.id)}
           onCancel={() => handleAction('cancel', selected.id)}
-          onExport={() => handleExport(selected, 'download')}
-          onSaveToCloud={() => handleExport(selected, 'cloud')}
+          onExport={() => handleExport(selected)}
         />
       ) : null}
 
@@ -424,12 +397,7 @@ function DocumentDetailPage({ config }: { config: DocumentPageConfig }) {
       cancel: '作废',
     }
     try {
-      const mutation =
-        action === 'submit'
-          ? submitMutation
-          : action === 'approve'
-            ? approveMutation
-            : cancelMutation
+      const mutation = action === 'submit' ? submitMutation : action === 'approve' ? approveMutation : cancelMutation
       await mutation.mutateAsync(documentId)
       toast.success(`${labels[action]}已完成`)
       detailQuery.refetch()
@@ -438,23 +406,19 @@ function DocumentDetailPage({ config }: { config: DocumentPageConfig }) {
     }
   }
 
-  const handleExport = async (document: BusinessDocument, target: 'download' | 'cloud') => {
+  const handleExport = async (document: BusinessDocument) => {
     setExporting(true)
     try {
-      await documentsApi.export(config.kind, document.id, { target })
-      toast.success(target === 'cloud' ? '单据已保存到云盘' : '导出已开始')
+      await documentsApi.export(config.kind, document.id)
+      toast.success('导出已开始')
     } catch (err) {
-      toast.error(getErrorMessage(err, target === 'cloud' ? '保存到云盘失败' : '导出失败'))
+      toast.error(getErrorMessage(err, '导出失败'))
     } finally {
       setExporting(false)
     }
   }
 
-  const busy =
-    submitMutation.isPending ||
-    approveMutation.isPending ||
-    cancelMutation.isPending ||
-    exporting
+  const busy = submitMutation.isPending || approveMutation.isPending || cancelMutation.isPending || exporting
 
   const title = detailQuery.data ? `${config.title}: ${detailQuery.data.no}` : `${config.title}详情`
 
@@ -481,9 +445,7 @@ function DocumentDetailPage({ config }: { config: DocumentPageConfig }) {
       {detailQuery.error ? (
         <ErrorState error={detailQuery.error} onRetry={() => detailQuery.refetch()} />
       ) : detailQuery.isLoading ? (
-        <section className="rounded-xl border bg-card p-6 text-sm text-muted-foreground">
-          正在加载单据详情...
-        </section>
+        <section className="rounded-xl border bg-card p-6 text-sm text-muted-foreground">正在加载单据详情...</section>
       ) : detailQuery.data ? (
         <DocumentDetail
           document={detailQuery.data}
@@ -492,8 +454,7 @@ function DocumentDetailPage({ config }: { config: DocumentPageConfig }) {
           onSubmit={() => handleAction('submit', detailQuery.data.id)}
           onApprove={() => handleAction('approve', detailQuery.data.id)}
           onCancel={() => handleAction('cancel', detailQuery.data.id)}
-          onExport={() => handleExport(detailQuery.data, 'download')}
-          onSaveToCloud={() => handleExport(detailQuery.data, 'cloud')}
+          onExport={() => handleExport(detailQuery.data)}
         />
       ) : (
         <EmptyState
@@ -514,7 +475,6 @@ function DocumentDetail({
   onApprove,
   onCancel,
   onExport,
-  onSaveToCloud,
 }: {
   document: BusinessDocument
   loading: boolean
@@ -523,7 +483,6 @@ function DocumentDetail({
   onApprove: () => void
   onCancel: () => void
   onExport: () => void
-  onSaveToCloud: () => void
 }) {
   const navigate = useNavigate()
   const status = document.status.toUpperCase()
@@ -549,10 +508,6 @@ function DocumentDetail({
           <Button variant="outline" onClick={onExport} disabled={busy}>
             <DownloadIcon className="size-4" aria-hidden="true" />
             导出
-          </Button>
-          <Button variant="outline" onClick={onSaveToCloud} disabled={busy}>
-            <SaveIcon className="size-4" aria-hidden="true" />
-            保存到云盘
           </Button>
           {settlementPath ? (
             <Button variant="outline" onClick={() => navigate(settlementPath)} disabled={busy}>
@@ -589,9 +544,7 @@ function DocumentDetail({
       </div>
 
       {document.remark ? (
-        <div className="mt-4 rounded-lg bg-muted/40 px-3 py-2 text-sm text-muted-foreground">
-          {document.remark}
-        </div>
+        <div className="mt-4 rounded-lg bg-muted/40 px-3 py-2 text-sm text-muted-foreground">{document.remark}</div>
       ) : null}
 
       <div className="mt-4">
@@ -609,15 +562,10 @@ function DocumentDetail({
               <span className="text-right">金额/差异</span>
             </div>
             {lines.map((line, index) => (
-              <div
-                key={line.id || index}
-                className="grid grid-cols-[minmax(0,1.4fr)_100px_120px_120px] border-t px-3 py-2 text-sm"
-              >
+              <div key={line.id || index} className="grid grid-cols-[minmax(0,1.4fr)_100px_120px_120px] border-t px-3 py-2 text-sm">
                 <div className="min-w-0">
                   <p className="truncate font-medium">{line.product_name}</p>
-                  {sourceLineId(line) ? (
-                    <p className="truncate text-xs text-muted-foreground">源明细 {sourceLineId(line)}</p>
-                  ) : null}
+                  {sourceLineId(line) ? <p className="truncate text-xs text-muted-foreground">源明细 {sourceLineId(line)}</p> : null}
                 </div>
                 <span className="text-right tabular-nums">{lineQty(line)}</span>
                 <span className="text-right tabular-nums">{lineUnit(line)}</span>
@@ -692,18 +640,19 @@ function DocumentDraftDialog({
     const sourceLines = sourceDetailQuery.data.lines ?? []
     setForm((prev) => ({
       ...prev,
-      lines: sourceLines.length > 0
-        ? sourceLines.map((line) => ({
-            id: `${line.id}-${Math.random().toString(36).slice(2)}`,
-            productId: line.product_id,
-            productName: line.product_name,
-            qty: 'qty' in line ? String(line.qty) : '1',
-            unitPrice: 'unit_price_cents' in line ? centsToYuan(line.unit_price_cents) : '0',
-            countQty: '0',
-            qtyDelta: '1',
-            sourceLineId: line.id,
-          }))
-        : [createDraftLine()],
+      lines:
+        sourceLines.length > 0
+          ? sourceLines.map((line) => ({
+              id: `${line.id}-${Math.random().toString(36).slice(2)}`,
+              productId: line.product_id,
+              productName: line.product_name,
+              qty: 'qty' in line ? String(line.qty) : '1',
+              unitPrice: 'unit_price_cents' in line ? centsToYuan(line.unit_price_cents) : '0',
+              countQty: '0',
+              qtyDelta: '1',
+              sourceLineId: line.id,
+            }))
+          : [createDraftLine()],
     }))
   }, [isReturn, sourceDetailQuery.data?.id])
 
@@ -790,10 +739,7 @@ function DocumentDraftDialog({
             {isReturn ? (
               <div className="space-y-1.5">
                 <Label htmlFor={`${config.kind}-source`}>源单</Label>
-                <Select
-                  value={form.sourceDocId}
-                  onValueChange={(value) => setForm((prev) => ({ ...prev, sourceDocId: value, lines: [] }))}
-                >
+                <Select value={form.sourceDocId} onValueChange={(value) => setForm((prev) => ({ ...prev, sourceDocId: value, lines: [] }))}>
                   <SelectTrigger id={`${config.kind}-source`} className="w-full">
                     <SelectValue placeholder={`选择已完成${sourceKind === 'purchase-inbound' ? '采购入库' : '销售出库'}单`} />
                   </SelectTrigger>
@@ -848,10 +794,7 @@ function DocumentDraftDialog({
             </div>
             <div className="space-y-2">
               {form.lines.map((line, index) => (
-                <div
-                  key={line.id}
-                  className="grid gap-2 rounded-lg border bg-background p-3 md:grid-cols-[minmax(0,1fr)_120px_120px_auto]"
-                >
+                <div key={line.id} className="grid gap-2 rounded-lg border bg-background p-3 md:grid-cols-[minmax(0,1fr)_120px_120px_auto]">
                   {isReturn ? (
                     <div className="space-y-1.5">
                       <Label>源单商品</Label>
@@ -861,24 +804,12 @@ function DocumentDraftDialog({
                       </div>
                     </div>
                   ) : canUseAgreementPrice ? (
-                    <PurchaseInboundDraftProductField
-                      line={line}
-                      products={products}
-                      supplierId={form.partyId}
-                      updateLine={updateLine}
-                    />
+                    <PurchaseInboundDraftProductField line={line} products={products} supplierId={form.partyId} updateLine={updateLine} />
                   ) : (
-                    <DocumentDraftProductField
-                      line={line}
-                      products={products}
-                      documentKind={config.kind}
-                      updateLine={updateLine}
-                    />
+                    <DocumentDraftProductField line={line} products={products} documentKind={config.kind} updateLine={updateLine} />
                   )}
                   <div className="space-y-1.5">
-                    <Label htmlFor={`${line.id}-qty`}>
-                      {isStockCount ? '实盘' : isStockAdjust ? '调整数' : '数量'}
-                    </Label>
+                    <Label htmlFor={`${line.id}-qty`}>{isStockCount ? '实盘' : isStockAdjust ? '调整数' : '数量'}</Label>
                     <Input
                       id={`${line.id}-qty`}
                       type="number"
@@ -1005,9 +936,9 @@ function PurchaseInboundDraftProductField({
       </Select>
       {quoteQuery.data ? (
         <p className="text-xs text-muted-foreground">
-          协议价 <AmountDisplay value={quoteQuery.data.price_cents} />，
-          起订 <span className="tabular-nums">{quoteQuery.data.min_order_qty || 0}</span>，
-          交期 <span className="tabular-nums">{quoteQuery.data.lead_days || 0}</span> 天
+          协议价 <AmountDisplay value={quoteQuery.data.price_cents} />， 起订{' '}
+          <span className="tabular-nums">{quoteQuery.data.min_order_qty || 0}</span>， 交期{' '}
+          <span className="tabular-nums">{quoteQuery.data.lead_days || 0}</span> 天
         </p>
       ) : null}
     </div>
@@ -1122,34 +1053,40 @@ function buildPayload(kind: DocumentKind, form: DraftForm): BusinessDocumentCrea
       ...base,
       supplier_name: form.partyName.trim(),
       ...(attachments.length > 0 ? { evidence_attachments: attachments } : {}),
-      lines: form.lines.map((line): PriceDocumentLinePayload => ({
-        ...(line.productId ? { product_id: line.productId } : {}),
-        product_name: line.productName.trim(),
-        qty: toInt(line.qty),
-        unit_price_cents: yuanToCents(line.unitPrice),
-      })),
+      lines: form.lines.map(
+        (line): PriceDocumentLinePayload => ({
+          ...(line.productId ? { product_id: line.productId } : {}),
+          product_name: line.productName.trim(),
+          qty: toInt(line.qty),
+          unit_price_cents: yuanToCents(line.unitPrice),
+        }),
+      ),
     }
   }
   if (kind === 'sales-outbound') {
     return {
       ...base,
       customer_name: form.partyName.trim(),
-      lines: form.lines.map((line): PriceDocumentLinePayload => ({
-        ...(line.productId ? { product_id: line.productId } : {}),
-        product_name: line.productName.trim(),
-        qty: toInt(line.qty),
-        unit_price_cents: yuanToCents(line.unitPrice),
-      })),
+      lines: form.lines.map(
+        (line): PriceDocumentLinePayload => ({
+          ...(line.productId ? { product_id: line.productId } : {}),
+          product_name: line.productName.trim(),
+          qty: toInt(line.qty),
+          unit_price_cents: yuanToCents(line.unitPrice),
+        }),
+      ),
     }
   }
   if (kind === 'purchase-return' || kind === 'sales-return') {
     const payload = {
       ...base,
       source_doc_id: form.sourceDocId.trim(),
-      lines: form.lines.map((line): ReturnDocumentLinePayload => ({
-        source_line_id: line.sourceLineId.trim(),
-        qty: toInt(line.qty),
-      })),
+      lines: form.lines.map(
+        (line): ReturnDocumentLinePayload => ({
+          source_line_id: line.sourceLineId.trim(),
+          qty: toInt(line.qty),
+        }),
+      ),
     }
     return payload
   }
@@ -1157,22 +1094,26 @@ function buildPayload(kind: DocumentKind, form: DraftForm): BusinessDocumentCrea
     return {
       ...base,
       ...(attachments.length > 0 ? { evidence_attachments: attachments } : {}),
-      lines: form.lines.map((line): StockCountLinePayload => ({
-        ...(line.productId ? { product_id: line.productId } : {}),
-        product_name: line.productName.trim(),
-        count_qty: toInt(line.countQty),
-      })),
+      lines: form.lines.map(
+        (line): StockCountLinePayload => ({
+          ...(line.productId ? { product_id: line.productId } : {}),
+          product_name: line.productName.trim(),
+          count_qty: toInt(line.countQty),
+        }),
+      ),
     }
   }
   return {
     ...base,
     reason: form.reason.trim(),
     ...(attachments.length > 0 ? { evidence_attachments: attachments } : {}),
-    lines: form.lines.map((line): StockAdjustLinePayload => ({
-      ...(line.productId ? { product_id: line.productId } : {}),
-      product_name: line.productName.trim(),
-      qty_delta: toInt(line.qtyDelta),
-    })),
+    lines: form.lines.map(
+      (line): StockAdjustLinePayload => ({
+        ...(line.productId ? { product_id: line.productId } : {}),
+        product_name: line.productName.trim(),
+        qty_delta: toInt(line.qtyDelta),
+      }),
+    ),
   }
 }
 

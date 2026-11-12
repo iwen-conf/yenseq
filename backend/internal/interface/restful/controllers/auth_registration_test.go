@@ -61,7 +61,6 @@ func TestRegisterHTTPRejectsExistingAccountsWithoutMutation(t *testing.T) {
 		{"oidc", "oidc", "oidc-subject", "active", ""},
 		{"legacy-oidc", "", "legacy-subject", "active", ""},
 		{"wechat", "wechat", "wechat:openid", "active", ""},
-		{"onepasskey", "onepasskey", "onepasskey:user", "active", ""},
 		{"inactive-oidc", "oidc", "inactive-subject", "inactive", ""},
 		{"local", "local", "", "active", "existing-password-hash"},
 		{"inactive-local", "local", "", "inactive", "existing-password-hash"},

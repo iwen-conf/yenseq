@@ -1,4 +1,4 @@
-import { DownloadIcon, RefreshCwIcon, SaveIcon, SearchIcon } from 'lucide-react'
+import { DownloadIcon, RefreshCwIcon, SearchIcon } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { toast } from 'sonner'
 
@@ -9,10 +9,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { getErrorMessage } from '@/lib/api/envelope'
 import { useDebouncedValue } from '@/lib/hooks/use-debounced-value'
-import {
-  useInventoryExportMutation,
-  useInventoryQuery,
-} from '@/lib/queries/inventory'
+import { useInventoryExportMutation, useInventoryQuery } from '@/lib/queries/inventory'
 import type { InventoryItem } from '@/types/api'
 
 export function InventoryPage() {
@@ -50,9 +47,7 @@ export function InventoryPage() {
         header: '在手数量',
         align: 'right',
         cell: (row) => (
-          <span
-            className={`tabular-nums ${row.on_hand_qty <= 0 ? 'font-medium text-destructive' : 'text-foreground'}`}
-          >
+          <span className={`tabular-nums ${row.on_hand_qty <= 0 ? 'font-medium text-destructive' : 'text-foreground'}`}>
             {row.on_hand_qty}
           </span>
         ),
@@ -61,12 +56,12 @@ export function InventoryPage() {
     [],
   )
 
-  const onExport = async (target: 'download' | 'cloud') => {
+  const onExport = async () => {
     try {
-      await exportMutation.mutateAsync({ target })
-      toast.success(target === 'cloud' ? '库存表已保存到云盘' : '库存表已开始下载')
+      await exportMutation.mutateAsync({})
+      toast.success('库存表已开始下载')
     } catch (err) {
-      toast.error(getErrorMessage(err, target === 'cloud' ? '保存到云盘失败' : '库存导出失败'))
+      toast.error(getErrorMessage(err, '库存导出失败'))
     }
   }
 
@@ -77,25 +72,13 @@ export function InventoryPage() {
         description="按商品聚合的在手数量；负值或 0 标红，便于盯紧缺货。"
         actions={
           <>
-            <Button
-              variant="outline"
-              onClick={() => inventory.refetch()}
-              disabled={inventory.isFetching}
-              aria-label="刷新库存"
-            >
-              <RefreshCwIcon
-                className={inventory.isFetching ? 'size-4 animate-spin' : 'size-4'}
-                aria-hidden="true"
-              />
+            <Button variant="outline" onClick={() => inventory.refetch()} disabled={inventory.isFetching} aria-label="刷新库存">
+              <RefreshCwIcon className={inventory.isFetching ? 'size-4 animate-spin' : 'size-4'} aria-hidden="true" />
               刷新
             </Button>
-            <Button onClick={() => onExport('download')} disabled={exportMutation.isPending}>
+            <Button onClick={() => onExport()} disabled={exportMutation.isPending}>
               <DownloadIcon className="size-4" aria-hidden="true" />
               导出 Excel
-            </Button>
-            <Button variant="outline" onClick={() => onExport('cloud')} disabled={exportMutation.isPending}>
-              <SaveIcon className="size-4" aria-hidden="true" />
-              保存到云盘
             </Button>
           </>
         }
@@ -113,12 +96,7 @@ export function InventoryPage() {
             className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
             aria-hidden="true"
           />
-          <Input
-            value={keyword}
-            onChange={(event) => setKeyword(event.target.value)}
-            placeholder="搜索商品名称"
-            className="pl-9"
-          />
+          <Input value={keyword} onChange={(event) => setKeyword(event.target.value)} placeholder="搜索商品名称" className="pl-9" />
         </div>
         <p className="text-xs text-muted-foreground">
           仓库 <span className="tabular-nums">{inventory.data?.warehouse_id ?? '—'}</span>
@@ -135,26 +113,14 @@ export function InventoryPage() {
           loading={inventory.isLoading}
           paginated
           pageSizeOptions={[20, 50, 100]}
-          empty={
-            <span>
-              暂无库存数据。先创建商品并完成首次采购入库即可看到在手数量。
-            </span>
-          }
+          empty={<span>暂无库存数据。先创建商品并完成首次采购入库即可看到在手数量。</span>}
         />
       )}
     </div>
   )
 }
 
-function SummaryCard({
-  label,
-  value,
-  tone,
-}: {
-  label: string
-  value: number
-  tone: 'neutral' | 'success' | 'danger'
-}) {
+function SummaryCard({ label, value, tone }: { label: string; value: number; tone: 'neutral' | 'success' | 'danger' }) {
   const toneClass = {
     neutral: 'text-foreground',
     success: 'text-emerald-600',

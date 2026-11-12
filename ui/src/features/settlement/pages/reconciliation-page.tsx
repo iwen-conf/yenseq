@@ -1,5 +1,5 @@
 import { useState, type FormEvent, type ReactNode } from 'react'
-import { DownloadIcon, RefreshCwIcon, SaveIcon, SearchIcon, WalletCardsIcon } from 'lucide-react'
+import { DownloadIcon, RefreshCwIcon, SearchIcon, WalletCardsIcon } from 'lucide-react'
 import { toast } from 'sonner'
 
 import { AmountDisplay } from '@/components/display/amount-display'
@@ -11,10 +11,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { settlementApi } from '@/lib/api/resources/settlement'
-import {
-  useCustomerReconciliationQuery,
-  useSupplierReconciliationQuery,
-} from '@/lib/queries/settlement'
+import { useCustomerReconciliationQuery, useSupplierReconciliationQuery } from '@/lib/queries/settlement'
 import type { SettlementCounterpartySummary } from '@/types/api'
 
 export function CustomerReconciliationPage() {
@@ -90,14 +87,14 @@ function ReconciliationPage({ mode }: { mode: 'customer' | 'supplier' }) {
     setQueryParams({ keyword: keywordInput.trim(), limit: 300 })
   }
 
-  const handleExport = async (target: 'download' | 'cloud') => {
+  const handleExport = async () => {
     try {
       if (mode === 'customer') {
-        await settlementApi.exportCustomerReconciliation(queryParams, { target })
+        await settlementApi.exportCustomerReconciliation(queryParams)
       } else {
-        await settlementApi.exportSupplierReconciliation(queryParams, { target })
+        await settlementApi.exportSupplierReconciliation(queryParams)
       }
-      toast.success(target === 'cloud' ? '对账表已保存到云盘' : '对账表已开始下载')
+      toast.success('对账表已开始下载')
     } catch (err) {
       toast.error(err instanceof Error ? err.message : '导出失败')
     }
@@ -107,24 +104,16 @@ function ReconciliationPage({ mode }: { mode: 'customer' | 'supplier' }) {
     <div className="flex flex-col gap-6">
       <PageHeader
         title={mode === 'customer' ? '客户对账' : '供应商对账'}
-        description={
-          mode === 'customer'
-            ? '按客户汇总应收、应付和净未结余额。'
-            : '按供应商汇总应收、应付和净未结余额。'
-        }
+        description={mode === 'customer' ? '按客户汇总应收、应付和净未结余额。' : '按供应商汇总应收、应付和净未结余额。'}
         actions={
           <>
             <Button variant="outline" onClick={() => query.refetch()} disabled={query.isFetching}>
               <RefreshCwIcon className="size-4" aria-hidden="true" />
               刷新
             </Button>
-            <Button variant="outline" onClick={() => handleExport('download')} disabled={query.isLoading}>
+            <Button variant="outline" onClick={() => handleExport()} disabled={query.isLoading}>
               <DownloadIcon className="size-4" aria-hidden="true" />
               导出
-            </Button>
-            <Button variant="outline" onClick={() => handleExport('cloud')} disabled={query.isLoading}>
-              <SaveIcon className="size-4" aria-hidden="true" />
-              保存到云盘
             </Button>
           </>
         }

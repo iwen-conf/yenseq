@@ -12,6 +12,4 @@ type Contract interface {
 	GetAISettings(ctx context.Context) (*shared.AISettings, error)
 	UpdateAISettings(ctx context.Context, settings shared.AISettings) (*shared.AISettings, error)
 	ListAIModels(ctx context.Context, settings shared.AISettings) (*shared.AIModelList, error)
-	GetOnePassKeySettings(ctx context.Context) (*shared.OnePassKeySettings, error)
-	UpdateOnePassKeySettings(ctx context.Context, settings shared.OnePassKeySettings) (*shared.OnePassKeySettings, error)
 }

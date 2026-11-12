@@ -19,7 +19,7 @@
 2. **非计算机用户友好**：文案平实、字体大、操作反馈清楚、错误可挽回，参见 [09-ux-non-technical.md](./09-ux-non-technical.md)。
 3. **对话式录单为核心**：保留 `/conversations` 的三件套（消息、commit、cancel），并加强“聊天区 + 草稿面板 + 确认摘要”的双视图。
 4. **老板看板有视觉冲击**：KPI 卡、趋势曲线、热销排行、预警列表在大屏下呈现有“上得了台面”的专业感。
-5. **可测试、可回滚、可打包**：Vitest + Playwright 覆盖核心路径；`dist/` 产物直接喂给懒猫 `lzc-manifest.yml` 打 lpk。
+5. **可测试、可回滚、可打包**：Vitest + Playwright 覆盖核心路径；`dist/` 产物用于部署。
 6. **代码简洁**：遵循全局 CLAUDE.md「精简高效，无冗余」，避免无谓抽象。
 
 ## 3. 非目标（Non-goals）
@@ -36,9 +36,9 @@
 |------|------|
 | 功能 | 当前 `ui/src/api.ts` 中暴露的业务接口 100% 在新 UI 中可达，且 E2E 通过 |
 | 体验 | 新手在 5 分钟内独立录完一张采购入库单（对话或表单） |
-| 性能 | 首屏 JS 压缩后 ≤ 350 KB；看板首屏 FCP ≤ 1.5s（本地 Lazycat 微服环境） |
+| 性能 | 首屏 JS 压缩后 ≤ 350 KB；看板首屏 FCP ≤ 1.5s（本地部署环境） |
 | 可访问性 | 主要页面 Axe 无 critical 违规；所有交互可键盘完成 |
-| 可打包 | `make build` 产出 `cloudpsi.lpk` 能在懒猫微服本地安装并登录成功 |
+| 可打包 | `make dist` 产出 `dist/backend` 与 `dist/web/`，本地可启动并登录成功 |
 | 代码 | TS `strict` 通过；ESLint 无 error；Vitest 全绿 |
 
 ## 5. 用户画像（Who）
@@ -68,7 +68,7 @@
 ## 7. 交付物一览
 
 - `ui/` 下当前 React 源码
-- `dist/` 构建产物（懒猫打包用）
+- `dist/` 构建产物（`make dist` 产出后端二进制与前端静态文件）
 - `docs/rewrite-frontend/` 全部计划文档（本目录）
 - `ui/e2e/` 重写为基于新 UI 选择器的 Playwright 脚本
 - `Makefile`/`build.sh` 若需微调会在 [17-build-deploy.md](./17-build-deploy.md) 标注

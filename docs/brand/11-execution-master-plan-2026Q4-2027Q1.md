@@ -2,7 +2,7 @@
 
 > 计划基准：2026-10-24；建议启动日：2026-10-26；建议观察窗：2026-10-26 ～ 2027-02-14。
 > **这是容量假设下的工作分解，不是交付日期承诺。** 原有线上问题先止损、后规划；任何阻断门不通过顺延版本。此前 08 是产品阶段地图，本文件是周节奏、资源、依赖与任务执行基线。
-> 审阅依据：[07 产品战略](07-product-strategy-and-gap-decisions.md)、[08 版本路线](08-product-roadmap.md)、[10 工程工作包](10-engineering-work-packages.md)、[安全 Issue #1](https://github.com/iwen-conf/cloudpsi/issues/1)，以及 [后端用例](../../backend/internal/usecase/)、[现有测试入口](../../Makefile)、[发布配置](../../package.yml)。本轮仅静态检查；所有阶段的 DONE 必须重新取证。
+> 审阅依据：[07 产品战略](07-product-strategy-and-gap-decisions.md)、[08 版本路线](08-product-roadmap.md)、[10 工程工作包](10-engineering-work-packages.md)、[安全 Issue #1](https://github.com/iwen-conf/cloudpsi/issues/1)，以及 [后端用例](../../backend/internal/usecase/)、[现有测试入口](../../Makefile)、[构建脚本](../../build.sh)。本轮仅静态检查；所有阶段的 DONE 必须重新取证。
 
 **实施卡入口**：[39 项任务逐张拆解](tasks/README.md)，包含当前模块、编码/迁移顺序、并发与故障测试、完成标准。领取任务以该索引与 [16 总台账](16-execution-task-register.md) 为准；本文件只记录资源假设与周计划，不表示进度已完成。
 

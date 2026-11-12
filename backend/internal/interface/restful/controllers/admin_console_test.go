@@ -106,56 +106,6 @@ func TestAISettingsCanBeSavedAndLoaded(t *testing.T) {
 	}
 }
 
-func TestOnePassKeySettingsCanBeSavedAndLoaded(t *testing.T) {
-	t.Parallel()
-
-	gin.SetMode(gin.TestMode)
-	db := openControllerTestDB(t)
-	ctrl := newDataController(db)
-
-	router := gin.New()
-	router.Use(func(c *gin.Context) {
-		setControllerAuthContext(c, "owner-1", "owner")
-		c.Next()
-	})
-	router.GET("/admin-console/onepasskey-settings", ctrl.GetOnePassKeySettings)
-	router.PATCH("/admin-console/onepasskey-settings", ctrl.UpdateOnePassKeySettings)
-
-	getReq := httptest.NewRequest(http.MethodGet, "/admin-console/onepasskey-settings", nil)
-	getResp := httptest.NewRecorder()
-	router.ServeHTTP(getResp, getReq)
-	if getResp.Code != http.StatusOK {
-		t.Fatalf("expected 200, got %d, body=%s", getResp.Code, getResp.Body.String())
-	}
-	if !bytes.Contains(getResp.Body.Bytes(), []byte(`"user_id":"X-HC-User-ID"`)) ||
-		!bytes.Contains(getResp.Body.Bytes(), []byte(`"subject_prefix":"onepasskey:"`)) {
-		t.Fatalf("expected default onepasskey settings, body=%s", getResp.Body.String())
-	}
-
-	updateReq := httptest.NewRequest(
-		http.MethodPatch,
-		"/admin-console/onepasskey-settings",
-		strings.NewReader(`{
-			"enabled": false,
-			"headers": {"user_id":"X-Test-User","user_role":"X-Test-Role","device_id":"X-Test-Device"},
-			"role_mapping": {"admin":"operations_lead","normal":"store_clerk","first_user":"admin"},
-			"subject_prefix":"opk:",
-			"email_domain":"opk.local"
-		}`),
-	)
-	updateReq.Header.Set("Content-Type", "application/json")
-	updateResp := httptest.NewRecorder()
-	router.ServeHTTP(updateResp, updateReq)
-	if updateResp.Code != http.StatusOK {
-		t.Fatalf("expected 200, got %d, body=%s", updateResp.Code, updateResp.Body.String())
-	}
-	if !bytes.Contains(updateResp.Body.Bytes(), []byte(`"enabled":false`)) ||
-		!bytes.Contains(updateResp.Body.Bytes(), []byte(`"user_id":"X-Test-User"`)) ||
-		!bytes.Contains(updateResp.Body.Bytes(), []byte(`"admin":"operations_lead"`)) {
-		t.Fatalf("expected saved onepasskey settings, body=%s", updateResp.Body.String())
-	}
-}
-
 func TestListAIModelsUsesSubmittedBaseURL(t *testing.T) {
 	t.Parallel()
 

@@ -111,10 +111,6 @@ func (fakeAuth) BindOIDCProfile(context.Context, string, authService.OIDCProfile
 	return nil, nil
 }
 
-func (fakeAuth) SyncOnePassKeyUser(context.Context, authService.OnePassKeyIdentity) (*authService.AuthResult, error) {
-	return nil, nil
-}
-
 type fakeTokens struct {
 	accessToken string
 }

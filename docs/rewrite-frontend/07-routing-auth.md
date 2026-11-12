@@ -196,7 +196,7 @@ export function can(permission: PermissionKey) {
 ### 4.1 打开 `/login`
 
 1. 调 `GET /auth/options` 得到 `{ oidc_enabled }`。
-2. 若 `oidc_enabled = true`，主按钮是"使用懒猫账号登录"，次级小字"用本地账号登录 / 注册"。
+2. 若 `oidc_enabled = true`，主按钮是「使用统一登录」，次级小字「用本地账号登录 / 注册」。
 3. 否则只显示本地登录 + 注册。
 
 ### 4.2 本地登录

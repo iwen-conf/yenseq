@@ -16,13 +16,6 @@ export function useLoginMutation() {
   })
 }
 
-export function useOnePassKeyLoginMutation() {
-  return useMutation({
-    mutationFn: () => authApi.onepasskeyLogin(),
-    onSuccess: applyTokens,
-  })
-}
-
 export function useRegisterMutation() {
   return useMutation({
     mutationFn: (payload: RegisterPayload) => authApi.register(payload),

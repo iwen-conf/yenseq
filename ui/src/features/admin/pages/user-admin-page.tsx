@@ -120,7 +120,7 @@ export function UserAdminPage() {
       />
 
       <div className="grid gap-3 md:grid-cols-3">
-        <SummaryCard label="成员总数" value={String(users.length)} helper="本地、OIDC 与 OnePassKey 账号" />
+        <SummaryCard label="成员总数" value={String(users.length)} helper="本地、OIDC 与微信账号" />
         <SummaryCard label="启用账号" value={String(activeCount)} helper="可正常登录并执行授权操作" />
         <SummaryCard label="老板账号" value={String(ownerCount)} helper="系统至少保留一个启用老板账号" />
       </div>
@@ -222,24 +222,18 @@ export function UserAdminPage() {
               const isOwner = user.role === 'owner'
               const nextStatusLabel = user.status === 'active' ? '停用账号' : '启用账号'
               return (
-                <article
-                  key={user.id}
-                  className="rounded-xl border bg-card p-4 shadow-xs"
-                >
+                <article key={user.id} className="rounded-xl border bg-card p-4 shadow-xs">
                   <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
                     <div className="min-w-0 space-y-2">
                       <div className="flex flex-wrap items-center gap-2">
                         <h2 className="truncate text-sm font-semibold">{user.nickname || user.email}</h2>
-                        <Badge variant={user.status === 'active' ? 'default' : 'secondary'}>
-                          {statusLabel(user.status)}
-                        </Badge>
+                        <Badge variant={user.status === 'active' ? 'default' : 'secondary'}>{statusLabel(user.status)}</Badge>
                         <Badge variant="outline">{roleLabel(user.role)}</Badge>
                         {isSelf ? <Badge variant="secondary">当前账号</Badge> : null}
                       </div>
                       <p className="truncate text-sm text-muted-foreground">{user.email}</p>
                       <p className="text-xs text-muted-foreground">
-                        {authProviderLabel(user.auth_provider)} · 创建于{' '}
-                        {formatDate(user.created_at)}
+                        {authProviderLabel(user.auth_provider)} · 创建于 {formatDate(user.created_at)}
                       </p>
                     </div>
 
@@ -267,9 +261,7 @@ export function UserAdminPage() {
                       <Input
                         type="password"
                         value={resetPasswords[user.id] ?? ''}
-                        onChange={(event) =>
-                          setResetPasswords((prev) => ({ ...prev, [user.id]: event.target.value }))
-                        }
+                        onChange={(event) => setResetPasswords((prev) => ({ ...prev, [user.id]: event.target.value }))}
                         aria-label={`${user.email} 新密码`}
                         placeholder="新密码"
                         minLength={8}
@@ -334,8 +326,6 @@ function authProviderLabel(provider: string | undefined): string {
   switch (provider) {
     case 'oidc':
       return 'OIDC 账号'
-    case 'onepasskey':
-      return 'OnePassKey 账号'
     case 'wechat':
       return '微信账号'
     default:

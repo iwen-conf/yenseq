@@ -1,14 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import {
-  BotIcon,
-  FingerprintIcon,
-  KeyRoundIcon,
-  RefreshCwIcon,
-  SaveIcon,
-  Settings2Icon,
-  ShieldCheckIcon,
-  WandSparklesIcon,
-} from 'lucide-react'
+import { BotIcon, KeyRoundIcon, RefreshCwIcon, SaveIcon, Settings2Icon, ShieldCheckIcon, WandSparklesIcon } from 'lucide-react'
 import { toast } from 'sonner'
 
 import { EmptyState } from '@/components/feedback/empty-state'
@@ -18,13 +9,7 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Textarea } from '@/components/ui/textarea'
@@ -36,11 +21,9 @@ import {
   useCheckNexusActivation,
   useListAIModels,
   useNexusActivationQuery,
-  useOnePassKeySettingsQuery,
   useUpdateAISettings,
   useUpdateAdminConsole,
   useUpdateNexusActivationSettings,
-  useUpdateOnePassKeySettings,
 } from '@/lib/queries/admin'
 import { useSearchParams } from '@/lib/router'
 import type {
@@ -50,9 +33,6 @@ import type {
   NexusActivationPayload,
   NexusActivationSettings,
   NexusActivationStatus,
-  OnePassKeyHeaderSettings,
-  OnePassKeyRoleMapping,
-  OnePassKeySettings,
   PermissionKey,
   PermissionProfile,
   UserRole,
@@ -124,13 +104,11 @@ function AISettingsSection() {
     if (shouldResetModel) {
       setModelOptions([])
     }
-    setAIDraft((current) =>
-      ({
-        ...current,
-        [key]: value,
-        ...(shouldResetModel ? { model: '' } : {}),
-      }),
-    )
+    setAIDraft((current) => ({
+      ...current,
+      [key]: value,
+      ...(shouldResetModel ? { model: '' } : {}),
+    }))
   }
 
   const handleFetchAIModels = async () => {
@@ -145,10 +123,7 @@ function AISettingsSection() {
         api_key: normalizedDraft.api_key,
         model: normalizedDraft.model,
       })
-      const nextModels = uniqueStrings([
-        ...result.models.map((model) => model.id),
-        normalizedDraft.model,
-      ])
+      const nextModels = uniqueStrings([...result.models.map((model) => model.id), normalizedDraft.model])
       setModelOptions(nextModels)
       toast.success(nextModels.length > 0 ? '模型列表已更新' : '没有返回可选模型')
     } catch (err) {
@@ -170,10 +145,7 @@ function AISettingsSection() {
 
   return (
     <div className="flex flex-col gap-6">
-      <PageHeader
-        title="AI 配置"
-        description="配置数据问答使用的协议、接口地址、API 密钥和模型，变更后会影响 AI 查询入口。"
-      />
+      <PageHeader title="AI 配置" description="配置数据问答使用的协议、接口地址、API 密钥和模型，变更后会影响 AI 查询入口。" />
 
       <AISettingsPanel
         draft={aiDraft}
@@ -194,22 +166,13 @@ function AISettingsSection() {
 function SecuritySection() {
   const consoleQuery = useAdminConsoleQuery()
   const updateConsole = useUpdateAdminConsole()
-  const onePassKeySettingsQuery = useOnePassKeySettingsQuery()
-  const updateOnePassKeySettings = useUpdateOnePassKeySettings()
   const [draft, setDraft] = useState<AdminConsoleSettings | null>(null)
-  const [onePassKeyDraft, setOnePassKeyDraft] = useState<OnePassKeySettings | null>(null)
 
   useEffect(() => {
     if (consoleQuery.data) {
       setDraft(cloneSettings(consoleQuery.data))
     }
   }, [consoleQuery.data])
-
-  useEffect(() => {
-    if (onePassKeySettingsQuery.data) {
-      setOnePassKeyDraft(cloneOnePassKeySettings(onePassKeySettingsQuery.data))
-    }
-  }, [onePassKeySettingsQuery.data])
 
   const handleAlertChange = (key: keyof AdminConsoleSettings['alerts'], value: boolean | number) => {
     setDraft((current) => {
@@ -222,58 +185,6 @@ function SecuritySection() {
         },
       }
     })
-  }
-
-  const handleOnePassKeyRootChange = <K extends keyof OnePassKeySettings>(
-    key: K,
-    value: OnePassKeySettings[K],
-  ) => {
-    setOnePassKeyDraft((current) => (current ? { ...current, [key]: value } : current))
-  }
-
-  const handleOnePassKeyHeaderChange = <K extends keyof OnePassKeyHeaderSettings>(
-    key: K,
-    value: OnePassKeyHeaderSettings[K],
-  ) => {
-    setOnePassKeyDraft((current) =>
-      current
-        ? {
-            ...current,
-            headers: {
-              ...current.headers,
-              [key]: value,
-            },
-          }
-        : current,
-    )
-  }
-
-  const handleOnePassKeyRoleChange = <K extends keyof OnePassKeyRoleMapping>(
-    key: K,
-    value: OnePassKeyRoleMapping[K],
-  ) => {
-    setOnePassKeyDraft((current) =>
-      current
-        ? {
-            ...current,
-            role_mapping: {
-              ...current.role_mapping,
-              [key]: value,
-            },
-          }
-        : current,
-    )
-  }
-
-  const handleSaveOnePassKeySettings = async () => {
-    if (!onePassKeyDraft) return
-    try {
-      const saved = await updateOnePassKeySettings.mutateAsync(onePassKeyDraft)
-      setOnePassKeyDraft(cloneOnePassKeySettings(saved))
-      toast.success('OnePassKey 配置已保存')
-    } catch (err) {
-      toast.error(getErrorMessage(err, 'OnePassKey 配置保存失败'))
-    }
   }
 
   const handleSaveAlerts = async () => {
@@ -289,21 +200,16 @@ function SecuritySection() {
 
   const handleRefresh = () => {
     void consoleQuery.refetch()
-    void onePassKeySettingsQuery.refetch()
   }
 
   return (
     <div className="flex flex-col gap-6">
       <PageHeader
         title="安全"
-        description="维护 OnePassKey 登录映射、身份请求头和控制台风险提醒策略。"
+        description="维护控制台风险提醒策略。"
         actions={
           <>
-            <Button
-              variant="outline"
-              onClick={handleRefresh}
-              disabled={consoleQuery.isFetching || onePassKeySettingsQuery.isFetching}
-            >
+            <Button variant="outline" onClick={handleRefresh} disabled={consoleQuery.isFetching}>
               <RefreshCwIcon className="size-4" aria-hidden="true" />
               刷新
             </Button>
@@ -313,18 +219,6 @@ function SecuritySection() {
             </Button>
           </>
         }
-      />
-
-      <OnePassKeySettingsPanel
-        draft={onePassKeyDraft}
-        isLoading={onePassKeySettingsQuery.isLoading}
-        error={onePassKeySettingsQuery.error}
-        isSaving={updateOnePassKeySettings.isPending}
-        onRootChange={handleOnePassKeyRootChange}
-        onHeaderChange={handleOnePassKeyHeaderChange}
-        onRoleChange={handleOnePassKeyRoleChange}
-        onSave={handleSaveOnePassKeySettings}
-        onRefresh={() => onePassKeySettingsQuery.refetch()}
       />
 
       <AlertPolicyPanel
@@ -349,10 +243,7 @@ function RolesPermissionsSection() {
     }
   }, [consoleQuery.data])
 
-  const permissionTotal = useMemo(
-    () => PERMISSION_GROUPS.reduce((sum, group) => sum + group.permissions.length, 0),
-    [],
-  )
+  const permissionTotal = useMemo(() => PERMISSION_GROUPS.reduce((sum, group) => sum + group.permissions.length, 0), [])
 
   const enabledByRole = useMemo(() => {
     if (!draft) return []
@@ -425,21 +316,9 @@ function RolesPermissionsSection() {
       ) : (
         <>
           <div className="grid gap-3 md:grid-cols-3">
-            <SummaryCard
-              label="角色数量"
-              value={`${MATRIX_ROLE_OPTIONS.length} 个角色`}
-              helper="覆盖老板、管理员和门店协作角色"
-            />
-            <SummaryCard
-              label="权限点"
-              value={`${permissionTotal} 项`}
-              helper="按业务链路与治理能力分组"
-            />
-            <SummaryCard
-              label="最近更新"
-              value={formatDate(draft.updated_at)}
-              helper={operatorHelper(draft)}
-            />
+            <SummaryCard label="角色数量" value={`${MATRIX_ROLE_OPTIONS.length} 个角色`} helper="覆盖老板、管理员和门店协作角色" />
+            <SummaryCard label="权限点" value={`${permissionTotal} 项`} helper="按业务链路与治理能力分组" />
+            <SummaryCard label="最近更新" value={formatDate(draft.updated_at)} helper={operatorHelper(draft)} />
           </div>
 
           <section className="space-y-4">
@@ -458,11 +337,7 @@ function RolesPermissionsSection() {
               <div className="overflow-x-auto rounded-xl border bg-card px-3 py-2">
                 <TabsList variant="line" className="h-auto w-max justify-start gap-2">
                   {PERMISSION_GROUPS.map((group) => (
-                    <TabsTrigger
-                      key={group.value}
-                      value={group.value}
-                      className="h-10 flex-none rounded-lg px-3"
-                    >
+                    <TabsTrigger key={group.value} value={group.value} className="h-10 flex-none rounded-lg px-3">
                       {group.title}
                       <span className="rounded-full bg-muted px-2 py-0.5 text-[11px] text-muted-foreground">
                         {group.permissions.length}
@@ -505,9 +380,7 @@ function RolesPermissionsSection() {
                                       aria-label={`${role.value}-${permission.key}`}
                                       checked={checked}
                                       disabled={locked}
-                                      onChange={(event) =>
-                                        handlePermissionChange(role.value, permission.key, event.target.checked)
-                                      }
+                                      onChange={(event) => handlePermissionChange(role.value, permission.key, event.target.checked)}
                                       className="size-4 rounded border-border accent-[var(--primary)] disabled:opacity-60"
                                     />
                                   </td>
@@ -547,10 +420,7 @@ function LicenseSection() {
     }
   }, [activationQuery.data])
 
-  const handleSettingsChange = <K extends keyof NexusActivationSettings>(
-    key: K,
-    value: NexusActivationSettings[K],
-  ) => {
+  const handleSettingsChange = <K extends keyof NexusActivationSettings>(key: K, value: NexusActivationSettings[K]) => {
     setSettingsDraft((current) => ({ ...current, [key]: value }))
   }
 
@@ -568,10 +438,7 @@ function LicenseSection() {
     }
   }
 
-  const handleActivationChange = <K extends keyof NexusActivationPayload>(
-    key: K,
-    value: NexusActivationPayload[K],
-  ) => {
+  const handleActivationChange = <K extends keyof NexusActivationPayload>(key: K, value: NexusActivationPayload[K]) => {
     setActivationDraft((current) => ({ ...current, [key]: value }))
   }
 
@@ -613,10 +480,7 @@ function LicenseSection() {
 
   return (
     <div className="flex flex-col gap-6">
-      <PageHeader
-        title="许可证"
-        description="配置 Nexus 服务、兑换项目激活码，并查看当前许可证状态。"
-      />
+      <PageHeader title="许可证" description="配置 Nexus 服务、兑换项目激活码，并查看当前许可证状态。" />
 
       <NexusSettingsPanel
         draft={settingsDraft}
@@ -689,9 +553,7 @@ function AlertPolicyPanel({
     <section className="rounded-xl border bg-card p-4">
       <div className="mb-4 space-y-1">
         <h2 className="text-sm font-semibold">提醒策略</h2>
-        <p className="text-xs text-muted-foreground">
-          控制工作台、通知和结算提醒是否展示重点风险。
-        </p>
+        <p className="text-xs text-muted-foreground">控制工作台、通知和结算提醒是否展示重点风险。</p>
       </div>
       <div className="grid gap-4 md:grid-cols-4">
         <CheckboxField
@@ -760,9 +622,7 @@ function NexusSettingsPanel({
   const canSave =
     !isSaving &&
     (!draft.enabled ||
-      (draft.server_url.trim().length > 0 &&
-        draft.project_slug.trim().length > 0 &&
-        draft.component_slug.trim().length > 0))
+      (draft.server_url.trim().length > 0 && draft.project_slug.trim().length > 0 && draft.component_slug.trim().length > 0))
 
   return (
     <section className="rounded-xl border bg-card p-4">
@@ -896,8 +756,7 @@ function NexusActivationPanel({
   onCheck: () => void
   onRefresh: () => void
 }) {
-  const canActivate =
-    !!status?.enabled && draft.code.trim().length > 0 && draft.organization.trim().length > 0 && !isActivating
+  const canActivate = !!status?.enabled && draft.code.trim().length > 0 && draft.organization.trim().length > 0 && !isActivating
   const canCheck = !!status?.activated && !isChecking
 
   return (
@@ -947,16 +806,8 @@ function NexusActivationPanel({
               value={status.verifiable ? '可校验' : '待配置'}
               helper={status.configured ? `${status.project_slug}/${status.component_slug}` : '缺少项目配置'}
             />
-            <SummaryCard
-              label="到期时间"
-              value={formatDate(status.expires_at)}
-              helper="Nexus 返回的许可证有效期"
-            />
-            <SummaryCard
-              label="最近复检"
-              value={formatDate(status.last_checked_at)}
-              helper={operatorHelper(status, '尚无记录')}
-            />
+            <SummaryCard label="到期时间" value={formatDate(status.expires_at)} helper="Nexus 返回的许可证有效期" />
+            <SummaryCard label="最近复检" value={formatDate(status.last_checked_at)} helper={operatorHelper(status, '尚无记录')} />
           </div>
 
           {status.error_code ? (
@@ -966,12 +817,8 @@ function NexusActivationPanel({
             </div>
           ) : (
             <div className="flex flex-wrap items-center gap-2 rounded-lg border bg-background px-3 py-2">
-              <Badge variant={status.enabled ? 'default' : 'outline'}>
-                {status.enabled ? 'Nexus 已启用' : 'Nexus 未启用'}
-              </Badge>
-              <Badge variant={status.activated ? 'default' : 'outline'}>
-                {activationStateLabel(status)}
-              </Badge>
+              <Badge variant={status.enabled ? 'default' : 'outline'}>{status.enabled ? 'Nexus 已启用' : 'Nexus 未启用'}</Badge>
+              <Badge variant={status.activated ? 'default' : 'outline'}>{activationStateLabel(status)}</Badge>
             </div>
           )}
 
@@ -1106,9 +953,7 @@ function AISettingsPanel({
                 placeholder="https://api.openai.com"
               />
               <p className="text-xs text-muted-foreground">
-                {modelListURL
-                  ? `保存或获取模型前会规范为：${normalizedBaseURL}`
-                  : '填写根地址即可；没有 /v1、/v3 等版本段时会自动补 /v1。'}
+                {modelListURL ? `保存或获取模型前会规范为：${normalizedBaseURL}` : '填写根地址即可；没有 /v1、/v3 等版本段时会自动补 /v1。'}
               </p>
             </div>
           </div>
@@ -1128,11 +973,7 @@ function AISettingsPanel({
 
             <div className="min-w-0 flex-1 space-y-1.5">
               <Label>模型</Label>
-              <Select
-                value={draft.model}
-                onValueChange={(value) => onChange('model', value)}
-                disabled={modelOptions.length === 0}
-              >
+              <Select value={draft.model} onValueChange={(value) => onChange('model', value)} disabled={modelOptions.length === 0}>
                 <SelectTrigger className="w-full">
                   <SelectValue placeholder="先获取模型" />
                 </SelectTrigger>
@@ -1151,10 +992,7 @@ function AISettingsPanel({
             <p className="text-xs font-medium text-muted-foreground">常见厂商填写方式</p>
             <div className="mt-2 flex flex-wrap gap-2">
               {AI_PROVIDER_EXAMPLES.map((item) => (
-                <span
-                  key={item.name}
-                  className="rounded-full border bg-card px-3 py-1 text-xs text-muted-foreground"
-                >
+                <span key={item.name} className="rounded-full border bg-card px-3 py-1 text-xs text-muted-foreground">
                   <span className="font-medium text-foreground">{item.name}</span>
                   <span className="mx-1">·</span>
                   {item.protocol}
@@ -1163,9 +1001,7 @@ function AISettingsPanel({
                 </span>
               ))}
             </div>
-            <p className="mt-2 break-all text-xs text-muted-foreground">
-              模型列表接口：{modelListURL || '等待填写接口地址'}
-            </p>
+            <p className="mt-2 break-all text-xs text-muted-foreground">模型列表接口：{modelListURL || '等待填写接口地址'}</p>
           </div>
 
           <div className="flex flex-col gap-2 sm:flex-row sm:justify-end">
@@ -1177,10 +1013,7 @@ function AISettingsPanel({
               <WandSparklesIcon className="size-4" aria-hidden="true" />
               获取模型
             </Button>
-            <Button
-              onClick={onSave}
-              disabled={isSaving || !draft.base_url.trim() || !draft.api_key.trim() || !draft.model.trim()}
-            >
+            <Button onClick={onSave} disabled={isSaving || !draft.base_url.trim() || !draft.api_key.trim() || !draft.model.trim()}>
               <SaveIcon className="size-4" aria-hidden="true" />
               保存
             </Button>
@@ -1188,173 +1021,6 @@ function AISettingsPanel({
         </div>
       )}
     </section>
-  )
-}
-
-function OnePassKeySettingsPanel({
-  draft,
-  isLoading,
-  error,
-  isSaving,
-  onRootChange,
-  onHeaderChange,
-  onRoleChange,
-  onSave,
-  onRefresh,
-}: {
-  draft: OnePassKeySettings | null
-  isLoading: boolean
-  error: unknown
-  isSaving: boolean
-  onRootChange: <K extends keyof OnePassKeySettings>(key: K, value: OnePassKeySettings[K]) => void
-  onHeaderChange: <K extends keyof OnePassKeyHeaderSettings>(key: K, value: OnePassKeyHeaderSettings[K]) => void
-  onRoleChange: <K extends keyof OnePassKeyRoleMapping>(key: K, value: OnePassKeyRoleMapping[K]) => void
-  onSave: () => void
-  onRefresh: () => void
-}) {
-  return (
-    <section className="rounded-xl border bg-card p-4">
-      <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div className="space-y-1">
-          <h2 className="flex items-center gap-2 text-sm font-semibold">
-            <FingerprintIcon className="size-4 text-muted-foreground" aria-hidden="true" />
-            OnePassKey 登录配置
-          </h2>
-          <p className="text-xs text-muted-foreground">配置 Lazycat 身份请求头、默认角色和账号生成规则。</p>
-        </div>
-        <div className="flex flex-wrap gap-2">
-          <Button variant="outline" size="sm" onClick={onRefresh} disabled={isLoading}>
-            <RefreshCwIcon className="size-4" aria-hidden="true" />
-            刷新
-          </Button>
-          <Button size="sm" onClick={onSave} disabled={!draft || isSaving}>
-            <SaveIcon className="size-4" aria-hidden="true" />
-            保存
-          </Button>
-        </div>
-      </div>
-
-      {isLoading ? (
-        <div className="grid gap-4 md:grid-cols-3">
-          <Skeleton className="h-16 rounded-lg" />
-          <Skeleton className="h-16 rounded-lg" />
-          <Skeleton className="h-16 rounded-lg" />
-        </div>
-      ) : error ? (
-        <ErrorState error={error} onRetry={onRefresh} className="py-8" />
-      ) : draft ? (
-        <div className="space-y-5">
-          <CheckboxField
-            label="启用 OnePassKey 登录"
-            checked={draft.enabled}
-            onChange={(checked) => onRootChange('enabled', checked)}
-          />
-
-          <div className="grid gap-4 md:grid-cols-3">
-            <div className="space-y-1.5">
-              <Label htmlFor="onepasskey-user-id-header">用户编号请求头</Label>
-              <Input
-                id="onepasskey-user-id-header"
-                value={draft.headers.user_id}
-                onChange={(event) => onHeaderChange('user_id', event.target.value)}
-                placeholder="X-HC-User-ID"
-              />
-            </div>
-            <div className="space-y-1.5">
-              <Label htmlFor="onepasskey-user-role-header">用户角色请求头</Label>
-              <Input
-                id="onepasskey-user-role-header"
-                value={draft.headers.user_role}
-                onChange={(event) => onHeaderChange('user_role', event.target.value)}
-                placeholder="X-HC-User-Role"
-              />
-            </div>
-            <div className="space-y-1.5">
-              <Label htmlFor="onepasskey-device-id-header">设备请求头</Label>
-              <Input
-                id="onepasskey-device-id-header"
-                value={draft.headers.device_id}
-                onChange={(event) => onHeaderChange('device_id', event.target.value)}
-                placeholder="X-HC-Device-ID"
-              />
-            </div>
-          </div>
-
-          <div className="grid gap-4 md:grid-cols-3">
-            <RoleSelect
-              label="管理员角色映射"
-              value={draft.role_mapping.admin}
-              onChange={(value) => onRoleChange('admin', value)}
-            />
-            <RoleSelect
-              label="普通用户角色映射"
-              value={draft.role_mapping.normal}
-              onChange={(value) => onRoleChange('normal', value)}
-            />
-            <RoleSelect
-              label="首个用户角色"
-              value={draft.role_mapping.first_user}
-              onChange={(value) => onRoleChange('first_user', value)}
-            />
-          </div>
-
-          <div className="grid gap-4 md:grid-cols-2">
-            <div className="space-y-1.5">
-              <Label htmlFor="onepasskey-subject-prefix">主体前缀</Label>
-              <Input
-                id="onepasskey-subject-prefix"
-                value={draft.subject_prefix}
-                onChange={(event) => onRootChange('subject_prefix', event.target.value)}
-                placeholder="onepasskey:"
-              />
-            </div>
-            <div className="space-y-1.5">
-              <Label htmlFor="onepasskey-email-domain">邮箱域</Label>
-              <Input
-                id="onepasskey-email-domain"
-                value={draft.email_domain}
-                onChange={(event) => onRootChange('email_domain', event.target.value)}
-                placeholder="onepasskey.local"
-              />
-            </div>
-          </div>
-        </div>
-      ) : (
-        <EmptyState
-          title="没有 OnePassKey 配置"
-          description="后端没有返回 OnePassKey 配置。"
-          icon={<FingerprintIcon className="size-6" aria-hidden="true" />}
-        />
-      )}
-    </section>
-  )
-}
-
-function RoleSelect({
-  label,
-  value,
-  onChange,
-}: {
-  label: string
-  value: string
-  onChange: (value: UserRole) => void
-}) {
-  return (
-    <div className="space-y-1.5">
-      <Label>{label}</Label>
-      <Select value={value} onValueChange={(nextValue) => onChange(nextValue as UserRole)}>
-        <SelectTrigger className="w-full">
-          <SelectValue />
-        </SelectTrigger>
-        <SelectContent>
-          {MATRIX_ROLE_OPTIONS.map((option) => (
-            <SelectItem key={option.value} value={option.value}>
-              {option.label}
-            </SelectItem>
-          ))}
-        </SelectContent>
-      </Select>
-    </div>
   )
 }
 
@@ -1384,15 +1050,10 @@ function CheckboxField({
 }
 
 function countEnabled(profile: PermissionProfile): number {
-  return PERMISSION_GROUPS.flatMap((group) => group.permissions).filter(
-    (permission) => !!profile[permission.key],
-  ).length
+  return PERMISSION_GROUPS.flatMap((group) => group.permissions).filter((permission) => !!profile[permission.key]).length
 }
 
-function operatorHelper(
-  item: { updated_by?: string; updated_by_name?: string } | null | undefined,
-  emptyText = '尚无操作者记录',
-): string {
+function operatorHelper(item: { updated_by?: string; updated_by_name?: string } | null | undefined, emptyText = '尚无操作者记录'): string {
   const operator = item?.updated_by_name || item?.updated_by || ''
   return operator ? `操作者 ${operator}` : emptyText
 }
@@ -1481,9 +1142,7 @@ function createDefaultNexusActivationSettings(): NexusActivationSettings {
   }
 }
 
-function cloneNexusActivationSettings(
-  status: Partial<NexusActivationStatus> | null | undefined,
-): NexusActivationSettings {
+function cloneNexusActivationSettings(status: Partial<NexusActivationStatus> | null | undefined): NexusActivationSettings {
   const cloned = JSON.parse(JSON.stringify(status ?? {})) as Partial<NexusActivationStatus>
   return {
     ...createDefaultNexusActivationSettings(),
@@ -1493,14 +1152,8 @@ function cloneNexusActivationSettings(
     project_slug: cloned.project_slug ?? '',
     component_slug: cloned.component_slug ?? '',
     allow_system_trust: cloned.allow_system_trust ?? true,
-    pinned_spki_hashes: Array.isArray(cloned.pinned_spki_hashes)
-      ? uniqueStrings(cloned.pinned_spki_hashes)
-      : [],
+    pinned_spki_hashes: Array.isArray(cloned.pinned_spki_hashes) ? uniqueStrings(cloned.pinned_spki_hashes) : [],
   }
-}
-
-function cloneOnePassKeySettings(settings: OnePassKeySettings): OnePassKeySettings {
-  return JSON.parse(JSON.stringify(settings)) as OnePassKeySettings
 }
 
 function uniqueStrings(values: string[]): string[] {

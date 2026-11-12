@@ -22,7 +22,7 @@ export const zhCN = {
   auth: {
     loginTitle: '欢迎回到 CloudPSI',
     loginSubtitle: '进销库存 · 快速录单 · 经营看板',
-    loginOIDC: '使用懒猫账号登录',
+    loginOIDC: '使用统一登录',
     loginLocal: '用本地账号登录',
     toRegister: '还没有账号？去注册',
     toLogin: '已经有账号，去登录',
@@ -36,7 +36,7 @@ export const zhCN = {
     registerSubtitle: '创建你的第一个 CloudPSI 账号',
     submitLogin: '登录',
     submitRegister: '注册并进入',
-    oidcCallbackTitle: '正在连接懒猫账号…',
+    oidcCallbackTitle: '正在连接统一登录…',
     oidcCallbackDone: '已登录，正在跳转…',
     oidcCallbackError: '统一登录失败',
     invalidCredentials: '邮箱或密码不对，请重新输入',
