@@ -5,6 +5,7 @@ import type { InternalAxiosRequestConfig } from 'axios'
  * 列表走白名单，避免误伤只读接口。
  */
 export const IDEMPOTENT_POST_PATTERNS: readonly RegExp[] = [
+  /\/purchase-inbounds$/,
   /\/purchase-inbounds\/[^/]+\/(submit|approve|cancel)$/,
   /\/purchase-returns\/[^/]+\/(submit|approve|cancel)$/,
   /\/sales-outbounds\/[^/]+\/(submit|approve|cancel)$/,

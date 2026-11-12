@@ -221,9 +221,13 @@ func (s *Service) Approve(ctx context.Context, documentID, actorID, actorRole st
 
 	// 7. 调用“s.txManager.Exec”获取或更新“salesoutbound.Approve”的业务数据
 	err = s.txManager.Exec(ctx, func(txCtx context.Context, tx repositories.Tx) error {
+		if err := claimStatus(txCtx, tx, doc.ID, shared.DocStatusPendingReview, shared.DocStatusCompleted); err != nil {
+			return err
+		}
 		q := shared.NewTxQuerier(tx)
 		now := time.Now().UTC()
 		movements := make([]entities.StockMovement, 0, len(doc.Lines))
+		allocated := make(map[string]int64, len(doc.Lines))
 		amountDueCents := doc.AmountTotalCents
 		for index, ln := range doc.Lines {
 			if amountDueCents == 0 {
@@ -236,9 +240,10 @@ func (s *Service) Approve(ctx context.Context, documentID, actorID, actorRole st
 			if err != nil {
 				return err
 			}
-			if onHand < ln.Qty {
+			if onHand-allocated[ln.ProductID] < ln.Qty {
 				return errors.New("INSUFFICIENT_STOCK")
 			}
+			allocated[ln.ProductID] += ln.Qty
 			lineCostCents := ln.Qty * avgCostCents
 			lineGrossProfitCents := ln.LineSubtotalCents - lineCostCents
 			if err := s.docs.UpdateLineCosts(txCtx, q, ln.ID, avgCostCents, lineCostCents, lineGrossProfitCents); err != nil {
@@ -326,6 +331,7 @@ func (s *Service) Cancel(ctx context.Context, documentID, actorID, actorRole str
 	if doc.Status == shared.DocStatusCompleted || doc.Status == shared.DocStatusCanceled {
 		return nil, errors.New("INVALID_STATUS")
 	}
+	fromStatus := doc.Status
 	// 7. 在“salesoutbound.Cancel”中计算并保存业务中间结果
 	doc.Status = shared.DocStatusCanceled
 	// 8. 在“salesoutbound.Cancel”中计算并保存业务中间结果
@@ -334,6 +340,9 @@ func (s *Service) Cancel(ctx context.Context, documentID, actorID, actorRole str
 	doc.CanceledAt = time.Now().UTC()
 	// 10. 调用“s.txManager.Exec”获取或更新“salesoutbound.Cancel”的业务数据
 	err = s.txManager.Exec(ctx, func(txCtx context.Context, tx repositories.Tx) error {
+		if err := claimStatus(txCtx, tx, doc.ID, fromStatus, shared.DocStatusCanceled); err != nil {
+			return err
+		}
 		q := shared.NewTxQuerier(tx)
 		if err := s.docs.Update(txCtx, q, doc); err != nil {
 			return err
@@ -399,6 +408,9 @@ func (s *Service) transition(
 	}
 	// 7. 调用“s.txManager.Exec”获取或更新“salesoutbound.transition”的业务数据
 	err = s.txManager.Exec(ctx, func(txCtx context.Context, tx repositories.Tx) error {
+		if err := claimStatus(txCtx, tx, doc.ID, fromStatus, toStatus); err != nil {
+			return err
+		}
 		q := shared.NewTxQuerier(tx)
 		if err := s.docs.Update(txCtx, q, doc); err != nil {
 			return err
@@ -411,6 +423,17 @@ func (s *Service) transition(
 	}
 	// 9. 返回“salesoutbound.transition”的业务处理结果
 	return doc, nil
+}
+
+func claimStatus(ctx context.Context, tx repositories.Tx, id, fromStatus, toStatus string) error {
+	result, err := tx.Exec(ctx, `UPDATE sales_outbounds SET status = $1 WHERE id = $2 AND status = $3`, toStatus, id, fromStatus)
+	if err != nil {
+		return err
+	}
+	if result.RowsAffected() != 1 {
+		return errors.New("INVALID_STATUS")
+	}
+	return nil
 }
 
 func (s *Service) ensureReady(requireMovements bool) error {

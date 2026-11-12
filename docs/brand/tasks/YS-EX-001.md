@@ -28,7 +28,7 @@ rg -n 'TestRegisterBindsLocalPasswordForOIDCUser|hasOIDCBinding|func \(s \*Servi
 
 ---
 
-> 阶段：R0/W0 · 优先级：P0 · 建议负责人：BE 安全+QA · 规模初估：M（3–5 人日，待评估） · 状态：**PLANNED / NOT_RUN**（未实施、未验收）
+> 阶段：R0/W0 · 优先级：P0 · 建议负责人：BE 安全+QA · 规模初估：M（3–5 人日，待评估） · 状态：**REVIEW / PARTIAL**（2026-10-24 已取得 RED 并随 002 变绿；2026-10-25 整合进 008 候选；[执行证据](../task-evidence/YS-EX-001-002.md)、[整合证据](../task-evidence/YS-EX-001-002-integration.md)。未部署、未完成独立安全验收。）
 > 前置依赖：无。对应：[执行总计划](../11-execution-master-plan-2026Q4-2027Q1.md) · [总任务台账](../16-execution-task-register.md) · [既有安全 Issue #1](https://github.com/iwen-conf/cloudpsi/issues/1)。
 
 ## 用户问题与完成结果
@@ -56,15 +56,15 @@ rg -n 'TestRegisterBindsLocalPasswordForOIDCUser|hasOIDCBinding|func \(s \*Servi
 
 ## 测试设计：成功、拒绝、并发与故障恢复
 
-- [ ] 匿名请求用已存在 OIDC 邮箱注册：原用户字段不变且不能获得原用户 token（当前预期 RED）。
-- [ ] 普通已存在邮箱、停用邮箱、归一化邮箱的重复注册无身份副作用。
-- [ ] 并发注册同一新邮箱最多创建一个合法身份，失败返回不泄露认证信息。
-- [ ] 新邮箱的有效首次注册继续成功；测试不访问线上账户。
+- [x] 匿名请求用已存在 OIDC 邮箱注册：已记录修复前 RED，修复后原用户字段不变且没有认证结果。
+- [x] 普通已存在邮箱、停用邮箱、归一化邮箱的重复注册无身份副作用。
+- [x] SQLite 隔离测试中并发注册同一新邮箱只创建一个身份，失败不返回凭据；不等同 PostgreSQL 真库资格。
+- [x] 新邮箱首次注册并登录成功；全部 fixture 为隔离假数据。
 
 ## 验收条件 / Definition of Done
 
-- [ ] 关键负例有稳定 fixture 与明确断言，能够重现风险或提供与现状不一致的反证。
-- [ ] 测试失败与通过状态标明 commit 和测试数据库，记录完整证据而非只给结论。
+- [x] 关键负例有稳定 fixture 与明确断言，能够重现风险；见执行证据。
+- [x] 测试失败与通过状态标明基础 commit、工作树和隔离数据库；见执行证据。
 - [ ] 安全复核确认未写入生产真实个人信息或 Token。
 
 ## 应交付的证据

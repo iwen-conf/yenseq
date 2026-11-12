@@ -2,6 +2,9 @@ package purchaseinbound
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
 	"errors"
 	"strings"
 	"time"
@@ -53,6 +56,10 @@ func (s *Service) CreateDraft(ctx context.Context, p CreateDraftParams) (*entiti
 	if len(p.Lines) == 0 {
 		return nil, errors.New("LINES_REQUIRED")
 	}
+	idempotencyKey := strings.TrimSpace(p.IdempotencyKey)
+	if len(idempotencyKey) > 128 {
+		return nil, errors.New("IDEMPOTENCY_KEY_INVALID")
+	}
 	// 5. 调用“shared.ActorRoleFromContext”获取或更新“purchaseinbound.CreateDraft”的业务数据
 	role := shared.ActorRoleFromContext(ctx)
 	// 6. 在“purchaseinbound.CreateDraft”中声明业务处理所需数据
@@ -87,6 +94,7 @@ func (s *Service) CreateDraft(ctx context.Context, p CreateDraftParams) (*entiti
 
 	// 11. 在“purchaseinbound.CreateDraft”中声明业务处理所需数据
 	var doc *entities.PurchaseInbound
+	var fingerprint string
 	// 12. 调用“s.txManager.Exec”获取或更新“purchaseinbound.CreateDraft”的业务数据
 	err := s.txManager.Exec(ctx, func(txCtx context.Context, tx repositories.Tx) error {
 		q := shared.NewTxQuerier(tx)
@@ -97,6 +105,20 @@ func (s *Service) CreateDraft(ctx context.Context, p CreateDraftParams) (*entiti
 		warehouse, err := shared.EnsureWarehouseForStore(txCtx, q, scopedStore)
 		if err != nil {
 			return err
+		}
+		fingerprint = createDraftFingerprint(p, role, scopedStoreID(scopedStore), warehouse.ID)
+		if idempotencyKey != "" {
+			existing, lookupErr := s.docs.GetByIdempotencyKey(txCtx, q, p.CreatedBy, idempotencyKey)
+			if lookupErr != nil {
+				return lookupErr
+			}
+			if existing != nil {
+				if existing.IdempotencyFingerprint != fingerprint {
+					return errors.New("IDEMPOTENCY_KEY_REUSED")
+				}
+				doc = existing
+				return nil
+			}
 		}
 		supplier, err := shared.GetOrCreateSupplier(txCtx, q, p.SupplierName)
 		if err != nil {
@@ -109,21 +131,26 @@ func (s *Service) CreateDraft(ctx context.Context, p CreateDraftParams) (*entiti
 		var amountExclTaxCents int64
 		var amountTaxCents int64
 		doc = &entities.PurchaseInbound{
-			ID:                  docID,
-			No:                  shared.GenerateDocNo("PI", occurredAt),
-			Status:              shared.DocStatusDraft,
-			SupplierID:          supplier.ID,
-			SupplierName:        supplier.Name,
-			StoreID:             nil,
-			OrgNodeID:           nil,
-			WarehouseID:         warehouse.ID,
-			WarehouseName:       warehouse.Name,
-			DueAt:               shared.NormalizeDueAt(occurredAt, supplier.PaymentTermDays),
-			OccurredAt:          occurredAt,
-			Remark:              strings.TrimSpace(p.Remark),
-			EvidenceAttachments: shared.NormalizeAttachmentRefs(p.EvidenceAttachments),
-			CreatedBy:           p.CreatedBy,
-			CreatedAt:           now,
+			ID:                     docID,
+			No:                     shared.GenerateDocNo("PI", occurredAt),
+			Status:                 shared.DocStatusDraft,
+			SupplierID:             supplier.ID,
+			SupplierName:           supplier.Name,
+			StoreID:                nil,
+			OrgNodeID:              nil,
+			WarehouseID:            warehouse.ID,
+			WarehouseName:          warehouse.Name,
+			DueAt:                  shared.NormalizeDueAt(occurredAt, supplier.PaymentTermDays),
+			OccurredAt:             occurredAt,
+			Remark:                 strings.TrimSpace(p.Remark),
+			EvidenceAttachments:    shared.NormalizeAttachmentRefs(p.EvidenceAttachments),
+			CreatedBy:              p.CreatedBy,
+			CreatedAt:              now,
+			IdempotencyFingerprint: fingerprint,
+		}
+		if idempotencyKey != "" {
+			key := idempotencyKey
+			doc.IdempotencyKey = &key
 		}
 		if scopedStore != nil {
 			doc.StoreID = &scopedStore.ID
@@ -193,10 +220,59 @@ func (s *Service) CreateDraft(ctx context.Context, p CreateDraftParams) (*entiti
 	})
 	// 13. 在“purchaseinbound.CreateDraft”中校验业务分支条件
 	if err != nil {
+		if idempotencyKey != "" {
+			if existing, lookupErr := s.docs.GetByIdempotencyKey(ctx, nil, p.CreatedBy, idempotencyKey); lookupErr == nil && existing != nil {
+				if existing.IdempotencyFingerprint != fingerprint {
+					return nil, errors.New("IDEMPOTENCY_KEY_REUSED")
+				}
+				return existing, nil
+			}
+		}
 		return nil, err
 	}
 	// 14. 返回“purchaseinbound.CreateDraft”的业务处理结果
 	return doc, nil
+}
+
+func scopedStoreID(store *entities.Store) string {
+	if store == nil {
+		return ""
+	}
+	return store.ID
+}
+
+func createDraftFingerprint(p CreateDraftParams, role, storeID, warehouseID string) string {
+	type fingerprintLine struct {
+		ProductID      string `json:"product_id"`
+		ProductCode    string `json:"product_code"`
+		ProductName    string `json:"product_name"`
+		Qty            int64  `json:"qty"`
+		UnitPriceCents int64  `json:"unit_price_cents"`
+	}
+	value := struct {
+		CreatedBy           string            `json:"created_by"`
+		SupplierName        string            `json:"supplier_name"`
+		Remark              string            `json:"remark"`
+		OccurredAt          string            `json:"occurred_at,omitempty"`
+		EvidenceAttachments []string          `json:"evidence_attachments"`
+		Lines               []fingerprintLine `json:"lines"`
+		Role                string            `json:"role"`
+		StoreID             string            `json:"store_id"`
+		WarehouseID         string            `json:"warehouse_id"`
+	}{
+		CreatedBy: strings.TrimSpace(p.CreatedBy), SupplierName: strings.TrimSpace(p.SupplierName), Remark: strings.TrimSpace(p.Remark),
+		EvidenceAttachments: shared.NormalizeAttachmentRefs(p.EvidenceAttachments), Role: role, StoreID: storeID, WarehouseID: warehouseID,
+	}
+	if p.OccurredAt != nil && !p.OccurredAt.IsZero() {
+		value.OccurredAt = p.OccurredAt.UTC().Format(time.RFC3339Nano)
+	}
+	value.Lines = make([]fingerprintLine, 0, len(p.Lines))
+	for _, line := range p.Lines {
+		value.Lines = append(value.Lines, fingerprintLine{ProductID: strings.TrimSpace(line.ProductID), ProductCode: strings.TrimSpace(line.ProductCode), ProductName: strings.TrimSpace(line.ProductName), Qty: line.Qty, UnitPriceCents: line.UnitPriceCents})
+	}
+	raw, _ := json.Marshal(value)
+	sum := sha256.Sum256(raw)
+	return hex.EncodeToString(sum[:])
 }
 
 func (s *Service) Submit(ctx context.Context, documentID, actorID string) (*entities.PurchaseInbound, error) {
@@ -238,13 +314,22 @@ func (s *Service) Approve(ctx context.Context, documentID, actorID, actorRole st
 	if err := shared.EnsureWarehouseAllowed(shared.ActorScopeFromContext(ctx), doc.WarehouseID); err != nil {
 		return nil, err
 	}
+	if replay, ok, replayErr := s.replayAction(ctx, doc.ID, actorID, actorRole, "approve"); replayErr != nil || ok {
+		return replay, replayErr
+	}
 	// 7. 调用“errors.New”校验“purchaseinbound.Approve”的业务前置条件或分支条件
 	if doc.Status != shared.DocStatusPendingReview {
 		return nil, errors.New("INVALID_STATUS")
 	}
 	// 8. 调用“s.txManager.Exec”获取或更新“purchaseinbound.Approve”的业务数据
 	err = s.txManager.Exec(ctx, func(txCtx context.Context, tx repositories.Tx) error {
+		if err := claimStatus(txCtx, tx, doc.ID, shared.DocStatusPendingReview, shared.DocStatusCompleted); err != nil {
+			return err
+		}
 		q := shared.NewTxQuerier(tx)
+		if err := s.recordAction(txCtx, q, doc.ID, actorID, actorRole, "approve"); err != nil {
+			return err
+		}
 		now := time.Now().UTC()
 		movements := make([]entities.StockMovement, 0, len(doc.Lines))
 		amountDueCents := doc.AmountTotalCents
@@ -315,6 +400,9 @@ func (s *Service) Approve(ctx context.Context, documentID, actorID, actorRole st
 	})
 	// 9. 在“purchaseinbound.Approve”中校验业务分支条件
 	if err != nil {
+		if replay, ok, replayErr := s.replayAction(ctx, doc.ID, actorID, actorRole, "approve"); replayErr != nil || ok {
+			return replay, replayErr
+		}
 		return nil, err
 	}
 	// 10. 返回“purchaseinbound.Approve”的业务处理结果
@@ -344,11 +432,15 @@ func (s *Service) Cancel(ctx context.Context, documentID, actorID, actorRole str
 	if err := shared.EnsureWarehouseAllowed(shared.ActorScopeFromContext(ctx), doc.WarehouseID); err != nil {
 		return nil, err
 	}
+	if replay, ok, replayErr := s.replayAction(ctx, doc.ID, actorID, actorRole, "cancel"); replayErr != nil || ok {
+		return replay, replayErr
+	}
 	// 7. 调用“errors.New”校验“purchaseinbound.Cancel”的业务前置条件或分支条件
 	if doc.Status == shared.DocStatusCompleted || doc.Status == shared.DocStatusCanceled {
 		return nil, errors.New("INVALID_STATUS")
 	}
 	// 8. 在“purchaseinbound.Cancel”中计算并保存业务中间结果
+	fromStatus := doc.Status
 	doc.Status = shared.DocStatusCanceled
 	// 9. 在“purchaseinbound.Cancel”中计算并保存业务中间结果
 	doc.CanceledBy = actorID
@@ -356,7 +448,13 @@ func (s *Service) Cancel(ctx context.Context, documentID, actorID, actorRole str
 	doc.CanceledAt = time.Now().UTC()
 	// 11. 调用“s.txManager.Exec”获取或更新“purchaseinbound.Cancel”的业务数据
 	err = s.txManager.Exec(ctx, func(txCtx context.Context, tx repositories.Tx) error {
+		if err := claimStatus(txCtx, tx, doc.ID, fromStatus, shared.DocStatusCanceled); err != nil {
+			return err
+		}
 		q := shared.NewTxQuerier(tx)
+		if err := s.recordAction(txCtx, q, doc.ID, actorID, actorRole, "cancel"); err != nil {
+			return err
+		}
 		if err := s.docs.Update(txCtx, q, doc); err != nil {
 			return err
 		}
@@ -366,6 +464,9 @@ func (s *Service) Cancel(ctx context.Context, documentID, actorID, actorRole str
 	})
 	// 12. 在“purchaseinbound.Cancel”中校验业务分支条件
 	if err != nil {
+		if replay, ok, replayErr := s.replayAction(ctx, doc.ID, actorID, actorRole, "cancel"); replayErr != nil || ok {
+			return replay, replayErr
+		}
 		return nil, err
 	}
 	// 13. 返回“purchaseinbound.Cancel”的业务处理结果
@@ -430,6 +531,10 @@ func (s *Service) transition(
 	if err := shared.EnsureWarehouseAllowed(shared.ActorScopeFromContext(ctx), doc.WarehouseID); err != nil {
 		return nil, err
 	}
+	idempotencyAction := strings.TrimPrefix(action, "purchase_inbound.")
+	if replay, ok, replayErr := s.replayAction(ctx, doc.ID, actorID, "", idempotencyAction); replayErr != nil || ok {
+		return replay, replayErr
+	}
 	// 5. 调用“errors.New”校验“purchaseinbound.transition”的业务前置条件或分支条件
 	if doc.Status != fromStatus {
 		return nil, errors.New("INVALID_STATUS")
@@ -442,7 +547,13 @@ func (s *Service) transition(
 	}
 	// 8. 调用“s.txManager.Exec”获取或更新“purchaseinbound.transition”的业务数据
 	err = s.txManager.Exec(ctx, func(txCtx context.Context, tx repositories.Tx) error {
+		if err := claimStatus(txCtx, tx, doc.ID, fromStatus, toStatus); err != nil {
+			return err
+		}
 		q := shared.NewTxQuerier(tx)
+		if err := s.recordAction(txCtx, q, doc.ID, actorID, "", idempotencyAction); err != nil {
+			return err
+		}
 		if err := s.docs.Update(txCtx, q, doc); err != nil {
 			return err
 		}
@@ -452,10 +563,62 @@ func (s *Service) transition(
 	})
 	// 9. 在“purchaseinbound.transition”中校验业务分支条件
 	if err != nil {
+		if replay, ok, replayErr := s.replayAction(ctx, doc.ID, actorID, "", idempotencyAction); replayErr != nil || ok {
+			return replay, replayErr
+		}
 		return nil, err
 	}
 	// 10. 返回“purchaseinbound.transition”的业务处理结果
 	return doc, nil
+}
+
+func (s *Service) replayAction(ctx context.Context, documentID, actorID, actorRole, action string) (*entities.PurchaseInbound, bool, error) {
+	key := shared.IdempotencyKeyFromContext(ctx)
+	if key == "" {
+		return nil, false, nil
+	}
+	if len(key) > 128 {
+		return nil, false, errors.New("IDEMPOTENCY_KEY_INVALID")
+	}
+	existing, err := s.docs.GetActionIdempotency(ctx, nil, actorID, key)
+	if err != nil {
+		return nil, false, err
+	}
+	if existing == nil {
+		return nil, false, nil
+	}
+	if existing.DocumentID != documentID || existing.Action != action || existing.Fingerprint != actionFingerprint(documentID, actorID, actorRole, action) {
+		return nil, false, errors.New("IDEMPOTENCY_KEY_REUSED")
+	}
+	doc, err := s.docs.GetByID(ctx, documentID)
+	if err != nil {
+		return nil, false, err
+	}
+	if doc == nil {
+		return nil, false, errors.New("NOT_FOUND")
+	}
+	return doc, true, nil
+}
+
+func (s *Service) recordAction(ctx context.Context, q repositories.Querier, documentID, actorID, actorRole, action string) error {
+	key := shared.IdempotencyKeyFromContext(ctx)
+	if key == "" {
+		return nil
+	}
+	return s.docs.CreateActionIdempotency(ctx, q, &entities.PurchaseInboundActionIdempotency{
+		ID:          uuid.NewString(),
+		CreatedBy:   strings.TrimSpace(actorID),
+		Key:         key,
+		DocumentID:  documentID,
+		Action:      action,
+		Fingerprint: actionFingerprint(documentID, actorID, actorRole, action),
+		CreatedAt:   time.Now().UTC(),
+	})
+}
+
+func actionFingerprint(documentID, actorID, actorRole, action string) string {
+	sum := sha256.Sum256([]byte(strings.Join([]string{documentID, actorID, actorRole, action}, "\x00")))
+	return hex.EncodeToString(sum[:])
 }
 
 func (s *Service) ensureReady(requireMovements bool) error {
@@ -468,5 +631,17 @@ func (s *Service) ensureReady(requireMovements bool) error {
 		return errors.New("service unavailable")
 	}
 	// 3. 返回“purchaseinbound.ensureReady”的业务处理结果
+	return nil
+}
+
+// Claim the source state before any posting so stale snapshots cannot repeat or undo it.
+func claimStatus(ctx context.Context, tx repositories.Tx, id, fromStatus, toStatus string) error {
+	result, err := tx.Exec(ctx, `UPDATE purchase_inbounds SET status = $1 WHERE id = $2 AND status = $3`, toStatus, id, fromStatus)
+	if err != nil {
+		return err
+	}
+	if result.RowsAffected() != 1 {
+		return errors.New("INVALID_STATUS")
+	}
 	return nil
 }

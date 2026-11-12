@@ -43,7 +43,7 @@ async function apiCreateAndApprovePurchase(
   },
 ) {
   const createResponse = await request.post(`${backendBaseUrl}/purchase-inbounds`, {
-    headers: { Authorization: `Bearer ${token}` },
+    headers: { Authorization: `Bearer ${token}`, 'Idempotency-Key': `purchase-create-${Date.now()}-${Math.random()}` },
     data: {
       supplier_name: params.supplier,
       lines: [{ product_name: params.product, qty: params.qty, unit_price_cents: params.unitPriceCents }],
@@ -55,10 +55,10 @@ async function apiCreateAndApprovePurchase(
   const docNo = created.data.no as string
 
   await request.post(`${backendBaseUrl}/purchase-inbounds/${docId}/submit`, {
-    headers: { Authorization: `Bearer ${token}` },
+    headers: { Authorization: `Bearer ${token}`, 'Idempotency-Key': `purchase-submit-${Date.now()}-${Math.random()}` },
   })
   await request.post(`${backendBaseUrl}/purchase-inbounds/${docId}/approve`, {
-    headers: { Authorization: `Bearer ${token}` },
+    headers: { Authorization: `Bearer ${token}`, 'Idempotency-Key': `purchase-approve-${Date.now()}-${Math.random()}` },
   })
   return { docId, docNo }
 }
@@ -116,11 +116,7 @@ async function apiCreateAndApprovePurchaseReturn(
   return { docId }
 }
 
-async function apiCreateAndApproveSalesReturn(
-  request: import('@playwright/test').APIRequestContext,
-  token: string,
-  sourceDocId: string,
-) {
+async function apiCreateAndApproveSalesReturn(request: import('@playwright/test').APIRequestContext, token: string, sourceDocId: string) {
   const createResponse = await request.post(`${backendBaseUrl}/sales-returns`, {
     headers: { Authorization: `Bearer ${token}` },
     data: { source_doc_id: sourceDocId },

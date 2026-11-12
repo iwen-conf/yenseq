@@ -2,7 +2,7 @@
 
 ## 0. 直接照做：零询问施工单
 
-> 执行前读 [手册](../17-no-questions-execution-handbook.md)，使用隔离数据与分支 `task/YS-EX-009`；不对生产跑故障注入。
+> 执行前读 [手册](../17-no-questions-execution-handbook.md)，使用隔离数据；2026-10-25本票沿用`task/YS-EX-008`整合候选，保留采购与账号安全补丁，避免再制造互不包含的候选。不对生产跑故障注入。
 
 **① 查当前实现：**
 ```bash
@@ -27,7 +27,7 @@ rg -n 'Create|Approve|stock|QtyDelta|available' backend/internal/usecase/salesou
 
 ---
 
-> 阶段：R1/W3；优先级：P0；建议责任：销售/库存后端+QA；初估：L；**状态：PLANNED / NOT_RUN**。
+> 阶段：R1/W3；优先级：P0；建议责任：销售/库存后端+QA；初估：L；**状态：[/] IN_PROGRESS / FAIL（PostgreSQL跨单库存）**。同单状态与重复SKU行修复已整合，本地回归通过；跨单超卖在`.60`独立PG18.6实测失败。[执行证据](../task-evidence/YS-EX-009.md)。未部署，不能标DONE。
 > 依赖：YS-EX-007；[总台账](../16-execution-task-register.md) · [正确性实施设计](../12-security-data-integrity-plan.md) · [发布质量门](../14-quality-operations-release-plan.md)。
 
 ## 目标与现有情况
@@ -53,10 +53,18 @@ rg -n 'Create|Approve|stock|QtyDelta|available' backend/internal/usecase/salesou
 
 ## 强制回归和失败注入
 
+2026-10-25：新增`TestSalesConcurrentApprovePostsOnce`、`TestSalesStaleActionsCannotUndoApproval`、`TestSalesDuplicateProductLinesCannotOversell`，原候选RED后修复GREEN；审计SQL故障回滚与重试、合法同SKU多价格、真实HTTP错误合同及本轮测试race三轮通过。`TestSalesPostgresCompetingDocumentsCannotOversell`在独立PG上仍FAIL：success=2、stock=-1、流水/应收/审批审计各2。首个下游工作是共享库存事务保护，不能以本地门禁通过关闭本票。
+
 - [ ] 两个不同订单竞争最后 1 件，至多一个合法过账成功，不出现 -1 库存。
 - [ ] 同一出库操作 20 次重放不重复扣库存或生成应收。
 - [ ] 部分退货、完全退货、不同仓/门店独立出库和禁用商品边界正确。
 - [ ] 事务 commit 后 HTTP 超时，客户端能够读取原业务结果，不误新建一单。
+
+### 下一修复边界（先模型和合同，后实现）
+
+同一warehouse_id×product_id的余额/成本读取、盘点差量计算与库存流水写入需处于相同事务、遵守相同锁顺序。共享保护必须覆盖销售、采购退货、库存调整、盘点、报损、调拨出库及正向入库，不能只给销售加私有锁。报损和发运还需把库存与单据状态原子提交。具体证据及接口局限见执行记录；不以全局SERIALIZABLE、进程内mutex或前端禁用按钮替代数据库保护，不在旧流水行上加锁冒充保护空库存。
+
+当前跨单PG测试用第一个销售在实际写流水前的屏障，等待第二笔完成或`pg_stat_activity`观察到锁后再释放，支持修复后的真实串行化；不得为了绿色移除屏障或削弱SQL守恒断言。该测试仅允许`POSTGRES_DSN`数据库名以`_test`结尾，并使用自动清理的独立schema。
 
 ## 完成判定
 

@@ -1,5 +1,7 @@
 # YS-EX-003 · Session/Refresh/Logout 威胁模型与安全 ADR
 
+> 当前交付：[ADR-YS-03 会话安全提案](../decisions/ADR-YS-03-session-lifecycle.md)。方案、源码对应与 SC-01–15 验收矩阵已写；安全 / 后端 / 客户端 / 运维未批准，不解锁 004 / 005。
+
 ## 0. 直接执行施工单（优先按本节做，无须再问常规问题）
 
 **把本节和 [统一执行手册](../17-no-questions-execution-handbook.md) 直接交给 Coding Agent。** 起始假设：已在仓库根目录、独立任务分支、测试环境；任何真实生产数据/外部审批一律不自动触碰。
@@ -7,7 +9,7 @@
 **第一步：定位当前代码**
 
 ```bash
-rg -n 'func .*Refresh|func .*Logout|Get.*Token|Generate.*Token|Query\("token"\)' backend/internal/interface/restful ui/src/lib/stores
+arc-idx search 'f:backend/internal/interface/restful|ui/src/lib/stores Refresh|Logout|Token' --format ai-md --context 2
 ```
 
 **第二步：先做什么**：列出 Access/Refresh 的签发、刷新、退出、停用账号、Cookie、SSE 和小程序持有者；用表格列出每条现存合法流程。
@@ -28,7 +30,7 @@ rg -n 'func .*Refresh|func .*Logout|Get.*Token|Generate.*Token|Query\("token"\)'
 
 ---
 
-> 阶段：R0/W0–W1 · 优先级：P0 · 建议负责人：BE 安全+架构+Web · 规模初估：M（3–5 人日） · 状态：**PLANNED / NOT_RUN**（未实施、未验收）
+> 阶段：R0/W0–W1 · 优先级：P0 · 建议负责人：BE 安全+架构+Web · 规模初估：M（3–5 人日） · 状态：**READY / PARTIAL**（2026-10-24 设计与现有回归已完成，待四方评审；未实施新会话协议）
 > 前置依赖：无。对应：[执行总计划](../11-execution-master-plan-2026Q4-2027Q1.md) · [总任务台账](../16-execution-task-register.md)。
 
 ## 用户问题与完成结果
@@ -58,15 +60,25 @@ Controller 当前 Refresh 验证 JWT 后签发新 access；Logout 仅返回成�
 
 ## 测试设计：成功、拒绝、并发与故障恢复
 
-- [ ] 设计级用例覆盖单设备/全设备登出、refresh 并发、旧令牌重放、凭证被盗模拟。
+- [x] 设计级用例覆盖单设备/全设备登出、refresh 并发、旧令牌重放、凭证被盗模拟；见 ADR §8 SC-01–15，均为计划，不是运行通过。
 - [ ] Web Cookie 设置 Secure/HttpOnly/SameSite 后的 CSRF/跨域与反向代理方案可实施。
 - [ ] 小程序和现有 OIDC 连接能够迁移，老客户端失败具合理引导而不是永久授权。
 
 ## 验收条件 / Definition of Done
 
-- [ ] ADR 含安全不变量、状态迁移、API/数据库协议、风险与替代方案。
+- [x] ADR 含安全不变量、状态迁移、API/数据库协议、风险与替代方案；见 ADR §2–8。
 - [ ] 安全、后端、Web/小程序和运维对兼容与回滚签字。
-- [ ] 明确“不支持的旧版本/接口”与发行/回收计划。
+- [x] 明确“不支持的旧版本/接口”与发行/回收计划；见 ADR §7，旧 refresh 兑换窗口提案为 0，禁止回滚复活旧 JWT。
+
+## 本轮证据与交接
+
+- `cd backend && go test ./internal/usecase/auth ./internal/interface/restful/middlewares -count=1`：PASS（auth 0.200s、middlewares 0.492s），仅为现有行为基线。
+- `go doc github.com/iwen-conf/utils-pkg/jwt.TokenOptions` / `StandardClaims`：确认既有库支持 sid / jti，优先扩展 JWTService，未增加依赖。
+- 设计覆盖 HTTP 与 MCP 两个独立续签入口、Web 本地退出、小程序轮换存储、OIDC 浏览器关联与绑定 sid、SSE 长连接撤销，以及改密 / 停用和刷新 / 登录的竞态。
+- 难度：D3；同一会话不变量跨账号事务、双驱动、三类客户端、外部身份及长连接。当前卡只交 ADR；实施需按 004 分端、按统一事务边界拆切片，不在本卡改源码。
+- 未决决策：ADR §2 的生产公共 Origin / TLS / 代理、零宽限与强制登录、SSE fetch 替代原生 EventSource 选型。004 / 005 的执行前置是四方批准，不是本卡 READY 或现有单测绿色。
+- NOT_RUN：真实 Cookie / CSRF、浏览器多标签、OIDC / 微信、远程 PostgreSQL、目标部署与回滚，原因是本卡是设计阶段且当前没有这些目标环境的验收证据；签字与发布均未发生。
+- 交接：批准后转 `arc-code` 执行 004，`arc-verify` 将 SC-01–15 绑定真实测试；其余无此依赖的 P0 继续推进。
 
 ## 应交付的证据
 
@@ -76,6 +88,6 @@ Controller 当前 Refresh 验证 JWT 后签发新 access；Logout 仅返回成�
 
 不要误把微信/OIDC 外部登录 session 与内部 Refresh Token 当成同一种东西。实现方案必须符合实际部署同源/跨域条件。
 
-**不包含**：直接实现所有身份流程、以更换 IAM 产品替代安全设计。。
+**不包含**：直接实现所有身份流程、以更换 IAM 产品替代安全设计。
 
 > 取证规约：记录 branch、commit SHA、测试环境/数据库、fixture、实际输出、失败用例、回滚步骤、独立评审；不能因为任务卡写完或历史单测通过而改成 DONE。

@@ -1,14 +1,9 @@
-import axios, {
-  type AxiosError,
-  AxiosHeaders,
-  type AxiosRequestConfig,
-  type InternalAxiosRequestConfig,
-} from 'axios'
+import axios, { type AxiosError, AxiosHeaders, type AxiosRequestConfig, type InternalAxiosRequestConfig } from 'axios'
 import { getAuthStore } from '@/lib/stores/auth-store'
 import { ensureIdempotencyKey } from './idempotency'
 import type { Envelope, EnvelopeError } from './envelope'
 
-type RetriableConfig = InternalAxiosRequestConfig & { _retry?: boolean }
+type RetriableConfig = InternalAxiosRequestConfig & { _retry?: boolean; _purchaseNetworkRetry?: boolean }
 
 const API_BASE_URL = (import.meta.env['VITE_API_BASE_URL'] as string | undefined) || '/api/v1'
 
@@ -39,6 +34,18 @@ api.interceptors.response.use(
   async (error: AxiosError<Envelope<unknown>>) => {
     const status = error.response?.status
     const original = error.config as RetriableConfig | undefined
+    if (
+      !error.response &&
+      original &&
+      !original._purchaseNetworkRetry &&
+      ['ERR_NETWORK', 'ECONNABORTED', 'ETIMEDOUT'].includes(error.code ?? '') &&
+      original.method?.toLowerCase() === 'post' &&
+      /\/purchase-inbounds(?:\/[^/?]+\/(?:submit|approve|cancel))?$/.test(original.url ?? '') &&
+      original.headers.get('Idempotency-Key')
+    ) {
+      original._purchaseNetworkRetry = true
+      return api(original)
+    }
     if (status !== 401 || !original || original._retry) {
       return Promise.reject(error)
     }

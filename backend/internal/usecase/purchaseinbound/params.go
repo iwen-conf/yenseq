@@ -4,6 +4,7 @@ import "time"
 
 type CreateDraftParams struct {
 	CreatedBy           string
+	IdempotencyKey      string
 	SupplierName        string
 	Remark              string
 	OccurredAt          *time.Time

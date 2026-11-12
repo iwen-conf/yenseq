@@ -1,6 +1,7 @@
 package controllers
 
 import (
+	"strings"
 	"time"
 
 	"cloudpsi-backend/internal/interface/restful/dto/responses"
@@ -10,6 +11,11 @@ import (
 )
 
 func (c *Controllers) CreatePurchaseInbound(ctx *gin.Context) {
+	idempotencyKey := strings.TrimSpace(ctx.GetHeader("Idempotency-Key"))
+	if idempotencyKey == "" {
+		responses.BadRequest(ctx, "IDEMPOTENCY_KEY_REQUIRED", "缺少幂等键")
+		return
+	}
 	type line struct {
 		ProductID      string `json:"product_id"`
 		ProductCode    string `json:"product_code"`
@@ -44,6 +50,7 @@ func (c *Controllers) CreatePurchaseInbound(ctx *gin.Context) {
 	requestCtx = shared.WithActorScope(requestCtx, actorScopeFromGin(ctx))
 	doc, err := c.purchaseInboundService.CreateDraft(requestCtx, piService.CreateDraftParams{
 		CreatedBy:           currentUserID(ctx),
+		IdempotencyKey:      idempotencyKey,
 		SupplierName:        b.SupplierName,
 		Remark:              b.Remark,
 		OccurredAt:          b.OccurredAt,
@@ -52,8 +59,10 @@ func (c *Controllers) CreatePurchaseInbound(ctx *gin.Context) {
 	})
 	if err != nil {
 		switch err.Error() {
-		case "SUPPLIER_REQUIRED", "LINES_REQUIRED", "PRODUCT_REQUIRED", "PRODUCT_NOT_FOUND", "INVALID_QTY", "INVALID_UNIT_PRICE":
+		case "SUPPLIER_REQUIRED", "LINES_REQUIRED", "PRODUCT_REQUIRED", "PRODUCT_NOT_FOUND", "INVALID_QTY", "INVALID_UNIT_PRICE", "IDEMPOTENCY_KEY_INVALID":
 			responses.BadRequest(ctx, err.Error(), "参数不合法")
+		case "IDEMPOTENCY_KEY_REUSED":
+			responses.Conflict(ctx, err.Error(), "幂等键已用于其他请求")
 		case "FORBIDDEN", "ROLE_REQUIRED":
 			responses.Forbidden(ctx, err.Error(), "当前账号没有执行该操作的权限")
 		default:
@@ -95,8 +104,14 @@ func (c *Controllers) GetPurchaseInbound(ctx *gin.Context) {
 }
 
 func (c *Controllers) SubmitPurchaseInbound(ctx *gin.Context) {
+	idempotencyKey := strings.TrimSpace(ctx.GetHeader("Idempotency-Key"))
+	if idempotencyKey == "" {
+		responses.BadRequest(ctx, "IDEMPOTENCY_KEY_REQUIRED", "缺少幂等键")
+		return
+	}
 	requestCtx := shared.WithActorRole(ctx.Request.Context(), currentUserRole(ctx))
 	requestCtx = shared.WithActorScope(requestCtx, actorScopeFromGin(ctx))
+	requestCtx = shared.WithIdempotencyKey(requestCtx, idempotencyKey)
 	doc, err := c.purchaseInboundService.Submit(requestCtx, ctx.Param("id"), currentUserID(ctx))
 	if err != nil {
 		handleDocumentActionError(ctx, err)
@@ -107,7 +122,13 @@ func (c *Controllers) SubmitPurchaseInbound(ctx *gin.Context) {
 }
 
 func (c *Controllers) ApprovePurchaseInbound(ctx *gin.Context) {
+	idempotencyKey := strings.TrimSpace(ctx.GetHeader("Idempotency-Key"))
+	if idempotencyKey == "" {
+		responses.BadRequest(ctx, "IDEMPOTENCY_KEY_REQUIRED", "缺少幂等键")
+		return
+	}
 	requestCtx := shared.WithActorScope(ctx.Request.Context(), actorScopeFromGin(ctx))
+	requestCtx = shared.WithIdempotencyKey(requestCtx, idempotencyKey)
 	doc, err := c.purchaseInboundService.Approve(requestCtx, ctx.Param("id"), currentUserID(ctx), currentUserRole(ctx))
 	if err != nil {
 		handleDocumentActionError(ctx, err)
@@ -118,7 +139,13 @@ func (c *Controllers) ApprovePurchaseInbound(ctx *gin.Context) {
 }
 
 func (c *Controllers) CancelPurchaseInbound(ctx *gin.Context) {
+	idempotencyKey := strings.TrimSpace(ctx.GetHeader("Idempotency-Key"))
+	if idempotencyKey == "" {
+		responses.BadRequest(ctx, "IDEMPOTENCY_KEY_REQUIRED", "缺少幂等键")
+		return
+	}
 	requestCtx := shared.WithActorScope(ctx.Request.Context(), actorScopeFromGin(ctx))
+	requestCtx = shared.WithIdempotencyKey(requestCtx, idempotencyKey)
 	doc, err := c.purchaseInboundService.Cancel(requestCtx, ctx.Param("id"), currentUserID(ctx), currentUserRole(ctx))
 	if err != nil {
 		handleDocumentActionError(ctx, err)

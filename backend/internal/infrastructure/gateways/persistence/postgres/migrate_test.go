@@ -332,12 +332,13 @@ func TestApplyProjectMigrationsUpAndDown(t *testing.T) {
 	}
 	assertMigrationTableExists(t, pool, "assets", true)
 	assertMigrationColumnExists(t, pool, "assets", "photo_attachments", true)
-	assertProjectMigrationRecordCount(t, pool, 6)
+	assertProjectMigrationRecordCount(t, pool, 10)
 
 	if err := ApplyMigrations(ctx, pool, migrationsDir, MigrationDown); err != nil {
 		t.Fatalf("apply project down migrations: %v", err)
 	}
 	assertMigrationTableExists(t, pool, "assets", false)
+	assertMigrationTableExists(t, pool, "user_identity_bindings", false)
 	assertProjectMigrationRecordCount(t, pool, 0)
 }
 

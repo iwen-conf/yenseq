@@ -21,13 +21,7 @@ import type {
   StockCountCreatePayload,
 } from '@/types/api'
 
-export type DocumentKind =
-  | 'purchase-inbound'
-  | 'purchase-return'
-  | 'sales-outbound'
-  | 'sales-return'
-  | 'stock-count'
-  | 'stock-adjust'
+export type DocumentKind = 'purchase-inbound' | 'purchase-return' | 'sales-outbound' | 'sales-return' | 'stock-count' | 'stock-adjust'
 
 export type DocumentAction = 'submit' | 'approve' | 'cancel'
 
@@ -68,23 +62,33 @@ const ENDPOINTS: Record<DocumentKind, DocumentEndpoint> = {
   },
 }
 
-type DocumentByKind<K extends DocumentKind> =
-  K extends 'purchase-inbound' ? PurchaseInbound :
-  K extends 'purchase-return' ? PurchaseReturn :
-  K extends 'sales-outbound' ? SalesOutbound :
-  K extends 'sales-return' ? SalesReturn :
-  K extends 'stock-count' ? StockCount :
-  K extends 'stock-adjust' ? StockAdjust :
-  BusinessDocument
+type DocumentByKind<K extends DocumentKind> = K extends 'purchase-inbound'
+  ? PurchaseInbound
+  : K extends 'purchase-return'
+    ? PurchaseReturn
+    : K extends 'sales-outbound'
+      ? SalesOutbound
+      : K extends 'sales-return'
+        ? SalesReturn
+        : K extends 'stock-count'
+          ? StockCount
+          : K extends 'stock-adjust'
+            ? StockAdjust
+            : BusinessDocument
 
-type CreatePayloadByKind<K extends DocumentKind> =
-  K extends 'purchase-inbound' ? PurchaseInboundCreatePayload :
-  K extends 'purchase-return' ? PurchaseReturnCreatePayload :
-  K extends 'sales-outbound' ? SalesOutboundCreatePayload :
-  K extends 'sales-return' ? SalesReturnCreatePayload :
-  K extends 'stock-count' ? StockCountCreatePayload :
-  K extends 'stock-adjust' ? StockAdjustCreatePayload :
-  BusinessDocumentCreatePayload
+type CreatePayloadByKind<K extends DocumentKind> = K extends 'purchase-inbound'
+  ? PurchaseInboundCreatePayload
+  : K extends 'purchase-return'
+    ? PurchaseReturnCreatePayload
+    : K extends 'sales-outbound'
+      ? SalesOutboundCreatePayload
+      : K extends 'sales-return'
+        ? SalesReturnCreatePayload
+        : K extends 'stock-count'
+          ? StockCountCreatePayload
+          : K extends 'stock-adjust'
+            ? StockAdjustCreatePayload
+            : BusinessDocumentCreatePayload
 
 function endpoint(kind: DocumentKind): DocumentEndpoint {
   return ENDPOINTS[kind]
@@ -101,36 +105,23 @@ function listConfig(query: DocumentListQuery | undefined, signal?: AbortSignal):
 }
 
 export const documentsApi = {
-  list: async <K extends DocumentKind>(
-    kind: K,
-    query?: DocumentListQuery,
-    signal?: AbortSignal,
-  ): Promise<DocumentByKind<K>[]> => {
-    const res = await api.get<Envelope<ListEnvelope<DocumentByKind<K>>>>(
-      endpoint(kind).path,
-      listConfig(query, signal),
-    )
+  list: async <K extends DocumentKind>(kind: K, query?: DocumentListQuery, signal?: AbortSignal): Promise<DocumentByKind<K>[]> => {
+    const res = await api.get<Envelope<ListEnvelope<DocumentByKind<K>>>>(endpoint(kind).path, listConfig(query, signal))
     return unwrap(res.data).items
   },
 
-  get: async <K extends DocumentKind>(
-    kind: K,
-    id: string,
-    signal?: AbortSignal,
-  ): Promise<DocumentByKind<K>> => {
+  get: async <K extends DocumentKind>(kind: K, id: string, signal?: AbortSignal): Promise<DocumentByKind<K>> => {
     const cfg: AxiosRequestConfig = signal ? { signal } : {}
-    const res = await api.get<Envelope<DocumentByKind<K>>>(
-      `${endpoint(kind).path}/${encodeURIComponent(id)}`,
-      cfg,
-    )
+    const res = await api.get<Envelope<DocumentByKind<K>>>(`${endpoint(kind).path}/${encodeURIComponent(id)}`, cfg)
     return unwrap(res.data)
   },
 
-  create: async <K extends DocumentKind>(
-    kind: K,
-    payload: CreatePayloadByKind<K>,
-  ): Promise<DocumentByKind<K>> => {
-    const res = await api.post<Envelope<DocumentByKind<K>>>(endpoint(kind).path, payload)
+  create: async <K extends DocumentKind>(kind: K, payload: CreatePayloadByKind<K>, idempotencyKey?: string): Promise<DocumentByKind<K>> => {
+    const res = await api.post<Envelope<DocumentByKind<K>>>(
+      endpoint(kind).path,
+      payload,
+      idempotencyKey ? { headers: { 'Idempotency-Key': idempotencyKey } } : undefined,
+    )
     return unwrap(res.data)
   },
 
@@ -138,18 +129,16 @@ export const documentsApi = {
     kind: K,
     id: string,
     action: DocumentAction,
+    idempotencyKey?: string,
   ): Promise<DocumentByKind<K>> => {
     const res = await api.post<Envelope<DocumentByKind<K>>>(
       `${endpoint(kind).path}/${encodeURIComponent(id)}/${action}`,
+      undefined,
+      idempotencyKey ? { headers: { 'Idempotency-Key': idempotencyKey } } : undefined,
     )
     return unwrap(res.data)
   },
 
   export: (kind: DocumentKind, id: string, options?: WorkbookSaveOptions) =>
-    downloadWorkbook(
-      `${endpoint(kind).path}/${encodeURIComponent(id)}/export`,
-      undefined,
-      endpoint(kind).filename,
-      options,
-    ),
+    downloadWorkbook(`${endpoint(kind).path}/${encodeURIComponent(id)}/export`, undefined, endpoint(kind).filename, options),
 }

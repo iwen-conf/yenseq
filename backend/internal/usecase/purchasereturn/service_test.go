@@ -138,3 +138,95 @@ func TestApproveCreatesSupplierReceivable(t *testing.T) {
 		t.Fatalf("expected NOTHING_TO_RETURN, got %v", err)
 	}
 }
+
+func TestMultiLineTaxRoundingAndPartialPurchaseReturnReconcilesSource(t *testing.T) {
+	t.Parallel()
+
+	db := openPurchaseReturnTestDB(t)
+	now := time.Now().UTC()
+	if err := db.Create(&entities.Supplier{
+		ID:              "supplier-multi-return",
+		Status:          "active",
+		Name:            "多行退货供应商",
+		PaymentTermDays: 5,
+		CreatedAt:       now,
+		UpdatedAt:       now,
+	}).Error; err != nil {
+		t.Fatalf("seed supplier: %v", err)
+	}
+	for _, product := range []entities.Product{
+		{ID: "product-exclusive", Status: "active", Name: "未税商品", DefaultTaxRateBps: 1300, TaxMode: "EXCLUSIVE", CreatedAt: now, UpdatedAt: now},
+		{ID: "product-inclusive", Status: "active", Name: "含税商品", DefaultTaxRateBps: 500, TaxMode: "INCLUSIVE", CreatedAt: now, UpdatedAt: now},
+	} {
+		item := product
+		if err := db.Create(&item).Error; err != nil {
+			t.Fatalf("seed product %s: %v", item.ID, err)
+		}
+	}
+
+	purchaseSvc := newPurchaseReturnPurchaseInboundService(db)
+	returnSvc := newPurchaseReturnTestService(db)
+	inbound, err := purchaseSvc.CreateDraft(context.Background(), pi.CreateDraftParams{
+		CreatedBy:    "owner-1",
+		SupplierName: "多行退货供应商",
+		Lines: []pi.LineParam{
+			{ProductName: "未税商品", Qty: 3, UnitPriceCents: 333},
+			{ProductName: "含税商品", Qty: 2, UnitPriceCents: 113},
+		},
+	})
+	if err != nil {
+		t.Fatalf("create inbound: %v", err)
+	}
+	if inbound.AmountExclTaxCents != 1214 || inbound.AmountTaxCents != 141 || inbound.AmountTotalCents != 1355 {
+		t.Fatalf("unexpected inbound totals: excl=%d tax=%d total=%d", inbound.AmountExclTaxCents, inbound.AmountTaxCents, inbound.AmountTotalCents)
+	}
+	if len(inbound.Lines) != 2 || inbound.Lines[0].LineTaxCents != 130 || inbound.Lines[1].LineSubtotalCents != 215 || inbound.Lines[1].LineTaxCents != 11 {
+		t.Fatalf("unexpected inbound lines: %+v", inbound.Lines)
+	}
+	if _, err := purchaseSvc.Submit(context.Background(), inbound.ID, "owner-1"); err != nil {
+		t.Fatalf("submit inbound: %v", err)
+	}
+	if _, err := purchaseSvc.Approve(context.Background(), inbound.ID, "owner-1", "owner"); err != nil {
+		t.Fatalf("approve inbound: %v", err)
+	}
+
+	returnDoc, err := returnSvc.CreateDraft(context.Background(), CreateDraftParams{
+		CreatedBy:   "owner-1",
+		SourceDocID: inbound.ID,
+		Remark:      "部分退货",
+		Lines: []LineParam{
+			{SourceLineID: inbound.Lines[0].ID, Qty: 1},
+			{SourceLineID: inbound.Lines[1].ID, Qty: 1},
+		},
+	})
+	if err != nil {
+		t.Fatalf("create return: %v", err)
+	}
+	if returnDoc.AmountExclTaxCents != 441 || returnDoc.AmountTaxCents != 48 || returnDoc.AmountTotalCents != 489 {
+		t.Fatalf("unexpected return totals: excl=%d tax=%d total=%d", returnDoc.AmountExclTaxCents, returnDoc.AmountTaxCents, returnDoc.AmountTotalCents)
+	}
+	if len(returnDoc.Lines) != 2 || returnDoc.Lines[0].SourceLineID != inbound.Lines[0].ID || returnDoc.Lines[1].SourceLineID != inbound.Lines[1].ID {
+		t.Fatalf("return lines lost source association: %+v", returnDoc.Lines)
+	}
+	if _, err := returnSvc.Submit(context.Background(), returnDoc.ID, "owner-1"); err != nil {
+		t.Fatalf("submit return: %v", err)
+	}
+	if _, err := returnSvc.Approve(context.Background(), returnDoc.ID, "owner-1", "owner"); err != nil {
+		t.Fatalf("approve return: %v", err)
+	}
+
+	var ledger entities.SettlementLedger
+	if err := db.First(&ledger, "source_doc_id = ?", returnDoc.ID).Error; err != nil {
+		t.Fatalf("load return ledger: %v", err)
+	}
+	if ledger.AmountDueCents != 489 {
+		t.Fatalf("unexpected return ledger amount: %d", ledger.AmountDueCents)
+	}
+	var movements []entities.StockMovement
+	if err := db.Where("doc_id = ?", returnDoc.ID).Find(&movements).Error; err != nil {
+		t.Fatalf("load return movements: %v", err)
+	}
+	if len(movements) != 2 {
+		t.Fatalf("expected two return movements, got %d", len(movements))
+	}
+}

@@ -2,6 +2,7 @@ package auth
 
 import (
 	"context"
+	"reflect"
 	"testing"
 	"time"
 
@@ -222,7 +223,7 @@ func TestRegisterAndLoginIssueRefreshToken(t *testing.T) {
 	}
 }
 
-func TestRegisterBindsLocalPasswordForOIDCUser(t *testing.T) {
+func TestRegisterDoesNotBindLocalPasswordForOIDCUser(t *testing.T) {
 	t.Parallel()
 
 	repo := newFakeUserRepo()
@@ -245,14 +246,51 @@ func TestRegisterBindsLocalPasswordForOIDCUser(t *testing.T) {
 		Password: "password123",
 		Nickname: "本地兜底账号",
 	})
-	if err != nil {
-		t.Fatalf("register existing oidc user: %v", err)
+	if err == nil || err.Error() != "EMAIL_EXISTS" || result != nil {
+		t.Fatal("existing OIDC account must reject anonymous password binding")
 	}
-	if result.User.OIDCSubject != "lazycat-reviewer" {
-		t.Fatalf("expected oidc subject to stay bound, got %q", result.User.OIDCSubject)
+	if repo.byID["oidc-user"].PasswordHash != "" {
+		t.Fatal("anonymous registration bound a local password")
 	}
-	if repo.byID["oidc-user"].PasswordHash == "" {
-		t.Fatalf("expected local password to be bound")
+}
+
+func TestRegisterRejectsExistingOIDCAccountWithoutVerifiedOwnership(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	repo := newFakeUserRepo()
+	identities := newFakeIdentityRepo()
+	user := entities.User{
+		ID: "existing-oidc", Status: "active", Email: "existing@example.com",
+		Nickname: "Original", Role: roleOwner, AuthProvider: "oidc",
+		OIDCSubject: stringPtr("verified-subject"), CreatedAt: time.Now().UTC(),
+	}
+	before := user
+	before.OIDCSubject = stringPtr(*user.OIDCSubject)
+	if err := repo.Create(ctx, &user); err != nil {
+		t.Fatal(err)
+	}
+	binding := entities.UserIdentityBinding{ID: "binding", UserID: user.ID, Provider: "oidc", Subject: *user.OIDCSubject}
+	beforeBinding := binding
+	if err := identities.Create(ctx, &binding); err != nil {
+		t.Fatal(err)
+	}
+	service := New(repo).(*Service)
+	service.WithUserIdentityBindings(identities)
+	service.WithTokenIssuer(fakeTokenIssuer{accessTTL: time.Hour, refreshTTL: 24 * time.Hour})
+	result, err := service.Register(ctx, RegisterParams{
+		Email: " EXISTING@EXAMPLE.COM ", Password: "attacker-password", Nickname: "Attacker",
+	})
+	if err == nil || err.Error() != "EMAIL_EXISTS" {
+		t.Error("existing account registration must return EMAIL_EXISTS")
+	}
+	if result != nil {
+		t.Error("existing account registration returned an authentication result")
+	}
+	if !reflect.DeepEqual(before, *repo.byID[user.ID]) {
+		t.Error("existing account changed during anonymous registration")
+	}
+	if !reflect.DeepEqual(beforeBinding, *identities.byUserProvider[user.ID+":oidc"]) {
+		t.Error("existing identity binding changed during anonymous registration")
 	}
 }
 

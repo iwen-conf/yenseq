@@ -1,6 +1,6 @@
 # 营序 YENSEQ · 39 张详细任务卡
 
-> 全部任务默认 PLANNED / NOT_RUN，文档提交不代表代码改动、测试通过或产品完成。详见 [研发总台账](../16-execution-task-register.md)、[16周执行计划](../11-execution-master-plan-2026Q4-2027Q1.md)、[测试发布标准](../14-quality-operations-release-plan.md)。
+> 任务初始 PLANNED / NOT_RUN，文档提交不代表产品完成。2026-11-12 已将 YS-EX-001/002、007、008 三个工作树合并为同一候选；见[001/002 证据](../task-evidence/YS-EX-001-002.md)、[007 证据](../task-evidence/YS-EX-007.md)、[008 证据](../task-evidence/YS-EX-008.md)。实机未升级。详见 [研发总台账](../16-execution-task-register.md)、[16周执行计划](../11-execution-master-plan-2026Q4-2027Q1.md)、[测试发布标准](../14-quality-operations-release-plan.md)。
 
 **直接交给 Coding Agent 的完整指令：**[18 · 一次性执行提示词](../18-autonomous-agent-task-prompt.md)。只改任务编号即可按施工单执行；实际代码、测试与提交必须由有对应工具权限的 Agent 完成。
 
@@ -29,9 +29,9 @@ bash scripts/yenseq-task.sh record YS-EX-001
 
 | 任务卡 | 任务名称 | 优先级 | 依赖 | 建议负责人 | 状态 |
 | --- | --- | --- | --- | --- | --- |
-| [YS-EX-001](YS-EX-001.md) | 为公开注册已存在 OIDC 本地无密码账号添加冒用 RED 用例 | P0 | 无 | BE 安全 | PLANNED |
-| [YS-EX-002](YS-EX-002.md) | 修复公开注册不能改已有账号/签发令牌；修订旧单测 | P0 | 001 | BE 安全 | PLANNED |
-| [YS-EX-003](YS-EX-003.md) | Session/Refresh/Logout/停用账号威胁模型与 ADR | P0 | 无 | BE 安全 | PLANNED |
+| [YS-EX-001](YS-EX-001.md) | 为公开注册已存在 OIDC 本地无密码账号添加冒用 RED 用例 | P0 | 无 | BE 安全 | REVIEW（[RED/GREEN 证据](../task-evidence/YS-EX-001-002.md)） |
+| [YS-EX-002](YS-EX-002.md) | 修复公开注册不能改已有账号/签发令牌；修订旧单测 | P0 | 001 | BE 安全 | REVIEW（[修复与未验收项](../task-evidence/YS-EX-001-002.md)） |
+| [YS-EX-003](YS-EX-003.md) | Session/Refresh/Logout/停用账号威胁模型与 ADR | P0 | 无 | BE 安全 | READY（[ADR 待四方评审](../decisions/ADR-YS-03-session-lifecycle.md)，未实施） |
 | [YS-EX-004](YS-EX-004.md) | 分阶段实现可撤销 refresh 轮换和真实登出 | P0 | 003 | BE+Web | PLANNED |
 | [YS-EX-005](YS-EX-005.md) | 查 URL Token/浏览器长期存储/数据域越权，实施最小修复 | P0 | 003 | 安全+Web | PLANNED |
 | [YS-EX-006](YS-EX-006.md) | 现有账号/发布影响面审计及安全补丁 Release Candidate | P0 | 002/004/005 | 运维+安全 | PLANNED |
@@ -40,9 +40,9 @@ bash scripts/yenseq-task.sh record YS-EX-001
 
 | 任务卡 | 任务名称 | 优先级 | 依赖 | 建议负责人 | 状态 |
 | --- | --- | --- | --- | --- | --- |
-| [YS-EX-007](YS-EX-007.md) | 制定 SKU×仓库库存余额/流水/来源唯一不变量与固定 fixture | P0 | 无 | BE 领域 | PLANNED |
-| [YS-EX-008](YS-EX-008.md) | 采购单 create/approve/post 及异常重试验证 | P0 | 007 | BE+QA | PLANNED |
-| [YS-EX-009](YS-EX-009.md) | 销售单并发超卖/重复扣库存检查并修复 | P0 | 007 | BE+QA | PLANNED |
+| [YS-EX-007](YS-EX-007.md) | 制定 SKU×仓库库存余额/流水/来源唯一不变量与固定 fixture | P0 | 无 | BE 领域 | REVIEW（[SQLite 证据](../task-evidence/YS-EX-007.md)，并发/PG 未验） |
+| [YS-EX-008](YS-EX-008.md) | 采购单 create/approve/post 及异常重试验证 | P0 | 007 | BE+QA | REVIEW / PARTIAL |
+| [YS-EX-009](YS-EX-009.md) | 销售单并发超卖/重复扣库存检查并修复 | P0 | 007 | BE+QA | IN_PROGRESS / PG FAIL |
 | [YS-EX-010](YS-EX-010.md) | 结算部分收款/超额/并发/幂等和审计补洞 | P0 | 007 | BE 账务 | PLANNED |
 | [YS-EX-011](YS-EX-011.md) | 建全 API 写操作幂等矩阵并覆盖新供应链路径 | P0 | 008/009/010 | BE+QA | PLANNED |
 | [YS-EX-012](YS-EX-012.md) | 单据→workflow.Start 失败注入与事务/补偿 ADR | P0 | 007 | BE 工作流 | PLANNED |

@@ -39,6 +39,10 @@ func handleDocumentActionError(ctx *gin.Context, err error) {
 		responses.Conflict(ctx, "INVALID_STATUS", "当前单据状态不允许执行该操作")
 	case "INSUFFICIENT_STOCK":
 		responses.Conflict(ctx, "INSUFFICIENT_STOCK", "库存不足，无法完成出库或扣减")
+	case "IDEMPOTENCY_KEY_REUSED":
+		responses.Conflict(ctx, "IDEMPOTENCY_KEY_REUSED", "幂等键已用于其他请求")
+	case "IDEMPOTENCY_KEY_REQUIRED", "IDEMPOTENCY_KEY_INVALID":
+		responses.BadRequest(ctx, err.Error(), "幂等键无效")
 	default:
 		responses.InternalServerError(ctx, "INTERNAL_SERVER_ERROR", "服务器内部错误")
 	}

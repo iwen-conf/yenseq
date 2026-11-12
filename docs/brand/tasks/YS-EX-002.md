@@ -28,7 +28,7 @@ rg -n 'hasOIDCBinding|PasswordHash =|EMAIL_EXISTS|Register\(' backend/internal/u
 
 ---
 
-> 阶段：R0/W0 · 优先级：P0 · 建议负责人：BE 安全 · 规模初估：M（3–5 人日） · 状态：**PLANNED / NOT_RUN**（未实施、未验收）
+> 阶段：R0/W0 · 优先级：P0 · 建议负责人：BE 安全 · 规模初估：M（3–5 人日） · 状态：**REVIEW / PARTIAL**（2026-10-24 最小修复及本地回归已执行；2026-10-25 整合进 008 候选；[执行证据](../task-evidence/YS-EX-001-002.md)、[整合证据](../task-evidence/YS-EX-001-002-integration.md)。待正式制品、真实身份提供方/客户端及安全验收，未部署。）
 > 前置依赖：YS-EX-001。对应：[执行总计划](../11-execution-master-plan-2026Q4-2027Q1.md) · [总任务台账](../16-execution-task-register.md) · [既有安全 Issue #1](https://github.com/iwen-conf/cloudpsi/issues/1)。
 
 ## 用户问题与完成结果
@@ -57,10 +57,10 @@ rg -n 'hasOIDCBinding|PasswordHash =|EMAIL_EXISTS|Register\(' backend/internal/u
 
 ## 测试设计：成功、拒绝、并发与故障恢复
 
-- [ ] 已有 OIDC、微信或本地账户的匿名同邮箱 Register 不会写原账户或返回有效 Token。
-- [ ] 新用户创建后仍可按当前正常流程登录；并发同邮箱新注册只能成功一次。
+- [x] 已有 OIDC、微信、OnePassKey、本地及停用账户的匿名同邮箱 Register 不写原账户、不返回 Token；已在008候选用隔离SQLite HTTP验证。
+- [x] 新用户创建后可登录；SQLite并发同邮箱新注册只有一次成功，重试拒绝。
 - [ ] 已有 OIDC 账户正常通过真实身份提供方登录，受影响旧客户端得到明确、非越权错误。
-- [ ] 服务写入失败或重试不会产生半绑定状态；审计不包含密码或 Token。
+- [x] 隔离HTTP Create故障返回500且无账号/凭据，移除故障后重试成功；本变更未添加认证日志。
 
 ## 验收条件 / Definition of Done
 

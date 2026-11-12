@@ -40,7 +40,7 @@ test.describe('Dashboard BI', () => {
     // Check legacy overview metrics
     await expect(page.getByText('近30天销售')).toBeVisible()
     await expect(page.getByText('近30天采购')).toBeVisible()
-    await expect(page.getByText('库存 SKU')).toBeVisible()
+    await expect(page.getByText('库存商品数', { exact: true })).toBeVisible()
     await expect(page.getByText('待审核单据')).toBeVisible()
 
     // Check BI charts

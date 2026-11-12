@@ -32,6 +32,8 @@ func TestRegisterAllRegistersConfiguredAPIPrefixes(t *testing.T) {
 
 	assertRouteStatus(t, engine, http.MethodPost, "/v1/auth/login", http.StatusTeapot)
 	assertRouteStatus(t, engine, http.MethodPost, "/api/v1/auth/login", http.StatusTeapot)
+	assertRouteStatus(t, engine, http.MethodPost, "/v1/auth/register", http.StatusTeapot)
+	assertRouteStatus(t, engine, http.MethodPost, "/api/v1/auth/register", http.StatusTeapot)
 	assertRouteStatus(t, engine, http.MethodGet, "/v1/admin-console", http.StatusNonAuthoritativeInfo)
 	assertRouteStatus(t, engine, http.MethodGet, "/api/v1/admin/backups/manifest", http.StatusNonAuthoritativeInfo)
 	assertRouteStatus(t, engine, http.MethodPost, "/v1/ai-query", http.StatusAccepted)

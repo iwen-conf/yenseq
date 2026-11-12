@@ -31,11 +31,7 @@ async function getAccessToken(page: import('@playwright/test').Page) {
   return getPersistedAccessToken(page)
 }
 
-async function chooseSelectOption(
-  page: import('@playwright/test').Page,
-  label: string,
-  optionName: string,
-) {
+async function chooseSelectOption(page: import('@playwright/test').Page, label: string, optionName: string) {
   await page.getByRole('combobox', { name: label, exact: true }).click({ force: true })
   await page.getByRole('option', { name: optionName, exact: true }).click()
 }
@@ -58,11 +54,7 @@ async function apiRegisterLocalUser(
   expect(response.ok()).toBeTruthy()
 }
 
-async function apiLoginLocalUser(
-  request: import('@playwright/test').APIRequestContext,
-  email: string,
-  password: string,
-) {
+async function apiLoginLocalUser(request: import('@playwright/test').APIRequestContext, email: string, password: string) {
   const response = await request.post(`${backendBaseUrl}/auth/login`, {
     data: { email, password },
   })
@@ -115,7 +107,7 @@ async function apiCreateAndApprovePurchase(
   },
 ) {
   const createResponse = await request.post(`${backendBaseUrl}/purchase-inbounds`, {
-    headers: { Authorization: `Bearer ${token}` },
+    headers: { Authorization: `Bearer ${token}`, 'Idempotency-Key': `purchase-create-${Date.now()}-${Math.random()}` },
     data: {
       supplier_name: params.supplier,
       occurred_at: params.occurredAt,
@@ -128,12 +120,12 @@ async function apiCreateAndApprovePurchase(
   const docNo = created.data.no as string
 
   const submitResponse = await request.post(`${backendBaseUrl}/purchase-inbounds/${docId}/submit`, {
-    headers: { Authorization: `Bearer ${token}` },
+    headers: { Authorization: `Bearer ${token}`, 'Idempotency-Key': `purchase-submit-${Date.now()}-${Math.random()}` },
   })
   expect(submitResponse.ok()).toBeTruthy()
 
   const approveResponse = await request.post(`${backendBaseUrl}/purchase-inbounds/${docId}/approve`, {
-    headers: { Authorization: `Bearer ${token}` },
+    headers: { Authorization: `Bearer ${token}`, 'Idempotency-Key': `purchase-approve-${Date.now()}-${Math.random()}` },
   })
   expect(approveResponse.ok()).toBeTruthy()
   return { docId, docNo }
@@ -242,7 +234,7 @@ async function apiCreateAndSubmitPurchase(
   },
 ) {
   const createResponse = await request.post(`${backendBaseUrl}/purchase-inbounds`, {
-    headers: { Authorization: `Bearer ${token}` },
+    headers: { Authorization: `Bearer ${token}`, 'Idempotency-Key': `purchase-create-${Date.now()}-${Math.random()}` },
     data: {
       supplier_name: params.supplier,
       occurred_at: params.occurredAt,
@@ -255,7 +247,7 @@ async function apiCreateAndSubmitPurchase(
   const docNo = created.data.no as string
 
   const submitResponse = await request.post(`${backendBaseUrl}/purchase-inbounds/${docId}/submit`, {
-    headers: { Authorization: `Bearer ${token}` },
+    headers: { Authorization: `Bearer ${token}`, 'Idempotency-Key': `purchase-submit-${Date.now()}-${Math.random()}` },
   })
   expect(submitResponse.ok()).toBeTruthy()
   return { docId, docNo }
@@ -364,16 +356,21 @@ async function apiCreateAndSubmitStockAdjust(
   return { docId, docNo }
 }
 
-async function createPurchaseAndApprove(page: import('@playwright/test').Page, params: {
-  supplier: string
-  product: string
-  qty: string
-  price: string
-}) {
+async function createPurchaseAndApprove(
+  page: import('@playwright/test').Page,
+  params: {
+    supplier: string
+    product: string
+    qty: string
+    price: string
+  },
+) {
   await page.getByRole('button', { name: '问答录单' }).click()
   await page.getByPlaceholder('例如：采购退货 PI-20260323-ABCD、查库存 可乐、建商品 燕麦奶').fill('入库')
   await page.getByRole('button', { name: '发送' }).click()
-  await page.getByPlaceholder('例如：采购退货 PI-20260323-ABCD、查库存 可乐、建商品 燕麦奶').fill(`${params.product} ${params.qty} ${params.price}`)
+  await page
+    .getByPlaceholder('例如：采购退货 PI-20260323-ABCD、查库存 可乐、建商品 燕麦奶')
+    .fill(`${params.product} ${params.qty} ${params.price}`)
   await page.getByRole('button', { name: '发送' }).click()
   await page.getByPlaceholder('例如：采购退货 PI-20260323-ABCD、查库存 可乐、建商品 燕麦奶').fill(params.supplier)
   await page.getByRole('button', { name: '发送' }).click()
@@ -543,7 +540,10 @@ test.skip('create purchase return and view supplier receivable ledger (legacy se
   await expect(page.getByRole('button', { name: new RegExp(`${supplier}.*PR-`) }).first()).toBeVisible()
 })
 
-test.skip('completed purchase can open purchase return draft from detail action button (document UI placeholder)', async ({ page, request }) => {
+test.skip('completed purchase can open purchase return draft from detail action button (document UI placeholder)', async ({
+  page,
+  request,
+}) => {
   const suffix = Date.now().toString().slice(-6)
   const product = `按钮退货牛奶${suffix}`
   const supplier = `按钮退货供应商${suffix}`
@@ -675,7 +675,10 @@ test.skip('settlement reconciliation exports download workbook files (settlement
   expect(supplierStat.size).toBeGreaterThan(0)
 })
 
-test.skip('dashboard operations report export downloads workbook file (legacy dashboard export UI pending)', async ({ page, request }, testInfo) => {
+test.skip('dashboard operations report export downloads workbook file (legacy dashboard export UI pending)', async ({
+  page,
+  request,
+}, testInfo) => {
   const suffix = Date.now().toString().slice(-6)
   const product = `报表可乐${suffix}`
   const supplier = `报表供应商${suffix}`
@@ -828,7 +831,8 @@ test('product import uploads csv and refreshes master data list', async ({ page 
   await expect(page.getByText('导入完成：新增 1，更新 0，失败 1')).toBeVisible()
   await expect(dialog.getByText(productName)).toBeVisible()
   await expect(dialog.getByText('坏数据')).toBeVisible()
-  await dialog.getByRole('button', { name: '关闭' }).click()
+  await dialog.locator('[data-slot="dialog-footer"]').getByRole('button', { name: '关闭', exact: true }).click()
+  await expect(dialog).toBeHidden()
   await expect(page.getByText(productName, { exact: true })).toBeVisible()
   await expect(page.getByText(new RegExp(skuCode)).first()).toBeVisible()
 })
@@ -853,7 +857,8 @@ test('supplier import uploads csv and refreshes supplier list', async ({ page },
   await expect(dialog).toBeVisible()
   await dialog.locator('input[type="file"]').setInputFiles(supplierPath)
   await expect(page.getByText('供应商导入完成：新增 1，更新 0，失败 0')).toBeVisible()
-  await dialog.getByRole('button', { name: '关闭' }).click()
+  await dialog.locator('[data-slot="dialog-footer"]').getByRole('button', { name: '关闭', exact: true }).click()
+  await expect(dialog).toBeHidden()
   await expect(page.getByText(supplierName, { exact: true })).toBeVisible()
 })
 
@@ -1092,7 +1097,10 @@ test.skip('dashboard shows latest seeded business activity (covered by dashboard
   await expect.poll(() => readMoneyCard(page, '近30天毛利')).toBeCloseTo(profitBefore + 14, 2)
 })
 
-test.skip('dashboard updates without refresh after another session approves purchase (covered by dashboard.spec.ts current UI)', async ({ browser, request }) => {
+test.skip('dashboard updates without refresh after another session approves purchase (covered by dashboard.spec.ts current UI)', async ({
+  browser,
+  request,
+}) => {
   const observerContext = await browser.newContext()
   const actorContext = await browser.newContext()
   const observerPage = await observerContext.newPage()
@@ -1127,7 +1135,10 @@ test.skip('dashboard updates without refresh after another session approves purc
   }
 })
 
-test.skip('purchase detail action buttons update without refresh after another session approves document (document UI placeholder)', async ({ browser, request }) => {
+test.skip('purchase detail action buttons update without refresh after another session approves document (document UI placeholder)', async ({
+  browser,
+  request,
+}) => {
   const observerContext = await browser.newContext()
   const actorContext = await browser.newContext()
   const observerPage = await observerContext.newPage()
@@ -1155,7 +1166,7 @@ test.skip('purchase detail action buttons update without refresh after another s
     await expect(observerPage.getByRole('button', { name: '生成采购退货单' })).toHaveCount(0)
 
     const approveResponse = await request.post(`${backendBaseUrl}/purchase-inbounds/${pendingPurchase.docId}/approve`, {
-      headers: { Authorization: `Bearer ${actorToken}` },
+      headers: { Authorization: `Bearer ${actorToken}`, 'Idempotency-Key': `purchase-approve-${Date.now()}-${Math.random()}` },
     })
     expect(approveResponse.ok()).toBeTruthy()
 
@@ -1168,7 +1179,10 @@ test.skip('purchase detail action buttons update without refresh after another s
   }
 })
 
-test.skip('sales detail action buttons update without refresh after another session approves document (document UI placeholder)', async ({ browser, request }) => {
+test.skip('sales detail action buttons update without refresh after another session approves document (document UI placeholder)', async ({
+  browser,
+  request,
+}) => {
   const observerContext = await browser.newContext()
   const actorContext = await browser.newContext()
   const observerPage = await observerContext.newPage()
@@ -1217,7 +1231,10 @@ test.skip('sales detail action buttons update without refresh after another sess
   }
 })
 
-test.skip('purchase return detail action buttons update without refresh after another session approves document (document UI placeholder)', async ({ browser, request }) => {
+test.skip('purchase return detail action buttons update without refresh after another session approves document (document UI placeholder)', async ({
+  browser,
+  request,
+}) => {
   const observerContext = await browser.newContext()
   const actorContext = await browser.newContext()
   const observerPage = await observerContext.newPage()
@@ -1258,7 +1275,10 @@ test.skip('purchase return detail action buttons update without refresh after an
   }
 })
 
-test.skip('count detail action buttons update without refresh after another session approves document (document UI placeholder)', async ({ browser, request }) => {
+test.skip('count detail action buttons update without refresh after another session approves document (document UI placeholder)', async ({
+  browser,
+  request,
+}) => {
   const observerContext = await browser.newContext()
   const actorContext = await browser.newContext()
   const observerPage = await observerContext.newPage()
@@ -1296,7 +1316,10 @@ test.skip('count detail action buttons update without refresh after another sess
   }
 })
 
-test.skip('adjust detail action buttons update without refresh after another session approves document (document UI placeholder)', async ({ browser, request }) => {
+test.skip('adjust detail action buttons update without refresh after another session approves document (document UI placeholder)', async ({
+  browser,
+  request,
+}) => {
   const observerContext = await browser.newContext()
   const actorContext = await browser.newContext()
   const observerPage = await observerContext.newPage()
@@ -1335,7 +1358,10 @@ test.skip('adjust detail action buttons update without refresh after another ses
   }
 })
 
-test.skip('settlement right panel updates without refresh after another session registers payment (settlement UI placeholder)', async ({ browser, request }) => {
+test.skip('settlement right panel updates without refresh after another session registers payment (settlement UI placeholder)', async ({
+  browser,
+  request,
+}) => {
   const observerContext = await browser.newContext()
   const actorContext = await browser.newContext()
   const observerPage = await observerContext.newPage()
@@ -1361,8 +1387,10 @@ test.skip('settlement right panel updates without refresh after another session 
     })
     expect(ledgerListResponse.ok()).toBeTruthy()
     const ledgerListPayload = await ledgerListResponse.json()
-    const ledger = ledgerListPayload.data.items.find((item: { source_doc_no: string; counterparty_name: string }) =>
-      item.source_doc_no === purchase.docNo && item.counterparty_name === supplier)
+    const ledger = ledgerListPayload.data.items.find(
+      (item: { source_doc_no: string; counterparty_name: string }) =>
+        item.source_doc_no === purchase.docNo && item.counterparty_name === supplier,
+    )
     expect(ledger).toBeTruthy()
 
     await observerPage.getByRole('button', { name: '结算' }).click()
@@ -1393,7 +1421,10 @@ test.skip('settlement right panel updates without refresh after another session 
   }
 })
 
-test.skip('team member status updates without refresh after another session disables account (user admin UI placeholder)', async ({ browser, request }) => {
+test.skip('team member status updates without refresh after another session disables account (user admin UI placeholder)', async ({
+  browser,
+  request,
+}) => {
   const observerContext = await browser.newContext()
   const actorContext = await browser.newContext()
   const observerPage = await observerContext.newPage()
@@ -1432,7 +1463,10 @@ test.skip('team member status updates without refresh after another session disa
   }
 })
 
-test.skip('dashboard alert panel updates without refresh after another session creates pending purchase (covered by dashboard.spec.ts current UI)', async ({ browser, request }) => {
+test.skip('dashboard alert panel updates without refresh after another session creates pending purchase (covered by dashboard.spec.ts current UI)', async ({
+  browser,
+  request,
+}) => {
   const observerContext = await browser.newContext()
   const actorContext = await browser.newContext()
   const observerPage = await observerContext.newPage()
@@ -1466,7 +1500,10 @@ test.skip('dashboard alert panel updates without refresh after another session c
   }
 })
 
-test.skip('audit page updates without refresh after another session approves purchase (audit UI placeholder)', async ({ browser, request }) => {
+test.skip('audit page updates without refresh after another session approves purchase (audit UI placeholder)', async ({
+  browser,
+  request,
+}) => {
   const observerContext = await browser.newContext()
   const actorContext = await browser.newContext()
   const observerPage = await observerContext.newPage()
@@ -1485,13 +1522,13 @@ test.skip('audit page updates without refresh after another session approves pur
       product,
       qty: 4,
       unitPriceCents: 520,
-  })
+    })
 
-  await observerPage.getByRole('button', { name: '记录' }).click()
-  const auditSection = observerPage.locator('section').filter({ hasText: '操作记录' }).first()
+    await observerPage.getByRole('button', { name: '记录' }).click()
+    const auditSection = observerPage.locator('section').filter({ hasText: '操作记录' }).first()
 
-  const approveResponse = await request.post(`${backendBaseUrl}/purchase-inbounds/${pendingPurchase.docId}/approve`, {
-    headers: { Authorization: `Bearer ${actorToken}` },
+    const approveResponse = await request.post(`${backendBaseUrl}/purchase-inbounds/${pendingPurchase.docId}/approve`, {
+      headers: { Authorization: `Bearer ${actorToken}`, 'Idempotency-Key': `purchase-approve-${Date.now()}-${Math.random()}` },
     })
     expect(approveResponse.ok()).toBeTruthy()
 
@@ -1635,12 +1672,15 @@ test.skip('admin console can disable admin document cancellation end to end (adm
 
   const adminToken = await apiLoginLocalUser(request, adminEmail, adminPassword)
   const cancelResponse = await request.post(`${backendBaseUrl}/purchase-inbounds/${pendingPurchase.docId}/cancel`, {
-    headers: { Authorization: `Bearer ${adminToken}` },
+    headers: { Authorization: `Bearer ${adminToken}`, 'Idempotency-Key': `purchase-cancel-${Date.now()}-${Math.random()}` },
   })
   expect(cancelResponse.status()).toBe(403)
 })
 
-test.skip('admin console can disable warehouse clerk document creation end to end (admin console UI placeholder)', async ({ page, request }) => {
+test.skip('admin console can disable warehouse clerk document creation end to end (admin console UI placeholder)', async ({
+  page,
+  request,
+}) => {
   const suffix = Date.now().toString().slice(-6)
   const clerkEmail = `clerk-create-${suffix}@example.com`
   const clerkPassword = 'password123'
@@ -1778,7 +1818,7 @@ test.skip('admin console can disable buyer purchase price editing end to end (ad
   expect(latestPurchaseDetail.data.lines[0].unit_price_cents).toBe(320)
 
   const createResponse = await request.post(`${backendBaseUrl}/purchase-inbounds`, {
-    headers: { Authorization: `Bearer ${buyerToken}` },
+    headers: { Authorization: `Bearer ${buyerToken}`, 'Idempotency-Key': `purchase-create-${Date.now()}-${Math.random()}` },
     data: {
       supplier_name: `越权供应商${suffix}`,
       lines: [{ product_name: product, qty: 1, unit_price_cents: 500 }],

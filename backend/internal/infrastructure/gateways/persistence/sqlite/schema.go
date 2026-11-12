@@ -41,6 +41,7 @@ func InitSchema(db *gorm.DB) error {
 		&entities.UserStoreMembership{},
 		&entities.PurchaseInbound{},
 		&entities.PurchaseInboundLine{},
+		&entities.PurchaseInboundActionIdempotency{},
 		&entities.PurchaseReturn{},
 		&entities.PurchaseReturnLine{},
 		&entities.SalesOutbound{},

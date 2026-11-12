@@ -34,6 +34,8 @@
 17. **[39 张详细任务卡（每项独立文件）](tasks/README.md)**：逐项用户场景、当前代码入口、修改步骤、异常测试、验收条件、风险与交付物。
 18. **[17 · 直接执行手册](17-no-questions-execution-handbook.md)**：环境准备、默认实现、回滚、验收证据；提供 [任务开工工具](../../scripts/yenseq-task.sh)。
 19. **[18 · Coding Agent 一次性任务指令](18-autonomous-agent-task-prompt.md)**：直接把任务 ID 交给有终端权限的 Agent，按 RED/GREEN、故障、回滚和 PR 顺序执行。
+20. **[19 · 成熟 ERP 建设简报与差距基线](19-erp-maturity-brief.md)**：已有资产、订单履约/单位/成本/财务差距、业务验收样例与待确认规则；工程状态仍沿用16台账。
+21. **[架构决策](decisions/README.md)**：ADR-YS-03 会话 / 刷新 / 撤销提案，含当前源码对应与验收矩阵；未评审不代表实施已批准。
 
 ## 产品路线图权威入口（2026-10-24）
 

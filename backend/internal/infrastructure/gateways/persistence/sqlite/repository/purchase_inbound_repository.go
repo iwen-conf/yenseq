@@ -68,17 +68,19 @@ func (r *PurchaseInbound) Update(ctx context.Context, q repositories.Querier, do
 		    remark = $15,
 		    evidence_attachments = $16,
 		    created_by = $17,
-		    created_at = $18,
-		    submitted_by = $19,
-		    submitted_at = $20,
-		    approved_by = $21,
-		    approved_at = $22,
-		    canceled_by = $23,
-		    canceled_at = $24,
-		    completed_at = $25
+		    idempotency_key = $18,
+		    idempotency_fingerprint = $19,
+		    created_at = $20,
+		    submitted_by = $21,
+		    submitted_at = $22,
+		    approved_by = $23,
+		    approved_at = $24,
+		    canceled_by = $25,
+		    canceled_at = $26,
+		    completed_at = $27
 		WHERE id = $1
 		RETURNING id
-	`, doc.ID, doc.No, doc.Status, doc.SupplierID, doc.SupplierName, doc.StoreID, doc.OrgNodeID, doc.WarehouseID, doc.WarehouseName, doc.AmountExclTaxCents, doc.AmountTaxCents, doc.AmountTotalCents, doc.DueAt, doc.OccurredAt, doc.Remark, attachments, doc.CreatedBy, doc.CreatedAt, doc.SubmittedBy, doc.SubmittedAt, doc.ApprovedBy, doc.ApprovedAt, doc.CanceledBy, doc.CanceledAt, doc.CompletedAt).Scan(&id)
+	`, doc.ID, doc.No, doc.Status, doc.SupplierID, doc.SupplierName, doc.StoreID, doc.OrgNodeID, doc.WarehouseID, doc.WarehouseName, doc.AmountExclTaxCents, doc.AmountTaxCents, doc.AmountTotalCents, doc.DueAt, doc.OccurredAt, doc.Remark, attachments, doc.CreatedBy, doc.IdempotencyKey, doc.IdempotencyFingerprint, doc.CreatedAt, doc.SubmittedBy, doc.SubmittedAt, doc.ApprovedBy, doc.ApprovedAt, doc.CanceledBy, doc.CanceledAt, doc.CompletedAt).Scan(&id)
 	if err != nil {
 		if isNoRows(err) {
 			return errors.New("NOT_FOUND")
@@ -112,6 +114,74 @@ func (r *PurchaseInbound) GetByID(ctx context.Context, id string) (*entities.Pur
 	}
 	doc.Lines = lines[doc.ID]
 	return &doc, nil
+}
+
+func (r *PurchaseInbound) GetByIdempotencyKey(ctx context.Context, q repositories.Querier, createdBy, key string) (*entities.PurchaseInbound, error) {
+	createdBy = strings.TrimSpace(createdBy)
+	key = strings.TrimSpace(key)
+	if createdBy == "" || key == "" {
+		return nil, nil
+	}
+	q = r.querier(q)
+	if q == nil {
+		return nil, errors.New("nil querier")
+	}
+	var doc entities.PurchaseInbound
+	if err := scanPurchaseInbound(q.QueryRow(ctx, purchaseInboundSelectSQL()+`
+		WHERE created_by = $1 AND idempotency_key = $2
+	`, createdBy, key), &doc); err != nil {
+		if isNoRows(err) {
+			return nil, nil
+		}
+		return nil, err
+	}
+	lines, err := loadPurchaseInboundLines(ctx, q, []string{doc.ID})
+	if err != nil {
+		return nil, err
+	}
+	doc.Lines = lines[doc.ID]
+	return &doc, nil
+}
+
+func (r *PurchaseInbound) GetActionIdempotency(ctx context.Context, q repositories.Querier, createdBy, key string) (*entities.PurchaseInboundActionIdempotency, error) {
+	createdBy = strings.TrimSpace(createdBy)
+	key = strings.TrimSpace(key)
+	if createdBy == "" || key == "" {
+		return nil, nil
+	}
+	q = r.querier(q)
+	if q == nil {
+		return nil, errors.New("nil querier")
+	}
+	var item entities.PurchaseInboundActionIdempotency
+	err := q.QueryRow(ctx, `
+		SELECT id, created_by, idempotency_key, document_id, action, fingerprint, created_at
+		FROM purchase_inbound_action_idempotencies
+		WHERE created_by = $1 AND idempotency_key = $2
+	`, createdBy, key).Scan(&item.ID, &item.CreatedBy, &item.Key, &item.DocumentID, &item.Action, &item.Fingerprint, &item.CreatedAt)
+	if err != nil {
+		if isNoRows(err) {
+			return nil, nil
+		}
+		return nil, err
+	}
+	return &item, nil
+}
+
+func (r *PurchaseInbound) CreateActionIdempotency(ctx context.Context, q repositories.Querier, item *entities.PurchaseInboundActionIdempotency) error {
+	if item == nil {
+		return errors.New("nil purchase inbound action idempotency")
+	}
+	q = r.querier(q)
+	if q == nil {
+		return errors.New("nil querier")
+	}
+	return q.Exec(ctx, `
+		INSERT INTO purchase_inbound_action_idempotencies (
+			id, created_by, idempotency_key, document_id, action, fingerprint, created_at
+		)
+		VALUES ($1, $2, $3, $4, $5, $6, $7)
+	`, item.ID, item.CreatedBy, item.Key, item.DocumentID, item.Action, item.Fingerprint, item.CreatedAt)
 }
 
 func (r *PurchaseInbound) List(ctx context.Context, actor *authdomain.ActorScope, status string, limit int) ([]entities.PurchaseInbound, error) {
@@ -226,15 +296,15 @@ func insertPurchaseInbound(ctx context.Context, q repositories.Querier, doc *ent
 			id, no, status, supplier_id, supplier_name, store_id, org_node_id,
 			warehouse_id, warehouse_name, amount_excl_tax_cents, amount_tax_cents,
 			amount_total_cents, due_at, occurred_at, remark, evidence_attachments,
-			created_by, created_at, submitted_by, submitted_at, approved_by, approved_at,
+			created_by, idempotency_key, idempotency_fingerprint, created_at, submitted_by, submitted_at, approved_by, approved_at,
 			canceled_by, canceled_at, completed_at
 		)
 		VALUES (
 			$1, $2, $3, $4, $5, $6, $7,
 			$8, $9, $10, $11, $12, $13, $14, $15, $16,
-			$17, $18, $19, $20, $21, $22, $23, $24, $25
+			$17, $18, $19, $20, $21, $22, $23, $24, $25, $26, $27
 		)
-	`, doc.ID, doc.No, doc.Status, doc.SupplierID, doc.SupplierName, doc.StoreID, doc.OrgNodeID, doc.WarehouseID, doc.WarehouseName, doc.AmountExclTaxCents, doc.AmountTaxCents, doc.AmountTotalCents, doc.DueAt, doc.OccurredAt, doc.Remark, attachments, doc.CreatedBy, doc.CreatedAt, doc.SubmittedBy, doc.SubmittedAt, doc.ApprovedBy, doc.ApprovedAt, doc.CanceledBy, doc.CanceledAt, doc.CompletedAt)
+	`, doc.ID, doc.No, doc.Status, doc.SupplierID, doc.SupplierName, doc.StoreID, doc.OrgNodeID, doc.WarehouseID, doc.WarehouseName, doc.AmountExclTaxCents, doc.AmountTaxCents, doc.AmountTotalCents, doc.DueAt, doc.OccurredAt, doc.Remark, attachments, doc.CreatedBy, doc.IdempotencyKey, doc.IdempotencyFingerprint, doc.CreatedAt, doc.SubmittedBy, doc.SubmittedAt, doc.ApprovedBy, doc.ApprovedAt, doc.CanceledBy, doc.CanceledAt, doc.CompletedAt)
 }
 
 func insertPurchaseInboundLines(ctx context.Context, q repositories.Querier, lines []entities.PurchaseInboundLine) error {
@@ -259,7 +329,7 @@ func purchaseInboundSelectSQL() string {
 		SELECT id, no, status, supplier_id, supplier_name, store_id, org_node_id,
 		       warehouse_id, warehouse_name, amount_excl_tax_cents, amount_tax_cents,
 		       amount_total_cents, due_at, occurred_at, remark, evidence_attachments,
-		       created_by, created_at, submitted_by, submitted_at, approved_by, approved_at,
+		       created_by, idempotency_key, COALESCE(idempotency_fingerprint, ''), created_at, submitted_by, submitted_at, approved_by, approved_at,
 		       canceled_by, canceled_at, completed_at
 		FROM purchase_inbounds
 	`
@@ -287,6 +357,8 @@ func scanPurchaseInbound(row repositories.Row, doc *entities.PurchaseInbound) er
 		&doc.Remark,
 		&doc.EvidenceAttachments,
 		&doc.CreatedBy,
+		&doc.IdempotencyKey,
+		&doc.IdempotencyFingerprint,
 		&doc.CreatedAt,
 		&doc.SubmittedBy,
 		&doc.SubmittedAt,

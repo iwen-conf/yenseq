@@ -73,7 +73,11 @@ func EnsureDefaultWarehouse(ctx context.Context, q repositories.Querier) (*entit
 	if err := q.Exec(ctx, `
 		INSERT INTO warehouses (id, status, name, remark, created_at, updated_at)
 		VALUES ($1, $2, $3, $4, $5, $6)
+		ON CONFLICT DO NOTHING
 	`, wh.ID, wh.Status, wh.Name, wh.Remark, wh.CreatedAt, wh.UpdatedAt); err != nil {
+		return nil, err
+	}
+	if err := q.QueryRow(ctx, `SELECT id, status, name, remark, created_at, updated_at FROM warehouses WHERE name = $1`, DefaultWarehouseName).Scan(&wh.ID, &wh.Status, &wh.Name, &wh.Remark, &wh.CreatedAt, &wh.UpdatedAt); err != nil {
 		return nil, err
 	}
 	// 9. 返回“shared.EnsureDefaultWarehouse”的业务处理结果
@@ -125,7 +129,11 @@ func EnsureWarehouseByID(ctx context.Context, q repositories.Querier, id, name s
 	if err := q.Exec(ctx, `
 		INSERT INTO warehouses (id, status, name, remark, created_at, updated_at)
 		VALUES ($1, $2, $3, $4, $5, $6)
+		ON CONFLICT DO NOTHING
 	`, wh.ID, wh.Status, wh.Name, wh.Remark, wh.CreatedAt, wh.UpdatedAt); err != nil {
+		return nil, err
+	}
+	if err := q.QueryRow(ctx, `SELECT id, status, name, remark, created_at, updated_at FROM warehouses WHERE id = $1`, id).Scan(&wh.ID, &wh.Status, &wh.Name, &wh.Remark, &wh.CreatedAt, &wh.UpdatedAt); err != nil {
 		return nil, err
 	}
 	// 11. 返回“shared.EnsureWarehouseByID”的业务处理结果

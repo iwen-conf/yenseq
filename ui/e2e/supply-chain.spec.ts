@@ -66,8 +66,8 @@ test.describe('Supply Chain Workflow E2E', () => {
     
     // Fill first item
     await page.getByRole('button', { name: '添加商品' }).click()
-    await page.getByPlaceholder('product_id').first().fill('PRD-001')
-    await page.getByPlaceholder('输入数量').first().fill('10')
+    await page.getByRole('textbox', { name: '请输入商品编号', exact: true }).fill('PRD-001')
+    await page.getByRole('spinbutton').first().fill('10')
 
     await page.getByRole('button', { name: '提交单据' }).click()
     await page.getByRole('button', { name: '确认提交' }).click()

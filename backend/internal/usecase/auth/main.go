@@ -77,21 +77,6 @@ func (s *Service) Register(ctx context.Context, p RegisterParams) (*AuthResult, 
 	if u, err := s.users.GetByEmail(ctx, email); err != nil {
 		return nil, err
 	} else if u != nil {
-		if hasOIDCBinding(u) && strings.TrimSpace(u.PasswordHash) == "" {
-			hash, err := hashPassword(p.Password)
-			if err != nil {
-				return nil, err
-			}
-			u.PasswordHash = hash
-			u.Nickname = nick
-			if strings.TrimSpace(u.AuthProvider) == "" {
-				u.AuthProvider = "oidc"
-			}
-			if err := s.users.Update(ctx, u); err != nil {
-				return nil, err
-			}
-			return s.issueAuthResult(ctx, u)
-		}
 		return nil, errors.New("EMAIL_EXISTS")
 	}
 
@@ -951,11 +936,6 @@ func safeExternalLocalPart(value string) string {
 	}
 	// 4. 调用“strings.Trim”生成并返回“auth.safeExternalLocalPart”的业务处理结果
 	return strings.Trim(b.String(), ".-_")
-}
-
-func hasOIDCBinding(u *entities.User) bool {
-	// 1. 调用“strings.TrimSpace”生成并返回“auth.hasOIDCBinding”的业务处理结果
-	return strings.TrimSpace(stringValue(u.OIDCSubject)) != ""
 }
 
 func stringPtr(value string) *string {

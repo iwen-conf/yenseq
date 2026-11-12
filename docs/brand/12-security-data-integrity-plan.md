@@ -13,7 +13,7 @@
 
 ## 二、R0-01：公开注册账户绑定的整改合同
 
-**现状源码证据**：[auth.Register](../../backend/internal/usecase/auth/main.go) 在邮箱已有账号且已绑定 OIDC、无本地密码的分支中允许设置 PasswordHash 和签发 Token；[auth/service_test](../../backend/internal/usecase/auth/service_test.go) 存在同行为的正向测试。
+**修复前基线证据（9622e65）**：[auth.Register](../../backend/internal/usecase/auth/main.go) 在邮箱已有账号且已绑定 OIDC、无本地密码的分支中允许设置 PasswordHash 和签发 Token；旧测试将该行为视为成功。2026-10-25已将001/002安全补丁整合到008工作树候选，删除该分支并增加拒绝回归；这是源码候选变更，尚未替换实机0.5.5制品。见[整合证据](task-evidence/YS-EX-001-002-integration.md)。
 
 ### 新的安全不变量
 

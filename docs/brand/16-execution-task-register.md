@@ -1,11 +1,13 @@
 # 16 · 营序：可直接领任务的研发台账与验收管理
 
-> 创建于 2026-10-24。状态均为 **PLANNED / 待复验**，未执行源码修改或测试；已知的安全风险仍由 [Issue #1](https://github.com/iwen-conf/cloudpsi/issues/1) 追踪。表中 Owner 为**建议岗位**，并非已指派 GitHub 用户。
+> 创建于 2026-10-24。任务初始为 **PLANNED / 待复验**；当前进展见各任务卡。001/002 已进入 REVIEW，见[修复证据](task-evidence/YS-EX-001-002.md)与[008 整合证据](task-evidence/YS-EX-001-002-integration.md)；003 的[会话 ADR](decisions/ADR-YS-03-session-lifecycle.md)为 READY、待四方评审，尚未实施；007 已交 [SQLite 重算夹具](task-evidence/YS-EX-007.md)，REVIEW / PARTIAL。已知安全风险仍由 [Issue #1](https://github.com/iwen-conf/cloudpsi/issues/1) 追踪。表中 Owner 为**建议岗位**，并非已指派 GitHub 用户。
 > 执行依赖：[11 周计划](11-execution-master-plan-2026Q4-2027Q1.md)、[12 安全数据合同](12-security-data-integrity-plan.md)、[13 体验需求](13-onboarding-and-experience-plan.md)、[14 质量发布](14-quality-operations-release-plan.md)、[15 客户试点](15-pilot-and-commercial-plan.md)。
-> **逐任务的实施步骤、负例、数据约束、交付证据和回滚要求**，请点击下表每项 ID 或查看 [39 张详细任务卡总索引](tasks/README.md)。任务卡全部初始 PLANNED / NOT_RUN；本轮仅更新文档，不代表执行。
+> **逐任务的实施步骤、负例、数据约束、交付证据和回滚要求**，请点击下表每项 ID 或查看 [39 张详细任务卡总索引](tasks/README.md)。初始规划不代表执行；2026-11-12 已将 YS-EX-001/002、007、008 三个工作树合并到同一候选，任务保留 REVIEW / PARTIAL，实机未升级。
 > 本台账是**统一任务登记入口**，避免先前 04/06/07/08/10 的任务重复开 Issue。已存在 YS-P0-08 等编号继续作为需求来源，但执行任务采用新的稳定前缀 YS-EX-XXX。
 
 ## 0. 开工入口
+
+2026-10-25成熟ERP建设范围与差距见[19简报](19-erp-maturity-brief.md)。现有001–039继续作为唯一工程台账；正式订单履约、数量/成本和财务路线先完成规则决策与模型，再追加有界卡，不将需求样例算为实现完成。
 
 从 [施工单目录](tasks/README.md) 选择任务，按 [无询问执行手册](17-no-questions-execution-handbook.md) 操作；也可使用根目录 `scripts/yenseq-task.sh` 创建开发分支、运行基础测试和生成验收记录。任务完成必须附实际证据。
 
@@ -22,9 +24,9 @@
 
 | ID / 优先级 | 可交付任务 | 依赖 | 建议 owner | DONE 的客观证据 |
 | --- | --- | --- | --- | --- |
-| [YS-EX-001](tasks/YS-EX-001.md) P0 | 为公开注册已存在 OIDC 本地无密码账号添加冒用 RED 用例 | 无 | BE 安全 | 单测能够先证明当前风险，所有数据为隔离假数据 |
-| [YS-EX-002](tasks/YS-EX-002.md) P0 | 修复公开注册不能改已有账号/签发令牌；修订旧单测 | 001 | BE 安全 | 恶意反例变绿，新账号注册/外部同步正常；Issue #1 可复验 |
-| [YS-EX-003](tasks/YS-EX-003.md) P0 | Session/Refresh/Logout/停用账号威胁模型与 ADR | 无 | BE 安全 | 设备身份、轮换、撤销、旧客户端迁移及 CSRF 方案经审 |
+| [YS-EX-001](tasks/YS-EX-001.md) P0 | 为公开注册已存在 OIDC 本地无密码账号添加冒用 RED 用例 | 无 | BE 安全 | 隔离 unit/HTTP RED→GREEN，REVIEW / PARTIAL；[证据](task-evidence/YS-EX-001-002.md) |
+| [YS-EX-002](tasks/YS-EX-002.md) P0 | 修复公开注册不能改已有账号/签发令牌；修订旧单测 | 001 | BE 安全 | 修复已进合并候选，本地回归通过；待正式制品、客户端和安全复验，REVIEW / PARTIAL |
+| [YS-EX-003](tasks/YS-EX-003.md) P0 | Session/Refresh/Logout/停用账号威胁模型与 ADR | 无 | BE 安全 | [ADR-YS-03](decisions/ADR-YS-03-session-lifecycle.md) READY，待四方评审，未实施 |
 | [YS-EX-004](tasks/YS-EX-004.md) P0 | 分阶段实现可撤销 refresh 轮换和真实登出 | 003 | BE+Web | 多设备/响应丢失/旧 token 重放 E2E，旧客户端适配与回滚可用 |
 | [YS-EX-005](tasks/YS-EX-005.md) P0 | 查 URL Token/浏览器长期存储/数据域越权，实施最小修复 | 003 | 安全+Web | 关键接口无泄露面，跨组织/门店/角色负向通过 |
 | [YS-EX-006](tasks/YS-EX-006.md) P0 | 现有账号/发布影响面审计及安全补丁 Release Candidate | 002/004/005 | 运维+安全 | 审计/修复说明、版本+hash、升级和回滚证据 |
@@ -33,9 +35,9 @@
 
 | ID / 优先级 | 可交付任务 | 依赖 | 建议 owner | DONE 的客观证据 |
 | --- | --- | --- | --- | --- |
-| [YS-EX-007](tasks/YS-EX-007.md) P0 | 制定 SKU×仓库库存余额/流水/来源唯一不变量与固定 fixture | 无 | BE 领域 | 定义文档+可重算 SQL，覆盖退货、盘点与合法调整 |
-| [YS-EX-008](tasks/YS-EX-008.md) P0 | 采购单 create/approve/post 及异常重试验证 | 007 | BE+QA | 采购生效一次，库存与应付来源相符，超时重放不二次入账 |
-| [YS-EX-009](tasks/YS-EX-009.md) P0 | 销售单并发超卖/重复扣库存检查并修复 | 007 | BE+QA | 两笔争抢最后库存正确，非法负库存与双扣均无 |
+| [YS-EX-007](tasks/YS-EX-007.md) P0 | 制定 SKU×仓库库存余额/流水/来源唯一不变量与固定 fixture | 无 | BE 领域 | SQLite 重算夹具已验，REVIEW / PARTIAL；并发/PG 未验。[证据](task-evidence/YS-EX-007.md) |
+| [YS-EX-008](tasks/YS-EX-008.md) P0 | 采购单 create/approve/post 及异常重试验证 | 007 | BE+QA | 采购生效一次，库存与应付来源相符，超时重放不二次入账（当前 REVIEW / PARTIAL） |
+| [YS-EX-009](tasks/YS-EX-009.md) P0 | 销售单并发超卖/重复扣库存检查并修复 | 007 | BE+QA | IN_PROGRESS：同单状态/重复SKU已修复；独立PG两销售争抢库存仍FAIL（stock=-1），见[证据](task-evidence/YS-EX-009.md)，不可发布 |
 | [YS-EX-010](tasks/YS-EX-010.md) P0 | 结算部分收款/超额/并发/幂等和审计补洞 | 007 | BE 账务 | 基于现有 TxManager 的业务守恒测试，无重复收/付款 |
 | [YS-EX-011](tasks/YS-EX-011.md) P0 | 建全 API 写操作幂等矩阵并覆盖新供应链路径 | 008/009/010 | BE+QA | 所有关键写端点有服务端幂等、唯一约束和网络未知结果测试 |
 | [YS-EX-012](tasks/YS-EX-012.md) P0 | 单据→workflow.Start 失败注入与事务/补偿 ADR | 007 | BE 工作流 | 故障复现、方案决议，失败后无不可见孤儿状态 |
@@ -99,7 +101,7 @@
 | --- | --- | --- |
 | ADR-YS-01 | 首发目标客群选单企业商贸还是轻连锁 | 先选择 ICP-A 验证，保留 B 代码 |
 | ADR-YS-02 | 商品 SKU/条码/名称/单位如何定义与迁移 | 保留现有数据，不立即删唯一约束 |
-| ADR-YS-03 | refresh/session 轮换与 Web cookie/CSRF 协议 | 安全优先，写兼容过渡及丢响应处理 |
+| [ADR-YS-03](decisions/ADR-YS-03-session-lifecycle.md) | refresh/session 轮换与 Web cookie/CSRF 协议 | 提案 READY，待四方评审；含零宽限、强制重新登录、MCP 和长连接撤销，未实施 |
 | ADR-YS-04 | 业务写/工作流之间同事务还是持久 outbox | 故障注入 + 当前 Repo 能力决定 |
 | ADR-YS-05 | SQLite、PostgreSQL、MySQL 的正式支持边界 | 只宣传取得实际目标环境验证的驱动 |
 | ADR-YS-06 | 期初库存、应收应付与合法冲正的会计边界 | 来源不可变，经营台账不冒充会计总账 |

@@ -72,7 +72,7 @@ test.describe('Ad Hoc Purchases', () => {
     await page.getByPlaceholder('例如: store_a').fill('store_a')
     await page.getByPlaceholder('请填写申请原因').fill('紧急补货')
     await page.getByRole('button', { name: '添加商品' }).click()
-    await page.getByPlaceholder('product_id').fill('prod-1')
+    await page.getByRole('combobox', { name: '请输入商品编号', exact: true }).fill('prod-1')
     await page.getByPlaceholder('输入数量').fill('5')
     await page.getByRole('button', { name: '提交单据' }).click()
 
@@ -133,7 +133,7 @@ test.describe('Ad Hoc Purchases', () => {
     await page.getByPlaceholder('例如: store_a').fill('store_a')
     await page.getByPlaceholder('请填写申请原因').fill('固定陈列登记')
     await page.getByRole('button', { name: '添加商品' }).click()
-    await page.getByPlaceholder('product_id').fill('prod-1')
+    await page.getByRole('combobox', { name: '请输入商品编号', exact: true }).fill('prod-1')
     await page.getByPlaceholder('输入数量').fill('1')
     await page.getByRole('button', { name: '提交单据' }).click()
 
