@@ -1,0 +1,40 @@
+{
+  "slug": "push-gitea",
+  "skill": "arc-code",
+  "task_id": "cb84492a8f7942dbaa74cc91e9a45ec8",
+  "created_at": "2026-10-23T01:44:54+00:00",
+  "head": "653084f34eed4fbe46e18853f2e525eb7b874571",
+  "dirty": [
+    ".arc/policy.yaml"
+  ],
+  "digest": "2f6743cbd1d840f79a846b36cdfd46ffbbc7ca50c464e801f5b66c2758a3bc87",
+  "verdict": "PASS",
+  "checks": [
+    {
+      "id": "architecture",
+      "verdict": "PASS",
+      "reason": "stack=['unknown'] skill=arc-code"
+    },
+    {
+      "id": "tests",
+      "verdict": "PASS",
+      "reason": "1 test command(s)",
+      "commands": [
+        {
+          "verdict": "PASS",
+          "reason": "go test ./... (cwd backend) exit 0"
+        }
+      ]
+    },
+    {
+      "id": "snapshot",
+      "verdict": "PASS",
+      "reason": "tree and task unchanged during verification"
+    },
+    {
+      "id": "cli_receipt",
+      "verdict": "PASS",
+      "reason": "receipt bound to tree fingerprint"
+    }
+  ]
+}

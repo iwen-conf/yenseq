@@ -1,0 +1,77 @@
+{
+  "history": [
+    {
+      "id": "cb84492a8f7942dbaa74cc91e9a45ec8",
+      "slug": "push-gitea",
+      "skill": "arc-code",
+      "started_at": "2026-10-23T01:43:07+00:00",
+      "begin_head": "653084f34eed4fbe46e18853f2e525eb7b874571",
+      "begin_dirty": [],
+      "begin_digest": "51517f7dccd403df835f3393eec10f440943c1ad42e0ec217f79aeb56199deaa",
+      "receipt": {
+        "slug": "push-gitea",
+        "skill": "arc-code",
+        "task_id": "cb84492a8f7942dbaa74cc91e9a45ec8",
+        "created_at": "2026-10-23T01:44:54+00:00",
+        "head": "653084f34eed4fbe46e18853f2e525eb7b874571",
+        "dirty": [
+          ".arc/policy.yaml"
+        ],
+        "digest": "2f6743cbd1d840f79a846b36cdfd46ffbbc7ca50c464e801f5b66c2758a3bc87",
+        "verdict": "PASS",
+        "checks": [
+          {
+            "id": "architecture",
+            "verdict": "PASS",
+            "reason": "stack=['unknown'] skill=arc-code"
+          },
+          {
+            "id": "tests",
+            "verdict": "PASS",
+            "reason": "1 test command(s)",
+            "commands": [
+              {
+                "verdict": "PASS",
+                "reason": "go test ./... (cwd backend) exit 0"
+              }
+            ]
+          },
+          {
+            "id": "snapshot",
+            "verdict": "PASS",
+            "reason": "tree and task unchanged during verification"
+          },
+          {
+            "id": "cli_receipt",
+            "verdict": "PASS",
+            "reason": "receipt bound to tree fingerprint"
+          }
+        ]
+      }
+    },
+    {
+      "id": "6f3ab49f5a6b40c9bafd6560f41ad51d",
+      "slug": "merge-ys-ex",
+      "skill": "arc-code",
+      "started_at": "2026-11-12T01:58:03+00:00",
+      "begin_head": "9622e650423cc6d9c58422af6071e69517cf08c0",
+      "begin_dirty": [
+        ".arc/policy.yaml"
+      ],
+      "begin_digest": "1df2832473bc926e485791f08a685dd829c8c7d3944e9fb9f6e661bfb2bdc0c5",
+      "receipt": null
+    }
+  ],
+  "active": {
+    "id": "38a43a900e3f46f9a3bca0823c5e9d88",
+    "slug": "remove-lazycat",
+    "skill": "arc-code",
+    "started_at": "2026-11-12T02:22:57+00:00",
+    "begin_head": "dd81349a9236e009002b257efe3d59b16e944dfb",
+    "begin_dirty": [
+      ".arc/policy.yaml"
+    ],
+    "begin_digest": "beb7d1cf772fbb0cc28d0cdda13cbefe062606012d4ce2c291e606ddb46df6ca",
+    "receipt": null
+  }
+}

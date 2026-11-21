@@ -41,3 +41,9 @@ playwright-transform-cache-501/
 # Local code index artifacts
 .ai-code-index/index/
 .ai-code-index/tags
+.next/
+.wrangler/
+target/
+.dev.vars
+.env.local
+.env.*.local

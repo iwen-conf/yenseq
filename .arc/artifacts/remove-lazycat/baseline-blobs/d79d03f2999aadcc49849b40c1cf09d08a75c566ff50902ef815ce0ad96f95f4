@@ -1,0 +1,43 @@
+2026/10/24 19:01:50 symbol analysis finished for shard statistics: duration=0s symbols=11800 bytes=4386687
+2026/10/24 19:01:50 finished shard /Users/iluwen/.cache/ai-code-index/zoekt/yenseq/yenseq_v16.00000.zoekt: 13328930 index bytes (overhead 3.0), 863 files processed 
+watching /Users/iluwen/Documents/Code/iwenconf/yenseq (ttl 30m0s, mem limit 512 MiB)
+received terminated; exiting
+/Library/Developer/CommandLineTools/usr/bin/ctags: illegal option -- -
+usage: ctags [-BFTaduwvx] [-f tagsfile] file ...
+2026/10/24 20:49:40 ignoring universal:/usr/bin/ctags or scip: error: write |1: file already closed
+2026/10/24 20:49:40 symbol analysis finished for shard statistics: duration=0s symbols=0 bytes=519
+2026/10/24 20:49:40 finished shard /Users/iluwen/.cache/ai-code-index/zoekt/yenseq/yenseq_v16.00000.zoekt: 14456380 index bytes (overhead 3.0), 917 files processed 
+warning: ctags rebuild failed: exit status 1: /Library/Developer/CommandLineTools/usr/bin/ctags: illegal option -- -
+usage: ctags [-BFTaduwvx] [-f tagsfile] file ...
+watching /Users/iluwen/Documents/Code/iwenconf/yenseq (ttl 30m0s, mem limit 512 MiB)
+idle for 30m0s; exiting to release memory
+/Library/Developer/CommandLineTools/usr/bin/ctags: illegal option -- -
+usage: ctags [-BFTaduwvx] [-f tagsfile] file ...
+2026/10/24 21:23:26 ignoring universal:/usr/bin/ctags or scip: error: write |1: file already closed
+2026/10/24 21:23:26 symbol analysis finished for shard statistics: duration=0s symbols=0 bytes=519
+2026/10/24 21:23:26 finished shard /Users/iluwen/.cache/ai-code-index/zoekt/yenseq/yenseq_v16.00000.zoekt: 14456382 index bytes (overhead 3.0), 917 files processed 
+warning: ctags rebuild failed: exit status 1: /Library/Developer/CommandLineTools/usr/bin/ctags: illegal option -- -
+usage: ctags [-BFTaduwvx] [-f tagsfile] file ...
+watching /Users/iluwen/Documents/Code/iwenconf/yenseq (ttl 30m0s, mem limit 512 MiB)
+idle for 30m0s; exiting to release memory
+/Library/Developer/CommandLineTools/usr/bin/ctags: illegal option -- -
+usage: ctags [-BFTaduwvx] [-f tagsfile] file ...
+2026/10/25 15:06:49 ignoring universal:/usr/bin/ctags or scip: error: write |1: file already closed
+2026/10/25 15:06:49 symbol analysis finished for shard statistics: duration=0s symbols=0 bytes=519
+2026/10/25 15:06:50 finished shard /Users/iluwen/.cache/ai-code-index/zoekt/yenseq/yenseq_v16.00000.zoekt: 14456380 index bytes (overhead 3.0), 917 files processed 
+warning: ctags rebuild failed: exit status 1: /Library/Developer/CommandLineTools/usr/bin/ctags: illegal option -- -
+usage: ctags [-BFTaduwvx] [-f tagsfile] file ...
+watching /Users/iluwen/Documents/Code/iwenconf/yenseq (ttl 30m0s, mem limit 512 MiB)
+idle for 30m0s; exiting to release memory
+/Library/Developer/CommandLineTools/usr/bin/ctags: illegal option -- -
+usage: ctags [-BFTaduwvx] [-f tagsfile] file ...
+2026/10/25 15:42:57 ignoring universal:/usr/bin/ctags or scip: error: write |1: file already closed
+2026/10/25 15:42:57 symbol analysis finished for shard statistics: duration=0s symbols=0 bytes=519
+2026/10/25 15:42:57 finished shard /Users/iluwen/.cache/ai-code-index/zoekt/yenseq/yenseq_v16.00000.zoekt: 14456381 index bytes (overhead 3.0), 917 files processed 
+warning: ctags rebuild failed: exit status 1: /Library/Developer/CommandLineTools/usr/bin/ctags: illegal option -- -
+usage: ctags [-BFTaduwvx] [-f tagsfile] file ...
+watching /Users/iluwen/Documents/Code/iwenconf/yenseq (ttl 30m0s, mem limit 512 MiB)
+idle for 30m0s; exiting to release memory
+2026/11/12 10:20:25 symbol analysis finished for shard statistics: duration=0s symbols=12676 bytes=5762513
+2026/11/12 10:20:26 finished shard /Users/iluwen/.cache/ai-code-index/zoekt/yenseq/yenseq_v16.00000.zoekt: 17947043 index bytes (overhead 3.1), 960 files processed 
+watching /Users/iluwen/Documents/Code/iwenconf/yenseq (ttl 30m0s, mem limit 512 MiB)

@@ -1,0 +1,5 @@
+cwd: /Users/iluwen/Documents/Code/iwenconf/yenseq-YS-EX-008/backend
+ok  	cloudpsi-backend/internal/usecase/auth	0.304s
+ok  	cloudpsi-backend/internal/interface/restful/controllers	0.723s
+
+exit: 0

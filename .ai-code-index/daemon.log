@@ -1,0 +1,218 @@
+2026/10/24 19:01:50 symbol analysis finished for shard statistics: duration=0s symbols=11800 bytes=4386687
+2026/10/24 19:01:50 finished shard /Users/iluwen/.cache/ai-code-index/zoekt/yenseq/yenseq_v16.00000.zoekt: 13328930 index bytes (overhead 3.0), 863 files processed 
+watching /Users/iluwen/Documents/Code/iwenconf/yenseq (ttl 30m0s, mem limit 512 MiB)
+received terminated; exiting
+/Library/Developer/CommandLineTools/usr/bin/ctags: illegal option -- -
+usage: ctags [-BFTaduwvx] [-f tagsfile] file ...
+2026/10/24 20:49:40 ignoring universal:/usr/bin/ctags or scip: error: write |1: file already closed
+2026/10/24 20:49:40 symbol analysis finished for shard statistics: duration=0s symbols=0 bytes=519
+2026/10/24 20:49:40 finished shard /Users/iluwen/.cache/ai-code-index/zoekt/yenseq/yenseq_v16.00000.zoekt: 14456380 index bytes (overhead 3.0), 917 files processed 
+warning: ctags rebuild failed: exit status 1: /Library/Developer/CommandLineTools/usr/bin/ctags: illegal option -- -
+usage: ctags [-BFTaduwvx] [-f tagsfile] file ...
+watching /Users/iluwen/Documents/Code/iwenconf/yenseq (ttl 30m0s, mem limit 512 MiB)
+idle for 30m0s; exiting to release memory
+/Library/Developer/CommandLineTools/usr/bin/ctags: illegal option -- -
+usage: ctags [-BFTaduwvx] [-f tagsfile] file ...
+2026/10/24 21:23:26 ignoring universal:/usr/bin/ctags or scip: error: write |1: file already closed
+2026/10/24 21:23:26 symbol analysis finished for shard statistics: duration=0s symbols=0 bytes=519
+2026/10/24 21:23:26 finished shard /Users/iluwen/.cache/ai-code-index/zoekt/yenseq/yenseq_v16.00000.zoekt: 14456382 index bytes (overhead 3.0), 917 files processed 
+warning: ctags rebuild failed: exit status 1: /Library/Developer/CommandLineTools/usr/bin/ctags: illegal option -- -
+usage: ctags [-BFTaduwvx] [-f tagsfile] file ...
+watching /Users/iluwen/Documents/Code/iwenconf/yenseq (ttl 30m0s, mem limit 512 MiB)
+idle for 30m0s; exiting to release memory
+/Library/Developer/CommandLineTools/usr/bin/ctags: illegal option -- -
+usage: ctags [-BFTaduwvx] [-f tagsfile] file ...
+2026/10/25 15:06:49 ignoring universal:/usr/bin/ctags or scip: error: write |1: file already closed
+2026/10/25 15:06:49 symbol analysis finished for shard statistics: duration=0s symbols=0 bytes=519
+2026/10/25 15:06:50 finished shard /Users/iluwen/.cache/ai-code-index/zoekt/yenseq/yenseq_v16.00000.zoekt: 14456380 index bytes (overhead 3.0), 917 files processed 
+warning: ctags rebuild failed: exit status 1: /Library/Developer/CommandLineTools/usr/bin/ctags: illegal option -- -
+usage: ctags [-BFTaduwvx] [-f tagsfile] file ...
+watching /Users/iluwen/Documents/Code/iwenconf/yenseq (ttl 30m0s, mem limit 512 MiB)
+idle for 30m0s; exiting to release memory
+/Library/Developer/CommandLineTools/usr/bin/ctags: illegal option -- -
+usage: ctags [-BFTaduwvx] [-f tagsfile] file ...
+2026/10/25 15:42:57 ignoring universal:/usr/bin/ctags or scip: error: write |1: file already closed
+2026/10/25 15:42:57 symbol analysis finished for shard statistics: duration=0s symbols=0 bytes=519
+2026/10/25 15:42:57 finished shard /Users/iluwen/.cache/ai-code-index/zoekt/yenseq/yenseq_v16.00000.zoekt: 14456381 index bytes (overhead 3.0), 917 files processed 
+warning: ctags rebuild failed: exit status 1: /Library/Developer/CommandLineTools/usr/bin/ctags: illegal option -- -
+usage: ctags [-BFTaduwvx] [-f tagsfile] file ...
+watching /Users/iluwen/Documents/Code/iwenconf/yenseq (ttl 30m0s, mem limit 512 MiB)
+idle for 30m0s; exiting to release memory
+2026/11/12 10:20:25 symbol analysis finished for shard statistics: duration=0s symbols=12676 bytes=5762513
+2026/11/12 10:20:26 finished shard /Users/iluwen/.cache/ai-code-index/zoekt/yenseq/yenseq_v16.00000.zoekt: 17947043 index bytes (overhead 3.1), 960 files processed 
+watching /Users/iluwen/Documents/Code/iwenconf/yenseq (ttl 30m0s, mem limit 512 MiB)
+2026/11/12 10:25:17 symbol analysis finished for shard statistics: duration=0s symbols=12615 bytes=5727352
+2026/11/12 10:25:17 finished shard /Users/iluwen/.cache/ai-code-index/zoekt/yenseq/yenseq_v16.00000.zoekt: 17842965 index bytes (overhead 3.1), 948 files processed 
+reindexed in 802ms
+2026/11/12 10:25:19 symbol analysis finished for shard statistics: duration=0s symbols=12615 bytes=5727352
+2026/11/12 10:25:19 finished shard /Users/iluwen/.cache/ai-code-index/zoekt/yenseq/yenseq_v16.00000.zoekt: 17842966 index bytes (overhead 3.1), 948 files processed 
+reindexed in 821ms
+2026/11/12 10:25:33 symbol analysis finished for shard statistics: duration=0s symbols=12615 bytes=5727352
+2026/11/12 10:25:33 finished shard /Users/iluwen/.cache/ai-code-index/zoekt/yenseq/yenseq_v16.00000.zoekt: 17842966 index bytes (overhead 3.1), 948 files processed 
+reindexed in 958ms
+2026/11/12 10:25:35 symbol analysis finished for shard statistics: duration=0s symbols=12615 bytes=5727352
+2026/11/12 10:25:35 finished shard /Users/iluwen/.cache/ai-code-index/zoekt/yenseq/yenseq_v16.00000.zoekt: 17842965 index bytes (overhead 3.1), 948 files processed 
+reindexed in 1.069s
+2026/11/12 10:25:51 symbol analysis finished for shard statistics: duration=0s symbols=12615 bytes=5727352
+2026/11/12 10:25:51 finished shard /Users/iluwen/.cache/ai-code-index/zoekt/yenseq/yenseq_v16.00000.zoekt: 17842966 index bytes (overhead 3.1), 948 files processed 
+reindexed in 899ms
+2026/11/12 10:26:14 symbol analysis finished for shard statistics: duration=0s symbols=12599 bytes=5725451
+2026/11/12 10:26:14 finished shard /Users/iluwen/.cache/ai-code-index/zoekt/yenseq/yenseq_v16.00000.zoekt: 17837644 index bytes (overhead 3.1), 948 files processed 
+reindexed in 801ms
+2026/11/12 10:26:16 symbol analysis finished for shard statistics: duration=0s symbols=12599 bytes=5725451
+2026/11/12 10:26:16 finished shard /Users/iluwen/.cache/ai-code-index/zoekt/yenseq/yenseq_v16.00000.zoekt: 17837644 index bytes (overhead 3.1), 948 files processed 
+reindexed in 796ms
+2026/11/12 10:26:31 symbol analysis finished for shard statistics: duration=0s symbols=12597 bytes=5722880
+2026/11/12 10:26:31 finished shard /Users/iluwen/.cache/ai-code-index/zoekt/yenseq/yenseq_v16.00000.zoekt: 17830764 index bytes (overhead 3.1), 948 files processed 
+reindexed in 777ms
+2026/11/12 10:26:32 symbol analysis finished for shard statistics: duration=0s symbols=12597 bytes=5722880
+2026/11/12 10:26:32 finished shard /Users/iluwen/.cache/ai-code-index/zoekt/yenseq/yenseq_v16.00000.zoekt: 17830766 index bytes (overhead 3.1), 948 files processed 
+reindexed in 788ms
+2026/11/12 10:26:53 symbol analysis finished for shard statistics: duration=1s symbols=12591 bytes=5720260
+2026/11/12 10:26:53 finished shard /Users/iluwen/.cache/ai-code-index/zoekt/yenseq/yenseq_v16.00000.zoekt: 17823430 index bytes (overhead 3.1), 948 files processed 
+reindexed in 1.844s
+2026/11/12 10:26:54 symbol analysis finished for shard statistics: duration=0s symbols=12591 bytes=5720260
+2026/11/12 10:26:54 finished shard /Users/iluwen/.cache/ai-code-index/zoekt/yenseq/yenseq_v16.00000.zoekt: 17823430 index bytes (overhead 3.1), 948 files processed 
+reindexed in 788ms
+2026/11/12 10:27:15 symbol analysis finished for shard statistics: duration=0s symbols=12584 bytes=5714999
+2026/11/12 10:27:15 finished shard /Users/iluwen/.cache/ai-code-index/zoekt/yenseq/yenseq_v16.00000.zoekt: 17810798 index bytes (overhead 3.1), 948 files processed 
+reindexed in 773ms
+2026/11/12 10:27:17 symbol analysis finished for shard statistics: duration=0s symbols=12584 bytes=5714999
+2026/11/12 10:27:17 finished shard /Users/iluwen/.cache/ai-code-index/zoekt/yenseq/yenseq_v16.00000.zoekt: 17810798 index bytes (overhead 3.1), 948 files processed 
+reindexed in 789ms
+2026/11/12 10:27:29 symbol analysis finished for shard statistics: duration=0s symbols=12581 bytes=5711521
+2026/11/12 10:27:30 finished shard /Users/iluwen/.cache/ai-code-index/zoekt/yenseq/yenseq_v16.00000.zoekt: 17800916 index bytes (overhead 3.1), 948 files processed 
+reindexed in 831ms
+2026/11/12 10:27:31 symbol analysis finished for shard statistics: duration=0s symbols=12581 bytes=5711521
+2026/11/12 10:27:31 finished shard /Users/iluwen/.cache/ai-code-index/zoekt/yenseq/yenseq_v16.00000.zoekt: 17800916 index bytes (overhead 3.1), 948 files processed 
+reindexed in 939ms
+2026/11/12 10:27:37 symbol analysis finished for shard statistics: duration=0s symbols=12580 bytes=5710441
+2026/11/12 10:27:38 finished shard /Users/iluwen/.cache/ai-code-index/zoekt/yenseq/yenseq_v16.00000.zoekt: 17797782 index bytes (overhead 3.1), 948 files processed 
+reindexed in 821ms
+2026/11/12 10:27:39 symbol analysis finished for shard statistics: duration=0s symbols=12580 bytes=5710441
+2026/11/12 10:27:39 finished shard /Users/iluwen/.cache/ai-code-index/zoekt/yenseq/yenseq_v16.00000.zoekt: 17797782 index bytes (overhead 3.1), 948 files processed 
+reindexed in 814ms
+2026/11/12 10:27:47 symbol analysis finished for shard statistics: duration=0s symbols=12580 bytes=5710441
+2026/11/12 10:27:47 finished shard /Users/iluwen/.cache/ai-code-index/zoekt/yenseq/yenseq_v16.00000.zoekt: 17797782 index bytes (overhead 3.1), 948 files processed 
+reindexed in 805ms
+2026/11/12 10:28:12 symbol analysis finished for shard statistics: duration=0s symbols=12580 bytes=5709235
+2026/11/12 10:28:12 finished shard /Users/iluwen/.cache/ai-code-index/zoekt/yenseq/yenseq_v16.00000.zoekt: 17794499 index bytes (overhead 3.1), 948 files processed 
+reindexed in 787ms
+2026/11/12 10:28:14 symbol analysis finished for shard statistics: duration=0s symbols=12580 bytes=5709235
+2026/11/12 10:28:14 finished shard /Users/iluwen/.cache/ai-code-index/zoekt/yenseq/yenseq_v16.00000.zoekt: 17794499 index bytes (overhead 3.1), 948 files processed 
+reindexed in 806ms
+2026/11/12 10:28:30 symbol analysis finished for shard statistics: duration=0s symbols=12552 bytes=5706316
+2026/11/12 10:28:30 finished shard /Users/iluwen/.cache/ai-code-index/zoekt/yenseq/yenseq_v16.00000.zoekt: 17785309 index bytes (overhead 3.1), 948 files processed 
+reindexed in 845ms
+2026/11/12 10:28:32 symbol analysis finished for shard statistics: duration=0s symbols=12552 bytes=5706316
+2026/11/12 10:28:32 finished shard /Users/iluwen/.cache/ai-code-index/zoekt/yenseq/yenseq_v16.00000.zoekt: 17785309 index bytes (overhead 3.1), 948 files processed 
+reindexed in 827ms
+2026/11/12 10:28:41 symbol analysis finished for shard statistics: duration=0s symbols=12552 bytes=5706075
+2026/11/12 10:28:42 finished shard /Users/iluwen/.cache/ai-code-index/zoekt/yenseq/yenseq_v16.00000.zoekt: 17784707 index bytes (overhead 3.1), 948 files processed 
+reindexed in 805ms
+2026/11/12 10:28:43 symbol analysis finished for shard statistics: duration=0s symbols=12552 bytes=5706075
+2026/11/12 10:28:43 finished shard /Users/iluwen/.cache/ai-code-index/zoekt/yenseq/yenseq_v16.00000.zoekt: 17784707 index bytes (overhead 3.1), 948 files processed 
+reindexed in 790ms
+2026/11/12 10:29:08 symbol analysis finished for shard statistics: duration=0s symbols=12550 bytes=5697862
+2026/11/12 10:29:08 finished shard /Users/iluwen/.cache/ai-code-index/zoekt/yenseq/yenseq_v16.00000.zoekt: 17763057 index bytes (overhead 3.1), 948 files processed 
+reindexed in 925ms
+2026/11/12 10:29:10 symbol analysis finished for shard statistics: duration=0s symbols=12550 bytes=5697862
+2026/11/12 10:29:10 finished shard /Users/iluwen/.cache/ai-code-index/zoekt/yenseq/yenseq_v16.00000.zoekt: 17763057 index bytes (overhead 3.1), 948 files processed 
+reindexed in 819ms
+2026/11/12 10:29:22 symbol analysis finished for shard statistics: duration=0s symbols=12550 bytes=5696662
+2026/11/12 10:29:22 finished shard /Users/iluwen/.cache/ai-code-index/zoekt/yenseq/yenseq_v16.00000.zoekt: 17759860 index bytes (overhead 3.1), 948 files processed 
+reindexed in 785ms
+2026/11/12 10:29:23 symbol analysis finished for shard statistics: duration=0s symbols=12550 bytes=5696662
+2026/11/12 10:29:23 finished shard /Users/iluwen/.cache/ai-code-index/zoekt/yenseq/yenseq_v16.00000.zoekt: 17759859 index bytes (overhead 3.1), 948 files processed 
+reindexed in 866ms
+2026/11/12 10:29:29 symbol analysis finished for shard statistics: duration=0s symbols=12550 bytes=5696429
+2026/11/12 10:29:29 finished shard /Users/iluwen/.cache/ai-code-index/zoekt/yenseq/yenseq_v16.00000.zoekt: 17759178 index bytes (overhead 3.1), 948 files processed 
+reindexed in 782ms
+2026/11/12 10:29:30 symbol analysis finished for shard statistics: duration=0s symbols=12550 bytes=5696429
+2026/11/12 10:29:31 finished shard /Users/iluwen/.cache/ai-code-index/zoekt/yenseq/yenseq_v16.00000.zoekt: 17759178 index bytes (overhead 3.1), 948 files processed 
+reindexed in 825ms
+2026/11/12 10:29:40 symbol analysis finished for shard statistics: duration=0s symbols=12549 bytes=5696262
+2026/11/12 10:29:40 finished shard /Users/iluwen/.cache/ai-code-index/zoekt/yenseq/yenseq_v16.00000.zoekt: 17758682 index bytes (overhead 3.1), 948 files processed 
+reindexed in 888ms
+2026/11/12 10:29:42 symbol analysis finished for shard statistics: duration=0s symbols=12549 bytes=5696262
+2026/11/12 10:29:42 finished shard /Users/iluwen/.cache/ai-code-index/zoekt/yenseq/yenseq_v16.00000.zoekt: 17758681 index bytes (overhead 3.1), 948 files processed 
+reindexed in 970ms
+2026/11/12 10:30:07 symbol analysis finished for shard statistics: duration=0s symbols=12549 bytes=5695651
+2026/11/12 10:30:07 finished shard /Users/iluwen/.cache/ai-code-index/zoekt/yenseq/yenseq_v16.00000.zoekt: 17756595 index bytes (overhead 3.1), 949 files processed 
+reindexed in 997ms
+2026/11/12 10:30:08 symbol analysis finished for shard statistics: duration=0s symbols=12549 bytes=5695651
+2026/11/12 10:30:08 finished shard /Users/iluwen/.cache/ai-code-index/zoekt/yenseq/yenseq_v16.00000.zoekt: 17756595 index bytes (overhead 3.1), 949 files processed 
+reindexed in 775ms
+2026/11/12 10:30:34 symbol analysis finished for shard statistics: duration=0s symbols=12548 bytes=5694992
+2026/11/12 10:30:34 finished shard /Users/iluwen/.cache/ai-code-index/zoekt/yenseq/yenseq_v16.00000.zoekt: 17754912 index bytes (overhead 3.1), 949 files processed 
+reindexed in 779ms
+2026/11/12 10:30:36 symbol analysis finished for shard statistics: duration=0s symbols=12548 bytes=5694992
+2026/11/12 10:30:36 finished shard /Users/iluwen/.cache/ai-code-index/zoekt/yenseq/yenseq_v16.00000.zoekt: 17754912 index bytes (overhead 3.1), 949 files processed 
+reindexed in 774ms
+2026/11/12 10:30:49 symbol analysis finished for shard statistics: duration=0s symbols=12548 bytes=5694266
+2026/11/12 10:30:50 finished shard /Users/iluwen/.cache/ai-code-index/zoekt/yenseq/yenseq_v16.00000.zoekt: 17752454 index bytes (overhead 3.1), 949 files processed 
+reindexed in 967ms
+2026/11/12 10:30:51 symbol analysis finished for shard statistics: duration=0s symbols=12548 bytes=5694266
+2026/11/12 10:30:51 finished shard /Users/iluwen/.cache/ai-code-index/zoekt/yenseq/yenseq_v16.00000.zoekt: 17752454 index bytes (overhead 3.1), 949 files processed 
+reindexed in 867ms
+2026/11/12 10:31:15 symbol analysis finished for shard statistics: duration=0s symbols=12548 bytes=5693444
+2026/11/12 10:31:15 finished shard /Users/iluwen/.cache/ai-code-index/zoekt/yenseq/yenseq_v16.00000.zoekt: 17749213 index bytes (overhead 3.1), 949 files processed 
+reindexed in 1.099s
+2026/11/12 10:32:09 symbol analysis finished for shard statistics: duration=0s symbols=12548 bytes=5693444
+2026/11/12 10:32:09 finished shard /Users/iluwen/.cache/ai-code-index/zoekt/yenseq/yenseq_v16.00000.zoekt: 17749213 index bytes (overhead 3.1), 949 files processed 
+reindexed in 786ms
+2026/11/12 10:33:45 symbol analysis finished for shard statistics: duration=0s symbols=12548 bytes=5693401
+2026/11/12 10:33:45 finished shard /Users/iluwen/.cache/ai-code-index/zoekt/yenseq/yenseq_v16.00000.zoekt: 17748729 index bytes (overhead 3.1), 949 files processed 
+reindexed in 874ms
+2026/11/12 10:34:11 symbol analysis finished for shard statistics: duration=0s symbols=12548 bytes=5693378
+2026/11/12 10:34:11 finished shard /Users/iluwen/.cache/ai-code-index/zoekt/yenseq/yenseq_v16.00000.zoekt: 17748443 index bytes (overhead 3.1), 949 files processed 
+reindexed in 996ms
+2026/11/12 10:34:12 symbol analysis finished for shard statistics: duration=0s symbols=12548 bytes=5693378
+2026/11/12 10:34:12 finished shard /Users/iluwen/.cache/ai-code-index/zoekt/yenseq/yenseq_v16.00000.zoekt: 17748443 index bytes (overhead 3.1), 949 files processed 
+reindexed in 803ms
+2026/11/12 10:34:33 symbol analysis finished for shard statistics: duration=0s symbols=12548 bytes=5693142
+2026/11/12 10:34:33 finished shard /Users/iluwen/.cache/ai-code-index/zoekt/yenseq/yenseq_v16.00000.zoekt: 17747342 index bytes (overhead 3.1), 949 files processed 
+reindexed in 787ms
+2026/11/12 10:34:34 symbol analysis finished for shard statistics: duration=0s symbols=12548 bytes=5693142
+2026/11/12 10:34:34 finished shard /Users/iluwen/.cache/ai-code-index/zoekt/yenseq/yenseq_v16.00000.zoekt: 17747342 index bytes (overhead 3.1), 949 files processed 
+reindexed in 797ms
+2026/11/12 10:35:09 symbol analysis finished for shard statistics: duration=0s symbols=12548 bytes=5693146
+2026/11/12 10:35:09 finished shard /Users/iluwen/.cache/ai-code-index/zoekt/yenseq/yenseq_v16.00000.zoekt: 17747336 index bytes (overhead 3.1), 949 files processed 
+reindexed in 809ms
+2026/11/12 10:35:11 symbol analysis finished for shard statistics: duration=0s symbols=12548 bytes=5693146
+2026/11/12 10:35:11 finished shard /Users/iluwen/.cache/ai-code-index/zoekt/yenseq/yenseq_v16.00000.zoekt: 17747335 index bytes (overhead 3.1), 949 files processed 
+reindexed in 864ms
+2026/11/12 10:35:24 symbol analysis finished for shard statistics: duration=0s symbols=12548 bytes=5693103
+2026/11/12 10:35:24 finished shard /Users/iluwen/.cache/ai-code-index/zoekt/yenseq/yenseq_v16.00000.zoekt: 17747139 index bytes (overhead 3.1), 949 files processed 
+reindexed in 822ms
+2026/11/12 10:35:25 symbol analysis finished for shard statistics: duration=0s symbols=12548 bytes=5693103
+2026/11/12 10:35:26 finished shard /Users/iluwen/.cache/ai-code-index/zoekt/yenseq/yenseq_v16.00000.zoekt: 17747139 index bytes (overhead 3.1), 949 files processed 
+reindexed in 848ms
+2026/11/12 10:36:24 symbol analysis finished for shard statistics: duration=0s symbols=12548 bytes=5693103
+2026/11/12 10:36:25 finished shard /Users/iluwen/.cache/ai-code-index/zoekt/yenseq/yenseq_v16.00000.zoekt: 17747137 index bytes (overhead 3.1), 949 files processed 
+reindexed in 1.015s
+2026/11/12 10:36:47 symbol analysis finished for shard statistics: duration=0s symbols=12548 bytes=5693101
+2026/11/12 10:36:47 finished shard /Users/iluwen/.cache/ai-code-index/zoekt/yenseq/yenseq_v16.00000.zoekt: 17747126 index bytes (overhead 3.1), 949 files processed 
+reindexed in 802ms
+2026/11/12 10:37:02 symbol analysis finished for shard statistics: duration=0s symbols=12548 bytes=5693101
+2026/11/12 10:37:02 finished shard /Users/iluwen/.cache/ai-code-index/zoekt/yenseq/yenseq_v16.00000.zoekt: 17747126 index bytes (overhead 3.1), 949 files processed 
+reindexed in 890ms
+2026/11/12 10:37:04 symbol analysis finished for shard statistics: duration=0s symbols=12548 bytes=5693101
+2026/11/12 10:37:04 finished shard /Users/iluwen/.cache/ai-code-index/zoekt/yenseq/yenseq_v16.00000.zoekt: 17747126 index bytes (overhead 3.1), 949 files processed 
+reindexed in 1.045s
+2026/11/12 10:37:37 symbol analysis finished for shard statistics: duration=0s symbols=12547 bytes=5690045
+2026/11/12 10:37:37 finished shard /Users/iluwen/.cache/ai-code-index/zoekt/yenseq/yenseq_v16.00000.zoekt: 17740287 index bytes (overhead 3.1), 949 files processed 
+reindexed in 786ms
+2026/11/12 10:37:44 symbol analysis finished for shard statistics: duration=0s symbols=12547 bytes=5690045
+2026/11/12 10:37:44 finished shard /Users/iluwen/.cache/ai-code-index/zoekt/yenseq/yenseq_v16.00000.zoekt: 17740287 index bytes (overhead 3.1), 949 files processed 
+reindexed in 890ms
+2026/11/12 10:39:38 symbol analysis finished for shard statistics: duration=0s symbols=12547 bytes=5690045
+2026/11/12 10:39:38 finished shard /Users/iluwen/.cache/ai-code-index/zoekt/yenseq/yenseq_v16.00000.zoekt: 17740286 index bytes (overhead 3.1), 949 files processed 
+reindexed in 906ms
+2026/11/12 10:40:08 symbol analysis finished for shard statistics: duration=0s symbols=12547 bytes=5690045
+2026/11/12 10:40:08 finished shard /Users/iluwen/.cache/ai-code-index/zoekt/yenseq/yenseq_v16.00000.zoekt: 17740287 index bytes (overhead 3.1), 949 files processed 
+reindexed in 835ms
+2026/11/12 10:42:26 symbol analysis finished for shard statistics: duration=0s symbols=12547 bytes=5690045
+2026/11/12 10:42:26 finished shard /Users/iluwen/.cache/ai-code-index/zoekt/yenseq/yenseq_v16.00000.zoekt: 17740287 index bytes (overhead 3.1), 949 files processed 
+reindexed in 871ms
+idle for 30m0s; exiting to release memory

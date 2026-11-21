@@ -1,0 +1,30 @@
+cwd: /Users/iluwen/Documents/Code/iwenconf/yenseq-YS-EX-008/backend
+exit: 1
+go version go1.27.3 darwin/arm64
+=== RUN   TestSalesConcurrentApprovePostsOnce
+    concurrency_test.go:163: one approval may succeed, got 20
+    concurrency_test.go:165: stock duplicated or lost: want 39 got 20
+    concurrency_test.go:165: sales movement count: want 1 got 20
+    concurrency_test.go:165: approval audit count: want 1 got 20
+--- FAIL: TestSalesConcurrentApprovePostsOnce (0.06s)
+=== RUN   TestSalesStaleActionsCannotUndoApproval
+=== RUN   TestSalesStaleActionsCannotUndoApproval/submit
+    concurrency_test.go:211: stale action overwrote a completed sale
+    concurrency_test.go:216: sales state: want COMPLETED got PENDING_REVIEW
+=== RUN   TestSalesStaleActionsCannotUndoApproval/cancel
+    concurrency_test.go:211: stale action overwrote a completed sale
+    concurrency_test.go:216: sales state: want COMPLETED got CANCELED
+--- FAIL: TestSalesStaleActionsCannotUndoApproval (0.07s)
+    --- FAIL: TestSalesStaleActionsCannotUndoApproval/submit (0.04s)
+    --- FAIL: TestSalesStaleActionsCannotUndoApproval/cancel (0.03s)
+=== RUN   TestSalesDuplicateProductLinesCannotOversell
+    concurrency_test.go:231: combined product demand exceeded available stock
+    concurrency_test.go:233: sales state: want PENDING_REVIEW got COMPLETED
+    concurrency_test.go:233: stock duplicated or lost: want 1 got -1
+    concurrency_test.go:233: sales movement count: want 0 got 2
+    concurrency_test.go:233: unposted sale left a receivable
+    concurrency_test.go:233: approval audit count: want 0 got 1
+--- FAIL: TestSalesDuplicateProductLinesCannotOversell (0.03s)
+FAIL
+FAIL	cloudpsi-backend/internal/usecase/salesoutbound	0.515s
+FAIL

@@ -1,0 +1,214 @@
+# arc gate report 20261112T023746Z
+# options: max-files=100 strict=1 scope=none require-red=0
+# gate check: task=remove-lazycat base=dd81349a9236 changed=83 mode=strict
+baseline: PASS
+placeholders: PASS
+suppressions: PASS
+format(go): PASS
+format(web@ui): PASS
+lint(go@backend): PASS
+lint(ts@ui): PASS
+tests(go@backend): PASS
+tests(js@ui): PASS
+tests(python): NOT_RUN(pytest not installed)
+scope: PASS
+# summary: 0 FAIL, 1 NOT_RUN, 0 WARN
+
+## changed files (83)
+.ai-code-index/daemon.log
+.ai-code-index/tags.json
+CLAUDE.md
+Makefile
+README.md
+backend/configs/load.go
+backend/configs/load_test.go
+backend/internal/interface/restful/controllers/admin_console.go
+backend/internal/interface/restful/controllers/admin_console_test.go
+backend/internal/interface/restful/controllers/auth_oidc.go
+backend/internal/interface/restful/controllers/auth_onepasskey_test.go
+backend/internal/interface/restful/controllers/auth_registration_test.go
+backend/internal/interface/restful/controllers/mcp_test.go
+backend/internal/interface/restful/router/routes/admin_console.go
+backend/internal/interface/restful/router/routes/auth.go
+backend/internal/usecase/adminconsole/contract.go
+backend/internal/usecase/adminconsole/main.go
+backend/internal/usecase/auth/contract.go
+backend/internal/usecase/auth/main.go
+backend/internal/usecase/auth/params.go
+backend/internal/usecase/auth/service_test.go
+backend/internal/usecase/mcpsession/main_test.go
+backend/internal/usecase/shared/onepasskey_settings.go
+build.sh
+docs/api.md
+docs/brand/03-capability-gap-audit.md
+docs/brand/05-rename-migration.md
+docs/brand/07-product-strategy-and-gap-decisions.md
+docs/brand/10-engineering-work-packages.md
+docs/brand/11-execution-master-plan-2026Q4-2027Q1.md
+docs/brand/12-security-data-integrity-plan.md
+docs/brand/13-onboarding-and-experience-plan.md
+docs/brand/14-quality-operations-release-plan.md
+docs/brand/15-pilot-and-commercial-plan.md
+docs/brand/16-execution-task-register.md
+docs/brand/decisions/ADR-YS-03-session-lifecycle.md
+docs/naming.md
+docs/project-intro.md
+docs/rewrite-frontend/00-overview-goals.md
+docs/rewrite-frontend/01-decisions.md
+docs/rewrite-frontend/03-architecture.md
+docs/rewrite-frontend/07-routing-auth.md
+docs/rewrite-frontend/17-build-deploy.md
+docs/rewrite-frontend/18-migration-old-removal.md
+docs/rewrite-frontend/20-risks.md
+docs/rewrite-frontend/README.md
+lazycat-injects/lzc-file-chooser-inject.js
+lzc-build.yml
+lzc-icon.original.png
+lzc-icon.png
+lzc-manifest.yml
+package.yml
+resources/mcp-providers/cloudpsi/mcp.yml
+resources/skills/cloudpsi-assistant/SKILL.md
+resources/skills/cloudpsi-assistant/resources/mcp-providers/cloudpsi/mcp.yml
+resources/skills/cloudpsi-assistant/scripts/cloudpsi_mcp.py
+ui/index.html
+ui/public/logo.png
+ui/public/lzc-logo.png
+ui/src/app/pages/lazycat-file-open-page.tsx
+ui/src/app/router.tsx
+ui/src/components/brand/app-logo.tsx
+ui/src/features/admin/pages/admin-console-page.tsx
+ui/src/features/admin/pages/user-admin-page.tsx
+ui/src/features/auth/components/oidc-button.tsx
+ui/src/features/auth/components/onepasskey-button.tsx
+ui/src/features/auth/hooks/use-login-mutation.ts
+ui/src/features/auth/pages/login-page.test.ts
+ui/src/features/auth/pages/login-page.tsx
+ui/src/features/auth/pages/oidc-callback-page.tsx
+ui/src/features/documents/pages/document-list-page.tsx
+ui/src/features/inventory/pages/inventory-movements-page.tsx
+ui/src/features/inventory/pages/inventory-page.tsx
+ui/src/features/settings/pages/settings-page.tsx
+ui/src/features/settlement/pages/reconciliation-page.tsx
+ui/src/lib/api/client.ts
+ui/src/lib/api/download.ts
+ui/src/lib/api/resources/admin.ts
+ui/src/lib/api/resources/auth.ts
+ui/src/lib/queries/admin.ts
+ui/src/locales/zh-CN.ts
+ui/src/shell/layouts/auth-shell.tsx
+ui/src/types/api.ts
+
+## tool output
+
+$ (cd . && gofmt -l ./backend/configs/load.go ./backend/configs/load_test.go ./backend/internal/interface/restful/controllers/admin_console.go ./backend/internal/interface/restful/controllers/admin_console_test.go ./backend/internal/interface/restful/controllers/auth_oidc.go ./backend/internal/interface/restful/controllers/auth_registration_test.go ./backend/internal/interface/restful/controllers/mcp_test.go ./backend/internal/interface/restful/router/routes/admin_console.go ./backend/internal/interface/restful/router/routes/auth.go ./backend/internal/usecase/adminconsole/contract.go ./backend/internal/usecase/adminconsole/main.go ./backend/internal/usecase/auth/contract.go ./backend/internal/usecase/auth/main.go ./backend/internal/usecase/auth/params.go ./backend/internal/usecase/auth/service_test.go ./backend/internal/usecase/mcpsession/main_test.go) -> exit 0
+
+$ (cd ui && npx --no-install prettier --check ./index.html ./src/app/router.tsx ./src/components/brand/app-logo.tsx ./src/features/admin/pages/admin-console-page.tsx ./src/features/admin/pages/user-admin-page.tsx ./src/features/auth/components/oidc-button.tsx ./src/features/auth/hooks/use-login-mutation.ts ./src/features/auth/pages/login-page.test.ts ./src/features/auth/pages/login-page.tsx ./src/features/auth/pages/oidc-callback-page.tsx ./src/features/documents/pages/document-list-page.tsx ./src/features/inventory/pages/inventory-movements-page.tsx ./src/features/inventory/pages/inventory-page.tsx ./src/features/settings/pages/settings-page.tsx ./src/features/settlement/pages/reconciliation-page.tsx ./src/lib/api/client.ts ./src/lib/api/download.ts ./src/lib/api/resources/admin.ts ./src/lib/api/resources/auth.ts ./src/lib/queries/admin.ts ./src/locales/zh-CN.ts ./src/shell/layouts/auth-shell.tsx ./src/types/api.ts) -> exit 0
+Checking formatting...
+All matched files use Prettier code style!
+
+$ (cd backend && go vet ./configs ./internal/interface/restful/controllers ./internal/interface/restful/router/routes ./internal/usecase/adminconsole ./internal/usecase/auth ./internal/usecase/mcpsession ./internal/usecase/shared) -> exit 0
+
+$ (cd ui && npx --no-install tsc --noEmit) -> exit 0
+
+$ (cd backend && go test ./...) -> exit 0
+ok  	cloudpsi-backend/cmd/server	(cached)
+ok  	cloudpsi-backend/configs	(cached)
+ok  	cloudpsi-backend/internal/bootstrap	(cached)
+?   	cloudpsi-backend/internal/constants	[no test files]
+?   	cloudpsi-backend/internal/domain/aiquery	[no test files]
+?   	cloudpsi-backend/internal/domain/auth	[no test files]
+?   	cloudpsi-backend/internal/domain/entities	[no test files]
+?   	cloudpsi-backend/internal/domain/events	[no test files]
+?   	cloudpsi-backend/internal/domain/filters	[no test files]
+?   	cloudpsi-backend/internal/domain/repositories	[no test files]
+?   	cloudpsi-backend/internal/domain/services	[no test files]
+?   	cloudpsi-backend/internal/domain/workflow	[no test files]
+ok  	cloudpsi-backend/internal/infrastructure/gateways/backup	(cached)
+ok  	cloudpsi-backend/internal/infrastructure/gateways/backup/sqlite	(cached)
+ok  	cloudpsi-backend/internal/infrastructure/gateways/llm	(cached)
+?   	cloudpsi-backend/internal/infrastructure/gateways/persistence/mysql	[no test files]
+ok  	cloudpsi-backend/internal/infrastructure/gateways/persistence/postgres	(cached)
+ok  	cloudpsi-backend/internal/infrastructure/gateways/persistence/postgres/repository	(cached)
+ok  	cloudpsi-backend/internal/infrastructure/gateways/persistence/sqlite	(cached)
+?   	cloudpsi-backend/internal/infrastructure/gateways/persistence/sqlite/repository	[no test files]
+?   	cloudpsi-backend/internal/infrastructure/gateways/storage	[no test files]
+ok  	cloudpsi-backend/internal/infrastructure/gateways/storage/local	(cached)
+ok  	cloudpsi-backend/internal/infrastructure/support/authorization	(cached)
+?   	cloudpsi-backend/internal/infrastructure/support/authorization/casbin	[no test files]
+ok  	cloudpsi-backend/internal/infrastructure/support/cache	(cached)
+ok  	cloudpsi-backend/internal/infrastructure/support/cache/memory	(cached)
+?   	cloudpsi-backend/internal/infrastructure/support/cache/redis	[no test files]
+?   	cloudpsi-backend/internal/infrastructure/support/logger	[no test files]
+?   	cloudpsi-backend/internal/infrastructure/support/logger/zap	[no test files]
+?   	cloudpsi-backend/internal/infrastructure/support/mcpsession/memory	[no test files]
+ok  	cloudpsi-backend/internal/infrastructure/support/scopes	(cached)
+?   	cloudpsi-backend/internal/infrastructure/support/security	[no test files]
+ok  	cloudpsi-backend/internal/interface/restful/controllers	(cached)
+ok  	cloudpsi-backend/internal/interface/restful/dto/responses	(cached)
+?   	cloudpsi-backend/internal/interface/restful/livesync	[no test files]
+ok  	cloudpsi-backend/internal/interface/restful/middlewares	(cached)
+ok  	cloudpsi-backend/internal/interface/restful/router	(cached)
+ok  	cloudpsi-backend/internal/interface/restful/router/routes	(cached)
+ok  	cloudpsi-backend/internal/usecase/activation	(cached)
+ok  	cloudpsi-backend/internal/usecase/adhocpurchase	(cached)
+?   	cloudpsi-backend/internal/usecase/adminconsole	[no test files]
+?   	cloudpsi-backend/internal/usecase/aiquery	[no test files]
+ok  	cloudpsi-backend/internal/usecase/asset	(cached)
+ok  	cloudpsi-backend/internal/usecase/auditlog	(cached)
+ok  	cloudpsi-backend/internal/usecase/auth	(cached)
+?   	cloudpsi-backend/internal/usecase/backup	[no test files]
+?   	cloudpsi-backend/internal/usecase/bi	[no test files]
+ok  	cloudpsi-backend/internal/usecase/conversation	(cached)
+?   	cloudpsi-backend/internal/usecase/dashboard	[no test files]
+ok  	cloudpsi-backend/internal/usecase/freightnotification	(cached)
+ok  	cloudpsi-backend/internal/usecase/inventory	(cached)
+?   	cloudpsi-backend/internal/usecase/masterdata	[no test files]
+ok  	cloudpsi-backend/internal/usecase/mcpsession	(cached)
+ok  	cloudpsi-backend/internal/usecase/orderrequest	(cached)
+?   	cloudpsi-backend/internal/usecase/orgmanagement	[no test files]
+ok  	cloudpsi-backend/internal/usecase/purchaseinbound	(cached)
+ok  	cloudpsi-backend/internal/usecase/purchasereturn	(cached)
+ok  	cloudpsi-backend/internal/usecase/salesoutbound	(cached)
+ok  	cloudpsi-backend/internal/usecase/salesreturn	(cached)
+ok  	cloudpsi-backend/internal/usecase/settlement	(cached)
+?   	cloudpsi-backend/internal/usecase/settlementattachment	[no test files]
+ok  	cloudpsi-backend/internal/usecase/shared	(cached)
+ok  	cloudpsi-backend/internal/usecase/shipment	(cached)
+ok  	cloudpsi-backend/internal/usecase/stockadjust	(cached)
+ok  	cloudpsi-backend/internal/usecase/stockcount	(cached)
+ok  	cloudpsi-backend/internal/usecase/stockdamage	(cached)
+ok  	cloudpsi-backend/internal/usecase/storetransfer	(cached)
+?   	cloudpsi-backend/internal/usecase/supplychaintest	[no test files]
+ok  	cloudpsi-backend/internal/usecase/useradmin	(cached)
+ok  	cloudpsi-backend/internal/usecase/wechatnotify	(cached)
+ok  	cloudpsi-backend/internal/usecase/workflow	(cached)
+ok  	cloudpsi-backend/internal/wire	(cached)
+
+$ (cd ui && env CI=true npx --no-install vitest run) -> exit 0
+(node:7104) [DEP0205] DeprecationWarning: `module.register()` is deprecated. Use `module.registerHooks()` instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+
+ RUN  v4.1.4 /Users/iluwen/Documents/Code/iwenconf/yenseq/ui
+
+ ✓ src/lib/format/business-labels.test.ts (6 tests) 3ms
+ ✓ src/components/display/amount-display.test.tsx (4 tests) 20ms
+(node:7118) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:7114) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+ ✓ src/lib/hooks/usePhotoBatchUpload.test.tsx (2 tests) 98ms
+ ✓ src/lib/queries/documents.test.tsx (14 tests) 32ms
+ ✓ src/components/forms/amount-input.test.tsx (4 tests) 124ms
+ ✓ src/components/display/status-pill.test.tsx (4 tests) 20ms
+ ✓ src/features/auth/pages/login-page.test.ts (2 tests) 1ms
+ ✓ src/components/display/datetime-display.test.tsx (3 tests) 57ms
+ ✓ src/components/shared/PhotoUploader.test.tsx (3 tests) 137ms
+ ✓ src/components/shared/BarcodeScanButton.test.tsx (3 tests) 198ms
+ ✓ src/components/data-table/data-table.test.tsx (5 tests) 267ms
+
+ Test Files  11 passed (11)
+      Tests  50 passed (50)
+   Start at  10:37:45
+   Duration  1.35s (transform 705ms, setup 1.49s, import 2.04s, tests 957ms, environment 5.60s)
+

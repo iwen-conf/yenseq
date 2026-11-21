@@ -1,0 +1,6 @@
+version: 1
+
+verification:
+  test_commands:
+    - argv: [go, test, ./...]
+      cwd: backend

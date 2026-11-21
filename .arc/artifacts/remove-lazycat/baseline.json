@@ -1,0 +1,67 @@
+{
+  "branch": "main",
+  "created_at": "2026-11-12T02:23:34Z",
+  "files": {
+    ".ai-code-index/daemon.log": {
+      "blob": "baseline-blobs/d79d03f2999aadcc49849b40c1cf09d08a75c566ff50902ef815ce0ad96f95f4",
+      "hash": "sha256:d79d03f2999aadcc49849b40c1cf09d08a75c566ff50902ef815ce0ad96f95f4"
+    },
+    ".ai-code-index/daemon.pid": {
+      "blob": "baseline-blobs/32132256997a672a3b21b391bf179a1216add0197dfe8f0af88713851de22eb7",
+      "hash": "sha256:32132256997a672a3b21b391bf179a1216add0197dfe8f0af88713851de22eb7"
+    },
+    ".ai-code-index/tags.json": {
+      "blob": null,
+      "hash": "sha256:f30a8e2e4017f31fca61d8680320a718540ede90df1ff16c9f9ace49e5227613"
+    },
+    ".arc/policy.yaml": {
+      "blob": "baseline-blobs/f6057b3658cca3e0a2473c29d249a355600f247248dc1b5c803ef8e0e43cdc2d",
+      "hash": "sha256:f6057b3658cca3e0a2473c29d249a355600f247248dc1b5c803ef8e0e43cdc2d"
+    },
+    ".arc/policy/receipts/push-gitea.json": {
+      "blob": "baseline-blobs/42e76d18d75b17dc0a6050c0b330974e500207f50a29e845d21b9b838fd7804b",
+      "hash": "sha256:42e76d18d75b17dc0a6050c0b330974e500207f50a29e845d21b9b838fd7804b"
+    },
+    ".arc/policy/state.json": {
+      "blob": "baseline-blobs/88625829e9099f0203c9ee708f9e5c2e36296a44b5a2736f9ec49abb31aeb459",
+      "hash": "sha256:88625829e9099f0203c9ee708f9e5c2e36296a44b5a2736f9ec49abb31aeb459"
+    },
+    ".arc/policy/task.lock": {
+      "blob": "baseline-blobs/e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "hash": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    }
+  },
+  "head": "dd81349a9236e009002b257efe3d59b16e944dfb",
+  "status": [
+    {
+      "path": ".ai-code-index/daemon.log",
+      "xy": "??"
+    },
+    {
+      "path": ".ai-code-index/daemon.pid",
+      "xy": "??"
+    },
+    {
+      "path": ".ai-code-index/tags.json",
+      "xy": "??"
+    },
+    {
+      "path": ".arc/policy.yaml",
+      "xy": "??"
+    },
+    {
+      "path": ".arc/policy/receipts/push-gitea.json",
+      "xy": "??"
+    },
+    {
+      "path": ".arc/policy/state.json",
+      "xy": "??"
+    },
+    {
+      "path": ".arc/policy/task.lock",
+      "xy": "??"
+    }
+  ],
+  "task": "remove-lazycat",
+  "version": 1
+}
